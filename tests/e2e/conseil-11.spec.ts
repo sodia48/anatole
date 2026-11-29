@@ -41,6 +41,7 @@ test("Conseil 11 conserve le profil et les espaces visités après actualisation
   await expect(page.getByTestId("conseil-next-action")).toHaveCount(1);
   await testInfo.attach("conseil-profil-accueil", { body: await page.screenshot(), contentType: "image/png" });
   await expect(page.getByRole("navigation", { name: /Étapes du plan|Plan steps/i })).toHaveCount(0);
+  await page.getByTestId("conseil-mode-explorer").click();
   await page.getByTestId("conseil-space-projects").click();
   await expect(page.getByTestId("advisor-command-center")).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -109,6 +110,7 @@ test("Conseil 11 compare trois offres sourcées dans Magasiner", async ({ page }
   expect(await grid.locator("article input[type=checkbox]").count()).toBeGreaterThanOrEqual(4);
   for (const index of [0, 1, 2]) await grid.locator("article input[type=checkbox]").nth(index).check();
   await expect(grid.getByText(/Comparaison rapide|Quick comparison/i)).toBeVisible();
+  await expect(grid).toContainText(/Coût théorique|Theoretical cost/i);
   await grid.locator("article input[type=checkbox]").nth(3).check();
   await expect(grid.locator("article input[type=checkbox]:checked")).toHaveCount(3);
   await expect(grid).toContainText(/Vérifié|Verified/i);
