@@ -12,6 +12,8 @@ import {
 import { useState } from "react";
 
 import { pick } from "@/lib/i18n";
+import { twelveMonthCost } from "@/lib/shopping-cost";
+import type { ShoppingAnswers } from "@/lib/shoppingWizard";
 import {
   issuerCountFor,
   productCountFor,
@@ -113,10 +115,12 @@ export function ShoppingProductRecommendations({
   category,
   language,
   matches,
+  answers,
 }: {
   category: ShoppingCategoryId;
   language: "fr" | "en";
   matches: ShoppingProductMatch[];
+  answers: ShoppingAnswers;
 }) {
   const [filter, setFilter] = useState("all");
   const [showAll, setShowAll] = useState(false);
@@ -219,7 +223,28 @@ export function ShoppingProductRecommendations({
                 {(language === "fr" ? item.product.metricsFr : item.product.metricsEn).join(" · ")}
               </small>
             ))}
+            <span>{pick(language, "Frais publiés", "Published fees")}</span>
+            {compared.map((item) => <small key={`fee-${item.product.name}`}>{item.product.annualFee !== null
+              ? `${item.product.annualFee} $ / ${pick(language, "an", "year")}`
+              : item.product.monthlyFee !== null ? `${item.product.monthlyFee} $ / ${pick(language, "mois", "month")}` : pick(language, "N/D", "N/A")}</small>)}
+            <span>{pick(language, "Taux d’achat publié", "Published purchase rate")}</span>
+            {compared.map((item) => <small key={`rate-${item.product.name}`}>{item.product.purchaseRate === null ? pick(language, "N/D · vérifier à la source", "N/A · verify at source") : `${item.product.purchaseRate} %`}</small>)}
+            <span>{pick(language, "Conditions publiées", "Published conditions")}</span>
+            {compared.map((item) => <small key={`conditions-${item.product.name}`}>{[
+              item.product.minimumBalance !== null ? `${pick(language, "Solde min.", "Min. balance")} ${item.product.minimumBalance} $` : null,
+              item.product.incomePersonal !== null ? `${pick(language, "Revenu min.", "Min. income")} ${item.product.incomePersonal} $` : null,
+              item.product.transactions !== null ? `${item.product.transactions} ${pick(language, "transactions", "transactions")}` : null,
+            ].filter(Boolean).join(" · ") || pick(language, "Voir les conditions à la source", "See terms at source")}</small>)}
+            <span>{pick(language, "Coût théorique · 12 mois", "Theoretical cost · 12 months")}</span>
+            {compared.map((item) => { const estimate = twelveMonthCost(item.product, answers); return <small key={`cost-${item.product.name}`}>
+              {estimate.amount === null ? pick(language, "N/D · données insuffisantes", "N/A · insufficient data") : `${Math.round(estimate.amount).toLocaleString(language === "fr" ? "fr-CA" : "en-CA")} $`}
+            </small>; })}
+            <span>{pick(language, "Source et date", "Source and date")}</span>
+            {compared.map((item) => <small key={`source-${item.product.name}`}><a href={item.product.sourceUrl} target="_blank" rel="noopener noreferrer">{item.product.sourceLabel}</a> · {item.product.verifiedAt}</small>)}
           </div>
+          <p className={styles.comparisonMethod}>{pick(language,
+            "Coût indicatif : 12 frais mensuels, ou frais annuels plus intérêts simples sur le solde déclaré constant. Exclut exonérations, transactions, promotions et autres frais. Un coût incomplet reste N/D.",
+            "Indicative cost: 12 monthly fees, or annual fee plus simple interest on the stated constant balance. Excludes waivers, transactions, promotions and other fees. Incomplete costs remain N/A.")}</p>
         </section>
       ) : null}
 

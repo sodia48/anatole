@@ -196,7 +196,7 @@ function QuestionView({
   );
 }
 
-export function ShoppingClient({ embedded = false }: { embedded?: boolean }) {
+export function ShoppingClient({ embedded = false, onCategoryChange }: { embedded?: boolean; onCategoryChange?: (category: ShoppingCategoryId) => void }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const searchParams = useSearchParams();
@@ -275,6 +275,7 @@ export function ShoppingClient({ embedded = false }: { embedded?: boolean }) {
       : 0;
 
   function chooseCategory(next: ShoppingCategoryId) {
+    onCategoryChange?.(next);
     setCategory(next);
     setAnswers({});
     setQuestionIndex(0);
@@ -629,6 +630,7 @@ export function ShoppingClient({ embedded = false }: { embedded?: boolean }) {
               category={category}
               language={language}
               matches={productMatches}
+              answers={answers}
             />
           ) : null}
 

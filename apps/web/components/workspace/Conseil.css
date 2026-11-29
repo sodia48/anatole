@@ -4,6 +4,38 @@
   padding-bottom: 48px;
 }
 
+.anatole-conseil-mode{display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--muted);font-size:12px}
+.anatole-conseil-mode button{min-height:44px;padding:9px 16px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
+.anatole-conseil-mode button[aria-pressed="true"]{border-color:var(--blue);background:var(--primary-surface)}
+.anatole-conseil-metrics details{margin-top:9px;color:var(--muted);font-size:11px}
+.anatole-conseil-metrics summary{cursor:pointer;color:var(--accent-text)}
+.anatole-conseil-metrics details p{margin:7px 0 0;line-height:1.5}
+@media(max-width:650px){.anatole-conseil-mode{justify-content:flex-start;flex-wrap:wrap}.anatole-conseil-mode span{width:100%}}
+
+.conseil-whatif{display:grid;gap:10px;padding:clamp(18px,3vw,26px);border:1px solid var(--border);border-radius:18px;background:var(--panel)}
+.conseil-whatif h2{margin:0;font-size:clamp(24px,3vw,32px)}.conseil-whatif p{margin:0;color:var(--muted);line-height:1.5}
+.conseil-whatif-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.conseil-whatif-tabs button,.conseil-debt button{min-height:44px;padding:8px 13px;border:1px solid var(--border);border-radius:10px;background:var(--surface-raised);color:var(--text);font:inherit;cursor:pointer}
+.conseil-whatif-tabs button[aria-pressed="true"]{border-color:var(--blue);background:var(--primary-surface);font-weight:700}
+.acc-commandCompact>.acc-commandHeader,.acc-commandCompact>.acc-goalShelf,.acc-commandCompact>.acc-adaptiveStrip,.acc-commandCompact>.acc-tabs{display:none}
+.acc-commandCompact{padding:0;border:0;box-shadow:none;background:transparent}
+.acc-commandCompact .acc-chartCard,.acc-commandCompact .acc-labControls,.acc-commandCompact .acc-labResults article{background:var(--panel)}
+.acc-commandCompact .acc-sectionTitleRow strong{font-size:14px}.acc-commandCompact .acc-labControls label>span,.acc-commandCompact .acc-labResults span,.acc-commandCompact .acc-savedScenarioBlock strong{font-size:12px}
+.conseil-debt{display:grid;gap:12px}.conseil-debt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.conseil-debt-fields label{display:grid;gap:6px;font-size:13px;font-weight:650}.conseil-debt-fields input{width:100%;min-height:44px;padding:8px;border:1px solid var(--border);border-radius:9px;background:var(--surface-raised);color:var(--text);font:inherit}
+.conseil-debt-result{display:grid;gap:6px;padding:14px;border:1px solid var(--border);border-radius:11px;background:var(--primary-surface)}.conseil-debt-result small{color:var(--muted);line-height:1.4}
+.conseil-debt>button{justify-self:start;background:var(--blue);color:white;border-color:var(--blue);font-weight:700}.conseil-debt>button:disabled{opacity:.5;cursor:not-allowed}
+.conseil-debt-saved{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+@media(max-width:650px){.conseil-debt-fields{grid-template-columns:1fr}}
+.conseil-context{border:1px solid var(--border);border-radius:16px;background:var(--panel);overflow:hidden}
+.conseil-context-toggle{width:100%;min-height:64px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:0;background:var(--primary-surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.conseil-context-toggle span{color:var(--muted);font-size:12px}
+.conseil-context-panel{display:grid;gap:12px;padding:18px}.conseil-context-panel p{margin:0;line-height:1.5}
+.conseil-context-consent{display:flex;align-items:flex-start;gap:9px;line-height:1.4}.conseil-context-consent input{width:20px;height:20px;accent-color:var(--blue)}
+.conseil-context-panel form{display:grid;gap:8px}.conseil-context-panel textarea{min-height:90px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-raised);color:var(--text);font:inherit}
+.conseil-context-panel form button{justify-self:start;min-height:44px;padding:9px 18px;border:0;border-radius:9px;background:var(--blue);color:white;font:inherit;cursor:pointer}
+.conseil-context-panel form button:disabled{opacity:.5}.conseil-context-panel article{padding:14px;border:1px solid var(--border);border-radius:9px;background:var(--surface-raised)}
+
 .anatole-conseil-page *,
 .anatole-conseil-page *::before,
 .anatole-conseil-page *::after {

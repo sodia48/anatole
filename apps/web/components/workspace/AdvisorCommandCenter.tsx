@@ -26,6 +26,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
+import { futureValue } from "@/lib/conseil12-math";
 import type {
   AdvisorGoalType,
   AdvisorPlan,
@@ -110,21 +111,6 @@ function formatMoney(
     currency,
     maximumFractionDigits: 0,
   }).format(value);
-}
-
-function futureValue(
-  initial: number,
-  monthly: number,
-  months: number,
-  annualReturnPercent: number,
-): number {
-  if (months <= 0) return initial;
-  const monthlyRate = annualReturnPercent / 100 / 12;
-  if (Math.abs(monthlyRate) < 0.0000001) {
-    return initial + monthly * months;
-  }
-  const factor = (1 + monthlyRate) ** months;
-  return initial * factor + monthly * ((factor - 1) / monthlyRate);
 }
 
 function requiredMonthly(
@@ -1290,6 +1276,7 @@ export function AdvisorCommandCenter({
   onNewGoal,
   onApplyProfile,
   onOpenAnalysis,
+  compact = false,
 }: {
   profile: AdvisorProfile;
   plan: AdvisorPlan | null;
@@ -1303,8 +1290,10 @@ export function AdvisorCommandCenter({
   onNewGoal: () => void;
   onApplyProfile: (profile: AdvisorProfile) => void;
   onOpenAnalysis: () => void;
+  compact?: boolean;
 }) {
   const [tab, setTab] = useState<CommandTab>("overview");
+  const visibleTab = compact ? "scenarios" : tab;
   const [monthlyDelta, setMonthlyDelta] = useState(0);
   const [yearsDelta, setYearsDelta] = useState(0);
   const [returnAssumption, setReturnAssumption] = useState(0);
@@ -1798,7 +1787,7 @@ export function AdvisorCommandCenter({
 
   return (
     <section
-      className={"acc-command"}
+      className={`acc-command${compact ? " acc-commandCompact" : ""}`}
       data-testid="advisor-command-center"
     >
       <header className={"acc-commandHeader"}>
@@ -1968,7 +1957,7 @@ export function AdvisorCommandCenter({
         </button>
       </nav>
 
-      {tab === "overview" ? (
+      {visibleTab === "overview" ? (
         <div className={"acc-overview"}>
           <section className={"acc-primaryPlan"} data-testid="advisor-primary-plan">
             <div className={"acc-primaryCopy"}>
@@ -2211,7 +2200,7 @@ export function AdvisorCommandCenter({
         </div>
       ) : null}
 
-      {tab === "scenarios" ? (
+      {visibleTab === "scenarios" ? (
         <div className={"acc-scenarioWorkspace"} data-testid="advisor-scenario-lab">
           <section className={"acc-chartCard"}>
             <div className={"acc-sectionTitleRow"}>
@@ -2487,7 +2476,7 @@ export function AdvisorCommandCenter({
         </div>
       ) : null}
 
-      {tab === "timeline" ? (
+      {visibleTab === "timeline" ? (
         <div className={"acc-timeline"}>
           <div className={"acc-sectionTitleRow"}>
             <div>
@@ -2580,7 +2569,7 @@ export function AdvisorCommandCenter({
         </div>
       ) : null}
 
-      {tab === "twin" ? (
+      {visibleTab === "twin" ? (
         <div className={"acc-twin"} data-testid="advisor-financial-twin">
           <section className={"acc-twinHeader"}>
             <div>
