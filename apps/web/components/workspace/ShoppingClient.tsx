@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -32,7 +33,7 @@ import {
 
 import { ShoppingProductRecommendations } from "@/components/workspace/ShoppingProductRecommendations";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
-import { recommendShoppingProducts } from "@/lib/shoppingProductCatalog";
+import { loadShoppingCatalog, recommendShoppingProducts, type ShoppingProduct } from "@/lib/shoppingProductCatalog";
 import { localeFor, pick } from "@/lib/i18n";
 import {
   SHOPPING_CATEGORIES,
@@ -55,6 +56,8 @@ import {
 import "./shopping.css";
 import { readShoppingDraft, writeShoppingDraft, type ShoppingDraftEntry, type ShoppingDraft } from "@/lib/conseil13-shopping-draft";
 
+const ShoppingMortgageRecommendations = dynamic(() => import("@/components/workspace/ShoppingMortgageRecommendations").then((module) => module.ShoppingMortgageRecommendations));
+
 const ICONS = {
   credit_card: CreditCard,
   banking: Landmark,
@@ -71,6 +74,7 @@ function shoppingStorage(): Storage | null {
 }
 
 type Stage = "category" | "quiz" | "results";
+const EMPTY_CATALOG: ShoppingProduct[] = [];
 
 function money(
   value: number | null | undefined,
@@ -223,11 +227,24 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   const [stage, setStage] = useState<Stage>(deepLinkedCategory ? "quiz" : "category");
   const [category, setCategory] = useState<ShoppingCategoryId | null>(deepLinkedCategory);
   const [answers, setAnswers] = useState<ShoppingAnswers>({});
+  const [catalogs, setCatalogs] = useState<Partial<Record<ShoppingCategoryId, ShoppingProduct[]>>>({});
+  const [catalogError, setCatalogError] = useState<ShoppingCategoryId | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
   const entriesRef = useRef<ShoppingDraft["entries"]>({});
   const handledRequestRef = useRef<number | null>(null);
   const Container = embedded ? "section" : "main";
   const PromiseBar = embedded ? "details" : "section";
+
+  useEffect(() => {
+    if (!category || category === "mortgage" || catalogs[category] || catalogError === category) return;
+    const controller = new AbortController();
+    loadShoppingCatalog(category, controller.signal)
+      .then((rows) => setCatalogs((old) => ({ ...old, [category]: rows })))
+      .catch(() => { if (!controller.signal.aborted) setCatalogError(category); });
+    return () => controller.abort();
+  }, [category, catalogs, catalogError]);
+
+  const categoryCatalog = category ? catalogs[category] ?? EMPTY_CATALOG : EMPTY_CATALOG;
 
   const questions = useMemo(
     () =>
@@ -259,20 +276,20 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
 
   const productMatches = useMemo(
     () =>
-      category
-        ? recommendShoppingProducts(category, answers)
+      category && category !== "mortgage"
+        ? recommendShoppingProducts(category, answers, categoryCatalog)
         : [],
-    [answers, category],
+    [answers, category, categoryCatalog],
   );
 
   const verifiedOffers = useMemo(() => {
-    if (!category || !profile) return [];
+    if (!category || !profile || category === "mortgage" || !catalogs[category]) return [];
     return evaluateShoppingOffers(
       offersForCategory(category, STARTER_OFFERS),
       profile,
       null,
     ).slice(0, 4);
-  }, [category, profile]);
+  }, [category, profile, catalogs]);
 
   const categoryMeta = category
     ? SHOPPING_CATEGORIES.find((item) => item.id === category) ?? null
@@ -373,7 +390,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   }
 
   return (
-    <Container className={`anatole-shopping_page__${embedded ? " anatole-shopping_embedded__" : ""}`}>
+    <Container className={`anatole-shopping_page__${embedded ? " anatole-shopping_embedded__" : ""}${category === "mortgage" && stage === "results" ? " anatole-shopping_mortgageResults__" : ""}`}>
       {!embedded ? <header className={"anatole-shopping_hero__"}>
         <div>
           <Link href="/assistant" className={"anatole-shopping_backLink__"}>
@@ -386,15 +403,15 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           <h1>
             {pick(
               language,
-              "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
-              "Tell me what you need. Anatole sorts it out.",
+              category === "mortgage" && stage === "results" ? "Comparer des hypothèques" : "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
+              category === "mortgage" && stage === "results" ? "Compare mortgages" : "Tell me what you need. Anatole sorts it out.",
             )}
           </h1>
           <p>
             {pick(
               language,
-              "Tu ne remplis plus un tableau d’offres. Anatole te pose quelques questions, construit ton profil de magasinage et te présente les pistes qui correspondent le mieux à tes réponses.",
-              "You no longer fill out an offer spreadsheet. Anatole asks a few questions, builds your shopping profile and shows the paths that best fit your answers.",
+              category === "mortgage" && stage === "results" ? "Taux publiés vérifiés, calculs explicites et limites de comparaison visibles." : "Tu ne remplis plus un tableau d’offres. Anatole te pose quelques questions, construit ton profil de magasinage et te présente les pistes qui correspondent le mieux à tes réponses.",
+              category === "mortgage" && stage === "results" ? "Checked published rates, explicit estimates and clear comparison limits." : "You no longer fill out an offer spreadsheet. Anatole asks a few questions, builds your shopping profile and shows the paths that best fit your answers.",
             )}
           </p>
         </div>
@@ -402,12 +419,12 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           <Sparkles size={22} />
           <strong>
             {stage === "results"
-              ? `${productMatches[0]?.matchScore ?? suggestions[0]?.matchScore ?? "—"}%`
+              ? category === "mortgage" ? "CAD" : `${productMatches[0]?.matchScore ?? suggestions[0]?.matchScore ?? "—"}%`
               : "Q&A"}
           </strong>
           <span>
             {stage === "results"
-              ? pick(language, "meilleure correspondance", "top match")
+              ? category === "mortgage" ? pick(language, "taux publiés", "published rates") : pick(language, "meilleure correspondance", "top match")
               : pick(language, "questions adaptatives", "adaptive questions")}
           </span>
         </div>
@@ -681,26 +698,29 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
             })}
           </div>
 
-          {productMatches.length ? (
+          {category === "mortgage" ? <ShoppingMortgageRecommendations answers={answers} language={language} /> : productMatches.length ? (
             <ShoppingProductRecommendations
               category={category}
               language={language}
               matches={productMatches}
               answers={answers}
+              catalogCount={categoryCatalog.length}
+              catalogIssuerCount={new Set(categoryCatalog.map((item) => item.issuer)).size}
             />
           ) : null}
+          {category !== "mortgage" && category && !catalogs[category] ? <p role="status">{catalogError === category ? <>{pick(language, "Catalogue indisponible temporairement.", "Catalog temporarily unavailable.")} <button type="button" onClick={() => setCatalogError(null)}>{pick(language, "Réessayer", "Retry")}</button></> : pick(language, "Chargement des produits…", "Loading products…")}</p> : null}
 
           <div className={"anatole-shopping_stageHeading__"}>
             <span>↳</span>
             <div>
               <h2>
-                {pick(language, "Lecture Anatole de ton profil", "Anatole's read of your profile")}
+                {category === "mortgage" ? pick(language, "Comprendre les types de prêt", "Understand mortgage types") : pick(language, "Lecture Anatole de ton profil", "Anatole's read of your profile")}
               </h2>
               <p>
                 {pick(
                   language,
-                  "Les produits ci-dessus sont concrets. Les cartes ci-dessous expliquent la logique de produit qui a conduit au classement.",
-                  "The products above are concrete. The cards below explain the product logic that drove the ranking.",
+                  category === "mortgage" ? "Les cartes ci-dessous décrivent les familles de produits. Les taux et offres publiés sont présentés séparément ci-dessus." : "Les produits ci-dessus sont concrets. Les cartes ci-dessous expliquent la logique de produit qui a conduit au classement.",
+                  category === "mortgage" ? "The cards below describe product families. Published rates and offers are shown separately above." : "The products above are concrete. The cards below explain the product logic that drove the ranking.",
                 )}
               </p>
             </div>
@@ -715,21 +735,21 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 <article
                   key={suggestion.id}
                   className={`${"anatole-shopping_suggestionCard__"} ${
-                    index === 0 ? "anatole-shopping_suggestionPrimary__" : ""
+                    index === 0 && category !== "mortgage" ? "anatole-shopping_suggestionPrimary__" : ""
                   }`}
                 >
                   <header>
                     <span className={"anatole-shopping_rankTag__"}>
-                      {index === 0
+                      {category === "mortgage" ? pick(language, "TYPE DE PRÊT", "MORTGAGE TYPE") : index === 0
                         ? pick(language, "MEILLEURE CORRESPONDANCE", "TOP MATCH")
                         : `#${index + 1}`}
                     </span>
-                    <div className={"anatole-shopping_matchScore__"}>
+                    {category !== "mortgage" ? <div className={"anatole-shopping_matchScore__"}>
                       <strong>{suggestion.matchScore}%</strong>
                       <span>
                         {pick(language, "match", "match")}
                       </span>
-                    </div>
+                    </div> : null}
                   </header>
 
                   <h3>
@@ -811,7 +831,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
             })}
           </div>
 
-          {productMatches.length ? null : verifiedOffers.length ? (
+                  {productMatches.length ? null : verifiedOffers.length ? (
             <section className={"anatole-shopping_verifiedSection__"}>
               <div className={"anatole-shopping_stageHeading__"}>
                 <span>+</span>
@@ -885,8 +905,12 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 <p>
                   {pick(
                     language,
-                    "Pour cette catégorie, Anatole te donne d’abord le type de produit qui correspond à ton profil et t’envoie vers la source officielle. À mesure que les flux produits seront branchés, les offres réelles apparaîtront directement ici.",
-                    "For this category, Anatole first shows the product structure that fits your profile and links to the official source. As product feeds are connected, live offers will appear directly here.",
+                    category === "mortgage"
+                      ? "Les cartes ci-dessus expliquent les types de prêt. Les offres hypothécaires publiées et vérifiées figurent dans Smart Match, avec leurs limites et leurs sources officielles."
+                      : "Pour cette catégorie, Anatole te donne d’abord le type de produit qui correspond à ton profil et t’envoie vers la source officielle. À mesure que les flux produits seront branchés, les offres réelles apparaîtront directement ici.",
+                    category === "mortgage"
+                      ? "The cards above explain mortgage types. Published, checked mortgage offers appear in Smart Match with their limits and official sources."
+                      : "For this category, Anatole first shows the product structure that fits your profile and links to the official source. As product feeds are connected, live offers will appear directly here.",
                   )}
                 </p>
               </div>

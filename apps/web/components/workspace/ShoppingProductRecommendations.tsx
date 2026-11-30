@@ -14,11 +14,7 @@ import { useState } from "react";
 import { pick } from "@/lib/i18n";
 import { twelveMonthCost } from "@/lib/shopping-cost";
 import type { ShoppingAnswers } from "@/lib/shoppingWizard";
-import {
-  issuerCountFor,
-  productCountFor,
-  type ShoppingProductMatch,
-} from "@/lib/shoppingProductCatalog";
+import type { ShoppingProductMatch } from "@/lib/shoppingProductCatalog";
 import type { ShoppingCategoryId } from "@/lib/shopping";
 
 import styles from "./ShoppingProductRecommendations.module.css";
@@ -116,11 +112,15 @@ export function ShoppingProductRecommendations({
   language,
   matches,
   answers,
+  catalogCount,
+  catalogIssuerCount,
 }: {
   category: ShoppingCategoryId;
   language: "fr" | "en";
   matches: ShoppingProductMatch[];
   answers: ShoppingAnswers;
+  catalogCount: number;
+  catalogIssuerCount: number;
 }) {
   const [filter, setFilter] = useState("all");
   const [showAll, setShowAll] = useState(false);
@@ -163,8 +163,8 @@ export function ShoppingProductRecommendations({
           <p>
             {pick(
               language,
-              `${productCountFor(category)} produits/parcours suivis · ${issuerCountFor(category)} institutions · ordre basé sur tes réponses`,
-              `${productCountFor(category)} tracked products/paths · ${issuerCountFor(category)} institutions · ordered from your answers`,
+              `${catalogCount} produits/parcours suivis · ${catalogIssuerCount} institutions · ordre basé sur tes réponses`,
+              `${catalogCount} tracked products/paths · ${catalogIssuerCount} institutions · ordered from your answers`,
             )}
           </p>
         </div>
