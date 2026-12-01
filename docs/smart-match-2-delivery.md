@@ -14,7 +14,7 @@ Captures du même profil hypothécaire, sur navigateurs émulés :
 
 - [Avant desktop](smart-match-before-desktop-chromium.png) et [après desktop](smart-match-winner-desktop-chromium.png).
 - [Avant iPhone](smart-match-before-mobile-iphone-14.png), [après iPhone](smart-match-winner-mobile-iphone-14.png), [après Pixel](smart-match-winner-mobile-pixel-7.png).
-- [État « coût total insuffisant »](smart-match-after-desktop-chromium.png).
+- État « coût total insuffisant » : [ordinateur](smart-match-after-desktop-chromium.png), [iPhone](smart-match-after-mobile-iphone-14.png), [Pixel](smart-match-after-mobile-pixel-7.png).
 
 Les captures « après » utilisent une réponse API simulée avec les taux distincts nécessaires à un test déterministe. Elles ne constituent pas une soumission bancaire ni une photographie des taux du jour. Les valeurs réelles sont récupérées par l'API au moment de l'utilisation.
 
@@ -39,3 +39,13 @@ Les captures « après » utilisent une réponse API simulée avec les taux dist
 | Budget JS | Conseil 13 : 2 209 365 octets ; Smart Match : 2 194 187 octets, soit 15 178 octets de moins et 15 590 octets sous le plafond 2 209 777. Le catalogue historique est chargé par catégorie à la demande. |
 
 Les autres catégories de Magasiner conservent leurs fiches et règles antérieures. Leurs taux ou frais personnalisés ne sont pas présentés comme des données actuelles par ce lot. La création d'un comparateur équivalent pour cartes, comptes et prêts nécessite des sources et des critères propres à chaque catégorie.
+
+## Correction de la prévisualisation API
+
+La première prévisualisation Vercel relayait `/api/anatole/api/v1/shopping/mortgages` vers l'API Render existante. Son code ne contenait pas encore la route de cette PR : elle répondait HTTP 404. Le navigateur interprétait ce 404 comme une panne de taux bancaires.
+
+La route Next.js exacte `/api/anatole/api/v1/shopping/mortgages` utilise désormais `ANATOLE_SMART_MATCH_API_URL` si cette variable est définie sur la seule branche de prévisualisation. Les autres requêtes Anatole gardent leur destination. En l'absence de cette variable, elle suit la configuration API existante. L'application FastAPI `app.preview_shopping:app` n'expose que `/health` et `/api/v1/shopping/mortgages` : aucune route de compte ou d'administration ni accès PostgreSQL n'est monté.
+
+Le nouveau test E2E appelle le proxy Next sans mock et exige HTTP 200 avec `offers` et `sources`; il échoue explicitement si l'API correspondante manque. Les tests de l'interface conservent leurs réponses simulées et couvrent séparément le 404, les sources indisponibles, les données périmées, les informations utilisateur manquantes et les offres insuffisamment comparables.
+
+Validation locale de cette correction : quatre tests API ciblés réussis ; 37 tests web unitaires, typecheck, lint et build réussis ; proxy Next → FastAPI réel en HTTP 200 avec le schéma attendu. Le navigateur local ne peut pas atteindre les sites bancaires depuis cette session, donc ce HTTP 200 contient des sources marquées indisponibles et ne démontre pas encore la récupération effective de taux. Budget JS : 2 196 618 / 2 209 777 octets, soit 13 159 octets de marge. La validation des taux réels et du couplage Vercel/Render doit être faite sur le backend de prévisualisation isolé avant de considérer ce correctif terminé.

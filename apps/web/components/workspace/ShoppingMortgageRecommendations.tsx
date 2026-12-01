@@ -5,11 +5,24 @@ import { pick } from "@/lib/i18n";
 import type { ShoppingAnswers } from "@/lib/shoppingWizard";
 import { eligibleMortgage, mortgageEstimate, mortgageOrder, type DownPaymentBand, type MortgageOffer, type MortgageRanking } from "@/lib/mortgage-smart-match";
 
-type Response = { offers: MortgageOffer[]; sources: Record<string, "current" | "stale" | "unavailable"> };
+type MortgageOffersPayload = { offers: MortgageOffer[]; sources: Record<string, "current" | "stale" | "unavailable"> };
+type LoadState = "loading" | "ready" | "api-unavailable" | "route-missing";
+
+async function fetchMortgageOffers(signal: AbortSignal): Promise<MortgageOffersPayload> {
+  const response = await fetch("/api/anatole/api/v1/shopping/mortgages", { signal, cache: "no-store" });
+  if (response.status === 404) throw new Error("route-missing");
+  if (!response.ok) throw new Error("api-unavailable");
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== "object" || !Array.isArray((payload as MortgageOffersPayload).offers) ||
+      !(payload as MortgageOffersPayload).sources || typeof (payload as MortgageOffersPayload).sources !== "object") {
+    throw new Error("api-unavailable");
+  }
+  return payload as MortgageOffersPayload;
+}
 
 export function ShoppingMortgageRecommendations({ answers, language }: { answers: ShoppingAnswers; language: "fr" | "en" }) {
-  const [data, setData] = useState<Response | null>(null);
-  const [error, setError] = useState(false);
+  const [data, setData] = useState<MortgageOffersPayload | null>(null);
+  const [loadState, setLoadState] = useState<LoadState>("loading");
   const [requestVersion, setRequestVersion] = useState(0);
   const [ranking, setRanking] = useState<MortgageRanking>("rate");
   const [rateType, setRateType] = useState<"fixed" | "variable">(answers.rate_comfort === "flexibility" ? "variable" : "fixed");
@@ -36,14 +49,28 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
   useEffect(() => { if (restored) try { sessionStorage.setItem("anatole:smart-match-mortgage:v1", JSON.stringify({ ranking, term, down, rateType, compared })); } catch { /* Storage is optional. */ } }, [restored, ranking, term, down, rateType, compared]);
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/anatole/api/v1/shopping/mortgages", { signal: controller.signal, cache: "no-store" })
-      .then((response) => { if (!response.ok) throw new Error("upstream"); return response.json() as Promise<Response>; })
-      .then((payload) => { if (!controller.signal.aborted) setData(payload); })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+    fetchMortgageOffers(controller.signal)
+      .then((payload) => { if (!controller.signal.aborted) { setData(payload); setLoadState("ready"); } })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setLoadState(error instanceof Error && error.message === "route-missing" ? "route-missing" : "api-unavailable");
+      });
     return () => controller.abort();
   }, [requestVersion]);
 
   const { sorted, estimates, winner } = mortgageOrder(data?.offers ?? [], answers, down, term, ranking, rateType);
+  const sourceStates = Object.values(data?.sources ?? {});
+  const sourcesUnavailable = loadState === "ready" && !data?.offers.length;
+  const staleSources = sourceStates.includes("stale") || Boolean(data?.offers.some((offer) => offer.status === "stale"));
+  const unavailableSources = sourceStates.includes("unavailable") && !sourcesUnavailable;
+  const missingInputs = [
+    !answers.province && pick(language, "province", "province"),
+    !["purchase", "renewal", "refinance"].includes(String(answers.mortgage_stage ?? "")) && pick(language, "type de projet", "project type"),
+    !(Number(answers.loan_amount) > 0) && pick(language, "montant à financer", "loan amount"),
+    !(Number(answers.amortization) > 0) && pick(language, "amortissement", "amortization"),
+    down === "unknown" && pick(language, "mise de fonds", "down payment"),
+  ].filter((value): value is string => typeof value === "string");
+  const missingUserInfo = missingInputs.length > 0;
+  const onlyStale = Boolean(data?.offers.length) && !data?.offers.some((offer) => offer.status === "current");
   const shown = sorted.length ? sorted : (data?.offers ?? []).filter((offer) => offer.term_months === term && offer.rate_type === rateType);
   const selected = compared.map((id) => shown.find((offer) => offer.id === id)).filter((offer): offer is MortgageOffer => Boolean(offer));
   const insufficiency = ranking === "cost"
@@ -68,11 +95,18 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
       <label>{pick(language, "Mise de fonds", "Down payment")}<select value={down} onChange={(e) => { setDown(e.target.value as DownPaymentBand); setCompared([]); }}>
         <option value="unknown">{pick(language, "À préciser", "Not specified")}</option><option value="atleast20">20 % +</option><option value="under20">{pick(language, "Moins de 20 %", "Below 20%")}</option></select></label>
     </div>
-    {!data && !error ? <p role="status">{pick(language, "Vérification des taux officiels…", "Checking official rates…")}</p> : null}
-    {error || (data && !data.offers.length) ? <p role="status">{pick(language, "Taux momentanément indisponibles. Consultez directement les sources officielles.", "Rates temporarily unavailable. Check the official sources directly.")} {error ? <button type="button" onClick={() => { setError(false); setRequestVersion((version) => version + 1); }}>{pick(language, "Réessayer", "Retry")}</button> : null}</p> : null}
-    <div className="smartMatchDecision" role="status"><strong>{winner ? pick(language, "Taux publié le plus bas parmi les offres comparables", "Lowest published rate among comparable offers") : pick(language, "Comparaison insuffisante", "Insufficient comparison")}</strong>
-      <p>{winner ? `${language === "fr" ? winner.name_fr : winner.name_en} · ${winner.nominal_rate.toFixed(2)} %` : insufficiency}</p>
+    {loadState === "loading" ? <p role="status">{pick(language, "Vérification des taux officiels…", "Checking official rates…")}</p> : null}
+    {loadState === "route-missing" || loadState === "api-unavailable" ? <p role="alert" data-testid="smart-match-api-error">{loadState === "route-missing"
+      ? pick(language, "API Smart Match absente de cette prévisualisation. Aucun taux ne peut être vérifié ici.", "Smart Match API is missing from this preview. Rates cannot be verified here.")
+      : pick(language, "API Smart Match indisponible. Aucun taux ne peut être vérifié pour le moment.", "Smart Match API is unavailable. Rates cannot be verified right now.")}
+      {" "}<button type="button" onClick={() => { setData(null); setLoadState("loading"); setRequestVersion((version) => version + 1); }}>{pick(language, "Réessayer", "Retry")}</button></p> : null}
+    {sourcesUnavailable ? <p role="status" data-testid="smart-match-sources-unavailable">{pick(language, "Sources bancaires indisponibles : aucun taux publié vérifié pour le moment.", "Bank sources are unavailable: no published rate can be verified right now.")}</p> : null}
+    {staleSources ? <p role="status" data-testid="smart-match-stale">{pick(language, "Données périmées : ces taux ne servent pas à désigner la meilleure offre.", "Stale data: these rates are not used to name a best offer.")}</p> : null}
+    {unavailableSources ? <p role="status" data-testid="smart-match-partial-source">{pick(language, "Certaines sources bancaires sont indisponibles; le choix est limité aux sources vérifiées.", "Some bank sources are unavailable; choices are limited to verified sources.")}</p> : null}
+    {loadState === "ready" && !sourcesUnavailable ? <div className="smartMatchDecision" role="status"><strong>{onlyStale ? pick(language, "Données périmées", "Stale data") : missingUserInfo ? pick(language, "Informations utilisateur manquantes", "Missing information") : winner ? pick(language, "Taux publié le plus bas parmi les offres comparables", "Lowest published rate among comparable offers") : pick(language, "Comparaison insuffisante", "Insufficient comparison")}</strong>
+      <p>{onlyStale ? pick(language, "Les taux conservés ne sont plus actuels. Consultez les sources officielles avant de choisir.", "Saved rates are no longer current. Check the official sources before choosing.") : missingUserInfo ? `${pick(language, "Précisez", "Provide")}: ${missingInputs.join(", ")}.` : winner ? `${language === "fr" ? winner.name_fr : winner.name_en} · ${winner.nominal_rate.toFixed(2)} %` : insufficiency}</p>
       {winner ? <ul><li>{pick(language, "Même durée et même type de taux que les autres offres retenues.", "Same term and rate type as the other shortlisted offers.")}</li><li>{pick(language, "Taux nominal publié plus faible, selon les pages officielles récupérées.", "Lower published nominal rate on the retrieved official pages.")}</li><li>{pick(language, "Admissibilité, frais et taux personnalisés restent à confirmer.", "Eligibility, fees and personalized rates still require confirmation.")}</li></ul> : null}</div>
+      : null}
     {data ? <small>{Object.entries(data.sources).map(([source, status]) => `${source}: ${status === "current" ? pick(language, "actuel", "current") : status === "stale" ? pick(language, "périmé", "stale") : pick(language, "indisponible", "unavailable")}`).join(" · ")}</small> : null}
     <div className="smartMatchGrid">{shown.map((offer) => { const estimate = estimates.get(offer.id) ?? mortgageEstimate(Number(answers.loan_amount), offer.nominal_rate, Number(answers.amortization), term, offer.rate_type === "variable");
       return <article key={offer.id} className={winner?.id === offer.id ? "smartMatchWinner" : ""}>

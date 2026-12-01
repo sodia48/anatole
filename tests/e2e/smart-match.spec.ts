@@ -1,5 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+test("Smart Match proxy reaches the branch API instead of returning HTTP 404", async ({ request }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "One real proxy request is sufficient; visual journeys run on all devices.");
+  // No page.route mock: this checks the deployed Next proxy and FastAPI route together.
+  const response = await request.get("/api/anatole/api/v1/shopping/mortgages", { timeout: 30_000 });
+  expect(response.status(), "The preview backend must include the Smart Match route").toBe(200);
+  const payload = await response.json();
+  expect(Array.isArray(payload.offers)).toBe(true);
+  expect(payload.sources).toEqual(expect.objectContaining({
+    rbc: expect.stringMatching(/^(current|stale|unavailable)$/),
+    desjardins: expect.stringMatching(/^(current|stale|unavailable)$/),
+  }));
+});
+
 const now = new Date().toISOString();
 const common = {
   institution: "RBC", name_fr: "RBC 5 ans fixe fermé", name_en: "RBC 5-year fixed closed",
@@ -37,7 +50,7 @@ test("Smart Match compares actual-rate products, preserves choices and labels mi
   await page.goto("/assistant/magasiner?category=mortgage", { waitUntil: "domcontentloaded" });
   const match = page.getByTestId("smart-match-mortgage");
   await expect(match).toBeVisible();
-  await expect(match).toContainText("Comparaison insuffisante");
+  await expect(match).toContainText("Informations utilisateur manquantes");
   await match.getByLabel("Mise de fonds").selectOption("atleast20");
   await expect(match).toContainText("Taux publié le plus bas parmi les offres comparables");
   await expect(match.locator(".smartMatchWinner")).toContainText("Desjardins");
@@ -68,7 +81,42 @@ test("Smart Match explains missing rates in English without a false winner", asy
   });
   await page.goto("/assistant/magasiner?category=mortgage", { waitUntil: "domcontentloaded" });
   const match = page.getByTestId("smart-match-mortgage");
-  await expect(match).toContainText("Insufficient comparison");
-  await expect(match).toContainText("Rates temporarily unavailable");
+  await expect(match.getByTestId("smart-match-sources-unavailable")).toContainText("Bank sources are unavailable", { timeout: 30_000 });
   await expect(match.locator(".smartMatchWinner")).toHaveCount(0);
+});
+
+test("Smart Match identifies a missing API route instead of blaming bank sources", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/anatole/api/v1/shopping/mortgages", async (route) => {
+    await route.fulfill({ status: 404, contentType: "application/json", body: '{"detail":"Not Found"}' });
+  });
+  await page.goto("/assistant/magasiner?category=mortgage", { waitUntil: "domcontentloaded" });
+  const match = page.getByTestId("smart-match-mortgage");
+  await expect(match.getByTestId("smart-match-api-error")).toContainText("API Smart Match absente de cette prévisualisation");
+  await expect(match.getByTestId("smart-match-sources-unavailable")).toHaveCount(0);
+  await expect(match.locator(".smartMatchWinner")).toHaveCount(0);
+});
+
+test("Smart Match labels stale rates and insufficient comparables separately", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/anatole/api/v1/shopping/mortgages", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      offers: [{ ...mockOffers[0], status: "stale" }], sources: { rbc: "stale", desjardins: "unavailable" },
+    }) });
+  });
+  await page.goto("/assistant/magasiner?category=mortgage", { waitUntil: "domcontentloaded" });
+  const match = page.getByTestId("smart-match-mortgage");
+  await expect(match.getByTestId("smart-match-stale")).toContainText("Données périmées");
+  await expect(match.locator(".smartMatchDecision")).toContainText("Données périmées");
+  await expect(match.locator(".smartMatchWinner")).toHaveCount(0);
+
+  await page.route("**/api/anatole/api/v1/shopping/mortgages", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      offers: [mockOffers[0]], sources: { rbc: "current", desjardins: "unavailable" },
+    }) });
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await match.getByLabel("Mise de fonds").selectOption("atleast20");
+  await expect(match.locator(".smartMatchDecision")).toContainText("Comparaison insuffisante");
+  await expect(match.getByTestId("smart-match-partial-source")).toBeVisible();
 });
