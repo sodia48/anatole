@@ -21,6 +21,7 @@ Les captures « après » utilisent une réponse API simulée avec les taux dist
 ## Sources et méthode
 
 - [RBC, taux hypothécaires](https://www.rbcroyalbank.com/mortgages/mortgage-rates.html) : lignes nommées du tableau des offres spéciales, APR publié et distinctions fixe/variable et assuré/standard. Pour les taux variables, seul le taux effectif entre parenthèses est retenu, jamais l'écart avec le taux préférentiel.
+- Le taux assuré RBC publié exige une propriété de moins de 1 M$. Sans prix d'achat exact, une offre assurée n'est admissible au classement que si le montant à financer reste sous 800 000 $, borne prudente pour une mise de fonds inférieure à 20 %.
 - [Desjardins, taux hypothécaires](https://www.desjardins.com/fr/hypotheque/taux-hypothecaires.html) : taux promotionnel du prêt fermé fixe sur cinq ans, limité ici au Québec et à un amortissement d'au plus 25 ans, conformément à la réserve publiée pour les amortissements supérieurs.
 - L'API conserve le dernier relevé valide pendant 24 h au maximum, tente un rafraîchissement après 6 h, réessaie après 15 minutes si la source échoue et marque immédiatement le dernier relevé `stale` après cet échec. Les réponses sans ligne de produit identifiable restent indisponibles ; aucun taux nul ou inventé n'est substitué.
 - Les versements fixes utilisent un taux nominal composé semestriellement converti en taux mensuel ; les scénarios variables utilisent une composition mensuelle et des chocs de ±1 point. Les intérêts et soldes sont calculés sur le terme choisi. L'APR affiché est celui de la banque, avec ses hypothèses propres, et n'est pas utilisé comme coût personnalisé.
@@ -31,10 +32,10 @@ Les captures « après » utilisent une réponse API simulée avec les taux dist
 | Contrôle | Résultat |
 | --- | --- |
 | API complète | `python -m pytest apps/api/tests -q` : 1 000 réussis. |
-| Web unitaire | `pnpm --dir apps/web test:unit` : 36 réussis ; intégrité des 70 anciennes fiches vérifiée par SHA-256. |
+| Web unitaire | `pnpm --dir apps/web test:unit` : 37 réussis ; intégrité des 70 anciennes fiches vérifiée par SHA-256. |
 | Web lint/typecheck/build | Réussis ; une alerte lint préexistante dans `AdvisorV4Layer.tsx`, aucune erreur. |
 | Mobile | Typecheck et lint sans erreur ; Jest : 59 suites, 300 tests réussis. |
 | E2E | Six scénarios Smart Match réussis sur Chromium desktop, Pixel 7 et iPhone 14 : classement, absence de faux gagnant, persistance, FR/EN, indisponibilité et absence de débordement horizontal. |
-| Budget JS | Conseil 13 : 2 209 365 octets ; Smart Match : 2 194 064 octets, soit 15 301 octets de moins et 15 713 octets sous le plafond 2 209 777. Le catalogue historique est chargé par catégorie à la demande. |
+| Budget JS | Conseil 13 : 2 209 365 octets ; Smart Match : 2 194 187 octets, soit 15 178 octets de moins et 15 590 octets sous le plafond 2 209 777. Le catalogue historique est chargé par catégorie à la demande. |
 
 Les autres catégories de Magasiner conservent leurs fiches et règles antérieures. Leurs taux ou frais personnalisés ne sont pas présentés comme des données actuelles par ce lot. La création d'un comparateur équivalent pour cartes, comptes et prêts nécessite des sources et des critères propres à chaque catégorie.

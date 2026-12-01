@@ -4,7 +4,7 @@ export type MortgageOffer = {
   id: string; institution: string; name_fr: string; name_en: string;
   nominal_rate: number; apr: number | null; rate_type: "fixed" | "variable";
   term_months: number; max_amortization_years: number | null;
-  insured_only: boolean; provinces: string[] | null;
+  insured_only: boolean; max_property_value?: number | null; provinces: string[] | null;
   stages: string[]; eligibility_fr: string; eligibility_en: string;
   fees_fr: string | null; fees_en: string | null;
   prepayment_fr: string | null; prepayment_en: string | null;
@@ -35,10 +35,14 @@ export function eligibleMortgage(offer: MortgageOffer, answers: ShoppingAnswers,
   const province = String(answers.province ?? "");
   const stage = String(answers.mortgage_stage ?? "");
   const amortization = Number(answers.amortization);
+  const principal = Number(answers.loan_amount);
+  // With less than 20% down, the property value is strictly below principal / 0.8.
+  // If that bound exceeds a lender's cap, we cannot establish eligibility.
+  const priceCapConfirmed = offer.max_property_value == null || (down === "under20" && Number.isFinite(principal) && principal > 0 && principal < offer.max_property_value * 0.8);
   return offer.status === "current" && Number.isFinite(offer.nominal_rate) && offer.nominal_rate > 0 && offer.nominal_rate < 30 && offer.term_months === termMonths &&
     (!offer.provinces || offer.provinces.includes(province)) && offer.stages.includes(stage) &&
     Number.isFinite(amortization) && (offer.max_amortization_years === null || amortization <= offer.max_amortization_years) &&
-    (down === "unknown" || offer.insured_only === (down === "under20"));
+    priceCapConfirmed && (down === "unknown" || offer.insured_only === (down === "under20"));
 }
 
 export function mortgageOrder(offers: MortgageOffer[], answers: ShoppingAnswers, down: DownPaymentBand, termMonths: number, ranking: MortgageRanking, rateType: "fixed" | "variable") {

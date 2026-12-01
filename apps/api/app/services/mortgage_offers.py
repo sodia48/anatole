@@ -38,6 +38,7 @@ class MortgageOffer(BaseModel):
     term_months: int
     max_amortization_years: int | None
     insured_only: bool
+    max_property_value: float | None = Field(default=None, gt=0)
     provinces: list[str] | None
     stages: list[Literal["purchase", "renewal"]]
     eligibility_fr: str
@@ -126,7 +127,8 @@ def parse_rbc(html: str, fetched_at: datetime) -> list[MortgageOffer]:
             id=key, institution="RBC", name_fr=f"RBC {years} ans {'variable' if rate_type == 'variable' else 'fixe'} fermé{' assuré' if insured else ''}",
             name_en=f"RBC {years}-year {'variable' if rate_type == 'variable' else 'fixed'} closed{' high-ratio' if insured else ''}",
             nominal_rate=nominal, apr=apr, rate_type=rate_type, term_months=term,
-            max_amortization_years=25, insured_only=insured, provinces=None,
+            max_amortization_years=25, insured_only=insured,
+            max_property_value=1_000_000 if insured else None, provinces=None,
             stages=["purchase"] if insured else ["purchase", "renewal"],
             eligibility_fr=("Mise de fonds inférieure à 20 %, logement de moins de 1 M$ et assurance défaut requise; approbation RBC." if insured else "Offre achat ou transfert; taux offert et admissibilité à confirmer auprès de RBC."),
             eligibility_en=("Down payment below 20%, home below $1M and default insurance required; RBC approval." if insured else "Purchase or switch offer; offered rate and eligibility require RBC confirmation."),

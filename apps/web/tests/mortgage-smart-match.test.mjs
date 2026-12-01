@@ -52,3 +52,10 @@ test("changing preferences changes eligible offers and variable scenario", () =>
   const high = engine.mortgageEstimate(300000, 5.8, 25, 60, true);
   assert.ok(low.monthly < high.monthly);
 });
+
+test("insured offer respects the lender's property price cap without guessing a purchase price", () => {
+  const insured = { ...b, id: "insured", insured_only: true, max_property_value: 1_000_000 };
+  assert.equal(engine.eligibleMortgage(insured, { ...answers, loan_amount: 750000 }, "under20", 60), true);
+  assert.equal(engine.eligibleMortgage(insured, { ...answers, loan_amount: 900000 }, "under20", 60), false);
+  assert.equal(engine.eligibleMortgage(insured, answers, "unknown", 60), false);
+});

@@ -28,6 +28,7 @@ def test_only_named_published_products_are_parsed() -> None:
         ("rbc-60-fixed-insured", 4.45, 4.50),
     ]
     assert module.parse_desjardins(DESJARDINS_HTML, now)[0].nominal_rate == 4.65
+    assert rows[-1].max_property_value == 1_000_000
     assert module.parse_rbc(RBC_HTML.replace("4.80", "—"), now)[0].id != "rbc-36-fixed-standard"
     assert module.parse_desjardins(DESJARDINS_HTML.replace("4,65", "N/D"), now) == []
 
