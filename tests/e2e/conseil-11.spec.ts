@@ -23,8 +23,8 @@ test("Conseil 11 accueille un nouveau profil dans quatre espaces", async ({ page
   await expect(page.getByTestId("conseil-next-action")).toBeVisible();
   await expect(page.getByTestId("conseil-priority-metrics")).toHaveCount(0);
   await testInfo.attach("conseil-nouveau-accueil", { body: await page.screenshot(), contentType: "image/png" });
-  await page.getByTestId("conseil-next-action").getByRole("button").click();
-  await expect(page.getByRole("navigation", { name: /Étapes du plan|Plan steps/i })).toBeVisible();
+  await page.getByTestId("conseil-next-action").getByRole("button", { name: /Acheter une maison|Buy a home/ }).click();
+  await expect(page.getByTestId("conseil-projects")).toBeVisible();
   await page.getByTestId("conseil-space-shop").click();
   await expect(page.getByText(/Qu’est-ce que tu veux magasiner|What are you shopping for/i)).toBeVisible();
   await page.getByTestId("conseil-space-dossier").click();
@@ -91,19 +91,14 @@ test("Conseil 11 compare trois offres sourcées dans Magasiner", async ({ page }
     await button.click();
   };
   await page.getByTestId("shopping-question-province").getByRole("combobox").selectOption("QC");
-  await next();
   await page.getByTestId("shopping-question-banking_goal").getByRole("button", { name: /Compte de tous les jours|Everyday account/i }).click();
-  await next();
   await page.getByTestId("shopping-question-monthly_transactions").getByRole("spinbutton").fill("30");
   await next();
   await page.getByTestId("shopping-question-average_balance").getByRole("spinbutton").fill("2000");
   await next();
   await page.getByTestId("shopping-question-branch_need").getByRole("button", { name: /Non|No/i }).click();
-  await next();
   await page.getByTestId("shopping-question-fee_tolerance").getByRole("button", { name: /Je veux 0|I want \$0/i }).click();
-  await next();
   await page.getByTestId("shopping-question-special_status").getByRole("button", { name: /Aucun|None/i }).click();
-  await next();
 
   const grid = page.getByTestId("shopping-product-grid-banking");
   await expect(grid).toBeVisible();
@@ -131,7 +126,7 @@ test("Conseil 11 respecte la langue anglaise et le thème clair existants", asyn
   await expect(page.getByTestId("conseil-priority-metrics").locator("article")).toHaveCount(3);
   await testInfo.attach("conseil-english-light", { body: await page.screenshot(), contentType: "image/png" });
   await page.getByTestId("conseil-space-shop").click();
-  await expect(page.getByText("Find the product that fits your need.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are you shopping for?" })).toBeVisible();
 });
 
 test("Conseil 11 reste navigable sur mobile sans débordement horizontal", async ({ page }, testInfo) => {

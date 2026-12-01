@@ -3,14 +3,22 @@
   gap: 18px;
   padding-bottom: 48px;
 }
+.anatole-conseil-established > .anatole-conseil-next { order: -1; }
+body:has(.anatole-conseil-page) button[aria-label="Ouvrir Anatole Assistant"]{display:none}
+.anatole-conseil-nextActions{display:flex;flex-direction:column;align-items:flex-end;gap:9px;flex:none}
+.anatole-conseil-secondary{min-height:44px;padding:8px 12px;border:0;background:transparent;color:var(--accent-text);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.anatole-conseil-projectStart,.anatole-conseil-projectBridge{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;border:1px solid var(--border);border-radius:16px;background:var(--panel)}
+.anatole-conseil-projectStart p,.anatole-conseil-projectBridge p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.anatole-conseil-projectBridge strong{display:block;margin-bottom:5px}
+.anatole-conseil-projectStart button,.anatole-conseil-projectBridge button{min-height:44px;flex:none;padding:8px 14px;border:1px solid var(--border);border-radius:10px;background:var(--primary-surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
 
-.anatole-conseil-mode{display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--muted);font-size:12px}
+.anatole-conseil-mode{display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--muted);font-size:12px;flex:none}
 .anatole-conseil-mode button{min-height:44px;padding:9px 16px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;font-weight:700;cursor:pointer}
 .anatole-conseil-mode button[aria-pressed="true"]{border-color:var(--blue);background:var(--primary-surface)}
 .anatole-conseil-metrics details{margin-top:9px;color:var(--muted);font-size:11px}
 .anatole-conseil-metrics summary{cursor:pointer;color:var(--accent-text)}
 .anatole-conseil-metrics details p{margin:7px 0 0;line-height:1.5}
-@media(max-width:650px){.anatole-conseil-mode{justify-content:flex-start;flex-wrap:wrap}.anatole-conseil-mode span{width:100%}}
+@media(max-width:650px){.anatole-conseil-mode{justify-content:flex-start}}
 
 .conseil-whatif{display:grid;gap:10px;padding:clamp(18px,3vw,26px);border:1px solid var(--border);border-radius:18px;background:var(--panel)}
 .conseil-whatif h2{margin:0;font-size:clamp(24px,3vw,32px)}.conseil-whatif p{margin:0;color:var(--muted);line-height:1.5}
@@ -44,8 +52,12 @@
 
 .anatole-conseil-hero {
   position: relative;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
   overflow: hidden;
-  padding: clamp(26px, 4vw, 48px);
+  padding: clamp(18px, 2.3vw, 28px);
   border: 1px solid var(--border);
   border-radius: 24px;
   background: linear-gradient(130deg, var(--panel), var(--primary-surface));
@@ -64,8 +76,8 @@
 }
 
 .anatole-conseil-hero h1 {
-  margin: 10px 0 8px;
-  font-size: clamp(32px, 4vw, 54px);
+  margin: 5px 0 4px;
+  font-size: clamp(27px, 3vw, 39px);
   line-height: 1.04;
   letter-spacing: -.045em;
 }
@@ -74,7 +86,7 @@
   max-width: 650px;
   margin: 0;
   color: var(--muted);
-  font-size: clamp(13px, 1.5vw, 16px);
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -324,21 +336,29 @@
 }
 
 @media (max-width: 760px) {
-  .anatole-conseil-established > .anatole-conseil-next { order: -1; }
   .anatole-conseil-metrics { grid-template-columns: 1fr; }
   .anatole-conseil-metrics article { min-height: 82px; padding: 15px 18px; }
   .anatole-conseil-next,
   .anatole-conseil-dossierIntro { align-items: stretch; flex-direction: column; }
   .anatole-conseil-profileSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .anatole-conseil-profileSummary button { grid-column: 1 / -1; }
+  .anatole-conseil-projectStart,.anatole-conseil-projectBridge{align-items:stretch;flex-direction:column}
 }
 
 @media (max-width: 520px) {
-  .anatole-conseil-page { gap: 12px; }
+  .anatole-conseil-page { gap: 12px;padding-bottom:110px; }
+  .anatole-conseil-hero{align-items:flex-end;padding:15px 17px}
+  .anatole-conseil-hero h1{font-size:24px}
+  .anatole-conseil-hero p{display:none}
+  .anatole-conseil-mode button{padding:8px 9px;font-size:11px}
   .anatole-conseil-hero { border-radius: 16px; }
-  .anatole-conseil-nav { gap: 3px; padding: 4px; border-radius: 13px; }
-  .anatole-conseil-nav button { min-height: 48px; padding: 7px 4px; font-size: 10px; }
+  .anatole-conseil-nav { grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px;border-radius:13px; }
+  .anatole-conseil-nav button { min-height:44px;padding:7px 4px;font-size:12px; }
   .anatole-conseil-profileSummary { grid-template-columns: 1fr; }
   .anatole-conseil-dossierIntro > span { white-space: normal; }
   .anatole-conseil-next button { width: 100%; justify-content: center; }
+  .anatole-conseil-nextActions{align-items:stretch;width:100%;padding-right:54px;box-sizing:border-box}
+  .anatole-conseil-next{padding:17px}
+  .anatole-conseil-metrics article{min-height:73px}
+  .anatole-conseil-projectStart,.anatole-conseil-projectBridge{padding:15px}
 }

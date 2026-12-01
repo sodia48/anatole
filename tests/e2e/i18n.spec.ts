@@ -17,7 +17,7 @@ const ROUTES: ReadonlyArray<readonly [string, RegExp]> = [
   ["/portefeuille", /^Portfolio$/],
   ["/alertes", /^Alerts$/],
   ["/notifications", /Sign in to view your notifications/],
-  ["/assistant", /Your finances, made clearer\./],
+  ["/assistant", /What would you like to plan\?/],
   ["/compte", /Account & settings/],
   ["/parametres", /Account & settings/],
   ["/qualite", /Data & reliability/],

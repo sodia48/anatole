@@ -7,17 +7,13 @@ import {
   Bell,
   CalendarClock,
   CheckCircle2,
-  CircleDollarSign,
   Edit3,
   Flag,
   Gauge,
   Landmark,
   LineChart,
-  PiggyBank,
   Plus,
   Save,
-  Scale,
-  ShieldCheck,
   Sparkles,
   Target,
   Trash2,
@@ -1269,7 +1265,6 @@ export function AdvisorCommandCenter({
   profileProgress,
   goalLabel,
   language,
-  step,
   portfolioCount,
   dashboardMode,
   onEditProfile,
@@ -1283,7 +1278,6 @@ export function AdvisorCommandCenter({
   profileProgress: number;
   goalLabel: string;
   language: AnatoleLanguage;
-  step: number;
   portfolioCount: number;
   dashboardMode: boolean;
   onEditProfile: () => void;
@@ -1790,7 +1784,7 @@ export function AdvisorCommandCenter({
       className={`acc-command${compact ? " acc-commandCompact" : ""}`}
       data-testid="advisor-command-center"
     >
-      <header className={"acc-commandHeader"}>
+      {!compact ? <header className={"acc-commandHeader"}>
         <div>
           <span className={"acc-eyebrow"}>
             <Sparkles size={13} />
@@ -1842,9 +1836,9 @@ export function AdvisorCommandCenter({
             <small>{pick(language, "profil utile", "useful profile")}</small>
           </div>
         </div>
-      </header>
+      </header> : null}
 
-      {dashboardMode && profile.goal_type ? (
+      {!compact && dashboardMode && profile.goal_type ? (
         <section className={"acc-goalShelf"} data-testid="advisor-goal-shelf">
           <div className={"acc-goalShelfTitle"}>
             <div>
@@ -1903,7 +1897,7 @@ export function AdvisorCommandCenter({
         </section>
       ) : null}
 
-      <div className={"acc-adaptiveStrip"}>
+      {!compact ? <div className={"acc-adaptiveStrip"}>
         <div className={"acc-adaptiveIcon"}>
           <Target size={17} />
         </div>
@@ -1916,9 +1910,9 @@ export function AdvisorCommandCenter({
             <span key={chip}>{chip}</span>
           ))}
         </div>
-      </div>
+      </div> : null}
 
-      <nav
+      {!compact ? <nav
         className={"acc-tabs"}
         aria-label={pick(language, "Vues du plan", "Plan views")}
       >
@@ -1955,7 +1949,7 @@ export function AdvisorCommandCenter({
           <Activity size={14} />
           {pick(language, "Jumeau financier", "Financial twin")}
         </button>
-      </nav>
+      </nav> : null}
 
       {visibleTab === "overview" ? (
         <div className={"acc-overview"}>

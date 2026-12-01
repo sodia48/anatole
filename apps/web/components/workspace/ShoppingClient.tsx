@@ -23,7 +23,10 @@ import {
   WalletCards,
 } from "@/components/layout/AppIcons";
 import {
+  useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -50,6 +53,7 @@ import {
 } from "@/lib/shoppingWizard";
 
 import "./shopping.css";
+import { readShoppingDraft, writeShoppingDraft, type ShoppingDraftEntry, type ShoppingDraft } from "@/lib/conseil13-shopping-draft";
 
 const ICONS = {
   credit_card: CreditCard,
@@ -61,6 +65,10 @@ const ICONS = {
   life_insurance: ShieldCheck,
   tax: ReceiptText,
 } satisfies Record<ShoppingCategoryId, typeof CreditCard>;
+
+function shoppingStorage(): Storage | null {
+  try { return window.localStorage; } catch { return null; }
+}
 
 type Stage = "category" | "quiz" | "results";
 
@@ -196,7 +204,11 @@ function QuestionView({
   );
 }
 
-export function ShoppingClient({ embedded = false, onCategoryChange }: { embedded?: boolean; onCategoryChange?: (category: ShoppingCategoryId) => void }) {
+export function ShoppingClient({ embedded = false, onCategoryChange, categoryRequest }: {
+  embedded?: boolean;
+  onCategoryChange?: (category: ShoppingCategoryId) => void;
+  categoryRequest?: { id: number; category: ShoppingCategoryId; prefill?: ShoppingAnswers } | null;
+}) {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const searchParams = useSearchParams();
@@ -207,14 +219,15 @@ export function ShoppingClient({ embedded = false, onCategoryChange }: { embedde
     ? (requestedCategory as ShoppingCategoryId)
     : null;
 
-  const [stage, setStage] = useState<Stage>(
-    deepLinkedCategory ? "quiz" : "category",
-  );
-  const [category, setCategory] =
-    useState<ShoppingCategoryId | null>(deepLinkedCategory);
+  const [draftReady, setDraftReady] = useState(false);
+  const [stage, setStage] = useState<Stage>(deepLinkedCategory ? "quiz" : "category");
+  const [category, setCategory] = useState<ShoppingCategoryId | null>(deepLinkedCategory);
   const [answers, setAnswers] = useState<ShoppingAnswers>({});
   const [questionIndex, setQuestionIndex] = useState(0);
+  const entriesRef = useRef<ShoppingDraft["entries"]>({});
+  const handledRequestRef = useRef<number | null>(null);
   const Container = embedded ? "section" : "main";
+  const PromiseBar = embedded ? "details" : "section";
 
   const questions = useMemo(
     () =>
@@ -273,32 +286,76 @@ export function ShoppingClient({ embedded = false, onCategoryChange }: { embedde
     questions.length > 0
       ? Math.round((completedCount / questions.length) * 100)
       : 0;
+  const autoAdvance = embedded;
 
-  function chooseCategory(next: ShoppingCategoryId) {
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const draft = readShoppingDraft(shoppingStorage());
+      entriesRef.current = draft.entries;
+      const selected = deepLinkedCategory ?? draft.selectedCategory;
+      if (selected) {
+        const entry = draft.entries[selected];
+        setCategory(selected);
+        setStage(entry?.stage ?? "quiz");
+        setAnswers(entry?.answers ?? {});
+        setQuestionIndex(entry?.questionIndex ?? 0);
+      }
+      setDraftReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [deepLinkedCategory]);
+
+  const chooseCategory = useCallback((next: ShoppingCategoryId, prefill?: ShoppingAnswers) => {
+    if (category) entriesRef.current[category] = { stage: stage === "category" ? "quiz" : stage, answers, questionIndex };
+    const previous = entriesRef.current[next];
     onCategoryChange?.(next);
     setCategory(next);
-    setAnswers({});
-    setQuestionIndex(0);
-    setStage("quiz");
-  }
+    setAnswers(previous?.answers ?? prefill ?? {});
+    setQuestionIndex(previous?.questionIndex ?? 0);
+    setStage(previous?.stage ?? "quiz");
+  }, [answers, category, onCategoryChange, questionIndex, stage]);
+
+  useEffect(() => {
+    if (category) onCategoryChange?.(category);
+  }, [category, onCategoryChange]);
+
+  useEffect(() => {
+    if (!draftReady || !categoryRequest || handledRequestRef.current === categoryRequest.id) return;
+    handledRequestRef.current = categoryRequest.id;
+    chooseCategory(categoryRequest.category, categoryRequest.prefill);
+  }, [categoryRequest, chooseCategory, draftReady]);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    if (category) entriesRef.current[category] = { stage: stage === "category" ? "quiz" : stage, answers, questionIndex } satisfies ShoppingDraftEntry;
+    writeShoppingDraft(shoppingStorage(), {
+      version: 1, selectedCategory: category, entries: entriesRef.current,
+    });
+  }, [category, stage, answers, questionIndex, draftReady]);
 
   function answer(value: ShoppingAnswer) {
     if (!currentQuestion) return;
-    setAnswers((current) => ({
-      ...current,
-      [currentQuestion.id]: value,
-    }));
+    const updated = { ...answers, [currentQuestion.id]: value };
+    setAnswers(updated);
+    if (autoAdvance && currentQuestion.type !== "number") advance(updated);
+  }
+
+  function advance(currentAnswers: ShoppingAnswers) {
+    let nextIndex = questionIndex + 1;
+    if (autoAdvance) {
+      while (nextIndex < questions.length && questionAnswered(questions[nextIndex], currentAnswers)) nextIndex += 1;
+    }
+    if (nextIndex >= questions.length) setStage("results");
+    else setQuestionIndex(nextIndex);
   }
 
   function next() {
     if (!currentQuestion || !questionAnswered(currentQuestion, answers)) {
       return;
     }
-    if (questionIndex >= questions.length - 1) {
-      setStage("results");
-      return;
-    }
-    setQuestionIndex((current) => current + 1);
+    advance(answers);
   }
 
   function previous() {
@@ -317,24 +374,22 @@ export function ShoppingClient({ embedded = false, onCategoryChange }: { embedde
 
   return (
     <Container className={`anatole-shopping_page__${embedded ? " anatole-shopping_embedded__" : ""}`}>
-      <header className={"anatole-shopping_hero__"}>
+      {!embedded ? <header className={"anatole-shopping_hero__"}>
         <div>
-          {!embedded ? <Link href="/assistant" className={"anatole-shopping_backLink__"}>
+          <Link href="/assistant" className={"anatole-shopping_backLink__"}>
             <ArrowLeft size={15} />
             {pick(language, "Anatole Conseil", "Anatole Advice")}
-          </Link> : null}
+          </Link>
           <span className={"anatole-shopping_eyebrow__"}>
             ANATOLE {pick(language, "MAGASINER", "SHOP")}
           </span>
-          {embedded ? <h2>
-            {pick(language, "Trouvons le produit qui répond à votre besoin.", "Find the product that fits your need.")}
-          </h2> : <h1>
+          <h1>
             {pick(
               language,
               "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
               "Tell me what you need. Anatole sorts it out.",
             )}
-          </h1>}
+          </h1>
           <p>
             {pick(
               language,
@@ -356,9 +411,10 @@ export function ShoppingClient({ embedded = false, onCategoryChange }: { embedde
               : pick(language, "questions adaptatives", "adaptive questions")}
           </span>
         </div>
-      </header>
+      </header> : null}
 
-      <section className={"anatole-shopping_promiseBar__"}>
+      <PromiseBar className={"anatole-shopping_promiseBar__"}>
+        {embedded ? <summary>{pick(language, "Comment les offres sont classées", "How offers are ranked")}</summary> : null}
         <span>
           <ShieldCheck size={15} />
           {pick(
@@ -375,7 +431,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange }: { embedde
             "Suggestions reflect only your answers and available data.",
           )}
         </span>
-      </section>
+      </PromiseBar>
 
       {stage === "category" ? (
         <section className={"anatole-shopping_categoryStage__"}>

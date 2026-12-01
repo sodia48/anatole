@@ -388,6 +388,8 @@ export function AssistantClient() {
   const [mode, setMode] = useState<"simple" | "explorer">("simple");
   const [scenarioKind, setScenarioKind] = useState<"savings" | "home" | "debt" | "wealth">("savings");
   const [shoppingCategory, setShoppingCategory] = useState<ShoppingCategoryId | null>(null);
+  const [shopRequest, setShopRequest] = useState<{ id: number; category: ShoppingCategoryId; prefill?: { mortgage_stage?: string } } | null>(null);
+  const shopRequestId = useRef(0);
   const [legacyConsent, setLegacyConsent] = useState(false);
   const [showContextAssistant, setShowContextAssistant] = useState(false);
   const [visitedSpaces, setVisitedSpaces] = useState<Set<AdviceSpace>>(() => new Set(["today"]));
@@ -408,6 +410,9 @@ export function AssistantClient() {
       setJourneyMode(!established);
       const savedSpace = window.sessionStorage.getItem(ADVICE_SPACE_KEY);
       if (window.localStorage.getItem(ADVICE_MODE_KEY) === "explorer") setMode("explorer");
+      const savedScenario = window.sessionStorage.getItem("anatole:conseil-scenario:v1");
+      if (savedScenario === "home" || savedScenario === "savings" || savedScenario === "debt" || savedScenario === "wealth") setScenarioKind(savedScenario);
+      else if (loadedProfile.goal_type === "home") setScenarioKind("home");
       if (ADVICE_SPACES.some((item) => item.id === savedSpace)) {
         const restored = savedSpace as AdviceSpace;
         setSpace(restored);
@@ -486,6 +491,20 @@ export function AssistantClient() {
   const selectMode = (nextMode: "simple" | "explorer") => {
     setMode(nextMode);
     window.localStorage.setItem(ADVICE_MODE_KEY, nextMode);
+  };
+  const selectScenario = (nextScenario: typeof scenarioKind) => {
+    setScenarioKind(nextScenario);
+    window.sessionStorage.setItem("anatole:conseil-scenario:v1", nextScenario);
+  };
+  const startHomeProject = () => {
+    selectScenario("home");
+    if (!profile.goal_type) setProfile((current) => ({ ...current, goal_type: "home", goal_name: current.goal_name || "Maison" }));
+    selectSpace("projects");
+  };
+  const openMortgageShopping = () => {
+    shopRequestId.current += 1;
+    setShopRequest({ id: shopRequestId.current, category: "mortgage", prefill: { mortgage_stage: "purchase" } });
+    selectSpace("shop");
   };
 
   const savedAmount = profile.current_savings;
@@ -606,16 +625,14 @@ export function AssistantClient() {
   return (
     <main className="anatole-ws_page__ anatole-conseil-page">
       <header className="anatole-conseil-hero">
-        <span className="eyebrow">ANATOLE CONSEIL</span>
-        <h1>{pick(language, "Vos finances, plus claires.", "Your finances, made clearer.")}</h1>
-        <p>{pick(language, "L’essentiel aujourd’hui. Vos projets, vos comparaisons et votre dossier quand vous en avez besoin.", "What matters today. Your projects, comparisons and file when you need them.")}</p>
+        <div><span className="eyebrow">ANATOLE CONSEIL</span>
+          <h1>{pick(language, "Avancer simplement", "Move forward simply")}</h1>
+          <p>{pick(language, "Une étape à la fois, avec vos données disponibles.", "One step at a time, using the information you have.")}</p></div>
+        <div className="anatole-conseil-mode" role="group" aria-label={pick(language, "Niveau de détail", "Detail level")} data-testid="conseil-mode">
+          <button type="button" data-testid="conseil-mode-simple" aria-pressed={mode === "simple"} onClick={() => selectMode("simple")}>{pick(language, "Simple", "Simple")}</button>
+          <button type="button" data-testid="conseil-mode-explorer" aria-pressed={mode === "explorer"} onClick={() => selectMode("explorer")}>{pick(language, "Explorer", "Explore")}</button>
+        </div>
       </header>
-
-      <div className="anatole-conseil-mode" role="group" aria-label={pick(language, "Niveau de détail", "Detail level")} data-testid="conseil-mode">
-        <span>{pick(language, "Choisir la profondeur", "Choose depth")}</span>
-        <button type="button" data-testid="conseil-mode-simple" aria-pressed={mode === "simple"} onClick={() => selectMode("simple")}>{pick(language, "Simple", "Simple")}</button>
-        <button type="button" data-testid="conseil-mode-explorer" aria-pressed={mode === "explorer"} onClick={() => selectMode("explorer")}>{pick(language, "Explorer", "Explore")}</button>
-      </div>
 
       <nav className="anatole-conseil-nav" aria-label={pick(language, "Espaces Conseil", "Advice spaces")} data-testid="conseil-spaces">
         {ADVICE_SPACES.map((item) => (
@@ -631,27 +648,24 @@ export function AssistantClient() {
         hidden={space !== "today"} style={space !== "today" ? { display: "none" } : undefined}>
         {!hydrated ? <div className="anatole-conseil-loading" role="status">{pick(language, "Chargement de votre espace…", "Loading your space…")}</div> : (
           <>
-            {journeyMode ? (
-              <div className="anatole-conseil-welcome">
-                <span className="eyebrow">{pick(language, "BIENVENUE", "WELCOME")}</span>
-                <h2>{pick(language, "Commençons par ce qui compte pour vous.", "Let's start with what matters to you.")}</h2>
-                <p>{pick(language, "Définissez un premier projet à votre rythme. Vos réponses restent modifiables.", "Set your first project at your pace. You can change your answers later.")}</p>
-              </div>
-            ) : (
+            {!journeyMode ? (
               <div className="anatole-conseil-metrics" data-testid="conseil-priority-metrics">
                 <article><span>{pick(language, "Déjà mis de côté", "Already saved")}</span><strong>{formatMoney(savedAmount, profile.currency, language)}</strong><small>{goalLabel}</small><details><summary>{pick(language, "Comprendre ce chiffre", "About this figure")}</summary><p>{pick(language, "Montant d’épargne que vous avez déclaré dans Mon dossier. Il n’inclut pas de rendement estimé.", "Savings amount you entered in My file. It includes no estimated return.")}</p></details></article>
                 <article><span>{pick(language, "Reste à atteindre", "Remaining to goal")}</span><strong>{formatMoney(remainingAmount, profile.currency, language)}</strong><small>{pick(language, "Selon les montants saisis", "From your entered amounts")}</small><details><summary>{pick(language, "Comprendre ce chiffre", "About this figure")}</summary><p>{pick(language, "Cible déclarée moins épargne déclarée, avec un minimum de zéro. Les données manquantes affichent N/D.", "Stated target minus stated savings, floored at zero. Missing data appears as N/A.")}</p></details></article>
                 <article><span>{pick(language, "Réserve disponible", "Available reserve")}</span><strong>{reserveMonths === null ? pick(language, "À préciser", "To add") : `${reserveMonths.toFixed(1)} ${pick(language, "mois", "months")}`}</strong><small>{pick(language, "Dépenses essentielles couvertes", "Essential expenses covered")}</small><details><summary>{pick(language, "Comprendre ce chiffre", "About this figure")}</summary><p>{pick(language, "Réserve liquide déclarée divisée par vos dépenses mensuelles essentielles déclarées.", "Stated liquid reserve divided by stated essential monthly expenses.")}</p></details></article>
               </div>
-            )}
+            ) : null}
             {!journeyMode ? <div className="anatole-conseil-attention" data-testid="conseil-priority-alert">
               <span className="eyebrow">{pick(language, "POINT D’ATTENTION", "POINT TO WATCH")}</span>
               <p>{priorityAlert ? pick(language, priorityAlert.fr, priorityAlert.en) : pick(language, "Aucune alerte prioritaire selon les informations fournies.", "No priority alert based on the information provided.")}</p>
             </div> : null}
             <div className="anatole-conseil-next" data-testid="conseil-next-action">
-              <div><span className="eyebrow">{pick(language, "PROCHAINE ACTION", "NEXT STEP")}</span><h2>{pick(language, nextAction.fr, nextAction.en)}</h2>
-                <p>{journeyMode ? pick(language, "Quelques réponses suffisent pour commencer.", "A few answers are enough to begin.") : pick(language, "Votre plan reste accessible sans recommencer le questionnaire.", "Your plan stays available without repeating the questionnaire.")}</p></div>
-              <button type="button" className="anatole-ws_primaryButton__" onClick={() => selectSpace(nextAction.space)}>{pick(language, "Continuer", "Continue")} <ArrowRight size={16} /></button>
+              <div><span className="eyebrow">{pick(language, "PROCHAINE ACTION", "NEXT STEP")}</span><h2>{!profile.goal_type ? pick(language, "Quel projet avez-vous en tête ?", "What would you like to plan?") : pick(language, nextAction.fr, nextAction.en)}</h2>
+                <p>{!profile.goal_type ? pick(language, "Commencez par une intention simple ; vous pourrez préciser les chiffres ensuite.", "Start with a simple intention; add the numbers later.") : pick(language, "Vos réponses restent disponibles et modifiables.", "Your answers remain available and editable.")}</p></div>
+              <div className="anatole-conseil-nextActions">
+                <button type="button" className="anatole-ws_primaryButton__" onClick={!profile.goal_type ? startHomeProject : () => selectSpace(nextAction.space)}>{!profile.goal_type ? pick(language, "Acheter une maison", "Buy a home") : pick(language, "Continuer", "Continue")} <ArrowRight size={16} /></button>
+                {!profile.goal_type ? <button type="button" className="anatole-conseil-secondary" onClick={() => selectSpace("dossier")}>{pick(language, "Autre projet", "Another project")}</button> : profile.goal_type === "home" ? <button type="button" className="anatole-conseil-secondary" onClick={openMortgageShopping}>{pick(language, "Comparer des hypothèques", "Compare mortgages")}</button> : null}
+              </div>
             </div>
             {profileProgress < 100 ? <p className="anatole-conseil-completion">{pick(language, "À compléter : les informations manquantes sont visibles dans Mon dossier.", "To complete: missing information is shown in My file.")}</p> : null}
           </>
@@ -673,20 +687,21 @@ export function AssistantClient() {
             {([
               ["savings", "Épargner plus", "Save more"], ["home", "Projet immobilier", "Home project"],
               ["debt", "Rembourser une dette", "Repay debt"], ["wealth", "Patrimoine futur", "Future wealth"],
-            ] as const).map(([id, fr, en]) => <button key={id} type="button" aria-pressed={scenarioKind === id} onClick={() => setScenarioKind(id)}>{pick(language, fr, en)}</button>)}
+            ] as const).map(([id, fr, en]) => <button key={id} type="button" aria-pressed={scenarioKind === id} onClick={() => selectScenario(id)}>{pick(language, fr, en)}</button>)}
           </div>
           {scenarioKind === "home" && profile.goal_type !== "home" ? <p role="status">{pick(language, "Définissez une cible immobilière dans Mon dossier pour interpréter la trajectoire comme mise de fonds.", "Set a home target in My file to interpret the path as a down payment.")}</p> : null}
           {scenarioKind === "debt" ? <ConseilDebtPrepayment language={language} currency={profile.currency} /> : null}
         </div>
-        {mode === "simple" && (profile.current_savings === null || profile.monthly_contribution === null) ? <p role="status" className="anatole-conseil-completion">{pick(language, "Renseignez votre épargne actuelle et votre versement mensuel dans Mon dossier pour ouvrir la projection.", "Enter current savings and monthly contributions in My file to open the projection.")}</p> : null}
+        {mode === "simple" && (profile.current_savings === null || profile.monthly_contribution === null) ? <div role="status" className="anatole-conseil-projectStart"><p>{pick(language, "Ajoutez votre épargne actuelle et votre versement mensuel pour voir une projection. Les autres simulations restent accessibles.", "Add current savings and monthly contributions to see a projection. Other simulations remain available.")}</p><button type="button" onClick={() => { setStep(2); selectSpace("dossier"); }}>{pick(language, "Compléter ces données", "Add these details")}</button></div> : null}
         {hydrated && visitedSpaces.has("projects") && (mode === "explorer" || (profile.current_savings !== null && profile.monthly_contribution !== null)) ? <ConseilModuleBoundary language={language}><div hidden={mode === "simple" && scenarioKind === "debt"} style={mode === "simple" && scenarioKind === "debt" ? { display: "none" } : undefined}><AdvisorCommandCenter
           profile={profile} plan={plan} profileProgress={profileProgress} goalLabel={goalLabel}
-          language={language} step={step} portfolioCount={portfolio.length} dashboardMode={!journeyMode} compact={mode === "simple"}
+          language={language} portfolioCount={portfolio.length} dashboardMode={!journeyMode} compact={mode === "simple"}
           onEditProfile={() => { setStep(1); setJourneyMode(true); selectSpace("dossier"); }}
           onNewGoal={() => { setProfile(EMPTY_PROFILE); setPlan(null); setStep(1); setJourneyMode(true); selectSpace("dossier"); }}
           onApplyProfile={(nextProfile) => { setProfile(nextProfile); setPlan(null); setStep(1); setJourneyMode(false); }}
           onOpenAnalysis={() => { setStep(4); setJourneyMode(true); selectSpace("dossier"); }}
         /></div></ConseilModuleBoundary> : null}
+        {scenarioKind === "home" ? <div className="anatole-conseil-projectBridge"><div><strong>{pick(language, "Comparer pour votre projet", "Compare for your project")}</strong><p>{pick(language, "Le montant à financer restera une hypothèse à confirmer ; aucune offre n'est un taux en direct.", "Confirm the amount to finance as an assumption; offers are not live rates.")}</p></div><button type="button" onClick={openMortgageShopping}>{pick(language, "Comparer des hypothèques", "Compare mortgages")}</button></div> : null}
         {mode === "explorer" ? <details className="anatole-conseil-advanced" data-testid="advisor-v4-advanced"
           onToggle={(event) => { if (event.currentTarget.open) setAdvancedOpen((current) => ({ ...current, v4: true })); }}>
           <summary>{pick(language, "Atelier avancé : objectifs, dettes, fiscalité et décisions", "Advanced workbench: goals, debt, tax and decisions")}</summary>
@@ -698,7 +713,7 @@ export function AssistantClient() {
 
       <section id="conseil-shop" className="anatole-conseil-space" data-testid="conseil-shop"
         hidden={space !== "shop"} style={space !== "shop" ? { display: "none" } : undefined}>
-        {hydrated && visitedSpaces.has("shop") ? <ConseilModuleBoundary language={language}><ShoppingClient embedded onCategoryChange={setShoppingCategory} /></ConseilModuleBoundary> : null}
+        {hydrated && visitedSpaces.has("shop") ? <ConseilModuleBoundary language={language}><ShoppingClient embedded onCategoryChange={setShoppingCategory} categoryRequest={shopRequest} /></ConseilModuleBoundary> : null}
       </section>
 
       <section id="conseil-dossier" className="anatole-conseil-space" data-testid="conseil-dossier"
