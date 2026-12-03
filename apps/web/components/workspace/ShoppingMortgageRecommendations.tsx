@@ -7,6 +7,12 @@ import { DEFAULT_MATCH_WEIGHTS, eligibleMortgage, mortgageEstimate, mortgageFit,
 
 type MortgageOffersPayload = { offers: MortgageOffer[]; sources: Record<string, "current" | "stale" | "unavailable"> };
 type LoadState = "loading" | "ready" | "api-unavailable" | "route-missing";
+const MATCH_COMPONENT_LABELS: Record<keyof typeof DEFAULT_MATCH_WEIGHTS, { fr: string; en: string }> = {
+  cost: { fr: "Intérêts estimés", en: "Estimated interest" },
+  profile: { fr: "Correspondance au profil", en: "Profile fit" },
+  flexibility: { fr: "Remboursement anticipé", en: "Prepayment flexibility" },
+  disclosure: { fr: "Frais et TAEG documentés", en: "Fee and APR disclosure" },
+};
 
 async function fetchMortgageOffers(signal: AbortSignal): Promise<MortgageOffersPayload> {
   const response = await fetch("/api/anatole/api/v1/shopping/mortgages", { signal, cache: "no-store" });
@@ -131,8 +137,8 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
         <p className="smartMatchTradeoff">{pick(language, offer.rate_type === "variable" ? "Compromis : le taux peut monter; frais et approbation personnelle restent à confirmer." : "Compromis : pénalités de rupture et approbation personnelle restent à confirmer.", offer.rate_type === "variable" ? "Trade-off: the rate may rise; fees and personal approval remain unconfirmed." : "Trade-off: break penalties and personal approval remain unconfirmed.")}</p>
         <details><summary>{pick(language, "Pourquoi ce classement ?", "Why this ranking?")}</summary>
           <p>{pick(language, "Score indicatif : intérêts estimés 40 %, compatibilité structurale 30 %, remboursement anticipé publié 20 %, transparence des frais/TAEG 10 %. Une composante inconnue empêche le score final. Il ne confirme ni admissibilité ni coût total.", "Indicative score: estimated interest 40%, structural fit 30%, published prepayment 20%, fee/APR disclosure 10%. An unknown component prevents a final score. It confirms neither eligibility nor total cost.")}</p>
-          <p>{pick(language, "Composantes connues", "Known components")}: {Object.entries(fit.components).map(([key, value]) => `${key} ${value === null ? "N/D" : `${value}/100`} (${DEFAULT_MATCH_WEIGHTS[key as keyof typeof DEFAULT_MATCH_WEIGHTS]}%)`).join(" · ")}</p>
-          {fit.missing.length ? <p>{pick(language, "Critères manquants", "Missing criteria")}: {fit.missing.join(", ")}</p> : null}
+          <p>{pick(language, "Composantes connues", "Known components")}: {Object.entries(fit.components).map(([key, value]) => `${pick(language, MATCH_COMPONENT_LABELS[key as keyof typeof DEFAULT_MATCH_WEIGHTS].fr, MATCH_COMPONENT_LABELS[key as keyof typeof DEFAULT_MATCH_WEIGHTS].en)} ${value === null ? pick(language, "N/D", "N/A") : `${value}/100`} (${DEFAULT_MATCH_WEIGHTS[key as keyof typeof DEFAULT_MATCH_WEIGHTS]}%)`).join(" · ")}</p>
+          {fit.missing.length ? <p>{pick(language, "Critères manquants", "Missing criteria")}: {fit.missing.map((key) => pick(language, MATCH_COMPONENT_LABELS[key].fr, MATCH_COMPONENT_LABELS[key].en)).join(", ")}</p> : null}
           {offer.prepayment_source_url ? <a href={offer.prepayment_source_url} target="_blank" rel="noopener noreferrer">{pick(language, "Source des remboursements anticipés", "Prepayment source")}</a> : null}
         </details>
         <p>{pick(language, "Versement estimé", "Estimated monthly payment")} : {money(estimate?.monthly)}</p><p>{pick(language, "Intérêts estimés sur le terme", "Estimated term interest")} : {money(estimate?.interest)}</p>

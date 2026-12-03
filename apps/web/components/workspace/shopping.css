@@ -584,13 +584,13 @@
 .anatole-shopping_answerSummary__ {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
+  flex-wrap: wrap;
   padding: 2px 0 8px;
-  scrollbar-width: thin;
 }
 
 .anatole-shopping_answerSummary__ > span {
-  flex: 0 0 auto;
+  flex: 1 1 180px;
+  min-width: 0;
   max-width: 260px;
   padding: 9px 11px;
   display: grid;

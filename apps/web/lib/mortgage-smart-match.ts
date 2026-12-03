@@ -21,7 +21,7 @@ export type MortgageFit = {
   score: number | null;
   completeness: number;
   components: { cost: number | null; profile: number | null; flexibility: number | null; disclosure: number | null };
-  missing: string[];
+  missing: (keyof MatchWeights)[];
 };
 
 /** Fixed Canadian mortgages use nominal interest compounded semi-annually. */
@@ -79,7 +79,7 @@ export function mortgageFit(
   // This component rewards verifiable fee disclosure, not a claim that fees are low.
   const disclosure = offer.status === "current" && offer.apr != null && offer.fees_fr && offer.fees_en ? 100 : null;
   const components = { cost, profile, flexibility, disclosure };
-  const missing = Object.entries(components).filter(([, value]) => value === null).map(([key]) => key);
+  const missing = Object.entries(components).filter(([, value]) => value === null).map(([key]) => key as keyof MatchWeights);
   const completeness = Object.entries(weights).reduce((sum, [key, weight]) =>
     sum + (components[key as keyof typeof components] === null ? 0 : weight), 0);
   const score = missing.length || offer.status !== "current" ? null : Math.round(
