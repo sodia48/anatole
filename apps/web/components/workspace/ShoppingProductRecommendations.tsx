@@ -85,6 +85,11 @@ const MODE_COPY = {
   registry: { fr: "Registre officiel", en: "Official registry" },
 } as const;
 
+function currentScore(item: ShoppingProductMatch): string {
+  const age = Date.now() - Date.parse(item.product.verifiedAt);
+  return item.product.dataMode === "published" && age >= 0 && age <= 86400000 * 30 ? `${currentScore(item)}` : "—";
+}
+
 function ProductVisual({ item }: { item: ShoppingProductMatch }) {
   return (
     <div className={styles.visual} data-brand={item.product.issuerKey} aria-hidden="true">
@@ -101,7 +106,7 @@ function ProductVisual({ item }: { item: ShoppingProductMatch }) {
       </div>
       <div className={styles.visualBottom}>
         <span>{item.product.name}</span>
-        <b>ANATOLE {item.matchScore}%</b>
+        <b>ANATOLE {currentScore(item)}</b>
       </div>
     </div>
   );
@@ -132,7 +137,7 @@ export function ShoppingProductRecommendations({
   const filtered = activeTag
     ? matches.filter((item) => item.product.tags.includes(activeTag))
     : matches;
-  const visible = showAll ? filtered : filtered.slice(0, 9);
+  const visible = showAll ? filtered : filtered.slice(0, 3);
   const compared = compareIds
     .map((id) => matches.find((item) => item.product.name === id))
     .filter((item): item is ShoppingProductMatch => Boolean(item));
@@ -180,6 +185,7 @@ export function ShoppingProductRecommendations({
         </div>
       </header>
 
+      <p role="status">{pick(language, "Catalogue partiel, tarifs datés à reconfirmer. Score non vérifiable : —.", "Partial catalogue; dated prices need confirmation. Unverifiable score: —.")}</p>
       <div className={styles.filters}>
         {filters.map((item) => (
           <button
@@ -215,7 +221,7 @@ export function ShoppingProductRecommendations({
             ))}
             <span>Match</span>
             {compared.map((item) => (
-              <b key={`score-${item.product.name}`}>{item.matchScore}%</b>
+              <b key={`score-${item.product.name}`}>{currentScore(item)}</b>
             ))}
             <span>{pick(language, "Données clés", "Key facts")}</span>
             {compared.map((item) => (
@@ -258,15 +264,15 @@ export function ShoppingProductRecommendations({
           return (
             <article
               key={`${item.product.issuer}-${item.product.name}`}
-              className={`${styles.card} ${index === 0 && filter === "all" ? styles.topCard : ""}`}
+              className={`${styles.card} ${index === 0 && filter === "all" && currentScore(item) !== "—" ? styles.topCard : ""}`}
             >
               <div className={styles.rank}>
                 <span>
-                  {index === 0 && filter === "all"
+                  {index === 0 && filter === "all" && currentScore(item) !== "—"
                     ? pick(language, "TOP MATCH", "TOP MATCH")
                     : `#${index + 1}`}
                 </span>
-                <strong>{item.matchScore}%</strong>
+                <strong>{currentScore(item)}</strong>
               </div>
 
               <ProductVisual item={item} />
@@ -348,7 +354,7 @@ export function ShoppingProductRecommendations({
         })}
       </div>
 
-      {filtered.length > 9 ? (
+      {filtered.length > 3 ? (
         <button
           type="button"
           className={styles.showMore}
@@ -359,8 +365,8 @@ export function ShoppingProductRecommendations({
             ? pick(language, "Réduire", "Show less")
             : pick(
                 language,
-                `Voir ${filtered.length - 9} autres options`,
-                `See ${filtered.length - 9} more options`,
+                `Voir ${filtered.length - 3} autres options`,
+                `See ${filtered.length - 3} more options`,
               )}
         </button>
       ) : null}

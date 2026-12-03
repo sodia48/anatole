@@ -82,6 +82,13 @@ const BASE_PROVINCE: ShoppingQuestion = {
   options: PROVINCES,
 };
 
+const mortgageNumber = (id: string, fr: string, en: string, min: number, max: number, refinanceOnly = true): ShoppingQuestion => ({
+  id, type: "number", promptFr: fr, promptEn: en, min, max, step: 0.01,
+  helperFr: "Utilisez les chiffres de votre relevé ou de votre soumission. Ne saisissez pas zéro pour une valeur inconnue.",
+  helperEn: "Use your statement or quote. Do not enter zero for an unknown value.",
+  when: (answers) => refinanceOnly ? answers.mortgage_stage === "refinance" : ["refinance", "renewal"].includes(String(answers.mortgage_stage)),
+});
+
 const QUESTIONS: Record<ShoppingCategoryId, ShoppingQuestion[]> = {
   credit_card: [
     BASE_PROVINCE,
@@ -331,6 +338,7 @@ const QUESTIONS: Record<ShoppingCategoryId, ShoppingQuestion[]> = {
     },
     {
       id: "loan_amount",
+      when: (answers) => answers.mortgage_stage === "purchase",
       type: "number",
       promptFr: "Quel montant veux-tu financer ?",
       promptEn: "How much do you want to finance?",
@@ -342,6 +350,19 @@ const QUESTIONS: Record<ShoppingCategoryId, ShoppingQuestion[]> = {
       max: 5000000,
       step: 5000,
     },
+    mortgageNumber("current_balance", "Quel est le solde hypothécaire à remplacer ?", "What mortgage balance are you replacing?", 1, 5000000, false),
+    { id: "existing_insurance", type: "choice", promptFr: "Votre prêt actuel est-il assuré contre le défaut ?", promptEn: "Is your current mortgage default-insured?", helperFr: "À confirmer sur votre contrat; ne le déduisez pas de la valeur actuelle du bien.", helperEn: "Confirm this in your contract; do not infer it from current property value.", options: [...yesNo("Oui", "Yes", "Non", "No"), {value:"unknown",labelFr:"Je ne sais pas",labelEn:"I do not know"}], when: (a) => a.mortgage_stage === "renewal" },
+    mortgageNumber("other_secured_debt", "Quel autre crédit est garanti par cette propriété ($) ?", "What other debt is secured by this property ($)?", 0, 5000000),
+    { id: "current_rate_type", type: "choice", promptFr: "Quel est le type de taux actuel ?", promptEn: "What is your current rate type?", helperFr: "Les projections à taux variable supposent un taux constant.", helperEn: "Variable-rate projections assume a constant rate.", options: [{value:"fixed",labelFr:"Fixe",labelEn:"Fixed"},{value:"variable",labelFr:"Variable",labelEn:"Variable"}], when: (a) => a.mortgage_stage === "refinance" },
+    mortgageNumber("property_value", "Quelle est la valeur estimée de la propriété ?", "What is the estimated property value?", 1, 20000000),
+    mortgageNumber("additional_amount", "Quel montant supplémentaire souhaitez-vous ?", "How much additional money do you need?", 0, 5000000),
+    mortgageNumber("current_rate", "Quel est le taux actuel (%) ?", "What is your current rate (%)?", 0.01, 30),
+    mortgageNumber("remaining_term_months", "Combien de mois restent au terme actuel ?", "How many months remain in the current term?", 1, 120),
+    mortgageNumber("remaining_amortization", "Combien d’années restent à l’amortissement actuel ?", "How many years remain in your current amortization?", 1, 40),
+    { id: "refinance_costs_known", type: "choice", promptFr: "Connaissez-vous les frais et la pénalité de sortie ?", promptEn: "Do you know the fees and prepayment penalty?", helperFr: "Sans ces montants, le gain économique reste inconnu.", helperEn: "Without these amounts, economic savings remain unknown.", options: yesNo("Oui, montants confirmés", "Yes, confirmed amounts", "Non, à demander au prêteur", "No, ask the lender"), when: (a) => a.mortgage_stage === "refinance" },
+    { ...mortgageNumber("prepayment_penalty", "Quelle est la pénalité confirmée ($) ?", "What is the confirmed penalty ($)?", 0, 500000), when: (a) => a.mortgage_stage === "refinance" && a.refinance_costs_known === "yes" },
+    { ...mortgageNumber("refinance_fees", "Quels sont les autres frais confirmés ($) ?", "What are the other confirmed fees ($)?", 0, 500000), when: (a) => a.mortgage_stage === "refinance" && a.refinance_costs_known === "yes" },
+    { id: "refinance_goal", type: "choice", promptFr: "Quel est votre objectif ?", promptEn: "What is your goal?", helperFr: "Un paiement réduit ne garantit pas un coût total inférieur.", helperEn: "A lower payment does not guarantee a lower total cost.", options: [{value:"rate",labelFr:"Réduire les intérêts",labelEn:"Reduce interest"},{value:"consolidation",labelFr:"Consolider des dettes",labelEn:"Consolidate debts"},{value:"project",labelFr:"Financer un projet",labelEn:"Fund a project"}], when: (a) => a.mortgage_stage === "refinance" },
     {
       id: "amortization",
       type: "choice",
@@ -763,7 +784,7 @@ export function questionAnswered(
 ): boolean {
   const value = answers[question.id];
   if (question.type === "number") {
-    return typeof value === "number" && Number.isFinite(value);
+    return typeof value === "number" && Number.isFinite(value) && (question.min === undefined || value >= question.min) && (question.max === undefined || value <= question.max);
   }
   return typeof value === "string" && value.length > 0;
 }
@@ -814,6 +835,9 @@ export function shoppingProfileFromAnswers(
   ) {
     profile.loanAmount = numberAnswer(answers, "loan_amount", 0);
     if (category === "mortgage") {
+      if (answers.mortgage_stage === "renewal" || answers.mortgage_stage === "refinance") {
+        profile.loanAmount = numberAnswer(answers, "current_balance", 0) + (answers.mortgage_stage === "refinance" ? numberAnswer(answers, "additional_amount", 0) : 0);
+      }
       profile.amortizationYears = Number(
         stringAnswer(answers, "amortization", "25"),
       );

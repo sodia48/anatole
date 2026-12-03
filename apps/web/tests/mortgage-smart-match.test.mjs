@@ -82,3 +82,38 @@ test("unknown down payment, missing disclosure and stale rates cannot earn a pre
   assert.equal(engine.mortgageFit({ ...documented, status: "stale" }, [documented], answers, "atleast20", 60).score, null);
   assert.ok(engine.mortgageFit(a, [a], answers, "atleast20", 60).completeness < 100);
 });
+
+
+test("purchase offers cannot leak into renewal or refinance exploration", () => {
+  for (const stage of ["renewal", "refinance"]) {
+    const project = { ...answers, mortgage_stage: stage };
+    assert.deepEqual(engine.mortgageProjectOffers([a, b], project, 60, "fixed"), []);
+    assert.equal(engine.mortgageOrder([a, b], project, "atleast20", 60, "rate", "fixed").winner, null);
+  }
+  assert.equal(engine.mortgageProjectOffers([{ ...a, status: "stale" }], answers, 60, "fixed").length, 1);
+});
+
+test("refinance derives capital and LTV without reusing purchase answers", () => {
+  const project = { ...answers, mortgage_stage: "refinance", current_balance: 200000, additional_amount: 50000,
+    property_value: 400000, other_secured_debt: 10000, refinance_costs_known: "yes", prepayment_penalty: 3000, refinance_fees: 1500 };
+  assert.equal(engine.mortgagePrincipal(project), 250000);
+  assert.equal(engine.refinanceAnalysis(project).ltv, 65);
+  assert.equal(engine.refinanceAnalysis(project).costs, 4500);
+  assert.equal(engine.refinanceAnalysis(project, 4).savings, null);
+  assert.equal(engine.refinanceAnalysis({...project, refinance_costs_known: "no"}).costs, null);
+  const refiOffer = { ...a, stages: ["refinance"] };
+  assert.equal(engine.eligibleMortgage(refiOffer, project, "unknown", 60), true);
+  assert.equal(engine.eligibleMortgage(refiOffer, {...project, property_value: 250000}, "atleast20", 60), false);
+  assert.equal(engine.refinanceAnalysis({...project, other_secured_debt: undefined}).ltv, null);
+});
+
+test("refinance savings compares interest at equal principal and subtracts confirmed fees", () => {
+  const project = { ...answers, mortgage_stage: "refinance", current_balance: 200000, additional_amount: 0,
+    current_rate: 6, current_rate_type: "fixed", remaining_term_months: 24, remaining_amortization: 25,
+    refinance_costs_known: "yes", prepayment_penalty: 3000, refinance_fees: 1500 };
+  const result = engine.refinanceAnalysis(project, 4);
+  const expected = engine.mortgageEstimate(200000,6,25,24).interest - engine.mortgageEstimate(200000,4,25,24).interest - 4500;
+  assert.equal(result.savings, expected);
+  assert.equal(engine.refinanceAnalysis({...project, current_rate_type: undefined},4).savings, null);
+  assert.equal(engine.mortgagePrincipal({...project,mortgage_stage:"renewal"}),200000);
+});
