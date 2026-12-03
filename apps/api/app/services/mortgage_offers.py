@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 
 RBC_URL = "https://www.rbcroyalbank.com/mortgages/mortgage-rates.html"
 DESJARDINS_URL = "https://www.desjardins.com/fr/hypotheque/taux-hypothecaires.html"
+BMO_URL = "https://www.bmo.com/en-ca/main/personal/mortgages/mortgage-rates/"
+BMO_PREPAYMENT_URL = "https://www.bmo.com/en-ca/main/personal/mortgages/pay-mortgage-faster/"
+RBC_PREPAYMENT_URL = "https://www.rbcroyalbank.com/mortgages/product-advice/what-is-a-mortgage-and-how-it-works.html"
 REFRESH_AFTER = timedelta(hours=6)
 EXPIRE_AFTER = timedelta(hours=24)
 FAILURE_RETRY_AFTER = timedelta(minutes=15)
@@ -47,6 +50,8 @@ class MortgageOffer(BaseModel):
     fees_en: str | None = None
     prepayment_fr: str | None = None
     prepayment_en: str | None = None
+    prepayment_percent: float | None = Field(default=None, ge=0, le=100)
+    prepayment_source_url: str | None = None
     source_url: str
     fetched_at: datetime
     status: Literal["current", "stale"] = "current"
@@ -134,7 +139,75 @@ def parse_rbc(html: str, fetched_at: datetime) -> list[MortgageOffer]:
             eligibility_en=("Down payment below 20%, home below $1M and default insurance required; RBC approval." if insured else "Purchase or switch offer; offered rate and eligibility require RBC confirmation."),
             fees_fr="TAEG publié fondé sur 250 000 $ et 300 $ de frais; frais réels à confirmer.",
             fees_en="Published APR assumes $250,000 and a $300 fee; actual fees require confirmation.",
+            prepayment_fr="Remboursement forfaitaire sans frais jusqu'à 10 % du capital initial par an; pénalités éventuelles au-delà.",
+            prepayment_en="Penalty-free lump sum up to 10% of original principal per year; charges may apply above this limit.",
+            prepayment_percent=10, prepayment_source_url=RBC_PREPAYMENT_URL,
             source_url=RBC_URL, fetched_at=fetched_at,
+        ))
+    return offers
+
+
+class _PageText(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"script", "style"}:
+            self.hidden += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"script", "style"} and self.hidden:
+            self.hidden -= 1
+
+    def handle_data(self, data: str) -> None:
+        if not self.hidden:
+            self.parts.append(data)
+
+
+def parse_bmo(html: str, fetched_at: datetime) -> list[MortgageOffer]:
+    """Only the named special-rate table for <=25-year amortization is used."""
+    reader = _PageText()
+    reader.feed(html)
+    text = " ".join(" ".join(reader.parts).split())
+    section = re.search(
+        r"Special Rates for Amortization (?:under|of) 25 years(.+?)Special Rates for Amortization over 25 years",
+        text, re.IGNORECASE,
+    )
+    if not section:
+        return []
+    offers: list[MortgageOffer] = []
+    products = (
+        ("3 year fixed (closed)", 36, "fixed", False),
+        ("5 year Smart Fixed (closed)", 60, "fixed", False),
+        ("5 year Smart Fixed (default insured)", 60, "fixed", True),
+        ("5 year variable (closed)", 60, "variable", False),
+    )
+    for label, term, rate_type, insured in products:
+        match = re.search(rf"(?<!\w){re.escape(label)}\s+(\d{{1,2}}[.,]\d{{1,3}}\s*%)\s+(\d{{1,2}}[.,]\d{{1,3}}\s*%)", section.group(1), re.IGNORECASE)
+        if not match:
+            continue
+        nominal, apr = _percent(match.group(1)), _percent(match.group(2))
+        if nominal is None or apr is None:
+            continue
+        years = term // 12
+        offers.append(MortgageOffer(
+            id=f"bmo-{term}-{rate_type}-{'insured' if insured else 'standard'}",
+            institution="BMO", name_fr=f"BMO {years} ans {'variable' if rate_type == 'variable' else 'fixe'} fermé{' assuré' if insured else ''}",
+            name_en=f"BMO {years}-year {'variable' if rate_type == 'variable' else 'fixed'} closed{' default-insured' if insured else ''}",
+            nominal_rate=nominal, apr=apr, rate_type=rate_type, term_months=term,
+            max_amortization_years=25, insured_only=insured, max_property_value=None,
+            provinces=None, stages=["purchase"],
+            eligibility_fr="Taux spécial pour amortissement de 25 ans ou moins; assurance défaut requise pour le produit assuré. Renouvellement et admissibilité à confirmer auprès de BMO.",
+            eligibility_en="Special rate for amortization of 25 years or less; default insurance required for the insured product. Renewal and eligibility require BMO confirmation.",
+            fees_fr="TAEG publié selon les hypothèses BMO; frais réels à confirmer.",
+            fees_en="Published APR uses BMO assumptions; actual fees require confirmation.",
+            prepayment_fr="Versement forfaitaire annuel sans pénalité jusqu'à 10 % pour Smart Fixed, 20 % pour les autres prêts fermés; pénalités au-delà à confirmer.",
+            prepayment_en="Annual penalty-free lump sum up to 10% for Smart Fixed, 20% for other closed mortgages; charges above this require confirmation.",
+            prepayment_percent=10 if "Smart Fixed" in label else 20,
+            prepayment_source_url=BMO_PREPAYMENT_URL,
+            source_url=BMO_URL, fetched_at=fetched_at,
         ))
     return offers
 
@@ -168,7 +241,30 @@ class MortgageOfferService:
         self._offers: dict[str, list[MortgageOffer]] = {}
         self._checked: dict[str, datetime] = {}
         self._failed: set[str] = set()
-        self._lock = asyncio.Lock()
+        self._tasks: dict[str, asyncio.Task[None]] = {}
+
+    @staticmethod
+    def _sources() -> dict[str, tuple[str, object]]:
+        return {
+            "rbc": (RBC_URL, parse_rbc),
+            "desjardins": (DESJARDINS_URL, parse_desjardins),
+            "bmo": (BMO_URL, parse_bmo),
+        }
+
+    def _start_due_refreshes(self, now: datetime) -> list[asyncio.Task[None]]:
+        started: list[asyncio.Task[None]] = []
+        for name, (url, parser) in self._sources().items():
+            task = self._tasks.get(name)
+            if task is not None and not task.done():
+                continue
+            retry_after = FAILURE_RETRY_AFTER if name in self._failed else REFRESH_AFTER
+            if name in self._checked and now - self._checked[name] < retry_after:
+                continue
+            # One bounded in-flight request per source, with no lock around I/O.
+            task = asyncio.create_task(self._fetch(name, url, parser), name=f"mortgage-refresh-{name}")
+            self._tasks[name] = task
+            started.append(task)
+        return started
 
     async def _fetch(self, source: str, url: str, parser: object) -> None:
         try:
@@ -191,27 +287,27 @@ class MortgageOfferService:
             self._checked[source] = datetime.now(UTC)
 
     async def offers(self) -> MortgageOffersResponse:
-        async with self._lock:
-            now = datetime.now(UTC)
-            sources = {"rbc": (RBC_URL, parse_rbc), "desjardins": (DESJARDINS_URL, parse_desjardins)}
-            due = [(name, url, parser) for name, (url, parser) in sources.items()
-                   if name not in self._checked or now - self._checked[name] >= (FAILURE_RETRY_AFTER if name in self._failed else REFRESH_AFTER)]
-            if due:
-                await asyncio.gather(*(self._fetch(name, url, parser) for name, url, parser in due))
-            now = datetime.now(UTC)
-            states: dict[str, Literal["current", "stale", "unavailable"]] = {}
-            result: list[MortgageOffer] = []
-            for name in sources:
-                rows = self._offers.get(name, [])
-                age = now - rows[0].fetched_at if rows else None
-                status: Literal["current", "stale", "unavailable"] = (
-                    "unavailable" if age is None or age > EXPIRE_AFTER else
-                    "stale" if age > REFRESH_AFTER or name in self._failed else "current"
-                )
-                states[name] = status
-                if status != "unavailable":
-                    result.extend(row.model_copy(update={"status": status}) for row in rows)
-            return MortgageOffersResponse(offers=result, sources=states)
+        started = self._start_due_refreshes(datetime.now(UTC))
+        # A cold instance has no usable last-good data. Wait once for its first
+        # bounded fetch; all concurrent callers share the same per-source tasks.
+        if not self._offers:
+            await asyncio.gather(*(task for task in self._tasks.values() if not task.done()))
+        elif started:
+            logger.info("mortgage_refresh_scheduled sources=%s", ",".join(task.get_name() for task in started))
+        now = datetime.now(UTC)
+        states: dict[str, Literal["current", "stale", "unavailable"]] = {}
+        result: list[MortgageOffer] = []
+        for name in self._sources():
+            rows = self._offers.get(name, [])
+            age = now - rows[0].fetched_at if rows else None
+            status: Literal["current", "stale", "unavailable"] = (
+                "unavailable" if age is None or age > EXPIRE_AFTER else
+                "stale" if age > REFRESH_AFTER or name in self._failed else "current"
+            )
+            states[name] = status
+            if status != "unavailable":
+                result.extend(row.model_copy(update={"status": status}) for row in rows)
+        return MortgageOffersResponse(offers=result, sources=states)
 
 
 mortgage_offer_service = MortgageOfferService()

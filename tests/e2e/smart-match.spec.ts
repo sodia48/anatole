@@ -120,3 +120,30 @@ test("Smart Match labels stale rates and insufficient comparables separately", a
   await expect(match.locator(".smartMatchDecision")).toContainText("Comparaison insuffisante");
   await expect(match.getByTestId("smart-match-partial-source")).toBeVisible();
 });
+
+test("Smart Match explains documented fit and reveals remaining offers without a new API call", async ({ page }) => {
+  await setup(page);
+  let requests = 0;
+  await page.route("**/api/anatole/api/v1/shopping/mortgages", async (route) => {
+    requests += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      offers: [
+        { ...mockOffers[0], prepayment_percent: 10, prepayment_source_url: "https://www.rbcroyalbank.com/mortgages/product-advice/what-is-a-mortgage-and-how-it-works.html" },
+        mockOffers[1],
+        { ...mockOffers[0], id: "bmo-fixed", institution: "BMO", nominal_rate: 5.2 },
+        { ...mockOffers[0], id: "td-fixed", institution: "TD", nominal_rate: 5.3 },
+      ], sources: { rbc: "current", desjardins: "current", bmo: "current", td: "current" },
+    }) });
+  });
+  await page.goto("/assistant/magasiner?category=mortgage", { waitUntil: "domcontentloaded" });
+  const match = page.getByTestId("smart-match-mortgage");
+  await expect(match.locator(".smartMatchGrid article")).toHaveCount(3);
+  await match.getByLabel("Mise de fonds").selectOption("atleast20");
+  await expect(match.locator(".smartMatchGrid article").filter({ hasText: "RBC" }).locator(".smartMatchScore")).toContainText("/ 100");
+  await match.getByText("Pourquoi ce classement ?").first().click();
+  await expect(match).toContainText("Score indicatif");
+  await match.getByRole("button", { name: /Voir toutes les offres/ }).click();
+  await expect(match.locator(".smartMatchGrid article")).toHaveCount(4);
+  expect(requests).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+});

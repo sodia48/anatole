@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { pick } from "@/lib/i18n";
 import type { ShoppingAnswers } from "@/lib/shoppingWizard";
-import { eligibleMortgage, mortgageEstimate, mortgageOrder, type DownPaymentBand, type MortgageOffer, type MortgageRanking } from "@/lib/mortgage-smart-match";
+import { DEFAULT_MATCH_WEIGHTS, eligibleMortgage, mortgageEstimate, mortgageFit, mortgageOrder, type DownPaymentBand, type MortgageOffer, type MortgageRanking } from "@/lib/mortgage-smart-match";
 
 type MortgageOffersPayload = { offers: MortgageOffer[]; sources: Record<string, "current" | "stale" | "unavailable"> };
 type LoadState = "loading" | "ready" | "api-unavailable" | "route-missing";
@@ -29,6 +29,7 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
   const [term, setTerm] = useState(60);
   const [down, setDown] = useState<DownPaymentBand>("unknown");
   const [compared, setCompared] = useState<string[]>([]);
+  const [showAll, setShowAll] = useState(false);
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +59,9 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
   }, [requestVersion]);
 
   const { sorted, estimates, winner } = mortgageOrder(data?.offers ?? [], answers, down, term, ranking, rateType);
+  const firstFit = ranking === "match" && sorted[0] ? mortgageFit(sorted[0], sorted, answers, down, term).score : null;
+  const secondFit = ranking === "match" && sorted[1] ? mortgageFit(sorted[1], sorted, answers, down, term).score : null;
+  const fitTie = firstFit !== null && firstFit === secondFit;
   const sourceStates = Object.values(data?.sources ?? {});
   const sourcesUnavailable = loadState === "ready" && !data?.offers.length;
   const staleSources = sourceStates.includes("stale") || Boolean(data?.offers.some((offer) => offer.status === "stale"));
@@ -72,13 +76,14 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
   const missingUserInfo = missingInputs.length > 0;
   const onlyStale = Boolean(data?.offers.length) && !data?.offers.some((offer) => offer.status === "current");
   const shown = sorted.length ? sorted : (data?.offers ?? []).filter((offer) => offer.term_months === term && offer.rate_type === rateType);
+  const visible = showAll ? shown : shown.slice(0, 3);
   const selected = compared.map((id) => shown.find((offer) => offer.id === id)).filter((offer): offer is MortgageOffer => Boolean(offer));
   const insufficiency = ranking === "cost"
     ? pick(language, "Les frais, primes d’assurance et pénalités ne sont pas assez documentés pour classer le coût total. Les intérêts affichés sont des estimations partielles.", "Fees, insurance premiums and penalties are not sufficiently documented to rank total cost. Shown interest is only a partial estimate.")
     : ranking === "flexibility"
       ? pick(language, "Les privilèges de remboursement et pénalités ne sont pas assez documentés pour classer la flexibilité.", "Prepayment privileges and penalties are not sufficiently documented to rank flexibility.")
       : ranking === "match"
-        ? pick(language, "Les conditions de crédit et le taux personnalisé nécessitent une soumission; aucune correspondance supérieure fiable ne peut être désignée.", "Credit conditions and a personalized rate require a quote; no reliable best fit can be named.")
+        ? pick(language, "Le score est indicatif et mesure les critères publiés; une soumission reste nécessaire pour confirmer l’admissibilité et le coût total.", "The score is indicative and uses published criteria; a quote is still needed to confirm eligibility and total cost.")
         : pick(language, "Choisissez un terme et une mise de fonds. Un gagnant n’est indiqué que pour des offres comparables avec des taux actuels distincts.", "Select a term and down payment. A winner requires comparable offers with distinct current rates.");
   const money = (value: number | undefined) => value === undefined ? pick(language, "N/D", "N/A") : new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 }).format(value);
   const choose = (id: string) => setCompared((old) => old.includes(id) ? old.filter((item) => item !== id) : [...old.slice(-2), id]);
@@ -103,22 +108,40 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
     {sourcesUnavailable ? <p role="status" data-testid="smart-match-sources-unavailable">{pick(language, "Sources bancaires indisponibles : aucun taux publié vérifié pour le moment.", "Bank sources are unavailable: no published rate can be verified right now.")}</p> : null}
     {staleSources ? <p role="status" data-testid="smart-match-stale">{pick(language, "Données périmées : ces taux ne servent pas à désigner la meilleure offre.", "Stale data: these rates are not used to name a best offer.")}</p> : null}
     {unavailableSources ? <p role="status" data-testid="smart-match-partial-source">{pick(language, "Certaines sources bancaires sont indisponibles; le choix est limité aux sources vérifiées.", "Some bank sources are unavailable; choices are limited to verified sources.")}</p> : null}
-    {loadState === "ready" && !sourcesUnavailable ? <div className="smartMatchDecision" role="status"><strong>{onlyStale ? pick(language, "Données périmées", "Stale data") : missingUserInfo ? pick(language, "Informations utilisateur manquantes", "Missing information") : winner ? pick(language, "Taux publié le plus bas parmi les offres comparables", "Lowest published rate among comparable offers") : pick(language, "Comparaison insuffisante", "Insufficient comparison")}</strong>
-      <p>{onlyStale ? pick(language, "Les taux conservés ne sont plus actuels. Consultez les sources officielles avant de choisir.", "Saved rates are no longer current. Check the official sources before choosing.") : missingUserInfo ? `${pick(language, "Précisez", "Provide")}: ${missingInputs.join(", ")}.` : winner ? `${language === "fr" ? winner.name_fr : winner.name_en} · ${winner.nominal_rate.toFixed(2)} %` : insufficiency}</p>
+    {loadState === "ready" && !sourcesUnavailable ? <div className="smartMatchDecision" role="status"><strong>{onlyStale ? pick(language, "Données périmées", "Stale data") : missingUserInfo ? pick(language, "Informations utilisateur manquantes", "Missing information") : winner ? pick(language, "Taux publié le plus bas parmi les offres comparables", "Lowest published rate among comparable offers") : fitTie ? pick(language, "Correspondances indicatives à égalité", "Indicative fit scores tied") : firstFit !== null ? pick(language, "Correspondance indicative documentée", "Documented indicative fit") : pick(language, "Comparaison insuffisante", "Insufficient comparison")}</strong>
+      <p>{onlyStale ? pick(language, "Les taux conservés ne sont plus actuels. Consultez les sources officielles avant de choisir.", "Saved rates are no longer current. Check the official sources before choosing.") : missingUserInfo ? `${pick(language, "Précisez", "Provide")}: ${missingInputs.join(", ")}.` : winner ? `${language === "fr" ? winner.name_fr : winner.name_en} · ${winner.nominal_rate.toFixed(2)} %` : firstFit !== null && !fitTie ? `${language === "fr" ? sorted[0].name_fr : sorted[0].name_en} · ${firstFit}/100. ${insufficiency}` : insufficiency}</p>
       {winner ? <ul><li>{pick(language, "Même durée et même type de taux que les autres offres retenues.", "Same term and rate type as the other shortlisted offers.")}</li><li>{pick(language, "Taux nominal publié plus faible, selon les pages officielles récupérées.", "Lower published nominal rate on the retrieved official pages.")}</li><li>{pick(language, "Admissibilité, frais et taux personnalisés restent à confirmer.", "Eligibility, fees and personalized rates still require confirmation.")}</li></ul> : null}</div>
       : null}
     {data ? <small>{Object.entries(data.sources).map(([source, status]) => `${source}: ${status === "current" ? pick(language, "actuel", "current") : status === "stale" ? pick(language, "périmé", "stale") : pick(language, "indisponible", "unavailable")}`).join(" · ")}</small> : null}
-    <div className="smartMatchGrid">{shown.map((offer) => { const estimate = estimates.get(offer.id) ?? mortgageEstimate(Number(answers.loan_amount), offer.nominal_rate, Number(answers.amortization), term, offer.rate_type === "variable");
+    <div className="smartMatchGrid">{visible.map((offer) => { const estimate = estimates.get(offer.id) ?? mortgageEstimate(Number(answers.loan_amount), offer.nominal_rate, Number(answers.amortization), term, offer.rate_type === "variable");
+      const fit = mortgageFit(offer, shown, answers, down, term);
+      const comparableRates = shown.filter((item) => item.status === "current" && item.insured_only === offer.insured_only).map((item) => item.nominal_rate);
+      const bestComparable = comparableRates.length ? Math.min(...comparableRates) : null;
       return <article key={offer.id} className={winner?.id === offer.id ? "smartMatchWinner" : ""}>
         <span>{offer.institution} · {offer.rate_type === "fixed" ? pick(language, "fixe", "fixed") : pick(language, "variable", "variable")}</span><h3>{language === "fr" ? offer.name_fr : offer.name_en}</h3>
         {!eligibleMortgage(offer, answers, down, term) ? <small>{pick(language, "Admissibilité ou fraîcheur non confirmée pour vos critères", "Eligibility or freshness unconfirmed for your criteria")}</small> : null}
         <strong>{offer.nominal_rate.toFixed(2)} %</strong><small>{pick(language, "Taux nominal publié", "Published nominal rate")}{offer.apr !== null ? ` · APR ${offer.apr.toFixed(2)} %` : ""}</small>
+        <div className="smartMatchScore"><strong>{fit.score === null ? pick(language, "Score non calculable", "Score unavailable") : `${fit.score} / 100`}</strong>
+          <small>{pick(language, "Correspondance indicative · données documentées", "Indicative fit · documented data")} {fit.completeness} %</small></div>
+        <ul className="smartMatchReasons">
+          <li>{bestComparable === null ? pick(language, "Comparaison de taux actuel indisponible.", "Current-rate comparison unavailable.") : offer.nominal_rate <= bestComparable ? pick(language, "Taux publié le plus bas parmi les produits comparables affichés.", "Lowest published rate among displayed comparable products.") : pick(language, "Taux publié supérieur à une autre offre comparable affichée.", "Published rate exceeds another displayed comparable offer.")}</li>
+          <li>{pick(language, `Terme de ${term / 12} ans et taux ${offer.rate_type === "fixed" ? "fixe" : "variable"} correspondant aux filtres.`, `${term / 12}-year term and ${offer.rate_type} rate match the filters.`)}</li>
+          <li>{offer.prepayment_percent != null ? pick(language, `Remboursement anticipé publié : ${offer.prepayment_percent} % du capital initial par an.`, `Published annual lump-sum prepayment: ${offer.prepayment_percent}% of original principal.`) : pick(language, "Privilèges de remboursement anticipé non documentés ici.", "Prepayment privileges are not documented here.")}</li>
+        </ul>
+        <p className="smartMatchTradeoff">{pick(language, offer.rate_type === "variable" ? "Compromis : le taux peut monter; frais et approbation personnelle restent à confirmer." : "Compromis : pénalités de rupture et approbation personnelle restent à confirmer.", offer.rate_type === "variable" ? "Trade-off: the rate may rise; fees and personal approval remain unconfirmed." : "Trade-off: break penalties and personal approval remain unconfirmed.")}</p>
+        <details><summary>{pick(language, "Pourquoi ce classement ?", "Why this ranking?")}</summary>
+          <p>{pick(language, "Score indicatif : intérêts estimés 40 %, compatibilité structurale 30 %, remboursement anticipé publié 20 %, transparence des frais/TAEG 10 %. Une composante inconnue empêche le score final. Il ne confirme ni admissibilité ni coût total.", "Indicative score: estimated interest 40%, structural fit 30%, published prepayment 20%, fee/APR disclosure 10%. An unknown component prevents a final score. It confirms neither eligibility nor total cost.")}</p>
+          <p>{pick(language, "Composantes connues", "Known components")}: {Object.entries(fit.components).map(([key, value]) => `${key} ${value === null ? "N/D" : `${value}/100`} (${DEFAULT_MATCH_WEIGHTS[key as keyof typeof DEFAULT_MATCH_WEIGHTS]}%)`).join(" · ")}</p>
+          {fit.missing.length ? <p>{pick(language, "Critères manquants", "Missing criteria")}: {fit.missing.join(", ")}</p> : null}
+          {offer.prepayment_source_url ? <a href={offer.prepayment_source_url} target="_blank" rel="noopener noreferrer">{pick(language, "Source des remboursements anticipés", "Prepayment source")}</a> : null}
+        </details>
         <p>{pick(language, "Versement estimé", "Estimated monthly payment")} : {money(estimate?.monthly)}</p><p>{pick(language, "Intérêts estimés sur le terme", "Estimated term interest")} : {money(estimate?.interest)}</p>
         {offer.rate_type === "variable" ? <p>{pick(language, "Si le taux varie de ±1 point, le versement recalculé serait", "With a ±1 point rate change, recalculated payment would be")} {money(mortgageEstimate(Number(answers.loan_amount), offer.nominal_rate - 1, Number(answers.amortization), term, true)?.monthly)} – {money(mortgageEstimate(Number(answers.loan_amount), offer.nominal_rate + 1, Number(answers.amortization), term, true)?.monthly)}.</p> : null}
         <details><summary>{pick(language, "Voir les conditions", "See conditions")}</summary><p>{pick(language, offer.eligibility_fr, offer.eligibility_en)}</p><p>{pick(language, offer.fees_fr ?? "Frais réels à confirmer.", offer.fees_en ?? "Actual fees require confirmation.")}</p><p>{pick(language, offer.prepayment_fr ?? "Remboursement anticipé et pénalités à confirmer.", offer.prepayment_en ?? "Prepayment privileges and penalties require confirmation.")}</p></details>
         <small>{offer.status === "current" ? pick(language, "Page officielle vérifiée", "Official page checked") : pick(language, "Donnée périmée", "Stale data")} · {new Date(offer.fetched_at).toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}</small>
         <footer><button type="button" aria-pressed={compared.includes(offer.id)} onClick={() => choose(offer.id)}>{pick(language, "Comparer", "Compare")}</button><a href={offer.source_url} target="_blank" rel="noopener noreferrer">{pick(language, "Offre officielle", "Official offer")}</a></footer>
       </article>; })}</div>
+    {shown.length > 3 ? <button type="button" className="smartMatchMore" onClick={() => setShowAll((value) => !value)} aria-expanded={showAll}>{showAll ? pick(language, "Voir les trois premières offres", "Show first three offers") : pick(language, `Voir toutes les offres (${shown.length})`, `See all offers (${shown.length})`)}</button> : null}
     {selected.length >= 2 ? <div className="smartMatchSummary"><strong>{pick(language, "Résumé de vos choix", "Your comparison")}</strong><ul>{selected.map((offer) => <li key={offer.id}>{offer.institution} · {offer.nominal_rate.toFixed(2)} % · {pick(language, "versement estimé", "estimated payment")} {money(mortgageEstimate(Number(answers.loan_amount), offer.nominal_rate, Number(answers.amortization), term, offer.rate_type === "variable")?.monthly)}</li>)}</ul><small>{pick(language, "Même terme sélectionné. Vérifiez les conditions et frais de chaque offre avant de décider.", "Selected term is the same. Check each offer’s conditions and fees before deciding.")}</small></div> : null}
     <p className="smartMatchNote">{pick(language, "Les taux peuvent changer sans préavis. L’APR publié utilise les hypothèses de chaque institution. Les intérêts estimés supposent un taux constant et excluent assurance, pénalités et frais non publiés. Une soumission personnelle reste nécessaire.", "Rates may change without notice. Published APR uses each lender’s assumptions. Estimated interest assumes a constant rate and excludes insurance, penalties and unpublished fees. A personal quote is still needed.")}</p>
   </section>;

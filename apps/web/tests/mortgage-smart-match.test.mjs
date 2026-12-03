@@ -59,3 +59,26 @@ test("insured offer respects the lender's property price cap without guessing a 
   assert.equal(engine.eligibleMortgage(insured, { ...answers, loan_amount: 900000 }, "under20", 60), false);
   assert.equal(engine.eligibleMortgage(insured, answers, "unknown", 60), false);
 });
+
+test("match score uses documented components and configurable weights", () => {
+  const documented = { ...a, apr: 5.15, fees_fr: "APR assumptions", fees_en: "APR assumptions",
+    prepayment_percent: 10, prepayment_source_url: "https://example.org/prepayment" };
+  const result = engine.mortgageFit(documented, [documented, b], answers, "atleast20", 60);
+  assert.equal(result.completeness, 100);
+  assert.ok(result.score >= 80 && result.score <= 100);
+  assert.equal(result.components.flexibility, 50);
+  const weighted = engine.mortgageFit(documented, [documented, b], answers, "atleast20", 60,
+    { cost: 20, profile: 30, flexibility: 40, disclosure: 10 });
+  assert.ok(weighted.score < result.score);
+  assert.throws(() => engine.mortgageFit(documented, [documented], answers, "atleast20", 60,
+    { cost: 50, profile: 30, flexibility: 20, disclosure: 10 }));
+});
+
+test("unknown down payment, missing disclosure and stale rates cannot earn a precise score", () => {
+  const documented = { ...a, apr: 5.15, fees_fr: "APR assumptions", fees_en: "APR assumptions",
+    prepayment_percent: 10, prepayment_source_url: "https://example.org/prepayment" };
+  assert.equal(engine.mortgageFit(documented, [documented], answers, "unknown", 60).score, null);
+  assert.equal(engine.mortgageFit(a, [a], answers, "atleast20", 60).score, null);
+  assert.equal(engine.mortgageFit({ ...documented, status: "stale" }, [documented], answers, "atleast20", 60).score, null);
+  assert.ok(engine.mortgageFit(a, [a], answers, "atleast20", 60).completeness < 100);
+});
