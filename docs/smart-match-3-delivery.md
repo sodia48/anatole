@@ -21,6 +21,8 @@ Mesure reproductible locale sur dix requêtes simultanées, avec une source arti
 
 Il s'agit d'un microbenchmark de service avec réseau simulé, non d'une mesure p95 réelle du navigateur, de Render ou de Vercel. Les temps de démarrage à froid restent bornés par les sources externes et nécessitent une mesure Preview après déploiement de ce commit.
 
+Sur le commit `142150e` déployé en Preview, dix réponses chaudes mesurées par un client HTTP persistant le 2 décembre 2026 donnent : Render API p50 **110,6 ms**, p95 **177,9 ms** ; proxy Vercel p50 **178,6 ms**, p95 **424,2 ms**. Deux requêtes d'amorçage ont été exclues de chaque échantillon. Cette petite mesure inclut le réseau depuis le poste de test et ne mesure ni le rendu de la page ni un démarrage réellement froid. L'API atteint la cible de 300 ms sur cet échantillon ; le proxy Vercel ne l'atteint pas au p95.
+
 ## Classement
 
 Le score indicatif utilise par défaut 40 % d'intérêts estimés comparables, 30 % de compatibilité structurale des critères saisis, 20 % de privilèges annuels de remboursement anticipé publiés, 10 % de transparence APR/frais. Les poids sont configurables et totalisent 100. Les données manquantes ont une composante `null` et suppriment le score final ; leur couverture pondérée reste affichée séparément. Une donnée périmée ne reçoit jamais de score ni de désignation de meilleure offre. L'admissibilité crédit et le coût total ne sont jamais affirmés. Les égalités restent des égalités.
@@ -32,6 +34,7 @@ Exemples de justification produits par l'interface : taux nominal publié le plu
 - API : `python -m pytest apps/api/tests -q` — 1 003 tests réussis.
 - Web : 39 tests unitaires, typecheck, lint et build réussis ; budget JavaScript 2 201 881 octets, sous le plafond de 2 209 777 (marge 7 896 octets, 0,36 %). La cible de marge de 5 % n'est pas atteinte ; une optimisation du bundle reste nécessaire avant une extension substantielle de l'interface.
 - Mobile : typecheck, lint et 300/300 tests réussis après relance séquentielle. Une première exécution avec build et API parallèles avait expiré sur un test d'actualités sans rapport avec Smart Match ; ce test a passé seul puis avec toute la suite.
-- E2E : le nouveau parcours vérifie score, raisons, ouverture des autres offres et absence de nouvelle requête au changement d'affichage. L'environnement E2E Windows local n'a pas démarré son serveur web ; le job E2E Linux GitHub reste la preuve requise pour desktop, Pixel et iPhone.
+- E2E : le nouveau parcours vérifie score, raisons, ouverture des autres offres et absence de nouvelle requête au changement d'affichage. Le binaire Chromium Playwright 1.62.0 manque dans l'environnement Windows local ; aucun navigateur local n'a été exécuté. Le job E2E Linux GitHub reste la preuve requise pour desktop, Pixel et iPhone.
+- Preview réelle : proxy HTTP 200, six offres actuelles (cinq RBC, une Desjardins), `bmo: unavailable` sans offre inventée. Après sélection d'une mise de fonds de 20 % ou plus, RBC 5 ans fixe affiche un score indicatif de 90/100, la couverture documentaire 100 %, ses raisons et ses limites. Une inspection visuelle à 618 px a révélé un défilement horizontal interne dans le résumé des réponses ; le retour à la ligne mobile est corrigé dans le commit suivant.
 
 La PR reste en brouillon. Aucun changement Render/PostgreSQL/production et aucun relèvement de budget ne sont prévus.

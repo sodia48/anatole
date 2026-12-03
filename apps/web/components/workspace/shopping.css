@@ -904,6 +904,16 @@
   .anatole-shopping_resultsActions__ button {
     flex: 1;
   }
+
+  .anatole-shopping_answerSummary__ {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .anatole-shopping_answerSummary__ > span {
+    flex: 1 1 min(100%, 180px);
+    min-width: 0;
+  }
 }
 .smartMatch{margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:16px;background:var(--panel);color:var(--text)}
 .smartMatch h2,.smartMatch h3{margin:.35rem 0;color:var(--text)}.smartMatch header p,.smartMatchNote{color:var(--text-secondary)}
