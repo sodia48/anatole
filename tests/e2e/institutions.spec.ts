@@ -361,7 +361,7 @@ test("le tableau de qualité distingue visiteur, utilisateur et administrateur",
   const notice = page.getByText("Connexion administrateur requise ou suivi temporairement indisponible.");
 
   await page.goto("/admin/institutions");
-  await expect(notice).toBeVisible();
+  await expect(notice.first()).toBeVisible();
   expect((await api.get(path)).status()).toBe(401);
 
   const regularEmail = `regular-institutions-${testInfo.project.name}-${Date.now()}@example.com`;
@@ -370,7 +370,7 @@ test("le tableau de qualité distingue visiteur, utilisateur et administrateur",
   } })).status()).toBe(201);
   expect((await api.get(path)).status()).toBe(403);
   await page.reload();
-  await expect(notice).toBeVisible();
+  await expect(notice.first()).toBeVisible();
   expect((await api.delete("/api/account/delete", { data: {
     password, confirmation: "SUPPRIMER",
   } })).status()).toBe(204);

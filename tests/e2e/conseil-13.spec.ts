@@ -30,8 +30,8 @@ test("Conseil 13 part d'une intention et reprend Magasiner après actualisation"
   await page.getByTestId("shopping-question-rate_comfort").getByRole("button", { name: /Paiement prévisible|Predictable payment/ }).click();
   await page.getByTestId("shopping-question-change_horizon").getByRole("button", { name: /5\+ ans|stay 5\+ years/ }).click();
   await page.getByTestId("shopping-question-payment_buffer").getByRole("button", { name: /Une certaine marge|Some room/ }).click();
-  await expect(page.getByTestId("shopping-product-grid-mortgage")).toBeVisible();
-  await expect(page.getByTestId("shopping-product-grid-mortgage")).toContainText(/Vérifié|Verified/);
+  await expect(page.getByTestId("smart-match-mortgage")).toBeVisible();
+  await expect(page.getByTestId("smart-match-mortgage")).toContainText(/Comparer des hypothèques publiées|Compare published mortgages/);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("anatole:shopping-draft:v1") ?? "{}"));
   expect(saved.entries.mortgage.answers).toMatchObject({ province: "QC", mortgage_stage: "purchase", loan_amount: 350000 });
   if (testInfo.project.name.startsWith("mobile")) {
