@@ -1,6 +1,6 @@
 """Isolated, database-free FastAPI entry point for Smart Match PR previews.
 
-This app intentionally exposes only published mortgage facts. It does not import
+This app intentionally exposes only published product facts. It does not import
 the full Anatole API router, account services, or PostgreSQL configuration.
 """
 

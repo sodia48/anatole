@@ -14,8 +14,8 @@ Le ratio inclut les autres dettes garanties. Le seuil de 80 % est un filtre indi
 
 | Catégorie | État réel | Données / dépendance restante |
 |---|---|---|
-| Comptes chèques | Partiellement couverte | Catalogue historique, pas de collecte automatique |
-| Épargne / intérêt élevé | En attente de sources | Pas de comparateur de rendement actualisé dédié |
+| Comptes chèques | Partiellement couverte | Connecteurs publics EQ et Tangerine ; catalogue historique conservé et repliable |
+| Épargne / intérêt élevé | Partiellement couverte | Taux de base EQ collecté ; pas de classement certain avec une seule offre et des frais inconnus |
 | Cartes de crédit | Partiellement couverte | Catalogue historique, frais et taux à revalider |
 | Hypothèques achat / renouvellement | Partiellement couverte | RBC et Desjardins collectés ; conditions des produits seulement |
 | Hypothèques refinancement | Partiellement couverte | Questionnaire/calculs ; aucune offre bancaire de refinancement vérifiée |

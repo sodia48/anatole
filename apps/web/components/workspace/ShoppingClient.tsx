@@ -43,6 +43,7 @@ import {
   type ShoppingCategoryId,
 } from "@/lib/shopping";
 import {
+  loadShoppingQuestions,
   questionAnswered,
   shoppingProfileFromAnswers,
   shoppingQuestionsFor,
@@ -51,10 +52,13 @@ import {
   type ShoppingAnswer,
   type ShoppingAnswers,
   type ShoppingQuestion,
+  type ShoppingPathSuggestion,
 } from "@/lib/shoppingWizard";
 
 import "./shopping.css";
 import { readShoppingDraft, writeShoppingDraft, type ShoppingDraftEntry, type ShoppingDraft } from "@/lib/conseil13-shopping-draft";
+
+const ShoppingBankRecommendations = dynamic(() => import("@/components/workspace/ShoppingBankRecommendations").then(module => module.ShoppingBankRecommendations));
 
 const ShoppingMortgageRecommendations = dynamic(() => import("@/components/workspace/ShoppingMortgageRecommendations").then((module) => module.ShoppingMortgageRecommendations));
 
@@ -229,9 +233,15 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   const [answers, setAnswers] = useState<ShoppingAnswers>({});
   const [catalogs, setCatalogs] = useState<Partial<Record<ShoppingCategoryId, ShoppingProduct[]>>>({});
   const [catalogError, setCatalogError] = useState<ShoppingCategoryId | null>(null);
+  const [questionSets, setQuestionSets] = useState<Partial<Record<ShoppingCategoryId, ShoppingQuestion[]>>>({});
+  const [questionError, setQuestionError] = useState<ShoppingCategoryId | null>(null);
+  const [guides, setGuides] = useState<Record<string, Omit<ShoppingPathSuggestion, "matchScore">> | null>(null);
+  const [guideError, setGuideError] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(0);
   const entriesRef = useRef<ShoppingDraft["entries"]>({});
   const handledRequestRef = useRef<number | null>(null);
+  const publishedCategory = category === "mortgage" || category === "banking";
+  const CatalogContainer = category === "banking" ? "details" : "div";
   const Container = embedded ? "section" : "main";
   const PromiseBar = embedded ? "details" : "section";
 
@@ -244,14 +254,36 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
     return () => controller.abort();
   }, [category, catalogs, catalogError]);
 
+  useEffect(() => {
+    if (!category || questionSets[category] || questionError === category) return;
+    const controller = new AbortController();
+    loadShoppingQuestions(category, controller.signal)
+      .then((rows) => { if (!controller.signal.aborted) setQuestionSets((old) => ({ ...old, [category]: rows })); })
+      .catch(() => { if (!controller.signal.aborted) setQuestionError(category); });
+    return () => controller.abort();
+  }, [category, questionSets, questionError]);
+
   const categoryCatalog = category ? catalogs[category] ?? EMPTY_CATALOG : EMPTY_CATALOG;
+
+  useEffect(() => {
+    if (stage !== "results" || guides || guideError) return;
+    const controller = new AbortController();
+    fetch("/shopping/guides.json", { signal: controller.signal, cache: "force-cache" })
+      .then(async response => {
+        if (!response.ok) throw new Error("guides_unavailable");
+        const body = await response.json();
+        if (!body || typeof body !== "object" || !Object.values(body).every(row => row && typeof row === "object" && "titleFr" in row && "titleEn" in row)) throw new Error("guides_invalid");
+        if (!controller.signal.aborted) setGuides(body);
+      }).catch(() => { if (!controller.signal.aborted) setGuideError(true); });
+    return () => controller.abort();
+  }, [stage, guides, guideError]);
 
   const questions = useMemo(
     () =>
       category
-        ? shoppingQuestionsFor(category, answers)
+        ? shoppingQuestionsFor(category, answers, questionSets[category])
         : [],
-    [answers, category],
+    [answers, category, questionSets],
   );
 
   const currentQuestion =
@@ -269,9 +301,9 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   const suggestions = useMemo(
     () =>
       category
-        ? shoppingSuggestionsFor(category, answers)
+        ? shoppingSuggestionsFor(category, answers, guides ?? {})
         : [],
-    [answers, category],
+    [answers, category, guides],
   );
 
   const productMatches = useMemo(
@@ -390,7 +422,11 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   }
 
   return (
-    <Container className={`anatole-shopping_page__${embedded ? " anatole-shopping_embedded__" : ""}${category === "mortgage" && stage === "results" ? " anatole-shopping_mortgageResults__" : ""}`}>
+    <Container className={`anatole-shopping_page__${embedded ? " anatole-shopping_embedded__" : ""}${publishedCategory && stage === "results" ? " anatole-shopping_mortgageResults__" : ""}`}>
+      {category && !questionSets[category] ? <p role={questionError === category ? "alert" : "status"}>
+        {questionError === category ? pick(language, "Questionnaire indisponible.", "Questionnaire unavailable.") : pick(language, "Chargement du questionnaire…", "Loading questionnaire…")}
+        {questionError === category ? <button type="button" onClick={() => setQuestionError(null)}>{pick(language, "Réessayer", "Retry")}</button> : null}
+      </p> : null}
       {!embedded ? <header className={"anatole-shopping_hero__"}>
         <div>
           <Link href="/assistant" className={"anatole-shopping_backLink__"}>
@@ -403,15 +439,15 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           <h1>
             {pick(
               language,
-              category === "mortgage" && stage === "results" ? "Comparer des hypothèques" : "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
-              category === "mortgage" && stage === "results" ? "Compare mortgages" : "Tell me what you need. Anatole sorts it out.",
+              publishedCategory && stage === "results" ? (category === "mortgage" ? "Comparer des hypothèques" : "Comparer des comptes") : "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
+              publishedCategory && stage === "results" ? (category === "mortgage" ? "Compare mortgages" : "Compare accounts") : "Tell me what you need. Anatole sorts it out.",
             )}
           </h1>
           <p>
             {pick(
               language,
-              category === "mortgage" && stage === "results" ? "Taux publiés vérifiés, calculs explicites et limites de comparaison visibles." : "Tu ne remplis plus un tableau d’offres. Anatole te pose quelques questions, construit ton profil de magasinage et te présente les pistes qui correspondent le mieux à tes réponses.",
-              category === "mortgage" && stage === "results" ? "Checked published rates, explicit estimates and clear comparison limits." : "You no longer fill out an offer spreadsheet. Anatole asks a few questions, builds your shopping profile and shows the paths that best fit your answers.",
+              publishedCategory && stage === "results" ? "Taux publiés vérifiés, calculs explicites et limites de comparaison visibles." : "Tu ne remplis plus un tableau d’offres. Anatole te pose quelques questions, construit ton profil de magasinage et te présente les pistes qui correspondent le mieux à tes réponses.",
+              publishedCategory && stage === "results" ? "Checked published rates, explicit estimates and clear comparison limits." : "You no longer fill out an offer spreadsheet. Anatole asks a few questions, builds your shopping profile and shows the paths that best fit your answers.",
             )}
           </p>
         </div>
@@ -419,12 +455,12 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           <Sparkles size={22} />
           <strong>
             {stage === "results"
-              ? category === "mortgage" ? "CAD" : `${productMatches[0]?.matchScore ?? suggestions[0]?.matchScore ?? "—"}%`
+              ? publishedCategory ? "CAD" : `${productMatches[0]?.matchScore ?? suggestions[0]?.matchScore ?? "—"}%`
               : "Q&A"}
           </strong>
           <span>
             {stage === "results"
-              ? category === "mortgage" ? pick(language, "taux publiés", "published rates") : pick(language, "meilleure correspondance", "top match")
+              ? publishedCategory ? pick(language, "données publiées", "published data") : pick(language, "meilleure correspondance", "top match")
               : pick(language, "questions adaptatives", "adaptive questions")}
           </span>
         </div>
@@ -675,6 +711,8 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
             </div>
           </div>
 
+          {category === "banking" ? <ShoppingBankRecommendations answers={answers} language={language} /> : null}
+
           <div className={"anatole-shopping_answerSummary__"}>
             {questions.map((question) => {
               const label = answerLabel(
@@ -698,6 +736,8 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
             })}
           </div>
 
+          <CatalogContainer>
+          {category === "banking" ? <summary>{pick(language, "Explorer le catalogue historique — tarifs à reconfirmer", "Explore the historical catalogue — reconfirm pricing")}</summary> : null}
           {category === "mortgage" ? <ShoppingMortgageRecommendations answers={answers} language={language} /> : productMatches.length ? (
             <ShoppingProductRecommendations
               category={category}
@@ -708,6 +748,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
               catalogIssuerCount={new Set(categoryCatalog.map((item) => item.issuer)).size}
             />
           ) : null}
+          </CatalogContainer>
           {category !== "mortgage" && category && !catalogs[category] ? <p role="status">{catalogError === category ? <>{pick(language, "Catalogue indisponible temporairement.", "Catalog temporarily unavailable.")} <button type="button" onClick={() => setCatalogError(null)}>{pick(language, "Réessayer", "Retry")}</button></> : pick(language, "Chargement des produits…", "Loading products…")}</p> : null}
 
           <div className={"anatole-shopping_stageHeading__"}>
@@ -727,6 +768,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           </div>
 
           <div className={"anatole-shopping_suggestionGrid__"}>
+            {guideError ? <p role="alert">{pick(language, "Guides indisponibles.", "Guides unavailable.")} <button type="button" onClick={() => setGuideError(false)}>{pick(language, "Réessayer", "Retry")}</button></p> : !guides ? <p role="status">{pick(language, "Chargement des explications…", "Loading explanations…")}</p> : null}
             {suggestions.slice(0, 3).map((suggestion, index) => {
               const source = suggestion.sourceIds
                 .map(shoppingSourceById)
@@ -735,16 +777,16 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 <article
                   key={suggestion.id}
                   className={`${"anatole-shopping_suggestionCard__"} ${
-                    index === 0 && category !== "mortgage" ? "anatole-shopping_suggestionPrimary__" : ""
+                    index === 0 && !publishedCategory ? "anatole-shopping_suggestionPrimary__" : ""
                   }`}
                 >
                   <header>
                     <span className={"anatole-shopping_rankTag__"}>
-                      {category === "mortgage" ? pick(language, "TYPE DE PRÊT", "MORTGAGE TYPE") : index === 0
+                      {publishedCategory ? pick(language, "FAMILLE DE PRODUITS", "PRODUCT FAMILY") : index === 0
                         ? pick(language, "MEILLEURE CORRESPONDANCE", "TOP MATCH")
                         : `#${index + 1}`}
                     </span>
-                    {category !== "mortgage" ? <div className={"anatole-shopping_matchScore__"}>
+                    {!publishedCategory ? <div className={"anatole-shopping_matchScore__"}>
                       <strong>{suggestion.matchScore}%</strong>
                       <span>
                         {pick(language, "match", "match")}

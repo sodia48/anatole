@@ -236,7 +236,8 @@ def parse_desjardins(html: str, fetched_at: datetime) -> list[MortgageOffer]:
     )]
 
 
-class MortgageOfferService:
+class PublicOfferService:
+    response_model = MortgageOffersResponse
     def __init__(self) -> None:
         self._offers: dict[str, list[MortgageOffer]] = {}
         self._checked: dict[str, datetime] = {}
@@ -245,11 +246,7 @@ class MortgageOfferService:
 
     @staticmethod
     def _sources() -> dict[str, tuple[str, object]]:
-        return {
-            "rbc": (RBC_URL, parse_rbc),
-            "desjardins": (DESJARDINS_URL, parse_desjardins),
-            "bmo": (BMO_URL, parse_bmo),
-        }
+        raise NotImplementedError
 
     def _start_due_refreshes(self, now: datetime) -> list[asyncio.Task[None]]:
         started: list[asyncio.Task[None]] = []
@@ -261,7 +258,7 @@ class MortgageOfferService:
             if name in self._checked and now - self._checked[name] < retry_after:
                 continue
             # One bounded in-flight request per source, with no lock around I/O.
-            task = asyncio.create_task(self._fetch(name, url, parser), name=f"mortgage-refresh-{name}")
+            task = asyncio.create_task(self._fetch(name, url, parser), name=f"public-offer-refresh-{name}")
             self._tasks[name] = task
             started.append(task)
         return started
@@ -279,10 +276,10 @@ class MortgageOfferService:
                 raise ValueError("no_valid_product_rows")
             self._offers[source] = offers
             self._failed.discard(source)
-            logger.info("mortgage_source_refresh source=%s status=ok offers=%d", source, len(offers))
+            logger.info("public_offer_source_refresh source=%s status=ok offers=%d", source, len(offers))
         except Exception as exc:
             self._failed.add(source)
-            logger.warning("mortgage_source_refresh source=%s status=failed category=%s", source, type(exc).__name__)
+            logger.warning("public_offer_source_refresh source=%s status=failed category=%s", source, type(exc).__name__)
         finally:
             self._checked[source] = datetime.now(UTC)
 
@@ -293,7 +290,7 @@ class MortgageOfferService:
         if not self._offers:
             await asyncio.gather(*(task for task in self._tasks.values() if not task.done()))
         elif started:
-            logger.info("mortgage_refresh_scheduled sources=%s", ",".join(task.get_name() for task in started))
+            logger.info("public_offer_refresh_scheduled sources=%s", ",".join(task.get_name() for task in started))
         now = datetime.now(UTC)
         states: dict[str, Literal["current", "stale", "unavailable"]] = {}
         result: list[MortgageOffer] = []
@@ -307,7 +304,17 @@ class MortgageOfferService:
             states[name] = status
             if status != "unavailable":
                 result.extend(row.model_copy(update={"status": status}) for row in rows)
-        return MortgageOffersResponse(offers=result, sources=states)
+        return self.response_model(offers=result, sources=states)
+
+
+class MortgageOfferService(PublicOfferService):
+    @staticmethod
+    def _sources() -> dict[str, tuple[str, object]]:
+        return {
+            "rbc": (RBC_URL, parse_rbc),
+            "desjardins": (DESJARDINS_URL, parse_desjardins),
+            "bmo": (BMO_URL, parse_bmo),
+        }
 
 
 mortgage_offer_service = MortgageOfferService()

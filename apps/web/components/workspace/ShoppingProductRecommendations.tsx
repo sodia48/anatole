@@ -87,7 +87,7 @@ const MODE_COPY = {
 
 function currentScore(item: ShoppingProductMatch): string {
   const age = Date.now() - Date.parse(item.product.verifiedAt);
-  return item.product.dataMode === "published" && age >= 0 && age <= 86400000 * 30 ? `${currentScore(item)}` : "—";
+  return item.product.dataMode === "published" && age >= 0 && age <= 86400000 * 30 ? `${item.matchScore}` : "—";
 }
 
 function ProductVisual({ item }: { item: ShoppingProductMatch }) {
