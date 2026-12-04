@@ -116,3 +116,23 @@ Le Quality Gate du lot comptes `ec5581e` a réussi API/web/mobile mais échoué 
 - Mobile natif inchangé depuis le lot comptes : **300 tests / 59 suites**, typecheck et lint réussis sur ce lot. Le Quality Gate du commit final reste requis et exécute à nouveau la suite mobile.
 
 Aucune infrastructure ajoutée, aucun accès à une base, aucune fusion ni publication de production. La Preview utilise le backend public isolé déjà autorisé.
+
+
+### Preuves Preview du commit fonctionnel `8ae740e`
+
+La [Preview Vercel](https://anatole-rgy0yxj8w-cafe-smith.vercel.app/assistant/magasiner) et le backend isolé Render ont tous deux été vérifiés sur `8ae740ece55d5c622a06fb600fdfcefe4e7cbb2d`. Les quatre endpoints statiques `/api/anatole/api/v1/shopping/products/{credit_card,gic,personal_loan,credit_line}` répondent **HTTP 200**, avec `offers` et `sources` conformes. Deux cartes, cinq échéances EQ et une référence Simplii sur soumission par type de crédit, toutes les sources `current` lors de la lecture.
+
+Dix requêtes chaudes par catégorie, client HTTP persistant, deux amorçages exclus, percentile empirique au rang supérieur :
+
+| Catégorie | p50 | p95 |
+|---|---:|---:|
+| Cartes | 163,0 ms | 361,1 ms |
+| CPG | 144,3 ms | 192,3 ms |
+| Prêts | 126,9 ms | 149,3 ms |
+| Marges | 124,6 ms | 149,9 ms |
+
+Ces petits échantillons incluent le réseau depuis le poste de test. Le p95 cartes dépasse 300 ms ; aucune garantie de latence ni mesure de charge concurrente n'en est déduite.
+
+Neuf parcours navigateur **sans interception réseau ni offres simulées** ont vérifié cartes/CPG/prêt sur desktop, Pixel et iPhone, avec réponses personnelles synthétiques locales. Tous affichent les produits attendus, débordement horizontal nul. Captures `smart-match-live-credit_card-{desktop,pixel,iphone}.png`, `smart-match-live-gic-{desktop,pixel,iphone}.png`, `smart-match-live-personal_loan-{desktop,pixel,iphone}.png`. Les captures de section peuvent inclure les commandes flottantes de navigation ; aucun élément de page n'a été masqué pour les réaliser.
+
+Les contrôles API/web/mobile de `8ae740e` étaient verts lors de cette vérification ; l'E2E complet était encore en cours. Le commit de documentation qui ajoute ces preuves doit lui aussi obtenir les quatre contrôles. Aucun statut vert final n'est présumé dans ce rapport.
