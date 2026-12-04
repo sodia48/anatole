@@ -74,7 +74,7 @@
 
 .anatole-shopping_backLink__ {
   width: fit-content;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 7px;
   margin-bottom: 24px;

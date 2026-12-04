@@ -59,6 +59,7 @@ import "./shopping.css";
 import { readShoppingDraft, writeShoppingDraft, type ShoppingDraftEntry, type ShoppingDraft } from "@/lib/conseil13-shopping-draft";
 
 const ShoppingBankRecommendations = dynamic(() => import("@/components/workspace/ShoppingBankRecommendations").then(module => module.ShoppingBankRecommendations));
+const ShoppingPublishedRecommendations = dynamic(() => import("@/components/workspace/ShoppingPublishedRecommendations").then(module => module.ShoppingPublishedRecommendations));
 
 const ShoppingMortgageRecommendations = dynamic(() => import("@/components/workspace/ShoppingMortgageRecommendations").then((module) => module.ShoppingMortgageRecommendations));
 
@@ -240,8 +241,8 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   const [questionIndex, setQuestionIndex] = useState(0);
   const entriesRef = useRef<ShoppingDraft["entries"]>({});
   const handledRequestRef = useRef<number | null>(null);
-  const publishedCategory = category === "mortgage" || category === "banking";
-  const CatalogContainer = category === "banking" ? "details" : "div";
+  const publishedCategory = category === "mortgage" || category === "banking" || category === "credit_card" || category === "personal_loan";
+  const CatalogContainer = publishedCategory && category !== "mortgage" ? "details" : "div";
   const Container = embedded ? "section" : "main";
   const PromiseBar = embedded ? "details" : "section";
 
@@ -439,8 +440,8 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           <h1>
             {pick(
               language,
-              publishedCategory && stage === "results" ? (category === "mortgage" ? "Comparer des hypothèques" : "Comparer des comptes") : "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
-              publishedCategory && stage === "results" ? (category === "mortgage" ? "Compare mortgages" : "Compare accounts") : "Tell me what you need. Anatole sorts it out.",
+              publishedCategory && stage === "results" ? `Comparer : ${categoryMeta?.labelFr ?? ""}` : "Dis-moi ce dont tu as besoin. Anatole fait le tri.",
+              publishedCategory && stage === "results" ? `Compare: ${categoryMeta?.labelEn ?? ""}` : "Tell me what you need. Anatole sorts it out.",
             )}
           </h1>
           <p>
@@ -712,6 +713,13 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           </div>
 
           {category === "banking" ? <ShoppingBankRecommendations answers={answers} language={language} /> : null}
+          {category === "credit_card" ? <ShoppingPublishedRecommendations key="credit_card" category="credit_card" answers={answers} language={language} /> : null}
+          {category === "personal_loan" ? <>
+            <label>{pick(language, "Type de financement", "Financing type")} <select value={answers.repayment_style === "revolving" ? "revolving" : "fixed"} onChange={event => setAnswers(old => ({ ...old, repayment_style: event.target.value }))}>
+              <option value="fixed">{pick(language, "Prêt personnel", "Personal loan")}</option><option value="revolving">{pick(language, "Marge de crédit", "Credit line")}</option>
+            </select></label>
+            <ShoppingPublishedRecommendations key={answers.repayment_style === "revolving" ? "credit_line" : "personal_loan"} category={answers.repayment_style === "revolving" ? "credit_line" : "personal_loan"} answers={answers} language={language} />
+          </> : null}
 
           <div className={"anatole-shopping_answerSummary__"}>
             {questions.map((question) => {
@@ -737,7 +745,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           </div>
 
           <CatalogContainer>
-          {category === "banking" ? <summary>{pick(language, "Explorer le catalogue historique — tarifs à reconfirmer", "Explore the historical catalogue — reconfirm pricing")}</summary> : null}
+          {publishedCategory && category !== "mortgage" ? <summary>{pick(language, "Explorer le catalogue historique — tarifs à reconfirmer", "Explore the historical catalogue — reconfirm pricing")}</summary> : null}
           {category === "mortgage" ? <ShoppingMortgageRecommendations answers={answers} language={language} /> : productMatches.length ? (
             <ShoppingProductRecommendations
               category={category}

@@ -71,3 +71,48 @@ Le catalogue historique reste accessible dans une section repliable. Son score n
 La passe finale après simplification et chargement différé a réussi : **69 E2E**, six exclusions prévues par les projets (contrôles réservés à un appareil), zéro échec. Elle inclut les parcours Conseil 11–13 sur desktop, Pixel et iPhone, FR/EN, persistance et consentement. Captures comptes : `smart-match-banking-desktop-chromium.png`, `smart-match-banking-mobile-pixel-7.png`, `smart-match-banking-mobile-iphone-14.png`.
 
 Les fixtures E2E sont explicitement des données de test. Les captures ne prouvent pas une couverture bancaire supérieure aux deux sources réelles ci-dessus. Le statut des quatre contrôles GitHub doit être relevé sur le commit poussé final ; aucun résultat antérieur n'est assimilé au résultat de ce commit.
+
+
+## Lot cartes, CPG et financement — 4 décembre 2026
+
+### Sources réellement lues
+
+| Catégorie | Institution / source officielle | Faits collectés | Limites |
+|---|---|---|---|
+| Carte | [Tangerine Money-Back](https://www.tangerine.ca/en/personal/spend/credit-cards/money-back-credit-card) | Frais annuels 0 $, taux d'achat 20,95 % | Remises, assurances, promotions et frais spéciaux non chiffrés |
+| Carte | [TD Cash Back Visa](https://www.td.com/ca/en/personal-banking/products/credit-cards/cash-back/cash-back-visa-card) | Frais annuels 0 $, taux d'achat 21,99 % | Approbation et conditions individuelles à confirmer |
+| CPG | [EQ Bank](https://www.eqbank.ca/rates) | Non enregistré, non rachetable : 12 mois 3,70 %, 24 mois 4,05 %, 36 mois 4,00 %, 48 mois 4,10 %, 60 mois 4,15 % | Un seul émetteur ; cinq échéances ne constituent pas cinq offres concurrentes. Minimum et modalités de paiement/capitalisation à confirmer |
+| Prêt | [Simplii](https://www.simplii.com/en/rates/loan-rates.html) | Produit sur soumission ; taux selon le dossier de crédit | Aucun taux, frais, coût total ou score inventé |
+| Marge | [Simplii](https://www.simplii.com/en/rates/personal-line-of-credit-rates.html) | Taux préférentiel + marge déterminée à l'approbation | Aucun taux personnel déduit d'un exemple ou du taux préférentiel |
+
+Simplii est exclu au Québec, conformément à sa [FAQ officielle](https://www.simplii.com/en/faq.html), vérifiée le 4 décembre. Les sources restent sujettes à changement ; les valeurs ci-dessus décrivent la lecture effectuée, pas une promesse de prix. Le cache commun conserve les règles de fraîcheur et d'expiration du lot comptes. Les pages dynamiques RBC cartes et TD/Scotia hypothèques inspectées ne fournissent pas de prix suffisamment identifiables pour ajouter un connecteur opérationnel. Le refinancement reste sans offre vérifiée.
+
+### Parcours et calculs
+
+- Deux cartes effectivement chiffrées ; aucune troisième offre artificielle. Trois résultats initiaux maximum, exploration et comparaison limitée à trois. Préférences de tri et sélection conservées en session.
+- Score cartes limité au coût connu annuel relatif : frais annuels + intérêt simple sur solde reporté constant. Les récompenses et avantages inconnus ne sont pas classés. Aucun score lorsque le solde est intégralement payé. Les résultats ne prétendent pas calculer le coût total du crédit.
+- CPG chargés seulement à l'ouverture ; changement d'échéance local sans nouvelle collecte. Estimation d'intérêt annuel simple hors impôt, sans réinvestissement ; comparaison uniquement à échéance identique et score exigeant deux émetteurs distincts. EQ seul reste sans score.
+- Prêt/marge : changement de type sans perdre le capital demandé ; produits sur soumission et exclusion provinciale explicites. Aucun montant saisi n'est transmis aux institutions.
+- Les catégories historiques et les quatre espaces Conseil restent disponibles. Le catalogue ancien demeure repliable, distinct des tarifs collectés. Correction du libellé ambigu `carry` : « Non, je reporte régulièrement un solde », sans changement des valeurs persistées.
+
+### Intégration réelle et captures
+
+Le test sans mock a détecté un 404 avec une route Next dynamique : la réécriture générique précédait sa résolution. Quatre routes statiques explicitement autorisées remplacent cette route ; le routage global n'est pas modifié. Les tests conservent l'exigence HTTP 200 avec `offers` et `sources` pour chaque catégorie ; les états 404, sources absentes et données périmées restent distincts.
+
+Sur la Preview du lot comptes `ec5581e`, dix requêtes chaudes (deux amorçages exclus) : proxy p50 **142,6 ms**, p95 empirique **297,9 ms**. Captures sans mock desktop/Pixel/iPhone : `smart-match-bank-live-desktop.png`, `smart-match-bank-live-pixel.png`, `smart-match-bank-live-iphone.png`. Deux offres actuelles, débordement horizontal mesuré nul. Mesure réseau depuis le poste de test, pas un SLA.
+
+Les captures `smart-match-cards-*`, `smart-match-gics-*`, `smart-match-loans-*` proviennent de fixtures explicitement étiquetées ; elles valident les interactions et non l'étendue des sources réelles. Les résultats définitifs des tests et de la Preview de ce lot sont consignés après exécution ci-dessous.
+
+Le Quality Gate du lot comptes `ec5581e` a réussi API/web/mobile mais échoué sur trois variantes du test historique bancaire (section désormais repliée), avec 1 050 E2E réussis. Le parcours est corrigé pour ouvrir explicitement le catalogue avant de vérifier ses produits ; les assertions de visibilité et de contenu sont conservées, ainsi que la vérification du nouveau comparateur. Le même ajustement couvre le parcours cartes.
+
+
+### Mesures finales du lot
+
+- API complète : **1 015 tests réussis**, deux avertissements existants (dépréciation TestClient et classe utilitaire non collectée).
+- Web : **51 tests unitaires réussis**, build et TypeScript réussis ; lint sans erreur, avertissement existant `EMPTY_FINANCIAL_OS`.
+- JavaScript : **2 186 654 / 2 209 777 octets**, marge **23 123 octets (1,05 %)**, gain net **22 842 octets** par rapport à `aff1b13`. Le nouveau comparateur ajoute 10 746 octets au lot comptes optimisé. Les modules sont différés ; différer ne diminue pas à lui seul le total de tous les chunks contrôlé par le budget. La cible de 5 % n'est pas atteinte et aucun plafond n'a été relevé.
+- Ressources publiques : **202 180 octets**, plafond existant respecté. Les textes/questionnaires sont chargés par catégorie et restent disponibles sans supprimer de capacités.
+- E2E de l'ensemble Smart Match : **42 réussis**, six exclusions de doublons HTTP mobiles. Vérification additionnelle des questionnaires historiques après ajustement de leur parcours, et des derniers libellés/espacements, sur les trois appareils : **19 réussis**, deux doublons HTTP mobiles exclus.
+- Mobile natif inchangé depuis le lot comptes : **300 tests / 59 suites**, typecheck et lint réussis sur ce lot. Le Quality Gate du commit final reste requis et exécute à nouveau la suite mobile.
+
+Aucune infrastructure ajoutée, aucun accès à une base, aucune fusion ni publication de production. La Preview utilise le backend public isolé déjà autorisé.

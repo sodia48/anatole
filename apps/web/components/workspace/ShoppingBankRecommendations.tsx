@@ -1,14 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { pick } from "@/lib/i18n";
 import type { ShoppingAnswers } from "@/lib/shoppingWizard";
 import { bankComparison, type BankProduct } from "@/lib/bank-product-comparison";
 type Payload = { offers: BankProduct[]; sources: Record<string, string> };
+const ShoppingPublishedRecommendations = dynamic(() => import("./ShoppingPublishedRecommendations").then(module => module.ShoppingPublishedRecommendations));
 export function ShoppingBankRecommendations({answers, language}: {answers: ShoppingAnswers; language: "fr" | "en"}) {
   const [data,setData]=useState<Payload|null>(null);
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const [all,setAll]=useState(false);
+  const [gics,setGics]=useState(false);
   const [selected,setSelected]=useState<string[]>([]);
   const [priority,setPriority]=useState("fit");
   const [restored,setRestored]=useState(false);
@@ -58,5 +61,7 @@ export function ShoppingBankRecommendations({answers, language}: {answers: Shopp
     </article>)}</div>
     {assessed.length>3?<button onClick={()=>setAll(v=>!v)}>{pick(language,all?"Réduire":"Voir toutes les offres",all?"Show less":"See all offers")}</button>:null}
     {selected.length>1?<div><h3>{pick(language,"Votre comparaison","Your comparison")}</h3>{assessed.filter(r=>selected.includes(r.p.id)).map(r=><p key={r.p.id}>{r.p.institution} · {money(r.annualFees)} {pick(language,"de frais annuels connus","known annual fees")} · {money(r.annualInterest)} {pick(language,"d’intérêts estimés","estimated interest")}</p>)}</div>:null}
+    <button type="button" aria-expanded={gics} onClick={()=>setGics(value=>!value)}>{pick(language,"Explorer les CPG","Explore GICs")}</button>
+    {gics ? <ShoppingPublishedRecommendations category="gic" answers={answers} language={language} /> : null}
   </section>;
 }

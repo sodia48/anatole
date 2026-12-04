@@ -1,6 +1,6 @@
 # Smart Match — couverture réelle et parcours hypothécaires
 
-État au 3 décembre 2026. Livraison progressive dans la PR #203, sans fusion ni production.
+État au 4 décembre 2026. Livraison progressive dans la PR #203, sans fusion ni production.
 
 ## Correction prioritaire
 
@@ -16,7 +16,7 @@ Le ratio inclut les autres dettes garanties. Le seuil de 80 % est un filtre indi
 |---|---|---|
 | Comptes chèques | Partiellement couverte | Connecteurs publics EQ et Tangerine ; catalogue historique conservé et repliable |
 | Épargne / intérêt élevé | Partiellement couverte | Taux de base EQ collecté ; pas de classement certain avec une seule offre et des frais inconnus |
-| Cartes de crédit | Partiellement couverte | Catalogue historique, frais et taux à revalider |
+| Cartes de crédit | Partiellement couverte | Tangerine / TD : frais annuels et taux d’achat collectés ; avantages non chiffrés |
 | Hypothèques achat / renouvellement | Partiellement couverte | RBC et Desjardins collectés ; conditions des produits seulement |
 | Hypothèques refinancement | Partiellement couverte | Questionnaire/calculs ; aucune offre bancaire de refinancement vérifiée |
 | Prêts personnels | Partiellement couverte | Produits sur soumission |
@@ -107,3 +107,18 @@ La collecte hypothécaire distincte couvre six offres RBC/Desjardins lors de la 
 Le chantier national reste incomplet : collecte par catégorie, comparaison des offres actualisées et scoring spécifique doivent être livrés progressivement. Les questionnaires seuls ne constituent pas une couverture opérationnelle.
 
 Validation locale : 44 tests web, lint ciblé et build réussis. JavaScript : 2 209 496 / 2 209 777 octets, marge de 281 octets seulement. Aucun plafond relevé. Cette marge impose une réduction structurelle du code embarqué avant de poursuivre l’extension nationale.
+
+
+## Actualisation des connecteurs — 4 décembre 2026
+
+Ce relevé remplace les anciens constats de couverture opérationnelle et de marge JS ci-dessus ; l'inventaire historique reste conservé.
+
+| Catégorie | Collecte opérationnelle vérifiée | Comparaison possible | Couverture restante |
+|---|---|---|---|
+| Chèques / épargne | Tangerine frais mensuels 0 $, EQ taux de base 1,50 % | Calculs partiels ; données essentielles manquantes, donc aucun score | Autres institutions et conditions complètes |
+| Cartes | Tangerine Money-Back et TD Cash Back : frais annuels + taux d'achat | Coût connu du solde reporté ; pas de classement des récompenses inconnues | Récompenses, assurances et autres institutions |
+| Hypothèques | RBC / Desjardins conservés ; BMO refusé si page sans chiffres | Achat / renouvellement selon critères publiés | Refinancement et autres sources non validés |
+| Prêts / marges | Simplii, conditions de soumission, hors Québec | Aucun coût ni score sans tarif individuel | Tarifs personnels non publiés ; autres institutions |
+| CPG | EQ non enregistré, non rachetable, 1 à 5 ans | Intérêt annuel indicatif, même échéance ; un seul émetteur donc aucun score | Autres émetteurs et modalités complètes |
+
+Les registres institution/catégorie utilisent le service commun borné et dédupliqué. Sources officielles, faits observés, restrictions et tests sont détaillés dans `smart-match-3-delivery.md`. L'objectif de couverture nationale complète n'est pas atteint ; les produits sur soumission ne sont jamais comptés comme offres tarifées.
