@@ -174,6 +174,8 @@ test("Anatole Magasiner affiche des produits reels apres le questionnaire carte"
   }).click();
   await next();
 
+  await expect(page.getByTestId("smart-match-credit_card")).toBeVisible();
+  await page.getByText(/Explorer le catalogue historique|Explore the historical catalogue/).click();
   const grid = page.getByTestId("shopping-product-grid-credit_card");
   await expect(grid).toBeVisible();
   await expect(grid).toContainText(/RBC|TD|CIBC|Desjardins|Tangerine|MBNA/i);
@@ -212,6 +214,8 @@ test("Anatole Magasiner affiche des comptes bancaires reels apres le questionnai
   }).click();
   await next();
 
+  await expect(page.getByTestId("smart-match-banking")).toBeVisible();
+  await page.getByText(/Explorer le catalogue historique|Explore the historical catalogue/).click();
   const grid = page.getByTestId("shopping-product-grid-banking");
   await expect(grid).toBeVisible();
   await expect(grid).toContainText(/Tangerine|Simplii|TD|Scotiabank|BMO|Desjardins/i);
