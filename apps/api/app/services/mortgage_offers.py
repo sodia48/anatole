@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from html import unescape
 from html.parser import HTMLParser
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
 
@@ -57,9 +58,18 @@ class MortgageOffer(BaseModel):
     status: Literal["current", "stale"] = "current"
 
 
+class OfferSourceDetail(BaseModel):
+    institution: str
+    source_url: str
+    checked_at: datetime | None = None
+    verified_at: datetime | None = None
+    refresh_in_progress: bool = False
+
+
 class MortgageOffersResponse(BaseModel):
     offers: list[MortgageOffer]
     sources: dict[str, Literal["current", "stale", "unavailable"]]
+    source_details: dict[str, OfferSourceDetail] = Field(default_factory=dict)
 
 
 def _percent(text: str) -> float | None:
@@ -238,6 +248,7 @@ def parse_desjardins(html: str, fetched_at: datetime) -> list[MortgageOffer]:
 
 class PublicOfferService:
     response_model = MortgageOffersResponse
+    source_labels = {"rbc": "RBC", "desjardins": "Desjardins", "bmo": "BMO"}
     def __init__(self) -> None:
         self._offers: dict[str, list[MortgageOffer]] = {}
         self._checked: dict[str, datetime] = {}
@@ -304,7 +315,17 @@ class PublicOfferService:
             states[name] = status
             if status != "unavailable":
                 result.extend(row.model_copy(update={"status": status}) for row in rows)
-        return self.response_model(offers=result, sources=states)
+        details = {}
+        for name, (url, _) in self._sources().items():
+            rows = self._offers.get(name, [])
+            task = self._tasks.get(name)
+            details[name] = OfferSourceDetail(
+                institution=rows[0].institution if rows else self.source_labels.get(name, urlsplit(url).hostname or "Source"),
+                source_url=url, checked_at=self._checked.get(name),
+                verified_at=rows[0].fetched_at if rows else None,
+                refresh_in_progress=task is not None and not task.done(),
+            )
+        return self.response_model(offers=result, sources=states, source_details=details)
 
 
 class MortgageOfferService(PublicOfferService):

@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import type { SourcePayload } from "./ShoppingSourceStatus";
+import { InstitutionIdentity } from "./ShoppingInstitutionIdentity";
 import { pick } from "@/lib/i18n";
 import type { ShoppingAnswers } from "@/lib/shoppingWizard";
 import { orderPublished, publishedEligible, type PublishedCategory, type PublishedProduct } from "@/lib/published-product-comparison";
 
-type Payload = { offers: PublishedProduct[]; sources: Record<string, string> };
+const ShoppingSourceStatus = dynamic(() => import("./ShoppingSourceStatus").then(module => module.ShoppingSourceStatus));
+type Payload = SourcePayload & { offers: PublishedProduct[]; sources: Record<string, string> };
 const LABELS = {
   credit_card: ["Cartes — tarifs publiés", "Cards — published pricing"],
   gic: ["CPG — taux publiés", "GICs — published rates"],
@@ -17,6 +21,7 @@ export function ShoppingPublishedRecommendations({ category, answers, language }
   category: PublishedCategory; answers: ShoppingAnswers; language: "fr" | "en";
 }) {
   const [payload, setPayload] = useState<Payload | null>(null);
+  const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [term, setTerm] = useState(12);
@@ -50,7 +55,8 @@ export function ShoppingPublishedRecommendations({ category, answers, language }
         const body = await response.json();
         if (!Array.isArray(body.offers) || !body.sources || body.offers.some((p: PublishedProduct) => p.category !== category)) throw new Error("invalid_payload");
         if (!controller.signal.aborted) setPayload(body);
-      }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
     return () => controller.abort();
   }, [category, attempt]);
 
@@ -62,8 +68,9 @@ export function ShoppingPublishedRecommendations({ category, answers, language }
   return <section className="smartMatch" data-testid={`smart-match-${category}`}>
     <h2>{pick(language, title[0], title[1])}</h2>
     <p>{pick(language, "Couverture partielle. Les données publiées ne garantissent ni admissibilité ni prix personnel.", "Partial coverage. Published facts guarantee neither eligibility nor personal pricing.")}</p>
+    {payload ? <ShoppingSourceStatus data={payload} language={language} busy={busy} onRefresh={() => { setBusy(true); setFailed(false); setAttempt(a => a + 1); }}/> : null}
     {!payload && !failed ? <p role="status">{pick(language, "Vérification des sources…", "Checking sources…")}</p> : null}
-    {failed ? <p role="alert">{pick(language, "API produits indisponible.", "Product API unavailable.")} <button onClick={() => { setFailed(false); setAttempt(a => a + 1); }}>{pick(language, "Réessayer", "Retry")}</button></p> : null}
+    {failed ? <p role="alert">{pick(language, "Le service de comparaison est momentanément indisponible.", "Product comparison is temporarily unavailable.")} <button onClick={() => { setBusy(true); setFailed(false); setAttempt(a => a + 1); }}>{pick(language, "Réessayer", "Retry")}</button></p> : null}
     {excluded.length ? <p role="status">{pick(language, "Offres exclues dans votre province", "Offers excluded in your province")}: {excluded.map(p => <a key={p.id} href={p.eligibility_source_url ?? p.source_url} target="_blank" rel="noopener noreferrer">{p.institution} · {pick(language, "conditions officielles", "official terms")}</a>)}</p> : null}
     {payload && !products.length && !excluded.length ? <p role="status">{pick(language, "Sources ou produits indisponibles pour cette sélection. Aucun tarif inventé.", "Sources or products unavailable for this selection. No invented pricing.")}</p> : null}
     {products.some(p => p.pricing === "published" && p.status === "current") && assessed.every(row => row.estimate === null) ? <p>{pick(language, "Informations utilisateur manquantes : renseignez un solde valide dans vos réponses pour obtenir une estimation.", "Missing user information: enter a valid balance in your answers to obtain an estimate.")}</p> : null}
@@ -74,20 +81,19 @@ export function ShoppingPublishedRecommendations({ category, answers, language }
       <option value="rate">{pick(language, "Taux publié", "Published rate")}</option>
     </select></label> : null}
     <div className="smartMatchGrid">{(all ? assessed : assessed.slice(0,3)).map(row => <article key={row.p.id}>
-      <small>{row.p.institution}</small><h3>{row.p.name}</h3>
+      <InstitutionIdentity name={row.p.institution}/><h3>{row.p.name}</h3>
       {row.p.pricing === "quote" ? <p>{pick(language, "Sur soumission — taux personnel inconnu", "Quote required — personal rate unknown")}</p> : <>
-        <p>{pick(language, category === "credit_card" ? "Taux d'achat annuel" : "Taux annuel", category === "credit_card" ? "Annual purchase rate" : "Annual rate")}: {row.p.annual_rate === null ? pick(language, "N/D", "N/A") : `${row.p.annual_rate} %`}</p>
-        {category === "credit_card" ? <p>{pick(language, "Frais annuels", "Annual fee")}: {money(row.p.annual_fee)}</p> : null}
+        <p className="smartMatchMetric">{pick(language, category === "credit_card" ? "Taux d'achat annuel" : "Taux annuel", category === "credit_card" ? "Annual purchase rate" : "Annual rate")}: {row.p.annual_rate === null ? pick(language, "N/D", "N/A") : `${row.p.annual_rate} %`}</p>
+        {category === "credit_card" ? <p className="smartMatchMetric">{pick(language, "Frais annuels", "Annual fee")}: {money(row.p.annual_fee)}</p> : null}
         <p>{row.score === null ? pick(language, "Score non calculable : données ou comparables insuffisants.", "Score unavailable: insufficient data or comparable offers.") : `${pick(language, "Score indicatif", "Indicative score")} ${row.score}/100`}</p>
       </>}
+        {row.p.pricing === "published" ? <p className="smartMatchEstimate">{pick(language, category === "gic" ? "Intérêt annuel indicatif, sans réinvestissement" : "Frais annuels + intérêts d'achat indicatifs", category === "gic" ? "Indicative annual interest, no reinvestment" : "Annual fee + indicative purchase interest")}: {money(row.estimate)}</p> : null}
       <p>{row.p.status === "stale" ? pick(language, "Données périmées — exclues des calculs", "Stale data — excluded from calculations") : pick(language, "Page officielle vérifiée", "Official page checked")} · {row.p.fetched_at.slice(0,10)}</p>
-      <details><summary>{pick(language, "Coûts, avantages et limites", "Costs, benefits and limits")}</summary>
-        <p>{pick(language, row.p.conditions_fr, row.p.conditions_en)}</p>
-        {row.p.pricing === "published" ? <>
-        <p>{pick(language, category === "gic" ? "Intérêt annuel indicatif, sans réinvestissement" : "Frais annuels + intérêts d'achat indicatifs", category === "gic" ? "Indicative annual interest, no reinvestment" : "Annual fee + indicative purchase interest")}: {money(row.estimate)}</p>
-        <p>{pick(language, category === "gic" ? "Solde et taux constants, hors impôt. Comparaison à durée identique. Le score mesure uniquement le rendement publié relatif ; les risques et conditions ne sont pas notés." : "Solde reporté constant, intérêt simple annuel, hors remises, promotions et frais spéciaux. Le score mesure uniquement le coût connu relatif ; il ne classe pas les avantages non chiffrés. Aucun score si le solde est payé intégralement.", category === "gic" ? "Constant balance and rate, before tax. Same-term comparisons only. The score measures only relative published yield; risks and conditions are not scored." : "Constant carried balance, simple annual interest, excluding rewards, promotions and special fees. Score measures only relative known cost, not unquantified benefits. No score when paid in full.")}</p>
-        </> : null}
-      </details>
+      <ul className="smartMatchReasons"><li>{pick(language, category === "gic" ? `Durée de ${term} mois conforme à votre sélection.` : row.p.annual_fee === 0 ? "Aucuns frais annuels publiés." : "Conditions issues de la page officielle du produit.", category === "gic" ? `${term}-month term matches your selection.` : row.p.annual_fee === 0 ? "No published annual fee." : "Terms taken from the official product page.")}</li>
+        <li>{pick(language, row.p.pricing === "quote" ? "Une soumission personnelle est nécessaire avant toute comparaison de coût." : category === "gic" ? "Comparaison limitée aux CPG de même durée." : "Taux d’achat publié ; remises et primes non chiffrées exclues.", row.p.pricing === "quote" ? "A personal quote is required before comparing costs." : category === "gic" ? "Comparison limited to GICs with the same term." : "Published purchase rate; unquantified rewards and bonuses excluded.")}</li></ul>
+      <p className="smartMatchTradeoff">{pick(language, "Admissibilité, frais spéciaux et conditions à confirmer.", "Confirm eligibility, special fees and terms.")}</p>
+        <details><summary>{pick(language, "Voir les conditions", "View terms")}</summary><p>{pick(language, row.p.conditions_fr, row.p.conditions_en)}</p>{row.p.pricing === "published" ? <p>{pick(language, category === "gic" ? "Solde et taux constants, hors impôt. Comparaison à durée identique. Le score mesure uniquement le rendement publié relatif ; les risques et conditions ne sont pas notés." : "Solde reporté constant, intérêt simple annuel, hors remises, promotions et frais spéciaux. Le score mesure uniquement le coût connu relatif ; il ne classe pas les avantages non chiffrés. Aucun score si le solde est payé intégralement.", category === "gic" ? "Constant balance and rate, before tax. Same-term comparisons only. The score measures only relative published yield; risks and conditions are not scored." : "Constant carried balance, simple annual interest, excluding rewards, promotions and special fees. Score measures only relative known cost, not unquantified benefits. No score when paid in full.")}</p>
+        : null}</details>
       <a href={row.p.source_url} target="_blank" rel="noopener noreferrer">{pick(language, "Source officielle", "Official source")}</a>
       <button aria-pressed={selected.includes(row.p.id)} onClick={() => setSelected(old => old.includes(row.p.id) ? old.filter(id => id !== row.p.id) : [...old.slice(-2), row.p.id])}>{pick(language, "Comparer", "Compare")}</button>
     </article>)}</div>

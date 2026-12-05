@@ -1,5 +1,7 @@
 # Smart Match — couverture réelle et parcours hypothécaires
 
+> Mise à jour du 5 décembre 2026 : [présentation des sources et nouveau connecteur de comptes Simplii](smart-match-source-presentation.md). Les relevés ci-dessous restent datés de leur lot initial.
+
 État au 4 décembre 2026. Livraison progressive dans la PR #203, sans fusion ni production.
 
 ## Correction prioritaire

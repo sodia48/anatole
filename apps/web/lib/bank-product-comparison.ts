@@ -1,5 +1,5 @@
 import type { ShoppingAnswers } from "./shoppingWizard";
-export type BankProduct = { id: string; institution: string; name: string; categories: ("chequing" | "savings")[]; monthly_fee: number | null; annual_rate: number | null; unlimited_transactions: boolean | null; branch_service: boolean | null; conditions_fr: string; conditions_en: string; source_url: string; fetched_at: string; status: "current" | "stale"; pricing: "published" | "quote" };
+export type BankProduct = { excluded_provinces?: string[]; eligibility_source_url?: string; id: string; institution: string; name: string; categories: ("chequing" | "savings")[]; monthly_fee: number | null; annual_rate: number | null; unlimited_transactions: boolean | null; branch_service: boolean | null; conditions_fr: string; conditions_en: string; source_url: string; fetched_at: string; status: "current" | "stale"; pricing: "published" | "quote" };
 export function bankComparison(product: BankProduct, peers: BankProduct[], answers: ShoppingAnswers) {
   const savings = answers.banking_goal === "savings";
   const balance = typeof answers.average_balance === "number" ? answers.average_balance : NaN;

@@ -63,6 +63,13 @@ async def test_source_failure_marks_last_good_stale_without_inventing_rate(monke
     await service._fetch("rbc", module.RBC_URL, module.parse_rbc)
     result = await service.offers()
     assert result.sources["rbc"] == "stale"
+    detail = result.source_details["rbc"]
+    assert detail.institution == "RBC"
+    assert detail.verified_at == result.offers[0].fetched_at
+    assert detail.checked_at > detail.verified_at
+    assert detail.source_url == module.RBC_URL
+    assert result.source_details["desjardins"].verified_at is None
+    assert result.source_details["desjardins"].institution == "Desjardins"
     assert result.offers[0].nominal_rate == 4.80
     service._offers["rbc"][0].fetched_at = datetime.now(UTC) - timedelta(hours=25)
     assert (await service.offers()).sources["rbc"] == "unavailable"
@@ -89,6 +96,7 @@ async def test_warm_cache_is_immediate_while_one_bounded_refresh_is_slow(monkeyp
         responses = await asyncio.gather(*(service.offers() for _ in range(10)))
         assert perf_counter() - start < 0.3
         assert calls == 1
+        assert all(response.source_details["rbc"].refresh_in_progress for response in responses)
         assert all(response.sources["rbc"] == "stale" for response in responses)
     finally:
         release.set()

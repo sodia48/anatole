@@ -31,7 +31,7 @@ test("cards explain borrowing costs, limit comparison to three and preserve choi
   await expect(match.locator("article")).toHaveCount(3);
   await expect(match.locator("article").first()).toContainText("100/100");
   await expect(page.getByText("Non, je reporte régulièrement un solde", { exact: true })).toBeVisible();
-  await match.getByText("Coûts, avantages et limites", { exact: true }).first().click();
+  await match.getByText("Voir les conditions", { exact: true }).first().click();
   await expect(match.locator("article").first()).toContainText("419,00");
   await match.getByRole("button", { name: "Voir toutes les offres", exact: true }).click();
   await expect(match.locator("article")).toHaveCount(4);
@@ -44,7 +44,7 @@ test("cards explain borrowing costs, limit comparison to three and preserve choi
   await match.getByRole("button", { name: "Voir toutes les offres", exact: true }).click();
   await expect(match.locator('button[aria-pressed="true"]')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await testInfo.attach(`cards-${testInfo.project.name}`, { body: await page.screenshot({ path: `docs/smart-match-cards-${testInfo.project.name}.png`, fullPage: true }), contentType: "image/png" });
+  await testInfo.attach(`cards-${testInfo.project.name}`, { body: await page.screenshot({ path: testInfo.outputPath(`smart-match-cards-${testInfo.project.name}.png`), fullPage: true }), contentType: "image/png" });
 });
 
 test("GICs load only on request and never compare different maturities as peers", async ({ page }, testInfo) => {
@@ -65,12 +65,12 @@ test("GICs load only on request and never compare different maturities as peers"
   await match.getByLabel("Durée du CPG").selectOption("24");
   await expect(match.locator("article")).toContainText("EQ GIC 24");
   expect(requests).toBe(1);
-  await match.getByText("Coûts, avantages et limites").click();
+  await match.getByText("Voir les conditions").click();
   await expect(match).toContainText("405,00");
   await page.getByRole("button", { name: "Explorer les CPG" }).click();
   await page.getByRole("button", { name: "Explorer les CPG" }).click();
   await expect(match.getByLabel("Durée du CPG")).toHaveValue("24");
-  await testInfo.attach(`gics-${testInfo.project.name}`, { body: await page.screenshot({ path: `docs/smart-match-gics-${testInfo.project.name}.png`, fullPage: true }), contentType: "image/png" });
+  await testInfo.attach(`gics-${testInfo.project.name}`, { body: await page.screenshot({ path: testInfo.outputPath(`smart-match-gics-${testInfo.project.name}.png`), fullPage: true }), contentType: "image/png" });
 });
 
 test("personal loans and lines remain quotes and retain the requested principal", async ({ page }, testInfo) => {
@@ -86,7 +86,7 @@ test("personal loans and lines remain quotes and retain the requested principal"
   await expect(match).toContainText("Sur soumission — taux personnel inconnu");
   await expect(match).not.toContainText("/100");
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("anatole:shopping-draft:v1")!).entries.personal_loan.answers)).toMatchObject({ loan_amount: 25000, repayment_style: "revolving" });
-  await testInfo.attach(`loans-${testInfo.project.name}`, { body: await page.screenshot({ path: `docs/smart-match-loans-${testInfo.project.name}.png`, fullPage: true }), contentType: "image/png" });
+  await testInfo.attach(`loans-${testInfo.project.name}`, { body: await page.screenshot({ path: testInfo.outputPath(`smart-match-loans-${testInfo.project.name}.png`), fullPage: true }), contentType: "image/png" });
 });
 
 test("Quebec excludes unavailable provincial products and English errors remain explicit", async ({ page }) => {
@@ -98,7 +98,7 @@ test("Quebec excludes unavailable provincial products and English errors remain 
     : route.fulfill({ json: { offers: [{ ...card, category: "personal_loan", institution: "Simplii", pricing: "quote", annual_rate: null, excluded_provinces: ["QC"], eligibility_source_url: "https://www.simplii.com/en/faq.html" }], sources: { simplii: "current" } } }));
   await page.goto("/assistant/magasiner?category=personal_loan");
   const match = page.getByTestId("smart-match-personal_loan");
-  await expect(match.getByRole("alert")).toContainText("Product API unavailable");
+  await expect(match.getByRole("alert")).toContainText("Product comparison is temporarily unavailable");
   failed = false;
   await match.getByRole("button", { name: "Retry" }).click();
   await expect(match).toContainText("Offers excluded in your province");

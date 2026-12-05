@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import type { SourcePayload } from "./ShoppingSourceStatus";
+import { InstitutionIdentity } from "./ShoppingInstitutionIdentity";
 import { pick } from "@/lib/i18n";
 import type { ShoppingAnswers } from "@/lib/shoppingWizard";
 import { DEFAULT_MATCH_WEIGHTS, mortgagePrincipal, mortgageProjectDown, mortgageProjectOffers, refinanceAnalysis, eligibleMortgage, mortgageEstimate, mortgageFit, mortgageOrder, type DownPaymentBand, type MortgageOffer, type MortgageRanking } from "@/lib/mortgage-smart-match";
 
-type MortgageOffersPayload = { offers: MortgageOffer[]; sources: Record<string, "current" | "stale" | "unavailable"> };
+const ShoppingSourceStatus = dynamic(() => import("./ShoppingSourceStatus").then(module => module.ShoppingSourceStatus));
+type MortgageOffersPayload = SourcePayload & { offers: MortgageOffer[]; sources: Record<string, "current" | "stale" | "unavailable"> };
 type LoadState = "loading" | "ready" | "api-unavailable" | "route-missing";
 const MATCH_COMPONENT_LABELS: Record<keyof typeof DEFAULT_MATCH_WEIGHTS, { fr: string; en: string }> = {
   cost: { fr: "Intérêts estimés", en: "Estimated interest" },
@@ -107,11 +111,11 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
       {answers.mortgage_stage === "purchase" ? <label>{pick(language, "Mise de fonds", "Down payment")}<select value={down} onChange={(e) => { setDown(e.target.value as DownPaymentBand); setCompared([]); }}>
         <option value="unknown">{pick(language, "À préciser", "Not specified")}</option><option value="atleast20">20 % +</option><option value="under20">{pick(language, "Moins de 20 %", "Below 20%")}</option></select></label> : null}
     </div>
-    {loadState === "loading" ? <p role="status">{pick(language, "Vérification des taux officiels…", "Checking official rates…")}</p> : null}
+    {loadState === "loading" && !data ? <p role="status">{pick(language, "Vérification des taux officiels…", "Checking official rates…")}</p> : null}
     {loadState === "route-missing" || loadState === "api-unavailable" ? <p role="alert" data-testid="smart-match-api-error">{loadState === "route-missing"
-      ? pick(language, "API Smart Match absente de cette prévisualisation. Aucun taux ne peut être vérifié ici.", "Smart Match API is missing from this preview. Rates cannot be verified here.")
-      : pick(language, "API Smart Match indisponible. Aucun taux ne peut être vérifié pour le moment.", "Smart Match API is unavailable. Rates cannot be verified right now.")}
-      {" "}<button type="button" onClick={() => { setData(null); setLoadState("loading"); setRequestVersion((version) => version + 1); }}>{pick(language, "Réessayer", "Retry")}</button></p> : null}
+      ? pick(language, "La comparaison hypothécaire n’est pas encore disponible dans cette prévisualisation.", "Mortgage comparison is not yet available in this preview.")
+      : pick(language, "Le service de comparaison est momentanément indisponible. Les données déjà affichées restent à reconfirmer.", "Comparison is temporarily unavailable. Previously displayed data needs reconfirmation.")}
+      {" "}<button type="button" onClick={() => { setLoadState("loading"); setRequestVersion((version) => version + 1); }}>{pick(language, "Réessayer", "Retry")}</button></p> : null}
     {sourcesUnavailable ? <p role="status" data-testid="smart-match-sources-unavailable">{pick(language, "Sources bancaires indisponibles : aucun taux publié vérifié pour le moment.", "Bank sources are unavailable: no published rate can be verified right now.")}</p> : null}
     {staleSources ? <p role="status" data-testid="smart-match-stale">{pick(language, "Données périmées : ces taux ne servent pas à désigner la meilleure offre.", "Stale data: these rates are not used to name a best offer.")}</p> : null}
     {unavailableSources ? <p role="status" data-testid="smart-match-partial-source">{pick(language, "Certaines sources bancaires sont indisponibles; le choix est limité aux sources vérifiées.", "Some bank sources are unavailable; choices are limited to verified sources.")}</p> : null}
@@ -119,7 +123,7 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
       <p>{onlyStale ? pick(language, "Les taux conservés ne sont plus actuels. Consultez les sources officielles avant de choisir.", "Saved rates are no longer current. Check the official sources before choosing.") : missingUserInfo ? `${pick(language, "Précisez", "Provide")}: ${missingInputs.join(", ")}.` : winner ? `${language === "fr" ? winner.name_fr : winner.name_en} · ${winner.nominal_rate.toFixed(2)} %` : firstFit !== null && !fitTie ? `${language === "fr" ? sorted[0].name_fr : sorted[0].name_en} · ${firstFit}/100. ${insufficiency}` : insufficiency}</p>
       {winner ? <ul><li>{pick(language, "Même durée et même type de taux que les autres offres retenues.", "Same term and rate type as the other shortlisted offers.")}</li><li>{pick(language, "Taux nominal publié plus faible, selon les pages officielles récupérées.", "Lower published nominal rate on the retrieved official pages.")}</li><li>{pick(language, "Admissibilité, frais et taux personnalisés restent à confirmer.", "Eligibility, fees and personalized rates still require confirmation.")}</li></ul> : null}</div>
       : null}
-    {data ? <small>{Object.entries(data.sources).map(([source, status]) => `${source}: ${status === "current" ? pick(language, "actuel", "current") : status === "stale" ? pick(language, "périmé", "stale") : pick(language, "indisponible", "unavailable")}`).join(" · ")}</small> : null}
+    {data ? <ShoppingSourceStatus data={data} language={language} busy={loadState === "loading"} onRefresh={() => { setLoadState("loading"); setRequestVersion(version => version + 1); }}/> : null}
     {answers.mortgage_stage === "refinance" ? <div className="smartMatchDecision" data-testid="refinance-summary">
       <strong>{pick(language, "Votre refinancement", "Your refinance")}</strong>
       <p>{pick(language, "Nouveau capital", "New principal")}: {money(Number.isFinite(mortgagePrincipal(answers)) ? mortgagePrincipal(answers) : undefined)}</p>
@@ -137,13 +141,13 @@ export function ShoppingMortgageRecommendations({ answers, language }: { answers
       const comparableRates = shown.filter((item) => item.status === "current" && item.insured_only === offer.insured_only).map((item) => item.nominal_rate);
       const bestComparable = comparableRates.length ? Math.min(...comparableRates) : null;
       return <article key={offer.id} className={winner?.id === offer.id ? "smartMatchWinner" : ""}>
-        <span>{offer.institution} · {offer.rate_type === "fixed" ? pick(language, "fixe", "fixed") : pick(language, "variable", "variable")}</span><h3>{language === "fr" ? offer.name_fr : offer.name_en}</h3>
+        <InstitutionIdentity name={offer.institution}/><span> {offer.rate_type === "fixed" ? pick(language, "fixe", "fixed") : pick(language, "variable", "variable")}</span><h3>{language === "fr" ? offer.name_fr : offer.name_en}</h3>
         {!eligibleMortgage(offer, answers, down, term) ? <small>{pick(language, "Admissibilité ou fraîcheur non confirmée pour vos critères", "Eligibility or freshness unconfirmed for your criteria")}</small> : null}
         <strong>{offer.nominal_rate.toFixed(2)} %</strong><small>{pick(language, "Taux nominal publié", "Published nominal rate")}{offer.apr !== null ? ` · APR ${offer.apr.toFixed(2)} %` : ""}</small>
         <div className="smartMatchScore"><strong>{fit.score === null ? pick(language, "Score non calculable", "Score unavailable") : `${fit.score} / 100`}</strong>
           <small>{pick(language, "Correspondance indicative · données documentées", "Indicative fit · documented data")} {fit.completeness} %</small></div>
         <ul className="smartMatchReasons">
-          <li>{bestComparable === null ? pick(language, "Comparaison de taux actuel indisponible.", "Current-rate comparison unavailable.") : offer.nominal_rate <= bestComparable ? pick(language, "Taux publié le plus bas parmi les produits comparables affichés.", "Lowest published rate among displayed comparable products.") : pick(language, "Taux publié supérieur à une autre offre comparable affichée.", "Published rate exceeds another displayed comparable offer.")}</li>
+          <li>{offer.status !== "current" || comparableRates.length < 2 || bestComparable === null ? pick(language, "Comparaison de taux actuel indisponible.", "Current-rate comparison unavailable.") : offer.nominal_rate <= bestComparable ? pick(language, "Taux publié le plus bas parmi les produits comparables affichés.", "Lowest published rate among displayed comparable products.") : pick(language, "Taux publié supérieur à une autre offre comparable affichée.", "Published rate exceeds another displayed comparable offer.")}</li>
           <li>{pick(language, `Terme de ${term / 12} ans et taux ${offer.rate_type === "fixed" ? "fixe" : "variable"} correspondant aux filtres.`, `${term / 12}-year term and ${offer.rate_type} rate match the filters.`)}</li>
           <li>{offer.prepayment_percent != null ? pick(language, `Remboursement anticipé publié : ${offer.prepayment_percent} % du capital initial par an.`, `Published annual lump-sum prepayment: ${offer.prepayment_percent}% of original principal.`) : pick(language, "Privilèges de remboursement anticipé non documentés ici.", "Prepayment privileges are not documented here.")}</li>
         </ul>

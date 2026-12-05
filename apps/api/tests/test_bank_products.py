@@ -50,3 +50,15 @@ def test_real_bank_route_returns_contract_and_preview_has_no_accounts(monkeypatc
         assert payload['offers'][0]['monthly_fee'] is None
         assert payload['sources']['eq_savings'] == 'current'
         assert client.get('/api/v1/account/me').status_code == 404
+
+
+def test_simplii_requires_named_product_fee_section_and_excludes_quebec():
+    from app.services.bank_products import parse_simplii_chequing
+    html = "<h2>With a no-fee chequing account, you get free daily banking</h2><p>Enjoy unlimited debit purchases, bill payments and withdrawals.</p><h2>Benefits and features</h2><p>Free daily banking</p><p>Skip the monthly fees</p>"
+    row = parse_simplii_chequing(html, NOW)[0]
+    assert row.monthly_fee == 0
+    assert row.annual_rate is None
+    assert row.excluded_provinces == ["QC"]
+    assert row.unlimited_transactions is True
+    assert parse_simplii_chequing(html.replace("Skip the monthly fees", "Special promotion"), NOW) == []
+    assert parse_simplii_chequing("<script>" + html + "</script>", NOW) == []

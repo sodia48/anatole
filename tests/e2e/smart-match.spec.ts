@@ -55,7 +55,7 @@ test("Smart Match compares actual-rate products, preserves choices and labels mi
   await expect(match).toContainText("Taux publié le plus bas parmi les offres comparables");
   await expect(match.locator(".smartMatchWinner")).toContainText("Desjardins");
   await expect(match.locator(".smartMatchGrid article")).toHaveCount(2);
-  await page.screenshot({ path: `docs/smart-match-winner-${testInfo.project.name}.png`, fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath(`smart-match-winner-${testInfo.project.name}.png`), fullPage: true });
   await match.getByRole("button", { name: "Comparer" }).first().click();
   await match.getByRole("button", { name: "Comparer" }).last().click();
   await expect(match).toContainText("Résumé de vos choix");
@@ -67,7 +67,7 @@ test("Smart Match compares actual-rate products, preserves choices and labels mi
   await expect(match.getByLabel("Mise de fonds")).toHaveValue("atleast20");
   await expect(match).toContainText("Résumé de vos choix");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  const capture = await page.screenshot({ path: `docs/smart-match-after-${testInfo.project.name}.png`, fullPage: true });
+  const capture = await page.screenshot({ path: testInfo.outputPath(`smart-match-after-${testInfo.project.name}.png`), fullPage: true });
   await testInfo.attach(`smart-match-${testInfo.project.name}`, { body: capture, contentType: "image/png" });
 });
 
@@ -92,7 +92,7 @@ test("Smart Match identifies a missing API route instead of blaming bank sources
   });
   await page.goto("/assistant/magasiner?category=mortgage", { waitUntil: "domcontentloaded" });
   const match = page.getByTestId("smart-match-mortgage");
-  await expect(match.getByTestId("smart-match-api-error")).toContainText("API Smart Match absente de cette prévisualisation");
+  await expect(match.getByTestId("smart-match-api-error")).toContainText("La comparaison hypothécaire n’est pas encore disponible dans cette prévisualisation");
   await expect(match.getByTestId("smart-match-sources-unavailable")).toHaveCount(0);
   await expect(match.locator(".smartMatchWinner")).toHaveCount(0);
 });

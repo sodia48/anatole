@@ -4,9 +4,11 @@ from html.parser import HTMLParser
 from typing import Literal
 import re
 from pydantic import BaseModel, Field
-from app.services.mortgage_offers import PublicOfferService
+from app.services.mortgage_offers import OfferSourceDetail, PublicOfferService
 
 EQ_RATES = "https://www.eqbank.ca/rates"
+SIMPLII_CHEQUING = "https://www.simplii.com/en/bank-accounts/no-fee-chequing.html"
+
 TANGERINE_CHEQUING = "https://www.tangerine.ca/en/personal/spend/chequing-account"
 
 class BankProduct(BaseModel):
@@ -25,10 +27,13 @@ class BankProduct(BaseModel):
     fetched_at: datetime
     status: Literal["current", "stale"] = "current"
     pricing: Literal["published", "quote"] = "published"
+    excluded_provinces: list[str] = Field(default_factory=list)
+    eligibility_source_url: str | None = None
 
 class BankProductsResponse(BaseModel):
     offers: list[BankProduct]
     sources: dict[str, Literal["current", "stale", "unavailable"]]
+    source_details: dict[str, OfferSourceDetail] = Field(default_factory=dict)
 
 class VisibleText(HTMLParser):
     def __init__(self):
@@ -66,10 +71,27 @@ def parse_tangerine_chequing(html: str, checked: datetime) -> list[BankProduct]:
         conditions_en="No monthly fee. Check special transactions, FX, overdraft and eligibility. Welcome promotion excluded.",
         source_url=TANGERINE_CHEQUING, fetched_at=checked)]
 
+def parse_simplii_chequing(html: str, checked: datetime) -> list[BankProduct]:
+    text = visible_text(html)
+    # Require the named product and its fee section, never a welcome bonus.
+    if not re.search(r"With a no-fee chequing account, you get free daily banking", text, re.I):
+        return []
+    if not re.search(r"Benefits and features Free daily banking Skip the monthly fees", text):
+        return []
+    return [BankProduct(id="simplii-chequing", institution="Simplii Financial", name="No Fee Chequing Account",
+        categories=["chequing"], monthly_fee=0,
+        unlimited_transactions=True if "Enjoy unlimited debit purchases, bill payments and withdrawals" in text else None,
+        branch_service=False, excluded_provinces=["QC"], eligibility_source_url="https://www.simplii.com/en/faq.html",
+        conditions_fr="Sans frais mensuels. Service en ligne, non offert aux résidents du Québec. Frais spéciaux et découvert exclus ; taux créditeur non récupérable. Prime de bienvenue exclue.",
+        conditions_en="No monthly fee. Online banking, unavailable to Quebec residents. Special fees and overdraft excluded; credit interest rate not retrievable. Welcome bonus excluded.",
+        source_url=SIMPLII_CHEQUING, fetched_at=checked)]
+
+
 class BankProductService(PublicOfferService):
     response_model = BankProductsResponse
+    source_labels = {"eq_savings": "EQ Bank", "tangerine_chequing": "Tangerine", "simplii_chequing": "Simplii Financial"}
     @staticmethod
     def _sources():
-        return {"eq_savings": (EQ_RATES, parse_eq), "tangerine_chequing": (TANGERINE_CHEQUING, parse_tangerine_chequing)}
+        return {"eq_savings": (EQ_RATES, parse_eq), "tangerine_chequing": (TANGERINE_CHEQUING, parse_tangerine_chequing), "simplii_chequing": (SIMPLII_CHEQUING, parse_simplii_chequing)}
 
 bank_product_service = BankProductService()

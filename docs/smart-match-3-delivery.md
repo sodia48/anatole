@@ -1,5 +1,7 @@
 # Smart Match 3.0 — validation de la PR #203
 
+> Mise à jour du 5 décembre 2026 : [présentation des sources et nouveau connecteur de comptes Simplii](smart-match-source-presentation.md). Les relevés ci-dessous restent datés de leur lot initial.
+
 ## Portée et limites des sources
 
 Le service conserve RBC et Desjardins. Un adaptateur BMO indépendant accepte uniquement les quatre lignes du tableau officiel « Special Rates for Amortization under 25 years », avec taux nominal **et** APR numériques. Si la page dynamique ne fournit pas ces valeurs au backend, BMO est signalée `unavailable` et aucune offre BMO n'est publiée. Aucun taux n'est inscrit en dur.

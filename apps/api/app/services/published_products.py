@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.services.bank_products import EQ_RATES, visible_text
-from app.services.mortgage_offers import PublicOfferService
+from app.services.mortgage_offers import OfferSourceDetail, PublicOfferService
 
 TANGERINE_CARD = "https://www.tangerine.ca/en/personal/spend/credit-cards/money-back-credit-card"
 TD_CARD = "https://www.td.com/ca/en/personal-banking/products/credit-cards/cash-back/cash-back-visa-card"
@@ -37,6 +37,7 @@ class PublishedProduct(BaseModel):
 class PublishedProductsResponse(BaseModel):
     offers: list[PublishedProduct]
     sources: dict[str, Literal["current", "stale", "unavailable"]]
+    source_details: dict[str, OfferSourceDetail] = Field(default_factory=dict)
 
 
 def has_heading(html: str, label: str) -> bool:
@@ -128,6 +129,7 @@ def parse_simplii_loan(html: str, checked: datetime) -> list[PublishedProduct]:
 
 class PublishedProductService(PublicOfferService):
     response_model = PublishedProductsResponse
+    source_labels = {"tangerine_card": "Tangerine", "td_card": "TD", "eq_gic": "EQ Bank", "simplii_line": "Simplii Financial", "simplii_loan": "Simplii Financial"}
 
     def __init__(self, sources):
         super().__init__()

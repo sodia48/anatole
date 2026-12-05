@@ -18,6 +18,7 @@ def test_preview_route_is_available_without_account_database(monkeypatch) -> Non
         assert response.status_code == 200
         assert response.json() == {
             "offers": [],
+            "source_details": {},
             "sources": {"rbc": "unavailable", "desjardins": "unavailable"},
         }
         assert client.get("/api/v1/account/me").status_code == 404

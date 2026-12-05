@@ -52,7 +52,7 @@ test("banking preserves comparison choices, missing facts and mobile layout", as
   await expect(match.getByLabel("Priorité de comparaison")).toHaveValue("fee");
   await expect(match.getByRole("heading", { name: "Votre comparaison" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  await testInfo.attach(`banking-${testInfo.project.name}`, { body: await page.screenshot({ path: `docs/smart-match-banking-${testInfo.project.name}.png`, fullPage: true }), contentType: "image/png" });
+  await testInfo.attach(`banking-${testInfo.project.name}`, { body: await page.screenshot({ path: testInfo.outputPath(`smart-match-banking-${testInfo.project.name}.png`), fullPage: true }), contentType: "image/png" });
 });
 
 test("questionnaire category load can retry without erasing saved answers", async ({ page }) => {
@@ -82,7 +82,7 @@ test("banking distinguishes missing API, unavailable source and stale facts", as
   });
   await page.goto("/assistant/magasiner?category=banking");
   const match = page.getByTestId("smart-match-banking");
-  await expect(match.getByRole("alert")).toContainText("API des comptes indisponible");
+  await expect(match.getByRole("alert")).toContainText("Le service de comparaison des comptes est momentanément indisponible");
   mode = "unavailable";
   await match.getByRole("button", { name: "Réessayer" }).click();
   await expect(match.getByTestId("bank-sources-unavailable")).toBeVisible();
@@ -90,4 +90,54 @@ test("banking distinguishes missing API, unavailable source and stale facts", as
   await page.reload();
   await expect(match).toContainText("Donnée périmée — exclue du classement");
   await expect(match).toContainText("Score non calculable");
+});
+
+
+test("source disclosure refreshes without hiding cards or losing comparison choices", async ({ page }, testInfo) => {
+  await setup(page);
+  let calls = 0;
+  let release: () => void = () => {};
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/shopping/bank-products", async route => {
+    calls++;
+    if (calls === 2) { await wait; return route.fulfill({ status: 503, json: { detail: "unavailable" } }); }
+    return route.fulfill({ json: { offers: [sample], sources: { eq_savings: "current", tangerine_chequing: "unavailable", simplii_chequing: "stale" }, source_details: {
+      eq_savings: { institution: "EQ Bank", source_url: sample.source_url, verified_at: "2026-12-05T12:00:00Z", checked_at: "2026-12-05T12:01:00Z", refresh_in_progress: false },
+      tangerine_chequing: { institution: "Tangerine", source_url: "https://www.tangerine.ca/en/personal/spend/chequing-account", verified_at: null, checked_at: "2026-12-05T12:01:00Z", refresh_in_progress: false },
+      simplii_chequing: { institution: "Simplii Financial", source_url: "https://www.simplii.com/en/bank-accounts/no-fee-chequing.html", verified_at: "2026-12-04T23:00:00Z", checked_at: "2026-12-05T12:01:00Z", refresh_in_progress: false },
+    } } });
+  });
+  await page.goto("/assistant/magasiner?category=banking");
+  const match = page.getByTestId("smart-match-banking");
+  const sources = match.getByTestId("smart-match-sources");
+  await expect(sources).toContainText("1 sources vérifiées et actuelles");
+  await expect(sources).toContainText("1 indisponibles · 1 périmées");
+  await expect(sources).toContainText("pas des taux en temps réel");
+  await expect(sources.locator("li").first()).not.toBeVisible();
+  await sources.getByText("Sources et fraîcheur", { exact: true }).click();
+  await expect(sources.getByRole("link", { name: "Consulter la source officielle" })).toHaveCount(3);
+  await expect(sources).toContainText("Dernière collecte réussie");
+  await expect(sources).toContainText("Dernière tentative");
+  await match.getByRole("button", { name: "Comparer", exact: true }).click();
+  await sources.getByRole("button", { name: "Actualiser", exact: true }).click();
+  await expect(sources.getByRole("button", { name: "Actualisation…" })).toBeDisabled();
+  await expect(match.locator("article")).toBeVisible();
+  release();
+  await expect(match.getByRole("alert")).toContainText("momentanément indisponible");
+  await expect(match.locator('button[aria-pressed="true"]')).toHaveCount(1);
+  await match.getByRole("button", { name: "Réessayer" }).click();
+  await expect(match.getByRole("alert")).toHaveCount(0);
+  await expect(sources.getByRole("button", { name: "Actualiser", exact: true })).toBeEnabled();
+  expect(calls).toBe(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await testInfo.attach("sources-after", { body: await page.screenshot({ path: testInfo.outputPath(`smart-match-sources-after-${testInfo.project.name}.png`), fullPage: true }), contentType: "image/png" });
+});
+
+test("new account connector respects provincial exclusions", async ({ page }) => {
+  await setup(page);
+  await page.route("**/shopping/bank-products", route => route.fulfill({ json: { offers: [{ ...sample, institution: "Simplii Financial", excluded_provinces: ["QC"] }], sources: { simplii_chequing: "current" } } }));
+  await page.goto("/assistant/magasiner?category=banking");
+  const match = page.getByTestId("smart-match-banking");
+  await expect(match).toContainText("Certaines offres ne sont pas accessibles dans votre province");
+  await expect(match.locator("article")).toHaveCount(0);
 });
