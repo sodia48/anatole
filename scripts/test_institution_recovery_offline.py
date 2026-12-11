@@ -18,7 +18,7 @@ def main() -> int:
     }}
     os.environ.clear()
     os.environ.update(keep)
-    os.environ.update(ACCOUNT_DATABASE_URL="sqlite:///:memory:", APP_ENV="test")
+    os.environ.update(ACCOUNT_DATABASE_URL="sqlite:///:memory:", APP_ENV="test", MARKET_DATA_PROVIDER="demo")
     sys.path[:0] = [str(root / "apps/api"), str(root / "apps/api/tests"), str(root)]
     original = socket.socket.connect
 

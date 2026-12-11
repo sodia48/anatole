@@ -159,12 +159,12 @@ def main() -> int:
             if len(validated_details) != len(snapshot.institutions):
                 raise ValueError("Incomplete 13F manager detail coverage")
             latest = store.latest_snapshot()
-            zip_published = False
             if not zip_can_replace_period(snapshot.report_period, latest):
                 print("SEC ZIP cannot replace the current published EDGAR quarter; import skipped")
             else:
-                store.publish(snapshot, validated_details, amount_types=amount_types, filings=filings)
-                zip_published = True
+                store.renew_run(run_id)
+                store.publish(snapshot, validated_details, amount_types=amount_types,
+                              filings=filings, lease_owner=run_id)
                 if args.snapshot_output:
                     args.snapshot_output.parent.mkdir(parents=True, exist_ok=True)
                     args.snapshot_output.write_text(
@@ -174,8 +174,10 @@ def main() -> int:
             store.save_dataset_version(current_url, signature, digest)
             store.finish_run(run_id, period=snapshot.report_period,
                              institutions_count=len(snapshot.institutions),
-                             error_category="PartialSEC" if direct_failed and not zip_published else None)
-            return 1 if direct_failed and not zip_published else 0
+                             error_category="PartialSEC" if direct_failed else None)
+            # A ZIP publication cannot prove every failed historical accession
+            # was repaired. Preserve the failure signal for the next daily retry.
+            return 1 if direct_failed else 0
         except BaseException as exc:
             store.finish_run(run_id, period=None, institutions_count=0,
                              error_category=type(exc).__name__)

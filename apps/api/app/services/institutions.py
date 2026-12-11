@@ -1025,8 +1025,6 @@ class InstitutionService:
             if period and prepared is None:
                 raise ValueError("Période 13F non publiée")
             snapshot = prepared or self._seed_snapshot(100)
-            if period:
-                return snapshot.model_copy(update={"institutions": snapshot.institutions[:bounded_limit]})
             if prepared is not None and prepared.report_period is not None:
                 try:
                     partial_period, partial_count, amendment = await asyncio.to_thread(
@@ -1050,6 +1048,8 @@ class InstitutionService:
                         "stale": True,
                         "message": "Le statut des dépôts récents est temporairement indisponible.",
                     })
+            if period:
+                return snapshot.model_copy(update={"institutions": snapshot.institutions[:bounded_limit]})
             expected_period = latest_due_13f_period(datetime.now(UTC).date())
             if expected_period is not None and (
                 snapshot.report_period is None or snapshot.report_period < expected_period

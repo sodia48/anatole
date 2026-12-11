@@ -13,6 +13,17 @@ jobs:
   api-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      institutions-postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: institutions_synthetic
+          POSTGRES_PASSWORD: synthetic-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d institutions_synthetic"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,6 +37,10 @@ jobs:
         env:
           MARKET_DATA_PROVIDER: demo
         run: python -m pytest apps/api/tests -q
+      - name: Validate synthetic PostgreSQL publication and recovery
+        # No application secret or external database URL. Large-volume results
+        # are recorded separately; CI exercises the same paths with 100 managers.
+        run: python scripts/validate_institutions_postgres.py --synthetic-only --positions 10
 
   web-build:
     runs-on: ubuntu-latest

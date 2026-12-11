@@ -1,11 +1,13 @@
 """Offline reproductions of the December 2026 production diagnosis."""
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 import sys
 
 import pytest
+from sqlalchemy import select, update
 
 from app.services.institution_collector import _amendment_type, _publish_pending, collect_recent_13f
+from app.services.institution_collector import _collection_submissions
 from app.services.institutions import FilingMetadata, InstitutionService
 from test_institution_auto_sync import SECWorker, prepared_store
 
@@ -138,3 +140,94 @@ async def test_unknown_amendment_type_is_never_assumed(kind):
 
     with pytest.raises(ValueError, match="Unclassified"):
         await _amendment_type(Worker(), filing)
+
+
+@pytest.mark.asyncio
+async def test_historical_amendment_does_not_rewrite_latest_quarter(tmp_path, monkeypatch):
+    store = prepared_store(tmp_path)
+    worker = SECWorker()
+    worker.reporting.add("0000000002")
+    worker.include_q4 = True
+    monkeypatch.setattr("app.services.institution_collector._latest_closed_quarter", lambda _: date(2026,12,31))
+    await collect_recent_13f(store, worker=worker, min_coverage=1)
+    before = store.latest_snapshot().model_dump_json()
+    detail_before = store.detail("0000000001", date(2026,12,31)).model_dump_json()
+    worker.amended = True
+    await collect_recent_13f(store, worker=worker, min_coverage=1)
+    assert store.detail("0000000001", date(2026,9,30)).institution.total_13f_value == 1300
+    assert store.latest_snapshot().model_dump_json() == before
+    assert store.detail("0000000001", date(2026,12,31)).model_dump_json() == detail_before
+    assert not (await InstitutionService(store=store).institutions_snapshot(period=date(2026,9,30))).stale
+
+
+def test_expired_owner_is_fenced_and_history_records_interruption(tmp_path):
+    store = prepared_store(tmp_path)
+    assert store.start_run("old", "synthetic")
+    assert not store.start_run("other", "synthetic")
+    store.renew_run("old")
+    with store.engine.begin() as c:
+        c.execute(update(store.leases).values(expires_at=(datetime.now(UTC)-timedelta(seconds=1)).isoformat()))
+    assert store.start_run("new", "synthetic")
+    with pytest.raises(RuntimeError, match="lease lost"):
+        store.renew_run("old")
+    with pytest.raises(RuntimeError, match="lease lost"):
+        store.publish(store.latest_snapshot(), [], lease_owner="old")
+    store.finish_run("old", period=None, institutions_count=0, error_category="LeaseLost")
+    assert not store.start_run("third", "synthetic")
+    with store.engine.connect() as c:
+        assert c.execute(select(store.runs.c.status).where(store.runs.c.run_id=="old")).scalar_one()=="failed"
+    store.finish_run("new", period=None, institutions_count=0)
+
+
+def test_discovered_accession_cannot_move_between_manager_or_period(tmp_path):
+    store=prepared_store(tmp_path)
+    row=dict(accession="0000000001-26-000099",cik="0000000001",period="2026-09-30",
+             form="13F-HR/A",amendment_type="unclassified",filed_at="2026-12-01",
+             source_url="https://www.sec.gov/Archives/synthetic")
+    store.record_discovered_filings([row])
+    for changed in ({"cik":"0000000002"},{"period":"2026-06-30"}):
+        with pytest.raises(ValueError,match="different manager or period"):
+            store.record_discovered_filings([{**row,**changed}])
+
+
+@pytest.mark.asyncio
+async def test_collection_reads_bounded_official_archive_without_external_url():
+    calls=[]
+    class Worker:
+        async def get_submissions(self,cik,**kwargs):
+            return {"cik":1,"filings":{"recent":{},"files":[
+                {"name":"CIK0000000001-submissions-001.json","filingTo":"2026-11-30"}]}},False
+        async def _sec_request(self,url):
+            calls.append(url)
+            return SimpleNamespace(json=lambda:{"form":["13F-HR"],"accessionNumber":["one"],
+                "filingDate":["2026-11-01"],"reportDate":["2026-09-30"],"primaryDocument":["primary.xml"]})
+    result=await _collection_submissions(Worker(),"0000000001",date(2026,6,30))
+    assert result["filings"]["recent"]["accessionNumber"]==["one"]
+    assert calls==["https://data.sec.gov/submissions/CIK0000000001-submissions-001.json"]
+
+
+def test_zip_publication_does_not_hide_failed_historical_sec_check(tmp_path, monkeypatch):
+    from scripts import sync_institution_store as sync
+    from app.services.institution_collector import CollectionResult
+    from test_institution_store import fixture_data
+
+    store = prepared_store(tmp_path)
+    snapshot, details = fixture_data()
+    async def collect(*args, **kwargs):
+        return CollectionResult(100, 1, 0, None, 0)
+    def build(*args, **kwargs):
+        kwargs["details_out"].update({d.institution.cik: d.model_dump(mode="json") for d in details})
+        return {}
+    monkeypatch.setattr(sys, "argv", ["sync_institution_store.py", "--if-new"])
+    monkeypatch.setenv("ACCOUNT_DATABASE_URL", "sqlite:///:memory:")
+    monkeypatch.setattr(sync, "create_engine", lambda *a, **kw: store.engine)
+    monkeypatch.setattr(sync, "InstitutionStore", lambda _: store)
+    monkeypatch.setattr(sync, "collect_recent_13f", collect)
+    monkeypatch.setattr(sync, "discover_dataset_urls", lambda _: ["https://www.sec.gov/current.zip", "https://www.sec.gov/previous.zip"])
+    monkeypatch.setattr(sync, "dataset_signature", lambda *a: "new")
+    monkeypatch.setattr(sync, "download", lambda url, path, agent: path.write_bytes(b"synthetic"))
+    monkeypatch.setattr(sync, "build_payload", build)
+    monkeypatch.setattr(sync, "snapshot_from_payload", lambda _: snapshot)
+    assert sync.main() == 1
+    assert store.latest_snapshot().report_period == snapshot.report_period
+    assert store.public_collection_status()["collection_error"]
