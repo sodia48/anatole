@@ -466,7 +466,11 @@ class InstitutionStore:
                 ).values(**values))
 
     def partial_coverage(self, complete_period: date, validated_at: date) -> tuple[date | None, int, bool]:
-        """Count later filings separately and flag amendments to the complete period."""
+        """Flag discovered amendments absent from the published accession manifest.
+
+        Filing dates have no time of day: they cannot prove incorporation.
+        Keep the date fallback only for legacy imports with no manifest.
+        """
         period = complete_period.isoformat()
         with self.engine.connect() as connection:
             latest = connection.execute(
@@ -479,13 +483,29 @@ class InstitutionStore:
                         self.filings.c.period == latest
                     )
                 ).scalar_one()
-            amendment = connection.execute(
-                select(self.filings.c.accession).where(and_(
+            rows = connection.execute(
+                select(self.filings.c.accession, self.filings.c.cik,
+                       self.filings.c.filed_at).where(and_(
                     self.filings.c.period == period,
                     self.filings.c.form == "13F-HR/A",
-                    self.filings.c.filed_at > validated_at.isoformat(),
-                )).limit(1)
-            ).scalar_one_or_none() is not None
+                ))
+            ).all()
+            manifests = {
+                cik: set(json.loads(accessions)) for cik, accessions in connection.execute(
+                    select(self.manager_versions.c.cik, self.manager_versions.c.accessions)
+                    .where(self.manager_versions.c.period == period)
+                )
+            }
+            published_payload = connection.execute(select(self.snapshots.c.payload).where(
+                self.snapshots.c.period == period
+            )).scalar_one_or_none()
+            is_edgar = bool(published_payload and
+                            json.loads(published_payload).get("period_status") == "published_edgar")
+            amendment = any(
+                accession not in manifests[cik] if cik in manifests
+                else is_edgar or filed_at >= validated_at.isoformat()
+                for accession, cik, filed_at in rows
+            )
         return (date.fromisoformat(latest) if latest else None, count, amendment)
 
     def public_collection_status(self) -> dict[str, Any]:
@@ -534,7 +554,8 @@ class InstitutionStore:
             symbols = dict(connection.execute(
                 select(self.symbols.c.cusip, self.symbols.c.ticker)
             ).all())
-            connection.execute(delete(self.filings).where(self.filings.c.period == period_text))
+            # Discovery metadata includes unverified amendments. Preserve those
+            # when another manager is published; only manifests prove coverage.
             connection.execute(delete(self.manager_versions).where(self.manager_versions.c.period == period_text))
             connection.execute(delete(self.snapshots).where(self.snapshots.c.period == period_text))
             seen: set[str] = set()
@@ -588,6 +609,9 @@ class InstitutionStore:
                 self.details.c.cik.not_in(seen),
             )))
             if filings:
+                connection.execute(delete(self.filings).where(
+                    self.filings.c.accession.in_([filing["accession"] for filing in filings])
+                ))
                 connection.execute(insert(self.filings), filings)
                 by_cik: dict[str, list[str]] = {}
                 for filing in filings:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -58,14 +59,17 @@ def _previous_quarter_end(period: date) -> date:
 
 async def _amendment_type(worker: object, filing: object) -> str:
     """SEC cover page distinguishes a replacement from additional holdings."""
-    response = await worker._sec_request(filing.primary_url)
+    # EDGAR's xslForm13F route returns HTML even when the filename ends in
+    # .xml. Remove only this known presentation segment, within the same filing.
+    primary_url = re.sub(r"/xslForm13F_[A-Za-z0-9]+/", "/", filing.primary_url)
+    response = await worker._sec_request(primary_url)
     root = ElementTree.fromstring(response.text)
     values = [str(node.text or "").strip().upper() for node in root.iter()
               if node.tag.rsplit("}", 1)[-1].lower() == "amendmenttype"]
     value = values[0] if values else ""
-    if "RESTATEMENT" in value:
+    if value == "RESTATEMENT":
         return "RESTATEMENT"
-    if "NEW HOLDING" in value:
+    if value == "NEW HOLDINGS":
         return "NEW HOLDINGS"
     raise ValueError("Unclassified SEC 13F amendment")
 
@@ -244,6 +248,8 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                     if accessions == pending_accessions or accessions == published_accessions:
                         continue
                     if (period == complete.report_period
+                        and complete.period_status != "published_edgar"
+                        and any(item.cik == cik for item in complete.institutions)
                         and not pending_accessions
                         and not published_accessions
                         and all(item.filed_at < (complete.validated_at or complete.generated_at).date()
