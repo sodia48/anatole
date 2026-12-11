@@ -19,4 +19,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Check official SEC ZIP discovery without database writes
-        run: python scripts/sync_institution_store.py --check-only
+        run: |
+          python -m pip install -e apps/api
+          python scripts/sync_institution_store.py --check-only

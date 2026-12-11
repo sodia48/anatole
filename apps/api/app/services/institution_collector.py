@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -58,14 +59,17 @@ def _previous_quarter_end(period: date) -> date:
 
 async def _amendment_type(worker: object, filing: object) -> str:
     """SEC cover page distinguishes a replacement from additional holdings."""
-    response = await worker._sec_request(filing.primary_url)
+    # EDGAR's xslForm13F route returns HTML even when the filename ends in
+    # .xml. Remove only this known presentation segment, within the same filing.
+    primary_url = re.sub(r"/xslForm13F_[A-Za-z0-9]+/", "/", filing.primary_url)
+    response = await worker._sec_request(primary_url)
     root = ElementTree.fromstring(response.text)
     values = [str(node.text or "").strip().upper() for node in root.iter()
               if node.tag.rsplit("}", 1)[-1].lower() == "amendmenttype"]
     value = values[0] if values else ""
-    if "RESTATEMENT" in value:
+    if value == "RESTATEMENT":
         return "RESTATEMENT"
-    if "NEW HOLDING" in value:
+    if value == "NEW HOLDINGS":
         return "NEW HOLDINGS"
     raise ValueError("Unclassified SEC 13F amendment")
 
@@ -119,7 +123,8 @@ def _direct_detail(store: InstitutionStore, period: date, cik: str,
 
 def _publish_pending(store: InstitutionStore, period: date,
                      complete: InstitutionsSnapshot, tracked: set[str],
-                     *, min_coverage: float, source_partial: bool = False) -> int:
+                     *, min_coverage: float, source_partial: bool = False,
+                     lease_owner: str | None = None) -> int:
     from app.services.institutions import InstitutionService
 
     eligible = store.pending_manager_ciks(period) & tracked
@@ -191,8 +196,30 @@ def _publish_pending(store: InstitutionStore, period: date,
     }
     store.publish(snapshot, (detail_for(item.cik) for item in summaries),
                   filings=list(old_filings.values()),
-                  manager_accessions=manager_accessions)
+                  manager_accessions=manager_accessions, lease_owner=lease_owner)
     return len(summaries)
+
+
+async def _collection_submissions(service: object, cik: str, earliest: date) -> dict:
+    """Read recent filings plus a bounded set of official archive pages."""
+    submissions, stale = await service.get_submissions(cik, force_refresh=True)
+    if stale:
+        raise RuntimeError("Stale SEC submissions")
+    pages = [page for page in submissions.get("filings", {}).get("files", [])
+             if str(page.get("filingTo", "")) >= earliest.isoformat()]
+    if len(pages) > 8:
+        raise ValueError("SEC submission archive window exceeds bounded scan")
+    recent = {key: list(values) for key, values in
+              submissions.get("filings", {}).get("recent", {}).items()}
+    for page in pages:
+        name = str(page.get("name", ""))
+        if not re.fullmatch(rf"CIK{re.escape(cik)}-submissions-\d+\.json", name):
+            raise ValueError("Unexpected SEC archive filename")
+        response = await service._sec_request(SUBMISSIONS_SOURCE + name)
+        archived = response.json()
+        for key in ("form", "accessionNumber", "filingDate", "reportDate", "primaryDocument"):
+            recent.setdefault(key, []).extend(archived.get(key, []))
+    return {**submissions, "filings": {**submissions.get("filings", {}), "recent": recent}}
 
 
 async def collect_recent_13f(store: InstitutionStore, *, worker: object | None = None,
@@ -212,19 +239,25 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
     tracked = await asyncio.to_thread(store.reference_manager_ciks, limit)
     tracked.update(item.cik for item in complete.institutions[:limit])
     maximum = _latest_closed_quarter(datetime.now(UTC).date())
+    published_periods = await asyncio.to_thread(store.published_periods)
+    historical_periods = set(published_periods[:4])
+    earliest = min(historical_periods or {complete.report_period})
     checked = failed = staged = 0
     published: date | None = None
     reporting = 0
     try:
         # A bounded sequential scan uses the existing five-requests/second SEC limiter.
         for cik in sorted(tracked):
+            await asyncio.to_thread(store.renew_run, run_id)
             checked += 1
             try:
-                submissions, stale = await service.get_submissions(cik, force_refresh=True)
-                if stale:
-                    raise RuntimeError("Stale SEC submissions")
-                filings = [item for item in _filings(submissions)
-                           if complete.report_period <= item.report_period <= maximum]
+                submissions = await _collection_submissions(service, cik, earliest)
+                filings = list({item.accession: item for item in _filings(submissions)
+                                if item.report_period <= maximum and (
+                                    item.report_period in historical_periods
+                                    or item.report_period >= complete.report_period
+                                )}.values())
+                await asyncio.to_thread(store.renew_run, run_id)
                 discovered = [dict(
                     accession=item.accession, cik=cik,
                     period=item.report_period.isoformat(), form=item.form,
@@ -234,6 +267,8 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                 await asyncio.to_thread(store.record_discovered_filings, discovered)
                 periods = sorted({item.report_period for item in filings})
                 for period in periods:
+                    baseline = (await asyncio.to_thread(store.snapshot_for_period, period)
+                                if period <= complete.report_period else None)
                     ordered = sorted((item for item in filings if item.report_period == period),
                                      key=lambda item: (item.filed_at, item.accession))
                     accessions = sorted(item.accession for item in ordered)
@@ -243,10 +278,12 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                     )
                     if accessions == pending_accessions or accessions == published_accessions:
                         continue
-                    if (period == complete.report_period
+                    if (baseline is not None
+                        and baseline.period_status != "published_edgar"
+                        and any(item.cik == cik for item in baseline.institutions)
                         and not pending_accessions
                         and not published_accessions
-                        and all(item.filed_at < (complete.validated_at or complete.generated_at).date()
+                        and all(item.filed_at < (baseline.validated_at or baseline.generated_at).date()
                                 for item in ordered)):
                         continue
                     effective: list[object] = []
@@ -286,6 +323,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                         holdings=[item.model_dump(mode="json") for item in merged],
                         filings=filing_rows,
                     )
+                    await asyncio.to_thread(store.renew_run, run_id)
                     if await asyncio.to_thread(store.stage_manager, period, cik, accessions, payload):
                         staged += 1
             except asyncio.CancelledError:
@@ -295,22 +333,25 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                 logger.warning("institution_collection_cik_failed cik=%s category=%s",
                                cik, type(error).__name__)
         candidates = await asyncio.to_thread(
-            store.pending_publication_periods, complete.report_period,
-            complete.validated_at or complete.generated_at,
+            store.pending_periods_since, earliest,
         )
         for period in candidates:
             if period > maximum:
                 continue
+            baseline = await asyncio.to_thread(store.snapshot_for_period, period)
+            if period < complete.report_period and baseline is None:
+                continue
+            await asyncio.to_thread(store.renew_run, run_id)
             count = await asyncio.to_thread(
-                _publish_pending, store, period, complete, tracked,
-                min_coverage=min_coverage, source_partial=failed > 0,
+                _publish_pending, store, period, baseline or complete, tracked,
+                min_coverage=min_coverage, source_partial=failed > 0, lease_owner=run_id,
             )
             if count:
                 published, reporting = period, count
                 complete = await asyncio.to_thread(store.latest_snapshot)
         await asyncio.to_thread(store.finish_run, run_id, period=published,
                                 institutions_count=reporting or staged,
-                                error_category="PartialSEC" if failed and not published else None)
+                                error_category="PartialSEC" if failed else None)
         return CollectionResult(checked, failed, staged, published, reporting)
     except BaseException as error:
         await asyncio.to_thread(store.finish_run, run_id, period=None,

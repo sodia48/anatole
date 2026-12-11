@@ -296,6 +296,9 @@ class InstitutionStore:
                 if existing and existing.expires_at > now.isoformat():
                     return False
                 if existing:
+                    connection.execute(update(self.runs).where(and_(
+                        self.runs.c.run_id == existing.owner, self.runs.c.status == "running",
+                    )).values(status="failed", finished_at=now.isoformat(), error_category="LeaseExpired"))
                     connection.execute(
                         update(self.leases).where(self.leases.c.name == "13f")
                         .values(owner=run_id, expires_at=expires)
@@ -313,6 +316,17 @@ class InstitutionStore:
         except IntegrityError:
             return False
         return True
+
+    def renew_run(self, run_id: str) -> None:
+        """An expired worker cannot resurrect its lease after takeover."""
+        now = datetime.now(UTC)
+        with self.engine.begin() as connection:
+            changed = connection.execute(update(self.leases).where(and_(
+                self.leases.c.name == "13f", self.leases.c.owner == run_id,
+                self.leases.c.expires_at > now.isoformat(),
+            )).values(expires_at=(now + timedelta(hours=2)).isoformat())).rowcount
+            if changed != 1:
+                raise RuntimeError("Institution ingestion lease lost")
 
     def finish_run(
         self, run_id: str, *, period: date | None,
@@ -339,11 +353,14 @@ class InstitutionStore:
         inserted = 0
         with self.engine.begin() as connection:
             for filing in filings:
-                if connection.execute(
-                    select(self.filings.c.accession).where(
+                existing = connection.execute(
+                    select(self.filings.c.cik, self.filings.c.period).where(
                         self.filings.c.accession == filing["accession"]
                     )
-                ).scalar_one_or_none():
+                ).first()
+                if existing:
+                    if existing.cik != filing["cik"] or existing.period != filing["period"]:
+                        raise ValueError("SEC accession belongs to a different manager or period")
                     continue
                 connection.execute(insert(self.filings).values(**filing))
                 inserted += 1
@@ -353,6 +370,10 @@ class InstitutionStore:
         """Persist a verified EDGAR table without changing the published ranking."""
         if not accessions or not payload.get("holdings"):
             raise ValueError("A staged manager needs verified filings and holdings")
+        for filing in payload.get("filings", []):
+            if (filing["cik"] != cik or filing["period"] != period.isoformat()
+                    or filing["accession"] not in accessions):
+                raise ValueError("Staged filing outside manager, period or accession manifest")
         period_text = period.isoformat()
         accession_text = json.dumps(accessions, separators=(",", ":"))
         with self.engine.begin() as connection:
@@ -433,6 +454,13 @@ class InstitutionStore:
             ).distinct().order_by(self.pending.c.period)).scalars().all()
         return [date.fromisoformat(row) for row in rows]
 
+    def pending_periods_since(self, earliest: date) -> list[date]:
+        with self.engine.connect() as connection:
+            return [date.fromisoformat(row) for row in connection.execute(
+                select(self.pending.c.period).where(self.pending.c.period >= earliest.isoformat())
+                .distinct().order_by(self.pending.c.period)
+            ).scalars()]
+
     def published_filings(self, period: date) -> list[dict[str, str]]:
         with self.engine.connect() as connection:
             rows = connection.execute(select(self.filings).where(
@@ -466,7 +494,11 @@ class InstitutionStore:
                 ).values(**values))
 
     def partial_coverage(self, complete_period: date, validated_at: date) -> tuple[date | None, int, bool]:
-        """Count later filings separately and flag amendments to the complete period."""
+        """Flag discovered amendments absent from the published accession manifest.
+
+        Filing dates have no time of day: they cannot prove incorporation.
+        Keep the date fallback only for legacy imports with no manifest.
+        """
         period = complete_period.isoformat()
         with self.engine.connect() as connection:
             latest = connection.execute(
@@ -479,13 +511,29 @@ class InstitutionStore:
                         self.filings.c.period == latest
                     )
                 ).scalar_one()
-            amendment = connection.execute(
-                select(self.filings.c.accession).where(and_(
+            rows = connection.execute(
+                select(self.filings.c.accession, self.filings.c.cik,
+                       self.filings.c.filed_at).where(and_(
                     self.filings.c.period == period,
                     self.filings.c.form == "13F-HR/A",
-                    self.filings.c.filed_at > validated_at.isoformat(),
-                )).limit(1)
-            ).scalar_one_or_none() is not None
+                ))
+            ).all()
+            manifests = {
+                cik: set(json.loads(accessions)) for cik, accessions in connection.execute(
+                    select(self.manager_versions.c.cik, self.manager_versions.c.accessions)
+                    .where(self.manager_versions.c.period == period)
+                )
+            }
+            published_payload = connection.execute(select(self.snapshots.c.payload).where(
+                self.snapshots.c.period == period
+            )).scalar_one_or_none()
+            is_edgar = bool(published_payload and
+                            json.loads(published_payload).get("period_status") == "published_edgar")
+            amendment = any(
+                accession not in manifests[cik] if cik in manifests
+                else is_edgar or filed_at >= validated_at.isoformat()
+                for accession, cik, filed_at in rows
+            )
         return (date.fromisoformat(latest) if latest else None, count, amendment)
 
     def public_collection_status(self) -> dict[str, Any]:
@@ -518,6 +566,7 @@ class InstitutionStore:
         amount_types: dict[tuple[str, str, str, str], str] | None = None,
         filings: list[dict[str, str]] | None = None,
         manager_accessions: dict[str, list[str]] | None = None,
+        lease_owner: str | None = None,
     ) -> None:
         period = snapshot.report_period
         if period is None or not snapshot.institutions:
@@ -527,14 +576,26 @@ class InstitutionStore:
         known = {item.cik for item in snapshot.institutions}
         if len(known) != len(snapshot.institutions):
             raise ValueError("Duplicate institution CIK")
+        summaries = {item.cik: item for item in snapshot.institutions}
+        for filing in filings or []:
+            if filing["cik"] not in known or filing["period"] != period.isoformat():
+                raise ValueError("Published filing outside validated manager or period")
         period_text = period.isoformat()
         amount_types = amount_types or {}
         self.create_schema()
         with self.engine.begin() as connection:
+            if lease_owner is not None:
+                lease = connection.execute(select(self.leases).where(
+                    self.leases.c.name == "13f"
+                ).with_for_update()).mappings().first()
+                if (not lease or lease["owner"] != lease_owner
+                        or lease["expires_at"] <= datetime.now(UTC).isoformat()):
+                    raise RuntimeError("Institution ingestion lease lost")
             symbols = dict(connection.execute(
                 select(self.symbols.c.cusip, self.symbols.c.ticker)
             ).all())
-            connection.execute(delete(self.filings).where(self.filings.c.period == period_text))
+            # Discovery metadata includes unverified amendments. Preserve those
+            # when another manager is published; only manifests prove coverage.
             connection.execute(delete(self.manager_versions).where(self.manager_versions.c.period == period_text))
             connection.execute(delete(self.snapshots).where(self.snapshots.c.period == period_text))
             seen: set[str] = set()
@@ -544,6 +605,8 @@ class InstitutionStore:
                     raise ValueError("Detail outside the validated period")
                 if cik in seen:
                     raise ValueError("Incomplete or duplicate manager detail coverage")
+                if detail.institution != summaries[cik]:
+                    raise ValueError("Detail differs from validated manager summary")
                 seen.add(cik)
                 connection.execute(delete(self.holdings).where(and_(
                     self.holdings.c.period == period_text, self.holdings.c.cik == cik,
@@ -588,6 +651,20 @@ class InstitutionStore:
                 self.details.c.cik.not_in(seen),
             )))
             if filings:
+                incoming = {filing["accession"]: filing for filing in filings}
+                if len(incoming) != len(filings):
+                    raise ValueError("Duplicate published accession")
+                existing_rows = connection.execute(select(self.filings).where(
+                    self.filings.c.accession.in_(list(incoming))
+                )).mappings()
+                for existing in existing_rows:
+                    replacement = incoming[existing["accession"]]
+                    if (replacement["cik"] != existing["cik"]
+                            or replacement["period"] != existing["period"]):
+                        raise ValueError("SEC accession belongs to a different manager or period")
+                connection.execute(delete(self.filings).where(
+                    self.filings.c.accession.in_([filing["accession"] for filing in filings])
+                ))
                 connection.execute(insert(self.filings), filings)
                 by_cik: dict[str, list[str]] = {}
                 for filing in filings:
@@ -605,7 +682,9 @@ class InstitutionStore:
                 published_at=datetime.now(UTC).isoformat(),
             ))
             # Published details and accession fingerprints are durable; raw staging is not.
-            connection.execute(delete(self.pending).where(self.pending.c.period <= period_text))
+            connection.execute(delete(self.pending).where(and_(
+                self.pending.c.period == period_text, self.pending.c.cik.in_(seen),
+            )))
 
     def latest_snapshot(self) -> InstitutionsSnapshot | None:
         with self.engine.connect() as connection:
