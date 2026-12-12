@@ -354,7 +354,11 @@ test("Anatole Conseil V4 ajoute Decision Lab et bilan synchronisable", async ({ 
 
   await page.goto("/assistant", { waitUntil: "domcontentloaded" });
   await page.getByTestId("conseil-space-projects").click();
+  // The lazy cockpit above this disclosure changes its position when loaded.
+  // A missing/failed module remains an error, not a retried click.
+  await expect(page.getByTestId("advisor-command-center")).toBeVisible();
   await page.getByTestId("advisor-v4-advanced").locator("summary").click();
+  await expect(page.getByTestId("advisor-v4-advanced")).toHaveAttribute("open", "");
   const v4 = page.getByTestId("advisor-v4-layer");
   await expect(v4).toBeVisible();
   await expect(v4).toContainText(/V4/);

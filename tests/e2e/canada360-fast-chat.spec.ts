@@ -138,6 +138,9 @@ test("Canada 360 garde vingt tours dans un seul défilement et retrouve le derni
   await page.goto("/canada", { waitUntil: "domcontentloaded" });
   const frame = page.frameLocator('[data-testid="canada360-assistant-frame"]');
   await frame.getByLabel("Question à Canada 360").fill("Une longue conversation ?");
+  await expect(frame.getByTestId("canada360-message-form")).toHaveAttribute("data-assistant-ready", "true");
+  // Automatic focus/iframe scrolling must not animate underneath a pointer.
+  expect(await page.locator("html").evaluate((node) => getComputedStyle(node).scrollBehavior)).toBe("auto");
   await frame.getByRole("button", { name: "Envoyer" }).click();
   await expect(frame.locator(".message")).toHaveCount(20);
   await expect(frame.getByRole("button", { name: "Envoyer" })).toBeVisible();

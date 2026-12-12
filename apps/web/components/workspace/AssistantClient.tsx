@@ -439,10 +439,8 @@ export function AssistantClient() {
 
   useLayoutEffect(() => {
     if (!hydrated) return;
-    const frame = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: spaceScroll.current[space], behavior: "auto" });
-    });
-    return () => window.cancelAnimationFrame(frame);
+    // Restore before paint, not in a later frame that can race the next click.
+    window.scrollTo({ top: spaceScroll.current[space], behavior: "instant" });
   }, [hydrated, space]);
 
   useEffect(() => {
