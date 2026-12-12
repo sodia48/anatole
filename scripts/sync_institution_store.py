@@ -65,7 +65,7 @@ def zip_can_replace_period(zip_period: date, latest: InstitutionsSnapshot | None
                 and latest.period_status == "published_edgar")
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--current-zip", type=Path)
     parser.add_argument("--previous-zip", type=Path)
@@ -85,7 +85,7 @@ def main() -> None:
             current_url = current_url or discovered[0]
             previous_url = previous_url or discovered[1]
         print(json.dumps({"current_url": current_url, "previous_url": previous_url}))
-        return
+        return 0
 
     engine = create_engine(normalized_database_url(), pool_pre_ping=True)
     store = InstitutionStore(engine)
@@ -95,7 +95,7 @@ def main() -> None:
         if args.if_new and args.current_zip is None and args.current_url is None:
             try:
                 direct = asyncio.run(collect_recent_13f(store, limit=max(50, min(args.limit, 100))))
-                direct_failed = direct.failed > 0 and direct.published_period is None
+                direct_failed = direct.failed > 0
                 print(f"EDGAR checked={direct.checked} staged={direct.staged} "
                       f"failed={direct.failed} published={direct.published_period}")
             except Exception as exc:
@@ -107,7 +107,7 @@ def main() -> None:
             except Exception as exc:
                 if args.if_new and args.current_zip is None:
                     print(f"SEC ZIP discovery unavailable ({type(exc).__name__}); EDGAR state retained")
-                    return
+                    return 1 if direct_failed else 0
                 raise
             current_url = current_url or discovered[0]
             previous_url = previous_url or discovered[1]
@@ -122,7 +122,7 @@ def main() -> None:
                 pass
             if not dataset_requires_download(version, signature, datetime.now(UTC)):
                 print("SEC ZIP validators unchanged or weekly hash check not due")
-                return
+                return 1 if direct_failed else 0
         run_id = str(uuid.uuid4())
         if not store.start_run(run_id, current_url):
             raise RuntimeError("An institution ingestion is already running")
@@ -140,7 +140,7 @@ def main() -> None:
                     store.finish_run(run_id, period=None, institutions_count=0,
                                      error_category="PartialSEC" if direct_failed else None)
                     print("SEC ZIP content unchanged; import skipped")
-                    return
+                    return 1 if direct_failed else 0
                 if args.previous_zip is None:
                     download(previous_url, previous_zip, args.user_agent)
                 details: dict[str, dict[str, object]] = {}
@@ -159,12 +159,12 @@ def main() -> None:
             if len(validated_details) != len(snapshot.institutions):
                 raise ValueError("Incomplete 13F manager detail coverage")
             latest = store.latest_snapshot()
-            zip_published = False
             if not zip_can_replace_period(snapshot.report_period, latest):
                 print("SEC ZIP cannot replace the current published EDGAR quarter; import skipped")
             else:
-                store.publish(snapshot, validated_details, amount_types=amount_types, filings=filings)
-                zip_published = True
+                store.renew_run(run_id)
+                store.publish(snapshot, validated_details, amount_types=amount_types,
+                              filings=filings, lease_owner=run_id)
                 if args.snapshot_output:
                     args.snapshot_output.parent.mkdir(parents=True, exist_ok=True)
                     args.snapshot_output.write_text(
@@ -174,7 +174,10 @@ def main() -> None:
             store.save_dataset_version(current_url, signature, digest)
             store.finish_run(run_id, period=snapshot.report_period,
                              institutions_count=len(snapshot.institutions),
-                             error_category="PartialSEC" if direct_failed and not zip_published else None)
+                             error_category="PartialSEC" if direct_failed else None)
+            # A ZIP publication cannot prove every failed historical accession
+            # was repaired. Preserve the failure signal for the next daily retry.
+            return 1 if direct_failed else 0
         except BaseException as exc:
             store.finish_run(run_id, period=None, institutions_count=0,
                              error_category=type(exc).__name__)
@@ -184,4 +187,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
