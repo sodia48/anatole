@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("anatole:conseil-mode:v1", "explorer"));
+});
+
 const routes = [
   "/",
   "/actualites",
