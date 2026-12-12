@@ -3,7 +3,7 @@ name: Anatole Quality Gate
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, codex/integration-rehearsal-2026-12-11]
 
 concurrency:
   group: anatole-quality-${{ github.ref }}
