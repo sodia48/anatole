@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "codex/institutions-readonly-diagnosis": false, "codex/integration-rehearsal-2026-12-11": false } }
+  "git": { "deploymentEnabled": { "codex/institutions-readonly-diagnosis": false, "codex/integration-rehearsal-2026-12-11": false, "codex/integration-hardening-2026-12-12": false } }
 }

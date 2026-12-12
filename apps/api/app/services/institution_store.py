@@ -26,7 +26,7 @@ from sqlalchemy import (
     select,
     update,
 )
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from pydantic_core import from_json
 
@@ -638,7 +638,7 @@ class InstitutionStore:
                         "amount_type": amount_types.get(key, "SH"),
                     })
                 if rows:
-                    connection.execute(insert(self.holdings), rows)
+                    self._insert_holdings(connection, rows)
             if seen != known:
                 raise ValueError("Incomplete or duplicate manager detail coverage")
             # Remove managers omitted from a revised snapshot within this transaction.
@@ -685,6 +685,29 @@ class InstitutionStore:
             connection.execute(delete(self.pending).where(and_(
                 self.pending.c.period == period_text, self.pending.c.cik.in_(seen),
             )))
+
+    def _insert_holdings(self, connection: Connection, rows: list[dict[str, Any]]) -> None:
+        """Bulk load one manager within the existing atomic publication.
+
+        COPY avoids one wire-level INSERT per position with psycopg. The cursor
+        belongs to SQLAlchemy's transaction: it must never commit independently.
+        Constraints and indexes remain enabled; any failure rolls back the entire
+        publication, including its snapshot and accession manifest.
+        """
+        if connection.dialect.name == "postgresql" and connection.dialect.driver == "psycopg":
+            from psycopg import sql
+
+            columns = tuple(rows[0])
+            statement = sql.SQL("COPY {} ({}) FROM STDIN").format(
+                sql.Identifier(self.holdings.name),
+                sql.SQL(", ").join(map(sql.Identifier, columns)),
+            )
+            with connection.connection.driver_connection.cursor() as cursor:
+                with cursor.copy(statement) as copy:
+                    for row in rows:
+                        copy.write_row(tuple(row[column] for column in columns))
+        else:
+            connection.execute(insert(self.holdings), rows)
 
     def latest_snapshot(self) -> InstitutionsSnapshot | None:
         with self.engine.connect() as connection:

@@ -22,6 +22,7 @@ import time
 from types import SimpleNamespace
 
 from sqlalchemy import create_engine, delete, select, text, update
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "apps/api"), str(ROOT)]
@@ -178,6 +179,39 @@ def verify_additional_holdings(store, managers, positions):
     print(json.dumps({"new_holdings_after_restatement": True, "later_quarter_unchanged": True}), flush=True)
 
 
+def verify_bulk_failure_rollback(store):
+    """COPY constraints and lock timeouts must not expose a partial revision."""
+    current = store.latest_snapshot()
+    before = fingerprint(store, Q3)
+    first = store.detail(current.institutions[0].cik, Q3)
+    duplicate = first.model_copy(update={"holdings": [*first.holdings, first.holdings[0]]})
+    try:
+        store.publish(current, [duplicate])
+        raise AssertionError("Duplicate COPY row was accepted")
+    except IntegrityError:
+        # SQLAlchemy wraps its own INSERTs. Raw psycopg COPY raises directly.
+        pass
+    except Exception as exc:
+        if getattr(exc, "sqlstate", None) != "23505":
+            raise
+    assert fingerprint(store, Q3) == before
+    assert store.latest_snapshot() == current
+    with store.engine.begin() as blocker:
+        blocker.execute(select(store.snapshots).where(
+            store.snapshots.c.period == Q3.isoformat()).with_for_update()).all()
+        timeout_engine = create_engine(URL, connect_args={"options": "-c lock_timeout=100ms"})
+        try:
+            InstitutionStore(timeout_engine).publish(current, [first])
+            raise AssertionError("Blocked writer ignored lock timeout")
+        except DBAPIError as exc:
+            assert getattr(exc.orig, "sqlstate", None) == "55P03"
+        finally:
+            timeout_engine.dispose()
+    assert fingerprint(store, Q3) == before
+    assert store.latest_snapshot() == current
+    print(json.dumps({"bulk_constraint_rollback": True, "lock_timeout_rollback": True}), flush=True)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--synthetic-only', action='store_true', required=True)
@@ -260,6 +294,7 @@ def main():
     measure('additional_holdings_q2', lambda: verify_additional_holdings(store, args.managers, args.positions))
     before=fingerprint(store,Q3)
     current=store.latest_snapshot()
+    measure('bulk_failure_rollback', lambda: verify_bulk_failure_rollback(store))
     def incomplete():
         yield store.detail(current.institutions[0].cik,Q3)
         raise RuntimeError('Synthetic interrupted publication')

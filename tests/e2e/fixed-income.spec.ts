@@ -165,7 +165,10 @@ for (const theme of ["blue", "dark"] as const) {
       const border = theme === "blue" ? "rgb(212, 217, 224)" : "rgb(24, 59, 81)";
 
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const hub = page.locator('main[class*="FixedIncomeClient"]');
+      // Next streams a temporary second tree under hidden #S:0. Audit the
+      // displayed page, and still fail if two visible hubs ever exist.
+      const hub = page.locator('main[class*="FixedIncomeClient"]:visible');
+      await expect(hub).toHaveCount(1);
       const hero = await painted(hub.locator("header"));
       expect(hero).toEqual({ background: panel, color: text, border });
       expect(hero.background).not.toBe("rgb(19, 38, 56)");
