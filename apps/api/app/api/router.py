@@ -24,6 +24,7 @@ from app.api.routes import (
     provincial_statistics,
     reliability,
     search,
+    shopping,
     stocks,
     ws,
     workspace,
@@ -31,6 +32,7 @@ from app.api.routes import (
 
 
 api_router = APIRouter()
+api_router.include_router(shopping.router, prefix="/api/v1/shopping", tags=["shopping"])
 
 # Santé de l'API
 api_router.include_router(health.router)

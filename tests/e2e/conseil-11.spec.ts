@@ -101,7 +101,10 @@ test("Conseil 11 compare trois offres sourcées dans Magasiner", async ({ page }
   await page.getByTestId("shopping-question-special_status").getByRole("button", { name: /Aucun|None/i }).click();
 
   const grid = page.getByTestId("shopping-product-grid-banking");
+  await page.getByText(/Explorer le catalogue historique|Explore the historical catalogue/).click();
   await expect(grid).toBeVisible();
+  await expect(grid.locator("article input[type=checkbox]")).toHaveCount(3);
+  await grid.getByRole("button", { name: /Voir .* autres options|See .* more options/i }).click();
   expect(await grid.locator("article input[type=checkbox]").count()).toBeGreaterThanOrEqual(4);
   for (const index of [0, 1, 2]) await grid.locator("article input[type=checkbox]").nth(index).check();
   await expect(grid.getByText(/Comparaison rapide|Quick comparison/i)).toBeVisible();
