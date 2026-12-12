@@ -76,7 +76,7 @@ test("Conseil 12 contextualise l’assistant et exige le consentement pour le pr
   await assistant.getByRole("button", { name: /Envoyer|Send/ }).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1].advisor_profile).toMatchObject({ goal_name: "Maison" });
-  expect(bodies[1].advisor_context).toMatchObject({ space: "projects", scenario_kind: "savings" });
+  expect(bodies[1].advisor_context).toMatchObject({ space: "projects", scenario_kind: "home" });
 });
 
 test("Conseil 12 conserve quatre espaces sans débordement mobile", async ({ page }, testInfo) => {
