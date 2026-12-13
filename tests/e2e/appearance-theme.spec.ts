@@ -131,6 +131,11 @@ for (const route of [
     if (route === "/compte") {
       await expect(page).toHaveURL(/\/parametres\?section=account$/);
     }
+    if (route === "/qualite") {
+      // This legacy route streams a redirect. The shell can already be ready
+      // while navigation is pending; axe must audit the destination document.
+      await expect(page).toHaveURL(/\/parametres\?section=quality$/);
+    }
     await expect(page.getByRole("button", { name: "Signaler un problème" })).toHaveAttribute("data-client-ready", "true");
     await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(page.locator(".discovery-loading, .cockpit-loading")).toHaveCount(0);
