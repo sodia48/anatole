@@ -2,7 +2,7 @@ name: Integration E2E Stability
 
 on:
   push:
-    branches: [codex/integration-hardening-2026-12-12]
+    branches: [codex/integration-hardening-2026-12-12, codex/release-conseil-institutions]
 
 permissions:
   contents: read
