@@ -220,7 +220,9 @@ async def test_discovered_unverified_amendment_is_not_published(tmp_path: Path) 
     assert _publish_pending(store, period, store.latest_snapshot(),
                             {"0000000001", "0000000002"}, min_coverage=1) == 2
     accessions = {row["accession"] for row in store.published_filings(period)}
-    assert "0000000001-26-000099" not in accessions
+    # Retain discovered-but-unverified metadata without claiming incorporation.
+    assert "0000000001-26-000099" in accessions
+    assert "0000000001-26-000099" not in store.published_manager_accessions(period, "0000000001")
     assert set(verified).issubset(accessions)
     assert store.published_manager_accessions(period, "0000000001") == verified
 
