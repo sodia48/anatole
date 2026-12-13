@@ -402,7 +402,10 @@ test("Anatole Conseil V5 expose les dix modules financiers", async ({ page }) =>
   await page.goto("/assistant", { waitUntil: "domcontentloaded" });
 
   await page.getByTestId("conseil-space-projects").click();
+  // Wait for the lazy cockpit above the disclosure before choosing click coordinates.
+  await expect(page.getByTestId("advisor-command-center")).toBeVisible();
   await page.getByTestId("advisor-v4-advanced").locator("summary").click();
+  await expect(page.getByTestId("advisor-v4-advanced")).toHaveAttribute("open", "");
   const suite = page.getByTestId("advisor-v4-layer");
   await expect(suite).toBeVisible();
   await expect(suite).toHaveAttribute("data-version", "5");
@@ -1086,9 +1089,10 @@ test("Anatole Institutional structure une decision de comite humaine", async ({ 
     waitUntil: "domcontentloaded",
   });
 
-  await expect(
-    page.getByTestId("institutional-committee-center"),
-  ).toBeVisible();
+  // Next can retain a hidden streaming fragment while mounting the visible page.
+  const committee = page.getByTestId("institutional-committee-center").filter({ visible: true });
+  await expect(committee).toHaveCount(1);
+  await expect(committee).toBeVisible();
 
   await page.locator('input[name="symbol"]').fill("RY");
   await page.locator('input[name="analyst"]').fill("Analyste test");

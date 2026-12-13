@@ -43,7 +43,7 @@ jobs:
           tests/e2e/app-routes.spec.ts
           tests/e2e/fixed-income.spec.ts
           tests/e2e/appearance-theme.spec.ts
-          --grep 'garde vingt tours|V4 ajoute Decision|onglet issues lisible \(blue\)|accessible sur /qualite$'
+          --grep 'garde vingt tours|V4 ajoute Decision|V5 expose les dix modules|decision de comite humaine|onglet issues lisible \(blue\)|accessible sur /qualite$'
           --retries=0 --repeat-each=3 --workers=3
       - uses: actions/upload-artifact@v4
         if: always()

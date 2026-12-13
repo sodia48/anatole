@@ -627,14 +627,14 @@ export function AssistantClient() {
           <h1>{pick(language, "Avancer simplement", "Move forward simply")}</h1>
           <p>{pick(language, "Une étape à la fois, avec vos données disponibles.", "One step at a time, using the information you have.")}</p></div>
         <div className="anatole-conseil-mode" role="group" aria-label={pick(language, "Niveau de détail", "Detail level")} data-testid="conseil-mode">
-          <button type="button" data-testid="conseil-mode-simple" aria-pressed={mode === "simple"} onClick={() => selectMode("simple")}>{pick(language, "Simple", "Simple")}</button>
-          <button type="button" data-testid="conseil-mode-explorer" aria-pressed={mode === "explorer"} onClick={() => selectMode("explorer")}>{pick(language, "Explorer", "Explore")}</button>
+          <button type="button" disabled={!hydrated} data-testid="conseil-mode-simple" aria-pressed={mode === "simple"} onClick={() => selectMode("simple")}>{pick(language, "Simple", "Simple")}</button>
+          <button type="button" disabled={!hydrated} data-testid="conseil-mode-explorer" aria-pressed={mode === "explorer"} onClick={() => selectMode("explorer")}>{pick(language, "Explorer", "Explore")}</button>
         </div>
       </header>
 
       <nav className="anatole-conseil-nav" aria-label={pick(language, "Espaces Conseil", "Advice spaces")} data-testid="conseil-spaces">
         {ADVICE_SPACES.map((item) => (
-          <button key={item.id} type="button" data-testid={`conseil-space-${item.id}`}
+          <button key={item.id} type="button" disabled={!hydrated} data-testid={`conseil-space-${item.id}`}
             aria-current={space === item.id ? "page" : undefined}
             onClick={() => selectSpace(item.id)}>
             {pick(language, item.fr, item.en)}

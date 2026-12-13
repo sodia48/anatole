@@ -57,6 +57,22 @@ Les résultats définitifs des quatre gates, répétitions et grands volumes son
 livrés dans l'artefact de clôture avec leurs SHA et liens. Un lancement ne vaut
 pas validation. Aucun seuil JavaScript ni nombre de retries n'est augmenté.
 
+Complément du 13 décembre : les 108 répétitions sur `fe64beb` réussissent sans
+retry. Sa suite complète est verte mais compte deux autres intermittences
+(1 070 réussites, 2 flaky, 89 ignorés). Les traces montrent les mêmes deux causes
+sur d'autres parcours : fragment Next caché `#S:0` pour le comité, cockpit différé
+apparaissant pendant le clic sur l'atelier Conseil V5. Les assertions de présence
+unique visible et d'attente du cockpit sont appliquées à ces parcours, avec
+vérification de l'ouverture effective. Les six scénarios sont désormais répétés
+sur trois appareils et trois runners indépendants, soit 162 passages sans retries
+attendus. Aucun test n'est retiré ; les preuves antérieures restent dans l'artefact.
+
+Le test local a également reproduit deux clics initiaux perdus avant hydratation
+de Conseil (desktop/Pixel, sans erreur de chargement du cockpit). Les boutons
+de navigation et de mode sont maintenant désactivés uniquement tant que le profil
+et les préférences ne sont pas restaurés ; un clic ne peut plus sembler accepté
+alors que ses handlers ne sont pas prêts. Le test garde un seul clic, sans retry.
+
 ## Sauvegarde réelle : lecture seule
 
 La page Recovery chargée de `anatole-postgres` confirme **3 jours** de PITR.
