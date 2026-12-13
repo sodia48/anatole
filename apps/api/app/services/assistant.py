@@ -371,7 +371,33 @@ class AssistantService:
         )
 
     async def _advisor(self, request: AssistantRequest) -> AssistantResponse:
+        context = request.advisor_context
+        context_label = {
+            "today": "Aujourd’hui",
+            "projects": "Mes projets",
+            "dossier": "Mon dossier",
+        }.get(context.space, "Conseil") if context else "Conseil"
+        scenario_label = {
+            "savings": "l’épargne mensuelle",
+            "home": "le projet immobilier",
+            "debt": "le remboursement de dette",
+            "wealth": "l’évolution du patrimoine",
+        }.get(context.scenario_kind, "votre projet") if context else "votre projet"
         if request.advisor_profile is None:
+            if context is not None:
+                subject = f" et la simulation de {scenario_label}" if context.space == "projects" else ""
+                return AssistantResponse(
+                    intent="advisor", title=f"Comprendre {context_label}",
+                    answer=(
+                        f"Vous consultez {context_label}{subject}. Je peux expliquer les hypothèses, "
+                        "les chiffres affichés et leurs limites. Pour une réponse fondée sur votre "
+                        "profil ou vos positions, activez le consentement dans Conseil."
+                    ),
+                    links=[AssistantLink(label="Revenir à Conseil", href="/assistant")],
+                    suggestions=["Quelles hypothèses vérifier ?", "Comment lire cette projection ?"],
+                    confidence="limitée", disclaimer=DISCLAIMER,
+                    generated_at=datetime.now(UTC),
+                )
             return AssistantResponse(
                 intent="advisor",
                 title="Profil de planification à compléter",
@@ -408,7 +434,8 @@ class AssistantService:
         return AssistantResponse(
             intent="advisor",
             title=plan.title,
-            answer=plan.summary,
+            answer=(f"Dans {context_label}, pour {scenario_label} : {plan.summary}"
+                    if context is not None and context.space == "projects" else plan.summary),
             facts=facts,
             links=[
                 AssistantLink(label="Voir mon portefeuille", href="/portefeuille"),
@@ -447,7 +474,8 @@ class AssistantService:
             "dans quoi investir", "quel etf", "quelle action choisir", "quel titre choisir",
             "choisis pour moi", "dois-je investir", "devrais-je investir",
         )
-        if any(term in text for term in trade_action_terms + selection_terms):
+        if any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text)
+               for term in trade_action_terms + selection_terms):
             return await self._guardrail(request)
         advisor_terms = (
             "plan", "objectif", "horizon", "retraite", "maison", "mise de fonds",
@@ -468,6 +496,30 @@ class AssistantService:
             return await self._ticker(symbols[0])
         if any(word in text for word in ("marché", "marche", "tsx", "régime", "regime", "secteur", "terminal")):
             return await self._market()
+        if request.advisor_context is not None and request.advisor_context.space == "shop":
+            category = request.advisor_context.shopping_category
+            category_labels = {
+                "credit_card": "cartes de crédit", "banking": "comptes bancaires",
+                "mortgage": "hypothèques", "student_loan": "prêts étudiants",
+                "personal_loan": "prêts personnels", "auto_insurance": "assurance auto",
+                "life_insurance": "assurance vie", "tax": "logiciels d’impôt",
+            }
+            subject = category_labels.get(category, "produits financiers")
+            return AssistantResponse(
+                intent="shopping", title="Comparer les offres avec méthode",
+                answer=(
+                    f"Tu consultes les {subject} dans Magasiner. Compare d’abord les conditions "
+                    "qui correspondent à tes réponses, puis les frais et le coût total lorsque "
+                    "les données publiées le permettent. Un taux ou prix personnalisé doit être "
+                    "vérifié auprès de l’émetteur; une case N/D ne vaut pas zéro."
+                ),
+                links=[AssistantLink(label="Retourner à Magasiner", href="/assistant/magasiner")],
+                suggestions=["Quels frais dois-je vérifier ?", "Pourquoi le coût total est-il N/D ?"],
+                confidence="limitée", disclaimer=DISCLAIMER,
+                generated_at=datetime.now(UTC),
+            )
+        if request.advisor_context is not None and request.advisor_context.space in {"today", "projects", "dossier"}:
+            return await self._advisor(request)
         if request.advisor_profile is not None:
             return await self._advisor(request)
         return await self._market()

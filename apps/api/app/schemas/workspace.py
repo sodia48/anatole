@@ -592,6 +592,12 @@ class AssistantSource(BaseModel):
     status: Literal["live", "delayed", "fallback", "internal"]
 
 
+class AdvisorAssistantContext(BaseModel):
+    space: Literal["today", "projects", "shop", "dossier"]
+    scenario_kind: Literal["savings", "home", "debt", "wealth"] | None = None
+    shopping_category: Literal["credit_card", "banking", "mortgage", "student_loan", "personal_loan", "auto_insurance", "life_insurance", "tax"] | None = None
+
+
 class AssistantRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1200)
     context_symbol: str | None = None
@@ -600,6 +606,7 @@ class AssistantRequest(BaseModel):
         max_length=30,
     )
     advisor_profile: AdvisorProfile | None = None
+    advisor_context: AdvisorAssistantContext | None = None
 
 
 class AssistantResponse(BaseModel):

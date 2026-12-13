@@ -36,10 +36,12 @@ const safeAssistantResponse = {
 };
 
 async function openAssistantComposer(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem("anatole:conseil-mode:v1", "explorer"));
   await page.route("**/api/anatole/api/v1/workspace/advisor-plan", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(plan) }),
   );
   await page.goto("/assistant");
+  await page.getByTestId("conseil-space-dossier").click();
   await page.getByRole("button", { name: /Ton plan/ }).click();
   await page.getByRole("button", { name: /Calculer mon plan/ }).click();
   await expect(page.getByRole("heading", { name: /Tes 3 prochaines étapes/ })).toBeVisible();

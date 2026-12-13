@@ -915,6 +915,11 @@ export function askAnatole(
     contextSymbol?: string;
     portfolioPositions?: PortfolioPositionInput[];
     advisorProfile?: AdvisorProfile;
+    advisorContext?: {
+      space: "today" | "projects" | "shop" | "dossier";
+      scenario_kind?: "savings" | "home" | "debt" | "wealth";
+      shopping_category?: "credit_card" | "banking" | "mortgage" | "student_loan" | "personal_loan" | "auto_insurance" | "life_insurance" | "tax";
+    };
   } = {},
   signal?: AbortSignal,
 ): Promise<AssistantResponse> {
@@ -927,6 +932,7 @@ export function askAnatole(
         context_symbol: options.contextSymbol ?? null,
         portfolio_positions: options.portfolioPositions ?? [],
         advisor_profile: options.advisorProfile ?? null,
+        advisor_context: options.advisorContext ?? null,
       }),
     },
     signal,

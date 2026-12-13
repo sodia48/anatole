@@ -12,11 +12,9 @@ import {
 import { useState } from "react";
 
 import { pick } from "@/lib/i18n";
-import {
-  issuerCountFor,
-  productCountFor,
-  type ShoppingProductMatch,
-} from "@/lib/shoppingProductCatalog";
+import { twelveMonthCost } from "@/lib/shopping-cost";
+import type { ShoppingAnswers } from "@/lib/shoppingWizard";
+import type { ShoppingProductMatch } from "@/lib/shoppingProductCatalog";
 import type { ShoppingCategoryId } from "@/lib/shopping";
 
 import styles from "./ShoppingProductRecommendations.module.css";
@@ -87,6 +85,11 @@ const MODE_COPY = {
   registry: { fr: "Registre officiel", en: "Official registry" },
 } as const;
 
+function currentScore(item: ShoppingProductMatch): string {
+  const age = Date.now() - Date.parse(item.product.verifiedAt);
+  return item.product.dataMode === "published" && age >= 0 && age <= 86400000 * 30 ? `${item.matchScore}` : "—";
+}
+
 function ProductVisual({ item }: { item: ShoppingProductMatch }) {
   return (
     <div className={styles.visual} data-brand={item.product.issuerKey} aria-hidden="true">
@@ -103,7 +106,7 @@ function ProductVisual({ item }: { item: ShoppingProductMatch }) {
       </div>
       <div className={styles.visualBottom}>
         <span>{item.product.name}</span>
-        <b>ANATOLE {item.matchScore}%</b>
+        <b>ANATOLE {currentScore(item)}</b>
       </div>
     </div>
   );
@@ -113,10 +116,16 @@ export function ShoppingProductRecommendations({
   category,
   language,
   matches,
+  answers,
+  catalogCount,
+  catalogIssuerCount,
 }: {
   category: ShoppingCategoryId;
   language: "fr" | "en";
   matches: ShoppingProductMatch[];
+  answers: ShoppingAnswers;
+  catalogCount: number;
+  catalogIssuerCount: number;
 }) {
   const [filter, setFilter] = useState("all");
   const [showAll, setShowAll] = useState(false);
@@ -128,7 +137,7 @@ export function ShoppingProductRecommendations({
   const filtered = activeTag
     ? matches.filter((item) => item.product.tags.includes(activeTag))
     : matches;
-  const visible = showAll ? filtered : filtered.slice(0, 9);
+  const visible = showAll ? filtered : filtered.slice(0, 3);
   const compared = compareIds
     .map((id) => matches.find((item) => item.product.name === id))
     .filter((item): item is ShoppingProductMatch => Boolean(item));
@@ -159,8 +168,8 @@ export function ShoppingProductRecommendations({
           <p>
             {pick(
               language,
-              `${productCountFor(category)} produits/parcours suivis · ${issuerCountFor(category)} institutions · ordre basé sur tes réponses`,
-              `${productCountFor(category)} tracked products/paths · ${issuerCountFor(category)} institutions · ordered from your answers`,
+              `${catalogCount} produits/parcours suivis · ${catalogIssuerCount} institutions · ordre basé sur tes réponses`,
+              `${catalogCount} tracked products/paths · ${catalogIssuerCount} institutions · ordered from your answers`,
             )}
           </p>
         </div>
@@ -176,6 +185,7 @@ export function ShoppingProductRecommendations({
         </div>
       </header>
 
+      <p role="status">{pick(language, "Catalogue partiel, tarifs datés à reconfirmer. Score non vérifiable : —.", "Partial catalogue; dated prices need confirmation. Unverifiable score: —.")}</p>
       <div className={styles.filters}>
         {filters.map((item) => (
           <button
@@ -211,7 +221,7 @@ export function ShoppingProductRecommendations({
             ))}
             <span>Match</span>
             {compared.map((item) => (
-              <b key={`score-${item.product.name}`}>{item.matchScore}%</b>
+              <b key={`score-${item.product.name}`}>{currentScore(item)}</b>
             ))}
             <span>{pick(language, "Données clés", "Key facts")}</span>
             {compared.map((item) => (
@@ -219,7 +229,28 @@ export function ShoppingProductRecommendations({
                 {(language === "fr" ? item.product.metricsFr : item.product.metricsEn).join(" · ")}
               </small>
             ))}
+            <span>{pick(language, "Frais publiés", "Published fees")}</span>
+            {compared.map((item) => <small key={`fee-${item.product.name}`}>{item.product.annualFee !== null
+              ? `${item.product.annualFee} $ / ${pick(language, "an", "year")}`
+              : item.product.monthlyFee !== null ? `${item.product.monthlyFee} $ / ${pick(language, "mois", "month")}` : pick(language, "N/D", "N/A")}</small>)}
+            <span>{pick(language, "Taux d’achat publié", "Published purchase rate")}</span>
+            {compared.map((item) => <small key={`rate-${item.product.name}`}>{item.product.purchaseRate === null ? pick(language, "N/D · vérifier à la source", "N/A · verify at source") : `${item.product.purchaseRate} %`}</small>)}
+            <span>{pick(language, "Conditions publiées", "Published conditions")}</span>
+            {compared.map((item) => <small key={`conditions-${item.product.name}`}>{[
+              item.product.minimumBalance !== null ? `${pick(language, "Solde min.", "Min. balance")} ${item.product.minimumBalance} $` : null,
+              item.product.incomePersonal !== null ? `${pick(language, "Revenu min.", "Min. income")} ${item.product.incomePersonal} $` : null,
+              item.product.transactions !== null ? `${item.product.transactions} ${pick(language, "transactions", "transactions")}` : null,
+            ].filter(Boolean).join(" · ") || pick(language, "Voir les conditions à la source", "See terms at source")}</small>)}
+            <span>{pick(language, "Coût théorique · 12 mois", "Theoretical cost · 12 months")}</span>
+            {compared.map((item) => { const estimate = twelveMonthCost(item.product, answers); return <small key={`cost-${item.product.name}`}>
+              {estimate.amount === null ? pick(language, "N/D · données insuffisantes", "N/A · insufficient data") : `${Math.round(estimate.amount).toLocaleString(language === "fr" ? "fr-CA" : "en-CA")} $`}
+            </small>; })}
+            <span>{pick(language, "Source et date", "Source and date")}</span>
+            {compared.map((item) => <small key={`source-${item.product.name}`}><a href={item.product.sourceUrl} target="_blank" rel="noopener noreferrer">{item.product.sourceLabel}</a> · {item.product.verifiedAt}</small>)}
           </div>
+          <p className={styles.comparisonMethod}>{pick(language,
+            "Coût indicatif : 12 frais mensuels, ou frais annuels plus intérêts simples sur le solde déclaré constant. Exclut exonérations, transactions, promotions et autres frais. Un coût incomplet reste N/D.",
+            "Indicative cost: 12 monthly fees, or annual fee plus simple interest on the stated constant balance. Excludes waivers, transactions, promotions and other fees. Incomplete costs remain N/A.")}</p>
         </section>
       ) : null}
 
@@ -233,15 +264,15 @@ export function ShoppingProductRecommendations({
           return (
             <article
               key={`${item.product.issuer}-${item.product.name}`}
-              className={`${styles.card} ${index === 0 && filter === "all" ? styles.topCard : ""}`}
+              className={`${styles.card} ${index === 0 && filter === "all" && currentScore(item) !== "—" ? styles.topCard : ""}`}
             >
               <div className={styles.rank}>
                 <span>
-                  {index === 0 && filter === "all"
+                  {index === 0 && filter === "all" && currentScore(item) !== "—"
                     ? pick(language, "TOP MATCH", "TOP MATCH")
                     : `#${index + 1}`}
                 </span>
-                <strong>{item.matchScore}%</strong>
+                <strong>{currentScore(item)}</strong>
               </div>
 
               <ProductVisual item={item} />
@@ -323,7 +354,7 @@ export function ShoppingProductRecommendations({
         })}
       </div>
 
-      {filtered.length > 9 ? (
+      {filtered.length > 3 ? (
         <button
           type="button"
           className={styles.showMore}
@@ -334,8 +365,8 @@ export function ShoppingProductRecommendations({
             ? pick(language, "Réduire", "Show less")
             : pick(
                 language,
-                `Voir ${filtered.length - 9} autres options`,
-                `See ${filtered.length - 9} more options`,
+                `Voir ${filtered.length - 3} autres options`,
+                `See ${filtered.length - 3} more options`,
               )}
         </button>
       ) : null}
