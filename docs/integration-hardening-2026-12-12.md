@@ -39,7 +39,19 @@ Aucune opération de production n'est autorisée par ce document.
 - Référence locale avant correction : 26/27 passages, zéro retry. Le passage en
   échec présente `ERR_TOO_MANY_RETRIES` / `ChunkLoadError` sur une feuille CSS.
   Les trois répétitions CI indépendantes utilisent chacune 3 répétitions des trois
-  parcours sur desktop, Pixel et iPhone, avec `--retries=0` (81 passages attendus).
+  parcours sur desktop, Pixel et iPhone, avec `--retries=0` : 81/81 passages réussis
+  sur `2aeb81f`. Les quatre gates sont également verts sur ce commit, mais la suite
+  générale a révélé une quatrième intermittence, documentée ci-dessous.
+- L'audit axe de `/qualite` commençait avant la redirection de cette route historique
+  vers `/parametres?section=quality`, détruisant son contexte JavaScript. Il attend
+  désormais explicitement la destination, comme le fait déjà le test `/compte`.
+  Ce scénario rejoint les trois exécutions indépendantes, soit 108 passages attendus
+  sur le commit suivant, sans retries. Les contrôles complets sont relancés.
+- Validation PostgreSQL volumique réussie : trois périodes de 400 000 positions,
+  publications entre 20,215 et 40,781 s, RSS Python maximal 339,33 Mio, aucun index
+  invalide. Doublon COPY, lock timeout et processus tué préservent l'état publié.
+  Après redémarrage : 1 200 000 positions conservées ; amendement additionnel
+  vérifié en 5,135 s, RSS maximal 214,98 Mio.
 
 Les résultats définitifs des quatre gates, répétitions et grands volumes sont
 livrés dans l'artefact de clôture avec leurs SHA et liens. Un lancement ne vaut

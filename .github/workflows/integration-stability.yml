@@ -34,7 +34,7 @@ jobs:
         run: |
           python -m pip install -e "apps/api[dev]"
           pnpm install --frozen-lockfile
-      - name: Repeat the three previously flaky journeys without retries
+      - name: Repeat previously flaky journeys and the redirected accessibility audit
         env:
           MARKET_DATA_PROVIDER: demo
         run: >-
@@ -42,7 +42,8 @@ jobs:
           tests/e2e/canada360-fast-chat.spec.ts
           tests/e2e/app-routes.spec.ts
           tests/e2e/fixed-income.spec.ts
-          --grep 'garde vingt tours|V4 ajoute Decision|onglet issues lisible \(blue\)'
+          tests/e2e/appearance-theme.spec.ts
+          --grep 'garde vingt tours|V4 ajoute Decision|onglet issues lisible \(blue\)|accessible sur /qualite$'
           --retries=0 --repeat-each=3 --workers=3
       - uses: actions/upload-artifact@v4
         if: always()
