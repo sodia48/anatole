@@ -1,0 +1,382 @@
+{
+  "postgres_mib": 256,
+  "worker_mib": 2048,
+  "source": "scripts/validate_institutions_postgres.py --synthetic-only",
+  "main": {
+    "result": "passed",
+    "postgres_version": "18.7",
+    "synthetic": true,
+    "managers": 100,
+    "positions_per_manager": 4000,
+    "counts": [
+      [
+        "2026-03-31",
+        400000
+      ],
+      [
+        "2026-06-30",
+        400000
+      ],
+      [
+        "2026-09-30",
+        400000
+      ]
+    ],
+    "database_bytes": 702617279,
+    "invalid_indexes": 0,
+    "runs": [
+      [
+        "failed",
+        "CancelledError",
+        1
+      ],
+      [
+        "succeeded",
+        null,
+        6
+      ],
+      [
+        "failed",
+        "PartialSEC",
+        1
+      ],
+      [
+        "failed",
+        "LeaseExpired",
+        1
+      ]
+    ],
+    "measurements": [
+      {
+        "phase": "transaction_2026-03-31",
+        "seconds": 15.459,
+        "cpu_seconds": 6.684,
+        "process_peak_rss_mib": 90.98
+      },
+      {
+        "phase": "publish_q1",
+        "seconds": 15.459,
+        "cpu_seconds": 6.684,
+        "process_peak_rss_mib": 90.98
+      },
+      {
+        "phase": "interrupt_collection_with_durable_staging",
+        "seconds": 1.87,
+        "cpu_seconds": 1.331,
+        "process_peak_rss_mib": 96.37
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 29.267,
+        "cpu_seconds": 17.717,
+        "process_peak_rss_mib": 220.71
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 43.143,
+        "cpu_seconds": 24.38,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "collect_q2_q3_partial",
+        "seconds": 146.374,
+        "cpu_seconds": 107.381,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 51.168,
+        "cpu_seconds": 19.677,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 37.03,
+        "cpu_seconds": 11.393,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "recover_two_managers",
+        "seconds": 135.522,
+        "cpu_seconds": 73.411,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 31.701,
+        "cpu_seconds": 11.367,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "recover_last_with_verified_filing",
+        "seconds": 65.222,
+        "cpu_seconds": 40.691,
+        "process_peak_rss_mib": 227.03
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 37.729,
+        "cpu_seconds": 14.471,
+        "process_peak_rss_mib": 315.68
+      },
+      {
+        "phase": "historical_restatement_q2",
+        "seconds": 80.62,
+        "cpu_seconds": 52.282,
+        "process_peak_rss_mib": 315.68
+      },
+      {
+        "phase": "idempotent_repeat",
+        "seconds": 8.698,
+        "cpu_seconds": 4.402,
+        "process_peak_rss_mib": 332.08
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 61.203,
+        "cpu_seconds": 23.587,
+        "process_peak_rss_mib": 333.4
+      },
+      {
+        "phase": "additional_holdings_q2",
+        "seconds": 133.275,
+        "cpu_seconds": 84.136,
+        "process_peak_rss_mib": 348.11
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.415,
+        "cpu_seconds": 0.055,
+        "process_peak_rss_mib": 348.11
+      },
+      {
+        "phase": "bulk_failure_rollback",
+        "seconds": 4.667,
+        "cpu_seconds": 3.259,
+        "process_peak_rss_mib": 348.25
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.313,
+        "cpu_seconds": 0.164,
+        "process_peak_rss_mib": 348.25
+      },
+      {
+        "phase": "rollback_mid_publication",
+        "seconds": 0.314,
+        "cpu_seconds": 0.164,
+        "process_peak_rss_mib": 348.25
+      },
+      {
+        "phase": "killed_writer_rollback",
+        "seconds": 6.321,
+        "cpu_seconds": 3.305,
+        "process_peak_rss_mib": 348.71
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.022,
+        "cpu_seconds": 0.005,
+        "process_peak_rss_mib": 348.71
+      }
+    ]
+  },
+  "branch": {
+    "result": "passed",
+    "postgres_version": "18.7",
+    "synthetic": true,
+    "managers": 100,
+    "positions_per_manager": 4000,
+    "counts": [
+      [
+        "2026-03-31",
+        400000
+      ],
+      [
+        "2026-06-30",
+        400000
+      ],
+      [
+        "2026-09-30",
+        400000
+      ]
+    ],
+    "database_bytes": 505517759,
+    "invalid_indexes": 0,
+    "runs": [
+      [
+        "failed",
+        "CancelledError",
+        1
+      ],
+      [
+        "succeeded",
+        null,
+        6
+      ],
+      [
+        "failed",
+        "PartialSEC",
+        1
+      ],
+      [
+        "failed",
+        "LeaseExpired",
+        1
+      ]
+    ],
+    "measurements": [
+      {
+        "phase": "transaction_2026-03-31",
+        "seconds": 21.613,
+        "cpu_seconds": 9.6,
+        "process_peak_rss_mib": 91.01
+      },
+      {
+        "phase": "publish_q1",
+        "seconds": 21.613,
+        "cpu_seconds": 9.601,
+        "process_peak_rss_mib": 91.01
+      },
+      {
+        "phase": "interrupt_collection_with_durable_staging",
+        "seconds": 7.359,
+        "cpu_seconds": 5.632,
+        "process_peak_rss_mib": 98.64
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 57.64,
+        "cpu_seconds": 35.012,
+        "process_peak_rss_mib": 228.86
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 44.199,
+        "cpu_seconds": 25.259,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "collect_q2_q3_partial",
+        "seconds": 268.885,
+        "cpu_seconds": 202.926,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 0.254,
+        "cpu_seconds": 0.063,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.397,
+        "cpu_seconds": 0.092,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "recover_two_managers",
+        "seconds": 3.266,
+        "cpu_seconds": 1.746,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.203,
+        "cpu_seconds": 0.054,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "recover_last_with_verified_filing",
+        "seconds": 2.178,
+        "cpu_seconds": 1.167,
+        "process_peak_rss_mib": 243.29
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 0.4,
+        "cpu_seconds": 0.051,
+        "process_peak_rss_mib": 318.25
+      },
+      {
+        "phase": "historical_restatement_q2",
+        "seconds": 6.12,
+        "cpu_seconds": 3.869,
+        "process_peak_rss_mib": 318.25
+      },
+      {
+        "phase": "idempotent_repeat",
+        "seconds": 1.6,
+        "cpu_seconds": 0.779,
+        "process_peak_rss_mib": 342.47
+      },
+      {
+        "phase": "transaction_2026-06-30",
+        "seconds": 0.216,
+        "cpu_seconds": 0.06,
+        "process_peak_rss_mib": 342.47
+      },
+      {
+        "phase": "additional_holdings_q2",
+        "seconds": 7.893,
+        "cpu_seconds": 5.94,
+        "process_peak_rss_mib": 359.77
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.508,
+        "cpu_seconds": 0.047,
+        "process_peak_rss_mib": 359.77
+      },
+      {
+        "phase": "bulk_failure_rollback",
+        "seconds": 3.914,
+        "cpu_seconds": 2.507,
+        "process_peak_rss_mib": 359.77
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.556,
+        "cpu_seconds": 0.098,
+        "process_peak_rss_mib": 359.77
+      },
+      {
+        "phase": "rollback_mid_publication",
+        "seconds": 0.557,
+        "cpu_seconds": 0.098,
+        "process_peak_rss_mib": 359.77
+      },
+      {
+        "phase": "killed_writer_rollback",
+        "seconds": 5.457,
+        "cpu_seconds": 2.543,
+        "process_peak_rss_mib": 360.37
+      },
+      {
+        "phase": "transaction_2026-09-30",
+        "seconds": 0.013,
+        "cpu_seconds": 0.005,
+        "process_peak_rss_mib": 360.37
+      }
+    ]
+  },
+  "pg_cgroup_memory_peak_bytes": 269721600,
+  "restart": {
+    "restart_persistence": true,
+    "postgres_version": "18.7",
+    "counts": [
+      [
+        "2026-03-31",
+        400000
+      ],
+      [
+        "2026-06-30",
+        400000
+      ],
+      [
+        "2026-09-30",
+        400000
+      ]
+    ]
+  }
+}

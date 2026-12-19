@@ -44,6 +44,31 @@ async def institutions_directory(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
+@router.get("/institutions/markets")
+def institution_markets(
+    period: date | None = None,
+    market: Literal["CA", "US"] | None = None,
+    country: Literal["CA", "US"] | None = None,
+    exchange: Literal["TSX", "TSXV", "NYSE", "NASDAQ"] | None = None,
+    sector: Literal["financials", "technology", "consumer", "materials", "energy", "funds"] | None = None,
+    manager: str | None = Query(None, pattern=r"^\d{10}$"),
+    q: str = Query("", max_length=80),
+    status: Literal["new", "increased", "reduced", "closed", "unchanged"] | None = None,
+    filed_at: date | None = None,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=50),
+):
+    try:
+        return institution_service.market_positions(
+            period=period, market=market, country=country, exchange=exchange, sector=sector,
+            manager=manager, q=q, status=status, filed_at=filed_at, offset=offset, limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(404, "Trimestre non publié") from exc
+    except InstitutionsUnavailable as exc:
+        raise HTTPException(503, "Index des positions indisponible") from exc
+
+
 @router.get("/institutions/periods", response_model=list[date])
 async def institution_periods() -> list[date]:
     try:

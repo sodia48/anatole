@@ -332,7 +332,7 @@ def _country_from_submissions(payload: dict[str, Any]) -> str:
     ).strip() or "Non déterminé"
 
 
-def _filings(payload: dict[str, Any]) -> list[FilingMetadata]:
+def _filings(payload: dict[str, Any], *, notices: bool = False) -> list[FilingMetadata]:
     recent = payload.get("filings", {}).get("recent", {})
     if not isinstance(recent, dict):
         return []
@@ -355,7 +355,7 @@ def _filings(payload: dict[str, Any]) -> list[FilingMetadata]:
         filed = _date(filed_at)
         report = _date(report_period)
         if (
-            normalized_form not in {"13F-HR", "13F-HR/A"}
+            normalized_form not in ({"13F-NT", "13F-NT/A"} if notices else {"13F-HR", "13F-HR/A"})
             or filed is None
             or report is None
             or not accession
@@ -1048,6 +1048,19 @@ class InstitutionService:
                         "stale": True,
                         "message": "Le statut des dépôts récents est temporairement indisponible.",
                     })
+            if snapshot.report_period:
+                from app.schemas.institutions import ReportingException
+                from sqlalchemy.exc import SQLAlchemyError
+                try:
+                    checks = await asyncio.to_thread(self._store.reporting_checks, snapshot.report_period)
+                    reported = {s.cik for s in snapshot.institutions}
+                    snapshot = snapshot.model_copy(update={"reporting_exceptions": [
+                        ReportingException(cik=cik, **item) for cik, item in sorted(checks.items())
+                        if cik not in reported
+                    ]})
+                except SQLAlchemyError:
+                    # API can precede creation of the additive table by the Cron.
+                    pass
             if period:
                 return snapshot.model_copy(update={"institutions": snapshot.institutions[:bounded_limit]})
             expected_period = latest_due_13f_period(datetime.now(UTC).date())
@@ -1434,6 +1447,17 @@ class InstitutionService:
                 detail.institution.name for detail, _ in matches
             ))[:10],
         )
+
+    def market_positions(self, **filters):
+        from app.services.institution_markets import market_positions
+        from sqlalchemy.exc import SQLAlchemyError
+
+        if self._store is None:
+            raise InstitutionsUnavailable("Index indisponible")
+        try:
+            return market_positions(self._store, **filters)
+        except SQLAlchemyError as exc:
+            raise InstitutionsUnavailable("Index indisponible") from exc
 
     async def search_holdings(
         self, query: str, *, limit: int = 20, offset: int = 0,

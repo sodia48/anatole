@@ -1,0 +1,143 @@
+[
+  {
+    "ticker": "RY",
+    "issuer": "Royal Bank of Canada",
+    "sector": "financials",
+    "isin": "CA7800871021",
+    "cusip": "780087102",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/1552740/000094040026032716/primary_doc.xml"
+  },
+  {
+    "ticker": "TD",
+    "issuer": "Toronto-Dominion Bank",
+    "sector": "financials",
+    "isin": "CA8911605092",
+    "cusip": "891160509",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/1976322/000089418926005244/primary_doc.xml"
+  },
+  {
+    "ticker": "BMO",
+    "issuer": "Bank of Montreal",
+    "sector": "financials",
+    "isin": "CA0636711016",
+    "cusip": "063671101",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/355437/000141036826033030/primary_doc.xml"
+  },
+  {
+    "ticker": "BNS",
+    "issuer": "Bank of Nova Scotia",
+    "sector": "financials",
+    "isin": "CA0641491075",
+    "cusip": "064149107",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/355437/000141036826033030/primary_doc.xml"
+  },
+  {
+    "ticker": "CM",
+    "issuer": "Canadian Imperial Bank of Commerce",
+    "sector": "financials",
+    "isin": "CA1360691010",
+    "cusip": "136069101",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/1064046/000094040026023141/primary_doc.xml"
+  },
+  {
+    "ticker": "SHOP",
+    "issuer": "Shopify Class A",
+    "sector": "technology",
+    "isin": "CA82509L1076",
+    "cusip": "82509L107",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NASDAQ"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/1648403/000094040026012608/primary_doc.xml"
+  },
+  {
+    "ticker": "ENB",
+    "issuer": "Enbridge",
+    "sector": "energy",
+    "isin": "CA29250N1050",
+    "cusip": "29250N105",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/1400897/000089418926002926/primary_doc.xml"
+  },
+  {
+    "ticker": "CNQ",
+    "issuer": "Canadian Natural Resources",
+    "sector": "energy",
+    "isin": "CA1363851017",
+    "cusip": "136385101",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/data/945908/000003540226006188/xslFormNPORT-P_X01/primary_doc.xml"
+  },
+  {
+    "ticker": "AEM",
+    "issuer": "Agnico Eagle Mines",
+    "sector": "materials",
+    "isin": "CA0084741085",
+    "cusip": "008474108",
+    "country": "CA",
+    "exchanges": [
+      "TSX",
+      "NYSE"
+    ],
+    "source": "https://www.sec.gov/Archives/edgar/vprr/0702/07021655.pdf#page=1"
+  },
+  {
+    "ticker": "MGM",
+    "issuer": "Maple Gold Mines",
+    "sector": "materials",
+    "isin": "CA5651276027",
+    "cusip": "565127602",
+    "country": "CA",
+    "exchanges": [
+      "TSXV"
+    ],
+    "source": "https://maplegoldmines.com/index.php/en/news/news-releases/2025/723-maple-gold-announces-effective-date-of-share-consolidation2025-09-04-040503"
+  },
+  {
+    "ticker": "XIC",
+    "issuer": "iShares Core S&P/TSX Capped Composite Index ETF",
+    "sector": "funds",
+    "isin": null,
+    "cusip": "46430J101",
+    "country": "CA",
+    "exchanges": [
+      "TSX"
+    ],
+    "source": "https://www.blackrock.com/ca/investors/en/products/239837/ishares-sptsx-capped-composite-index-etf"
+  }
+]

@@ -29,6 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from pydantic_core import from_json
+from app.services.institution_markets import LOCAL_TICKERS, canadian_id
 
 from app.schemas.institutions import (
     InstitutionDetail,
@@ -131,6 +132,14 @@ class InstitutionStore:
             Column("accessions", Text, nullable=False),
             Column("payload", Text, nullable=False),
             Column("updated_at", String(40), nullable=False),
+            PrimaryKeyConstraint("period", "cik"),
+        )
+        # Separate observations never enter the holdings count or SEC HR manifest.
+        self.observations = Table(
+            "institution_reporting_checks", self.metadata,
+            Column("period", String(10), nullable=False),
+            Column("cik", String(10), nullable=False),
+            Column("payload", Text, nullable=False),
             PrimaryKeyConstraint("period", "cik"),
         )
         self.manager_versions = Table(
@@ -558,6 +567,42 @@ class InstitutionStore:
             ),
         }
 
+    def reporting_checks(self, period: date) -> dict[str, dict]:
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(self.observations.c.cik, self.observations.c.payload)
+                                .where(self.observations.c.period == period.isoformat()))
+            return {cik: json.loads(payload) for cik, payload in rows}
+
+    def record_checks(self, period: date, checks: dict[str, dict], owner: str) -> None:
+        observed = self.reporting_checks(period)
+        changes = {cik: data for cik, data in checks.items() if observed.get(cik) != data}
+        if not changes:
+            return
+        with self.engine.begin() as conn:
+            if not conn.scalar(select(self.leases.c.owner).where(
+                self.leases.c.name == "13f", self.leases.c.owner == owner,
+                self.leases.c.expires_at > datetime.now(UTC).isoformat()
+            ).with_for_update()):
+                raise RuntimeError("Institution ingestion lease lost")
+            conn.execute(delete(self.observations).where(
+                self.observations.c.period == period.isoformat(), self.observations.c.cik.in_(changes)
+            ))
+            conn.execute(insert(self.observations), [
+                dict(period=period.isoformat(), cik=cik, payload=json.dumps(data))
+                for cik, data in changes.items()
+            ])
+
+    def flow_rows(self, period: date, cik: str):
+        """Stream only the columns needed to rerank the top 50 after a revision."""
+        h = self.holdings.c
+        with self.engine.connect() as connection:
+            yield from connection.execute(
+                select(h.cusip, h.issuer, h.status, h.value, h.put_call, h.share_change)
+                .where(h.period == period.isoformat(), h.cik == cik)
+                .order_by(h.cusip, h.security_class, h.put_call)
+                .execution_options(yield_per=2048)
+            )
+
     def publish(
         self,
         snapshot: InstitutionsSnapshot,
@@ -567,6 +612,7 @@ class InstitutionStore:
         filings: list[dict[str, str]] | None = None,
         manager_accessions: dict[str, list[str]] | None = None,
         lease_owner: str | None = None,
+        revision_of: InstitutionsSnapshot | None = None,
     ) -> None:
         period = snapshot.report_period
         if period is None or not snapshot.institutions:
@@ -577,6 +623,14 @@ class InstitutionStore:
         if len(known) != len(snapshot.institutions):
             raise ValueError("Duplicate institution CIK")
         summaries = {item.cik: item for item in snapshot.institutions}
+        changed = set(manager_accessions or {}) if revision_of is not None else known
+        if revision_of is not None:
+            prior = {item.cik: item for item in revision_of.institutions}
+            if (not changed or not changed <= known or revision_of.report_period != period
+                    or not prior.keys() <= known
+                    or any(prior.get(cik) != summaries[cik] for cik in known - changed)
+                    or {f["cik"] for f in filings or []} != changed):
+                raise ValueError("Inconsistent 13F revision scope")
         for filing in filings or []:
             if filing["cik"] not in known or filing["period"] != period.isoformat():
                 raise ValueError("Published filing outside validated manager or period")
@@ -596,12 +650,33 @@ class InstitutionStore:
             ).all())
             # Discovery metadata includes unverified amendments. Preserve those
             # when another manager is published; only manifests prove coverage.
-            connection.execute(delete(self.manager_versions).where(self.manager_versions.c.period == period_text))
+            versions = delete(self.manager_versions).where(self.manager_versions.c.period == period_text)
+            if revision_of is not None:
+                current = connection.scalar(select(self.snapshots.c.payload).where(
+                    self.snapshots.c.period == period_text
+                ).with_for_update())
+                if not current or InstitutionsSnapshot.model_validate_json(current) != revision_of:
+                    raise RuntimeError("Superseded 13F snapshot")
+                retained = set(connection.scalars(select(self.details.c.cik).where(
+                    self.details.c.period == period_text
+                )))
+                if retained != set(prior):
+                    raise ValueError("Incomplete retained manager details")
+                versions = versions.where(self.manager_versions.c.cik.in_(changed))
+            if manager_accessions and lease_owner:
+                staged = {cik: json.loads(value) for cik, value in connection.execute(
+                    select(self.pending.c.cik, self.pending.c.accessions).where(
+                        self.pending.c.period == period_text, self.pending.c.cik.in_(changed)
+                    ).with_for_update()
+                )}
+                if staged != manager_accessions:
+                    raise RuntimeError("Superseded staged filings")
+            connection.execute(versions)
             connection.execute(delete(self.snapshots).where(self.snapshots.c.period == period_text))
             seen: set[str] = set()
             for detail in details:
                 cik = detail.institution.cik
-                if cik not in known or detail.institution.report_period != period:
+                if cik not in changed or detail.institution.report_period != period:
                     raise ValueError("Detail outside the validated period")
                 if cik in seen:
                     raise ValueError("Incomplete or duplicate manager detail coverage")
@@ -639,17 +714,13 @@ class InstitutionStore:
                     })
                 if rows:
                     self._insert_holdings(connection, rows)
-            if seen != known:
+            if seen != changed:
                 raise ValueError("Incomplete or duplicate manager detail coverage")
-            # Remove managers omitted from a revised snapshot within this transaction.
-            connection.execute(delete(self.holdings).where(and_(
-                self.holdings.c.period == period_text,
-                self.holdings.c.cik.not_in(seen),
-            )))
-            connection.execute(delete(self.details).where(and_(
-                self.details.c.period == period_text,
-                self.details.c.cik.not_in(seen),
-            )))
+            if revision_of is None:
+                for table in (self.holdings, self.details):
+                    connection.execute(delete(table).where(
+                        table.c.period == period_text, table.c.cik.not_in(seen),
+                    ))
             if filings:
                 incoming = {filing["accession"]: filing for filing in filings}
                 if len(incoming) != len(filings):
@@ -850,8 +921,9 @@ class InstitutionStore:
                 partial_period = None
                 partial_ciks = set()
         snapshot = InstitutionsSnapshot.model_validate_json(latest["payload"]) if latest else None
-        expected = len(snapshot.institutions) if snapshot else 0
-        covered = min(details_count, expected)
+        published_count = len(snapshot.institutions) if snapshot else 0
+        expected = (snapshot.institutions_expected or published_count) if snapshot else 0
+        covered = min(details_count, published_count)
         duration = None
         if run and run["finished_at"]:
             duration = (datetime.fromisoformat(run["finished_at"]) - datetime.fromisoformat(run["started_at"])).total_seconds()
@@ -870,10 +942,12 @@ class InstitutionStore:
             "coverage_percent": round(covered / expected * 100, 1) if expected else 0.0,
             "filings_count": filings_count,
             "sources_unavailable": [source.source for source in snapshot.sources if source.status == "unavailable"] if snapshot else [],
-            "consistency_ok": expected == details_count if snapshot else False,
+            "consistency_ok": published_count == details_count if snapshot else False,
         }
 
     def verified_ticker_exists(self, ticker: str) -> bool:
+        if canadian_id(ticker):
+            return True
         with self.engine.connect() as connection:
             return connection.execute(
                 select(self.symbols.c.cusip).where(self.symbols.c.ticker == ticker).limit(1)
@@ -883,9 +957,12 @@ class InstitutionStore:
         """Resolve a verified ticker before touching the large holdings index."""
         if re.fullmatch(r"[A-Z0-9]{9}", query):
             return query
+        mapped = canadian_id(query)
         cusips = connection.execute(
             select(self.symbols.c.cusip).where(self.symbols.c.ticker == query)
         ).scalars().all()
+        if mapped and mapped not in cusips:
+            cusips.append(mapped)
         if not cusips:
             cusips = connection.execute(
                 select(self.holdings.c.cusip).where(and_(
@@ -924,6 +1001,7 @@ class InstitutionStore:
             symbols = dict(connection.execute(
                 select(self.symbols.c.cusip, self.symbols.c.ticker)
             ).all())
+        symbols.update(LOCAL_TICKERS)
         if limit is None:
             detail = InstitutionDetail.model_validate_json(row)
             return detail.model_copy(update={
@@ -985,7 +1063,7 @@ class InstitutionStore:
         active = {row["cik"] for row in rows if row["status"] != "closed"}
         reliable_shares = all(row["put_call"] == "" and row["amount_type"] == "SH" for row in rows)
         return InstitutionFlow(
-            ticker=next((row["ticker"] for row in rows if row["ticker"]), None),
+            ticker=LOCAL_TICKERS.get(cusip) or next((row["ticker"] for row in rows if row["ticker"]), None),
             cusip=cusip, issuer=rows[0]["issuer"],
             institutions_holding=len(active),
             institutions_increased=len({row["cik"] for row in rows if row["status"] == "increased"}),
@@ -1013,4 +1091,4 @@ class InstitutionStore:
                 .order_by(self.holdings.c.value.desc(), self.holdings.c.cik)
                 .limit(limit).offset(offset)
             ).mappings().all()
-        return [dict(row) for row in rows], total
+        return [{**row, "ticker": LOCAL_TICKERS.get(row["cusip"], row["ticker"])} for row in rows], total

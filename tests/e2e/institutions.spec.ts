@@ -156,6 +156,44 @@ test.beforeEach(async ({ page }) => {
   await mockInstitutionApi(page);
 });
 
+test("marchés, avis et déclarations canadiennes distinctes", async ({ page }, testInfo) => {
+  await page.route("**/discovery/institutions?**", route => route.fulfill({ json: {
+    ...snapshot, reporting_exceptions: [{ name: "Notice Capital", cik: "0000000002",
+      status: "third_party", reporters: [{ name: "Reporting Capital" }] }],
+  } }));
+  await page.route("**/discovery/institutions/markets?**", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const security = { issuer: "Royal Bank of Canada", ticker: "RY",
+      exchanges: ["TSX","NYSE"], isin: "CA7800871021", source: "https://www.rbc.com/" };
+    return route.fulfill({ json: {
+      periods: ["2026-06-30"], period: "2026-06-30", more: false,
+      results: params.get("market") === "CA" && params.get("status") !== "closed" ? [{
+        cik: institution.cik, manager: institution.name, source: institution.filing_url,
+        cusip: "780087102", shares: 100, share_change: 12, value: 12500, status: "increased",
+        filed_at: institution.filed_at, security_class: "COM", amount_type: "SH", security, comparable: true,
+      }] : [],
+      disclosures: params.has("status") ? [] : [{ kind: "fund", manager: "Fonds test",
+        observed: "2026-06-30", weight: 3, source: "https://www.blackrock.com/", security }],
+    } });
+  });
+  await page.goto("/institutions");
+  await page.getByText("Détail de la couverture").click();
+  await expect(page.getByText(/Reporting Capital/)).toBeVisible();
+  await page.getByRole("button", { name: "Titres", exact: true }).click();
+  const canada = page.getByRole("button", { name: "Canada", exact: true });
+  await canada.click();
+  await expect(canada).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("RY · Royal Bank of Canada")).toBeVisible();
+  await page.getByText(/Publications canadiennes hors/).click();
+  await expect(page.getByText(/Fonds test/)).toBeVisible();
+  await expect(page.getByText(/TSX \/ NYSE/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("institutions-markets.png"), fullPage: true });
+  await page.getByRole("combobox", { name: "Variation", exact: true }).selectOption("closed");
+  await expect(page.getByText(/Aucune position 13F vérifiée/)).toBeVisible();
+  await expect(page.getByText(/Fonds test/)).toHaveCount(0);
+});
+
 test("le trimestre partiel garde le classement validé et indique la collecte", async ({ page }) => {
   await page.route("**/api/anatole/api/v1/discovery/institutions?**", async (route) => {
     await route.fulfill({ json: {

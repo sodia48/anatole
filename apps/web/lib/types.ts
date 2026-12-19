@@ -691,6 +691,11 @@ export type InstitutionsSnapshot = {
   institutions_comparable?: number | null;
   partial_report_period?: string | null;
   partial_institutions_reporting?: number;
+  reporting_exceptions?: {
+    cik: string; name: string; source?: string; filed_at?: string; form?: string;
+    status: "third_party" | "notice" | "missing" | "unverified" | "pending";
+    reporters: { name: string; cik?: string }[];
+  }[];
   last_sync_at?: string | null;
   next_check_at?: string | null;
   collection_error?: string | null;
