@@ -219,6 +219,36 @@ def _publish_pending(store: InstitutionStore, period: date,
     return len(summaries)
 
 
+_FILING_COLUMNS = ("form", "accessionNumber", "filingDate", "reportDate", "primaryDocument")
+
+
+def _append_submission_page(recent: dict[str, list], page: dict, earliest: date) -> None:
+    """Validate each SEC page before joining parallel arrays across archives."""
+    from app.services.institutions import _date
+
+    if not isinstance(page, dict):
+        raise ValueError("Invalid SEC submissions page")
+    columns = [page.get(key) for key in _FILING_COLUMNS]
+    if not all(isinstance(col, list) for col in columns) or len({len(col) for col in columns}) != 1:
+        raise ValueError("Misaligned SEC submissions metadata")
+    for row in zip(*columns, strict=True):
+        form, _, filed_at, report_period, _ = row
+        if str(form).upper() not in {"13F-HR", "13F-HR/A", "13F-NT", "13F-NT/A"}:
+            continue
+        # Pre-EDGAR XML filings often lack primaryDocument. Only a proven
+        # filing date before our first quarter can rule out a late amendment.
+        filed = _date(filed_at)
+        if filed is None or filed.isoformat() != filed_at:
+            raise ValueError("Invalid SEC filing date")
+        if filed < earliest:
+            report = _date(report_period)
+            if report is not None and report >= earliest:
+                raise ValueError("Inconsistent SEC filing and report dates")
+            continue
+        for key, value in zip(_FILING_COLUMNS, row, strict=True):
+            recent[key].append(value)
+
+
 async def _collection_submissions(service: object, cik: str, earliest: date) -> dict:
     """Read recent filings plus a bounded set of official archive pages."""
     submissions, stale = await service.get_submissions(cik, force_refresh=True)
@@ -228,16 +258,16 @@ async def _collection_submissions(service: object, cik: str, earliest: date) -> 
              if str(page.get("filingTo", "")) >= earliest.isoformat()]
     if len(pages) > 8:
         raise ValueError("SEC submission archive window exceeds bounded scan")
-    recent = {key: list(values) for key, values in
-              submissions.get("filings", {}).get("recent", {}).items()}
+    recent = {key: [] for key in _FILING_COLUMNS}
+    current = submissions["filings"]["recent"]
+    if current != {} or not pages:
+        _append_submission_page(recent, current, earliest)
     for page in pages:
         name = str(page.get("name", ""))
         if not re.fullmatch(rf"CIK{re.escape(cik)}-submissions-\d+\.json", name):
             raise ValueError("Unexpected SEC archive filename")
         response = await service._sec_request(SUBMISSIONS_SOURCE + name)
-        archived = response.json()
-        for key in ("form", "accessionNumber", "filingDate", "reportDate", "primaryDocument"):
-            recent.setdefault(key, []).extend(archived.get(key, []))
+        _append_submission_page(recent, response.json(), earliest)
     return {**submissions, "filings": {**submissions.get("filings", {}), "recent": recent}}
 
 
@@ -279,6 +309,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
         for cik in sorted(tracked, key=priority):
             await asyncio.to_thread(store.renew_run, run_id)
             checked += 1
+            phase = "submissions"
             try:
                 try:
                     submissions = await _collection_submissions(service, cik, earliest)
@@ -310,6 +341,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                     amendment_type="unclassified" if item.form.endswith("/A") else "",
                     filed_at=item.filed_at.isoformat(), source_url=item.filing_url,
                 ) for item in filings]
+                phase = "discovery"
                 await asyncio.to_thread(store.record_discovered_filings, discovered)
                 periods = sorted({item.report_period for item in filings})
                 name = str(submissions.get("name") or cik)
@@ -318,12 +350,14 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                     notice = next((item for item in notices
                                    if item.report_period == maximum), None)
                     if notice:
+                        phase = "notice"
                         old = previous_checks.get(cik, {})
                         if old.get("accession") == notice.accession:
                             checks[cik] = old
                         else:
                             checks[cik] = dict(name=name, **await _notice(service, notice))
                 for period in periods:
+                    phase = "accessions"
                     ordered = sorted((item for item in filings if item.report_period == period),
                                      key=lambda item: (item.filed_at, item.accession))
                     accessions = sorted(item.accession for item in ordered)
@@ -349,6 +383,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                         and all(item.filed_at < (baseline.validated_at or baseline.generated_at).date()
                                 for item in ordered)):
                         continue
+                    phase = "amendments"
                     effective: list[object] = []
                     classified: dict[str, str] = {}
                     for filing in ordered:
@@ -364,6 +399,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                                 effective.append(filing)
                     if not effective:
                         raise ValueError("Additional holdings without original report")
+                    phase = "holdings"
                     tables = []
                     for filing in effective:
                         holdings, table_stale = await service.fetch_13f_information_table(
@@ -387,6 +423,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                         filings=filing_rows,
                     )
                     await asyncio.to_thread(store.renew_run, run_id)
+                    phase = "staging"
                     if await asyncio.to_thread(store.stage_manager, period, cik, accessions, payload):
                         staged += 1
                     confirmed.setdefault(period, set()).add(cik)
@@ -394,9 +431,13 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                 raise
             except Exception as error:  # noqa: BLE001
                 failed += 1
-                checks[cik] = dict(status="unverified", name=checks.get(cik, {}).get("name", cik))
-                logger.warning("institution_collection_cik_failed cik=%s category=%s",
-                               cik, type(error).__name__)
+                # A verified notice for the latest quarter remains valid if
+                # processing an older holdings report subsequently fails.
+                check = checks.get(cik, {})
+                if check.get("status") not in {"notice", "third_party"}:
+                    checks[cik] = dict(status="unverified", name=check.get("name", cik))
+                logger.warning("institution_collection_cik_failed cik=%s category=%s phase=%s",
+                               cik, type(error).__name__, phase)
         await asyncio.to_thread(store.record_checks, maximum, checks, run_id)
         candidates = await asyncio.to_thread(
             store.pending_periods_since, earliest,
