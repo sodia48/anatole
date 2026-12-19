@@ -3907,7 +3907,9 @@
 /* ========================================================================== */
 @media (max-width: 820px) {
   html {
-    scroll-behavior: smooth;
+    /* Focus, iframe interaction and route restoration must settle immediately.
+       Explicit user actions can still request smooth scrolling locally. */
+    scroll-behavior: auto;
   }
 
   body {

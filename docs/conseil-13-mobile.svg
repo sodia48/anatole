@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844" role="img" aria-labelledby="title desc">
+  <title id="title">Maquette Conseil 13, accueil mobile</title>
+  <desc id="desc">Proposition statique pour iPhone et Android : action principale visible, quatre espaces lisibles, trois chiffres et point d'attention. Données fictives.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07131f"/><stop offset="1" stop-color="#0a1d2d"/></linearGradient>
+    <linearGradient id="hero" x2="1" y2="1"><stop stop-color="#133c62"/><stop offset="1" stop-color="#0d2944"/></linearGradient>
+    <style>text{font-family:Inter,Segoe UI,Arial,sans-serif;fill:#edf5ff}.muted{fill:#9bb1c5}.tiny{font-size:11px}.small{font-size:13px}.label{font-size:11px;font-weight:750;letter-spacing:1px;fill:#7bbcff}.nav{font-size:13px;font-weight:700}.line{stroke:#294962;stroke-width:1}</style>
+  </defs>
+  <rect width="390" height="844" fill="url(#bg)"/>
+  <rect x="0" y="0" width="390" height="63" fill="#091b2a"/><line x1="0" y1="63" x2="390" y2="63" class="line"/>
+  <rect x="14" y="13" width="37" height="37" rx="11" fill="#2485e8"/><text x="32.5" y="39" text-anchor="middle" font-size="22" font-weight="800">A</text>
+  <text x="61" y="38" font-size="20" font-weight="750">anatole</text>
+  <text x="306" y="36" class="small muted">Menu  ☰</text>
+  <text x="17" y="91" class="label">ANATOLE CONSEIL</text>
+  <text x="17" y="126" font-size="29" font-weight="760">Aujourd'hui</text>
+  <rect x="252" y="91" width="62" height="36" rx="10" fill="#1e65a5"/><text x="283" y="114" text-anchor="middle" class="tiny">Simple</text>
+  <rect x="319" y="91" width="59" height="36" rx="10" fill="#14324b" stroke="#315a79"/><text x="348" y="114" text-anchor="middle" class="tiny muted">Explorer</text>
+  <rect x="13" y="137" width="364" height="108" rx="14" fill="#10283d" stroke="#2a506f"/>
+  <rect x="20" y="144" width="172" height="44" rx="10" fill="#2068a7"/><text x="106" y="171" text-anchor="middle" class="nav">Aujourd'hui</text>
+  <rect x="198" y="144" width="172" height="44" rx="10" fill="#19384f"/><text x="284" y="171" text-anchor="middle" class="nav">Mes projets</text>
+  <rect x="20" y="194" width="172" height="44" rx="10" fill="#19384f"/><text x="106" y="221" text-anchor="middle" class="nav">Magasiner</text>
+  <rect x="198" y="194" width="172" height="44" rx="10" fill="#19384f"/><text x="284" y="221" text-anchor="middle" class="nav">Mon dossier</text>
+  <rect x="13" y="253" width="364" height="155" rx="18" fill="url(#hero)" stroke="#3f7ca9"/>
+  <text x="31" y="280" class="label">PROCHAINE ACTION</text>
+  <text x="31" y="309" font-size="22" font-weight="760">Préparer votre maison</text>
+  <text x="31" y="332" class="small muted">Simulation, offres et plan au même endroit.</text>
+  <rect x="31" y="348" width="328" height="46" rx="12" fill="#2586e5"/><text x="195" y="377" text-anchor="middle" class="nav">Continuer le projet  →</text>
+  <text x="17" y="430" class="label">VOTRE SITUATION · EXEMPLE FICTIF</text>
+  <rect x="13" y="441" width="364" height="151" rx="16" fill="#11283b" stroke="#2a516e"/>
+  <text x="29" y="468" class="small muted">Épargne déclarée</text><text x="360" y="469" text-anchor="end" font-size="18" font-weight="750">25 000 $</text>
+  <line x1="28" y1="480" x2="362" y2="480" class="line"/>
+  <text x="29" y="510" class="small muted">Reste vers l'objectif</text><text x="360" y="511" text-anchor="end" font-size="18" font-weight="750">75 000 $</text>
+  <line x1="28" y1="522" x2="362" y2="522" class="line"/>
+  <text x="29" y="552" class="small muted">Réserve disponible</text><text x="360" y="553" text-anchor="end" font-size="18" font-weight="750">4,0 mois</text>
+  <text x="29" y="578" class="tiny muted">ⓘ  Méthode et données de chaque chiffre</text>
+  <rect x="13" y="607" width="364" height="59" rx="14" fill="#173041" stroke="#3b677c"/>
+  <rect x="13" y="607" width="4" height="59" rx="2" fill="#ffcd6e"/>
+  <text x="31" y="630" class="label">POINT D'ATTENTION</text>
+  <text x="31" y="651" class="small">Vérifiez votre réserve avant la mise de fonds.</text>
+  <rect x="13" y="678" width="364" height="48" rx="14" fill="#12334f" stroke="#356886"/>
+  <text x="31" y="707" class="nav">Demander à Anatole</text><text x="353" y="707" text-anchor="end" class="small muted">Ouvrir  ↗</text>
+  <text x="17" y="747" class="tiny muted">Maquette statique · données fictives</text>
+  <rect x="0" y="758" width="390" height="86" fill="#091b2a" stroke="#294962"/>
+  <text x="195" y="793" text-anchor="middle" class="tiny muted">NAVIGATION GLOBALE ANATOLE</text>
+  <text x="195" y="820" text-anchor="middle" class="small muted">Accueil      Marchés      Portefeuille      Menu</text>
+</svg>

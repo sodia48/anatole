@@ -1,0 +1,4 @@
+{"killed_writer_rollback": true, "concurrent_reader_isolation": true}
+{"new_holdings_after_restatement": true, "later_quarter_unchanged": true}
+{"additional_holdings_seconds": 103.089, "process_peak_rss_mib": 269.73}
+{"restart_persistence": true, "postgres_version": "18.7", "counts": [["2026-03-31", 400000], ["2026-06-30", 400000], ["2026-09-30", 400000]]}
