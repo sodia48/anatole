@@ -31,7 +31,7 @@ const hubs = [
   { id: "screener", fr: "Screener", en: "Screener" },
   { id: "terminal", fr: "Terminal Pro", en: "Terminal Pro" },
   { id: "psychology", fr: "Psychologie", en: "Psychology" },
-  { id: "etf", fr: "ETF", en: "ETF" },
+  { id: "etf", fr: "Fonds", en: "Funds" },
   { id: "institutions", fr: "Institutions", en: "Institutions" },
   { id: "ipo", fr: "IPO & initiés", en: "IPOs & insiders" },
   { id: "news", fr: "Actualités", en: "News" },

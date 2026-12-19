@@ -352,6 +352,8 @@ export type ScreenerRow = SharedScreenerRow;
 export type ScreenerSnapshot = SharedScreenerSnapshot;
 
 export type FeedStatus = {
+  source_url?: string | null;
+  checked_at?: string | null;
   source: string;
   status: string;
   detail: string | null;
@@ -475,6 +477,7 @@ export type EconomicEvent = {
 };
 
 export type CalendarSnapshot = {
+  stale?: boolean;
   events: EconomicEvent[];
   source_statuses: FeedStatus[];
   generated_at: string;

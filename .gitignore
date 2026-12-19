@@ -22,3 +22,8 @@ test-results/
 .env.*.local
 .DS_Store
 Thumbs.db
+
+# Operator-approved series data is never checked in.
+funds.private*.json
+/apps/api/app/data/funds_banks.json
+/apps/api/app/data/funds_independent.json

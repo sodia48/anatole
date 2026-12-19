@@ -239,3 +239,6 @@
   min-width: 0;
   max-width: 100%;
 }
+
+.map { min-width: 0; display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.map > * { min-width: 0; }

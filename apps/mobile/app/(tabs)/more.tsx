@@ -16,7 +16,7 @@ const routes: { fr: string; en: string; icon: keyof typeof MaterialCommunityIcon
   { fr: "Psychologie", en: "Psychology", icon: "chart-bell-curve-cumulative", href: "/psychology" },
   { fr: "Terminal Pro", en: "Terminal Pro", icon: "radar", href: "/terminal" },
   { fr: "Options", en: "Options", icon: "chart-line", href: "/options" },
-  { fr: "ETF", en: "ETF", icon: "view-grid-outline", href: "/etf" },
+  { fr: "Fonds", en: "Funds", icon: "view-grid-outline", href: "/etf" },
   { fr: "IPO & initiés", en: "IPOs & insiders", icon: "account-tie-outline", href: "/ipo-insiders" },
   { fr: "Watchlist", en: "Watchlist", icon: "star-outline", href: "/watchlist" },
   { fr: "Alertes", en: "Alerts", icon: "bell-ring-outline", href: "/alerts" },

@@ -1,3 +1,4 @@
+import { CalendarSourceHealth } from "./calendar/CalendarSourceHealth";
 import { act, cleanup, render, userEvent, waitFor } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 
@@ -280,6 +281,19 @@ describe("mobile news and calendar intelligence", () => {
     const view = await render(<NewsCard item={newsItems[0]!} />);
     expect(view.getByTestId("news-thumbnail-fallback")).toBeTruthy();
     expect(view.queryByTestId("news-thumbnail-image")).toBeNull();
+    await view.unmount();
+  });
+
+  it("labels the last good Bank of Canada schedule without exposing HTTP diagnostics", async () => {
+    const view = await render(<CalendarSourceHealth statuses={[{
+      source: "Banque du Canada — événements", status: "stale", detail: "HTTP 403",
+      last_success_at: "2026-12-11T15:00:00Z",
+    }]} />);
+    await userEvent.setup().press(view.getByText("SOURCES DU CALENDRIER"));
+    expect(view.getByText("Dernières données disponibles")).toBeTruthy();
+    expect(view.getByText(/Mis à jour/)).toBeTruthy();
+    expect(view.getByText(/source officielle gratuite/)).toBeTruthy();
+    expect(view.queryByText(/403/)).toBeNull();
     await view.unmount();
   });
 

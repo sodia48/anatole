@@ -43,6 +43,8 @@ class FeedStatus(BaseModel):
     status: str
     detail: str | None = None
     last_success_at: datetime | None = None
+    checked_at: datetime | None = None
+    source_url: str | None = None
 
 
 class NewsItem(BaseModel):

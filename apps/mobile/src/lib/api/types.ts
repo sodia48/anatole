@@ -139,7 +139,7 @@ export type Quote = {
 export type Candle = { time: string | number; open: number; high: number; low: number; close: number; volume: number };
 export type FocusSnapshot = { quote: Quote; history: Candle[]; technicals: Record<string, unknown>; profile: { name: string; sector: string | null }; generated_at: string };
 export type WatchlistSnapshot = { tickers: string[]; items: Quote[]; summary: { advancers: number; decliners: number; unchanged: number; average_change_percent: number }; generated_at: string; refresh_after_seconds: number };
-export type FeedStatus = { source: string; status: string; detail: string | null };
+export type FeedStatus = { source_url?: string | null; last_success_at?: string | null; checked_at?: string | null; source: string; status: string; detail: string | null };
 export type NewsItem = {
   id: string;
   title: string;

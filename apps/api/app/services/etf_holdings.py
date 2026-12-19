@@ -10,7 +10,7 @@ from typing import Any
 
 import pandas as pd
 
-from app.data.etf_catalog import ETF_CATALOG
+from app.data.etf_catalog import CBOE_CANADA_ETFS, ETF_CATALOG
 from app.schemas.etf_holdings import (
     EtfAssetAllocation,
     EtfHoldingDriver,
@@ -82,6 +82,9 @@ def _normalize_etf_symbol(ticker: str) -> str:
 
     if not value:
         raise ValueError("ETF ticker cannot be empty")
+
+    if value in CBOE_CANADA_ETFS:
+        return f"{value}.NE"
 
     if value.endswith((".TO", ".V", ".NE", ".CN")):
         return value

@@ -11,6 +11,7 @@ from app.api.routes import (
     discovery,
     etf_holdings,
     fixed_income,
+    funds,
     fundamentals,
     health,
     institutions,
@@ -101,6 +102,9 @@ api_router.include_router(
 )
 
 # Participations et historique détaillé des ETF
+api_router.include_router(
+    funds.router, prefix="/api/v1/discovery/funds", tags=["funds"],
+)
 api_router.include_router(
     etf_holdings.router,
     prefix="/api/v1/discovery/etfs",

@@ -28,6 +28,7 @@ const NAV_ENGLISH: Record<string, string> = {
   "Actualités": "News",
   "Calendrier": "Calendar",
   "IPO & insiders": "IPO & insiders",
+  "Fonds": "Funds",
   "Analyse": "Analysis",
   "Comparateur": "Comparator",
   "Psychologie": "Psychology",
@@ -191,7 +192,7 @@ export function localizeFeedDetail(
   const cleaned =
     cleanRelayMention(value);
 
-  if (/XML invalide|réponse HTML reçue|racine XML non reconnue/i.test(cleaned)) {
+  if (/HTTP\s*[45]\d\d|XML invalide|réponse HTML reçue|racine XML non reconnue/i.test(cleaned)) {
     return pick(language, "Source temporairement indisponible", "Source temporarily unavailable");
   }
 

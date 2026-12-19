@@ -15,10 +15,11 @@ from app.schemas.etf_history import (
     EtfHistorySnapshot,
 )
 from app.services.currency_conversion import currency_conversion_service
-from app.data.etf_catalog import US_ETF_LISTINGS
+from app.data.etf_catalog import CBOE_CANADA_ETFS, US_ETF_LISTINGS
 
 
 REQUEST_TIMEOUT_SECONDS = 35
+FAILED_REFRESH_SECONDS = 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,7 @@ class HistoryRangeSpec:
 
 
 RANGE_SPECS: dict[EtfHistoryRange, HistoryRangeSpec] = {
+    "max": HistoryRangeSpec("max", "1d", "MAX", 7200, 7200),
     "3mo": HistoryRangeSpec("3mo", "1d", "3 mois", 300, 300),
     "3y": HistoryRangeSpec("5y", "1wk", "3 ans", 1800, 1800),
     "5d": HistoryRangeSpec(
@@ -93,6 +95,9 @@ def normalize_etf_symbol(ticker: str) -> str:
 
     if value in US_ETF_LISTINGS:
         return value
+
+    if value in CBOE_CANADA_ETFS:
+        return f"{value}.NE"
 
     if value.endswith((".TO", ".V", ".NE", ".CN")):
         return value
@@ -360,7 +365,7 @@ class EtfHistoryService:
         if (
             not force_refresh
             and cached is not None
-            and now - cached[0] < spec.cache_seconds
+            and now - cached[0] < min(spec.cache_seconds, cached[1].refresh_after_seconds)
         ):
             return cached[1]
 
@@ -371,7 +376,7 @@ class EtfHistoryService:
             if (
                 not force_refresh
                 and cached is not None
-                and now - cached[0] < spec.cache_seconds
+                and now - cached[0] < min(spec.cache_seconds, cached[1].refresh_after_seconds)
             ):
                 return cached[1]
 
@@ -422,19 +427,6 @@ class EtfHistoryService:
                 snapshot.exchange = exchange
                 snapshot.interval = spec.interval
             except Exception as exc:  # noqa: BLE001
-                stale = self._cache.get(key)
-
-                if stale is not None:
-                    return stale[1].model_copy(
-                        update={
-                            "stale": True,
-                            "message": (
-                                "La dernière série disponible est affichée; "
-                                "la mise à jour a échoué."
-                            )
-                        }
-                    )
-
                 snapshot = build_history_snapshot(
                     ticker=ticker,
                     normalized_symbol=normalized_symbol,
@@ -445,6 +437,16 @@ class EtfHistoryService:
                         f"{type(exc).__name__}"
                     ),
                 )
+
+            # The provider also reports temporary failures as empty frames.
+            # Keep the last observation time and bound retries for both paths.
+            if snapshot.status == "unavailable":
+                if cached is not None and cached[1].status == "available":
+                    snapshot = cached[1].model_copy(update={
+                        "stale": True,
+                        "message": "Mise à jour indisponible. Dernière série conservée.",
+                    })
+                snapshot.refresh_after_seconds = min(spec.cache_seconds, FAILED_REFRESH_SECONDS)
 
             self._cache[key] = (
                 monotonic(),

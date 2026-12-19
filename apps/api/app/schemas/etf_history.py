@@ -16,6 +16,7 @@ EtfHistoryRange = Literal[
     "3y",
     "5y",
     "10y",
+    "max",
 ]
 
 

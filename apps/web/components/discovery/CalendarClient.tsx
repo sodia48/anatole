@@ -60,7 +60,7 @@ type CalendarDisplayEvent = {
 };
 
 export function CalendarClient() {
-  const { preferences } =
+  const { preferences, hydrated } =
     usePreferences();
   const language =
     preferences.language;
@@ -95,10 +95,9 @@ export function CalendarClient() {
     [language],
   );
 
-  const [data, setData] =
-    useState<CalendarSnapshot | null>(
-      null,
-    );
+  const [nationalSnapshots, setNationalSnapshots] =
+    useState<Partial<Record<typeof language, CalendarSnapshot>>>({});
+  const data = nationalSnapshots[language] ?? null;
   const [provincialSnapshots, setProvincialSnapshots] =
     useState<Record<string, ProvincialMacroSnapshot>>({});
   const [error, setError] =
@@ -113,15 +112,16 @@ export function CalendarClient() {
     useState<RegionCode>("ALL");
   const [calendarSection, setCalendarSection] =
     useState<"economic" | "earnings">("economic");
-  const provinceMode =
-    isProvinceRegion(region);
-  const provincialKey = `${region}:${language}`;
+  const province = isProvinceRegion(region) ? region : null;
+  const provinceMode = province !== null;
+  const provincialKey = `${province}:${language}`;
   const provincialData = provinceMode
     ? provincialSnapshots[provincialKey] ?? null
     : null;
 
   useEffect(() => {
-    if (calendarSection !== "economic") return;
+    // Wait for the stored language before starting a shared request.
+    if (!hydrated || calendarSection !== "economic") return;
     let active = true;
     let controller =
       new AbortController();
@@ -150,9 +150,9 @@ export function CalendarClient() {
       let refreshAfter = 90;
 
       try {
-        const snapshot = provinceMode
+        const snapshot = province
           ? await getProvincialCalendarSnapshot(
-              region,
+              province,
               language,
               controller.signal,
             )
@@ -165,16 +165,21 @@ export function CalendarClient() {
           active &&
           !controller.signal.aborted
         ) {
-          refreshAfter = snapshot.refresh_after_seconds;
+          // A local fallback can win the network race. Pick up the fresh
+          // response while it is still in the shared 60-second memory cache.
+          refreshAfter = !provinceMode && "stale" in snapshot && snapshot.stale
+            ? 30
+            : snapshot.refresh_after_seconds;
           if (provinceMode) {
             setProvincialSnapshots((current) => ({
               ...current,
               [provincialKey]: snapshot as ProvincialMacroSnapshot,
             }));
           } else {
-            setData(
-              snapshot as CalendarSnapshot,
-            );
+            setNationalSnapshots((current) => ({
+              ...current,
+              [language]: snapshot as CalendarSnapshot,
+            }));
           }
           setError(null);
         }
@@ -207,7 +212,7 @@ export function CalendarClient() {
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [calendarSection, language, provinceMode, provincialKey, region]);
+  }, [calendarSection, hydrated, language, province, provinceMode, provincialKey]);
 
   const events = useMemo<CalendarDisplayEvent[]>(() => {
     if (provinceMode) {
@@ -279,16 +284,10 @@ export function CalendarClient() {
     return (
       events
     ).filter((item) => {
-      const text =
-        `${item.title} ${
-          item.description ?? ""
-        }`.toLowerCase();
-
       return (
         (!normalized ||
-          text.includes(
-            normalized,
-          )) &&
+          `${item.title} ${item.description ?? ""} ${localizeSource(item.source, language)}`
+            .toLowerCase().includes(normalized)) &&
         (importance === "Toutes" ||
           item.importance ===
             importance) &&
@@ -301,6 +300,7 @@ export function CalendarClient() {
     category,
     events,
     importance,
+    language,
     query,
   ]);
 
@@ -345,17 +345,20 @@ export function CalendarClient() {
           detail: item.detail,
         }),
       )
-    : (data?.source_statuses ?? []).map(
-        (item) => ({
+    : (data?.source_statuses ?? []).map((item) => {
+        const bank = /^(Banque du Canada|Bank of Canada)/.test(item.source);
+        const updated = item.last_success_at || (item.status === "ok" && data?.generated_at);
+        return {
           key: item.source,
           label: item.source,
-          status:
-            item.status === "ok"
-              ? "available"
-              : "unavailable",
+          status: item.status === "ok" ? data?.stale ? "stale" : "available" : item.status,
           detail: item.detail,
-        }),
-      );
+          official: bank ? (/^https:\/\/www\.ban(kofcanada|queducanada)\.ca\//.test(item.source_url || "")
+            ? item.source_url : pick(language, "https://www.banqueducanada.ca/medias/evenements-a-venir/", "https://www.bankofcanada.ca/press/upcoming-events/")) : null,
+          updated: updated && Number.isFinite(Date.parse(updated))
+            ? new Date(updated).toLocaleString(localeFor(language), {timeZone:"America/Toronto", dateStyle:"medium", timeStyle:"short"}) : null,
+        };
+      });
 
   const sectionTabs = (
     <nav className={styles.sectionTabs} aria-label={pick(language, "Sections du calendrier", "Calendar sections")}>
@@ -468,11 +471,11 @@ export function CalendarClient() {
         {sourceStatuses.map(
           (item) => (
             <article
-              className={`panel source-status source-${item.status === "unavailable" ? "unavailable" : "ok"}`}
+              className={`panel source-status source-${item.status === "stale" ? pick(language,"Dernières données conservées","Last saved schedule") : item.status === "available" ? "ok" : "unavailable"}`}
               key={item.key}
             >
               <span>
-                {item.status === "available"
+                {item.status === "stale" ? pick(language,"Dernières données conservées","Last saved schedule") : item.status === "available"
                   ? pick(
                       language,
                       "Disponible",
@@ -502,6 +505,10 @@ export function CalendarClient() {
                   language,
                 )}
               </small>
+              {"updated" in item && item.updated && <small>{pick(language,"Mis à jour","Updated")} · {item.updated} {pick(language,"HE","ET")}</small>}
+              {"official" in item && item.official && <a href={item.official} target="_blank" rel="noopener noreferrer">
+                {pick(language,"Calendrier adapté · source officielle gratuite","Adapted schedule · free official source")} ↗
+              </a>}
             </article>
           ),
         )}
