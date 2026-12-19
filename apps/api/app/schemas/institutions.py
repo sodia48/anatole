@@ -115,7 +115,19 @@ class InstitutionSecuritySearch(BaseModel):
     results: list[InstitutionSecurityPosition] = Field(default_factory=list)
 
 
+class ReportingException(BaseModel):
+    cik: str
+    name: str
+    status: Literal["notice", "third_party", "missing", "unverified", "pending"]
+    reporters: list[dict[str, str | None]] = Field(default_factory=list)
+    form: str | None = None
+    accession: str | None = None
+    source: str | None = None
+    filed_at: date | None = None
+
+
 class InstitutionsSnapshot(BaseModel):
+    reporting_exceptions: list[ReportingException] = Field(default_factory=list)
     institutions: list[InstitutionSummary] = Field(default_factory=list)
     top_increased: list[InstitutionFlow] = Field(default_factory=list)
     top_new: list[InstitutionFlow] = Field(default_factory=list)

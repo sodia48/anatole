@@ -98,6 +98,10 @@ def main() -> int:
                 direct_failed = direct.failed > 0
                 print(f"EDGAR checked={direct.checked} staged={direct.staged} "
                       f"failed={direct.failed} published={direct.published_period}")
+                # No ZIP can safely replace the latest closed EDGAR quarter.
+                # Keep ZIP bootstrap/catch-up for installations still behind.
+                if direct.current_edgar and not args.previous_zip and not args.previous_url and not args.report_period:
+                    return 1 if direct_failed else 0
             except Exception as exc:
                 direct_failed = True
                 print(f"EDGAR collection failed ({type(exc).__name__}); checking official ZIP")

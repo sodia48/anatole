@@ -203,8 +203,9 @@ async def test_reads_never_call_sec_even_when_refresh_requested(tmp_path: Path) 
     assert (await service.institutions_snapshot(force_refresh=True)).report_period == date(2026, 6, 30)
     assert (await service.institution_detail("1", force_refresh=True)).institution.cik == "0000000001"
     assert (await service.ticker_institution_activity("NVDA")).institutions_holding == 2
+    assert (await service.search_holdings("RY")).total == 0
     with pytest.raises(ValueError, match="non vérifié"):
-        await service.ticker_institution_activity("RY")
+        await service.ticker_institution_activity("ZZTEST")
     assert calls == 0
 
 

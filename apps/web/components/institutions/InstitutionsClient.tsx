@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -39,6 +40,8 @@ import type {
 } from "@/lib/types";
 
 import styles from "./InstitutionsClient.module.css";
+
+const Markets = dynamic(() => import("./Markets"));
 
 type CountryFilter = "all" | "canada" | "usa" | "other";
 type InstitutionSort = "value" | "new" | "increased" | "reduced";
@@ -556,7 +559,20 @@ export function InstitutionsClient() {
           <span className={styles.eyebrow}>INSTITUTIONS · SEC EDGAR</span>
           <h1>{pick(language, "Intelligence institutionnelle", "Institutional intelligence")}</h1>
           <p>{snapshot.period_status === "published_edgar" ? pick(language, "Dernier trimestre validé", "Latest validated quarter") : pick(language, "Dernier trimestre complet", "Latest complete quarter")} : <strong>{quarterLabel(snapshot.report_period, language)}</strong> · {snapshot.period_status === "published_dataset" ? pick(language, "jeu trimestriel SEC publié", "published SEC quarterly dataset") : snapshot.period_status === "published_edgar" ? pick(language, "dépôts EDGAR vérifiés", "verified EDGAR filings") : pick(language, "couverture à vérifier", "coverage to verify")}</p>
-          {snapshot.period_status === "published_edgar" && snapshot.institutions_expected && <p>{snapshot.institutions_reporting ?? snapshot.institutions.length}/{snapshot.institutions_expected} {pick(language, "gestionnaires vérifiés", "verified managers")} · {Math.max(0, snapshot.institutions_expected - (snapshot.institutions_reporting ?? snapshot.institutions.length))} {pick(language, "en attente", "pending")}</p>}
+          {snapshot.period_status === "published_edgar" && snapshot.institutions_expected && <p>{snapshot.institutions_reporting ?? snapshot.institutions.length}/{snapshot.institutions_expected} {pick(language, "gestionnaires vérifiés", "verified managers")} · {Math.max(0, snapshot.institutions_expected - (snapshot.institutions_reporting ?? snapshot.institutions.length))} {pick(language, "sans positions vérifiées", "without verified holdings")}</p>}
+          {!!snapshot.reporting_exceptions?.length && <details>
+            <summary>{pick(language,"Détail de la couverture","Coverage details")}</summary>
+            {snapshot.reporting_exceptions.map(item => <p key={item.cik}>
+              {item.name} · {({
+                third_party: pick(language,"Déclaration par un tiers","Reported by another manager"),
+                notice: pick(language,"Avis sans positions","Notice without positions"),
+                missing: pick(language,"Aucun dépôt trouvé","No filing found"),
+                pending: pick(language,"Validation en attente","Pending validation"),
+                unverified: pick(language,"Vérification impossible","Verification unavailable"),
+              })[item.status]} {item.reporters.map(r => r.name).join(", ")}
+              {item.source && <a href={item.source} target="_blank" rel="noreferrer"> · {item.form} · {item.filed_at} ↗</a>}
+            </p>)}
+          </details>}
           {snapshot.partial_report_period && <p>{pick(language, "Trimestre en cours de collecte", "Quarter being collected")} : {quarterLabel(snapshot.partial_report_period, language)} · {snapshot.partial_institutions_reporting ?? 0} {snapshot.partial_institutions_reporting === 1 ? pick(language, "gestionnaire a publié, autres en attente", "manager reported, others pending") : pick(language, "gestionnaires ont publié, autres en attente", "managers reported, others pending")}</p>}
           {snapshot.last_sync_at && <p>{pick(language, "Dernière synchronisation réussie", "Last successful sync")} : {formatDate(snapshot.last_sync_at, locale)}</p>}
           {snapshot.next_check_at && <p>{pick(language, "Prochain contrôle", "Next check")} : {formatDate(snapshot.next_check_at, locale)}</p>}
@@ -592,7 +608,11 @@ export function InstitutionsClient() {
           {institutions.length > 0 ? <InstitutionRows institutions={visibleInstitutions} locale={locale} language={language} /> : <p className={styles.emptyInline}>{pick(language, "Aucune institution ne correspond à ces filtres.", "No institution matches these filters.")}</p>}
           {institutions.length > MANAGERS_PER_PAGE && <div className={styles.pager}><button type="button" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>{pick(language, "Précédent", "Previous")}</button><span>{page + 1} / {pageCount}</span><button type="button" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>{pick(language, "Suivant", "Next")}</button></div>}
       </section>}
-      {view === "securities" && <ActivitySearch key={selectedSecurity} language={language} locale={locale} initialQuery={selectedSecurity} />}
+      {view === "securities" && <>
+        {!selectedSecurity && <Markets language={language} managers={snapshot.institutions} />}
+        <ActivitySearch key={selectedSecurity} language={language} locale={locale} initialQuery={selectedSecurity} />
+        {selectedSecurity && <Markets language={language} managers={snapshot.institutions} />}
+      </>}
       {view === "radar" && <Radar snapshot={snapshot} language={language} locale={locale} onInspect={(flow) => { setSelectedSecurity(flow.cusip); setView("securities"); }} />}
       <Disclosure language={language} />
       <SourcePanel sources={snapshot.sources} generatedAt={snapshot.generated_at} extractedAt={snapshot.extracted_at} validatedAt={snapshot.validated_at} language={language} />
