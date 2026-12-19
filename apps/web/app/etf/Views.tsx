@@ -37,9 +37,17 @@ function Parameters({state:p,en,pair=false}:Props&{pair?:boolean}){
   </form>;
 }
 
-export async function Compare({state:p,en,selected}:Props&{selected:Fund[]}){
+export function loadComparison(state:Query){
+  return state.selected ? load<{items:Fund[];curves?:Curve[]}>("/compare",{
+    selected:state.selected, window:state.window||"1y",
+  }) : null;
+}
+
+export async function Compare({state:p,en,selected,comparison=loadComparison(p)}:Props&{
+  selected:Fund[]; comparison?:ReturnType<typeof loadComparison>;
+}){
   const {t,pct,number,label,nd}=local(en);
-  const result=selected.length?await load<{items:Fund[];curves?:Curve[]}>("/compare",{selected:p.selected,window:p.window||"1y"}):null;
+  const result=await comparison;
   const items=result?.items??selected;
   const mutual=items.some(r=>r.kind==="mutual");
   const anyETF=items.some(r=>r.kind==="etf");

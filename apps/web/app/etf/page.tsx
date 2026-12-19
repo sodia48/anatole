@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import EtfMap from "./EtfMap";
 import { Workspace } from "./Tools";
-import { AnalysisView, Compare, ManagedPortfolios, Source } from "./Views";
+import { AnalysisView, Compare, loadComparison, ManagedPortfolios, Source } from "./Views";
 import { load, local, pathFor, type Directory, type Query } from "./research";
 import s from "./funds.module.css";
 
@@ -63,6 +63,9 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
   delete dir.lang;
   if(view==="screen") for(const k of filterKeys)if(p[k])dir[k]=p[k];
   if(view==="home" && kind==="all")dir.kind="mutual";
+  // The URL already contains the validated selection. A directory outage
+  // must not prevent the independent comparison endpoint from responding.
+  const comparison=view==="compare"?loadComparison(p):null;
   const data=await load<Directory>("",dir);
   const offset=Number(dir.offset)||0;
   const selected=data?.selected||[];
@@ -148,7 +151,7 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
       </article>)}</div></section>}
     {(view==="home"||view==="managers")&&kind==="all"&&<Suspense fallback={null}><ManagedPortfolios en={en}/></Suspense>}
     <Suspense fallback={<p role="status">{t("Préparation des données…","Preparing data…")}</p>} key={JSON.stringify(p)}>
-      {view==="compare"&&<Compare state={p} selected={selected} en={en}/>}
+      {view==="compare"&&<Compare state={p} selected={selected} comparison={comparison} en={en}/>}
       {view==="analysis"&&(symbol.test(code||"")?<AnalysisView state={{...p,code}} en={en}/>:
         <section className={s.block}><h2>{t("Choisissez un fonds à analyser","Choose a fund to analyze")}</h2>
           <div className={s.actions}>{selected.map(f=><span key={f.code}>{link(open(f.code),f.code)}</span>)}
