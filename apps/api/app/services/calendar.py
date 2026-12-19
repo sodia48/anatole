@@ -799,10 +799,13 @@ class CalendarService:
         parse = _parse_statcan_json if is_json else _parse_statcan_html
         proxy = _proxy_url("calendar-json" if is_json else "calendar", language)
         delay = self.failure_cache_ttl_seconds
-        # One bounded retry on transient failure, including any proxy fallback.
+        # At most two requests, including a potential switch to the official feed.
+        retry_delay = self.retry_delay
         for attempt, target in enumerate((proxy or url, url), start=1):
             if attempt == 2:
-                await asyncio.sleep(self.retry_delay)
+                await asyncio.sleep(retry_delay)
+            via_relay = bool(proxy) and attempt == 1
+            channel = "proxy" if via_relay else "direct"
             started = monotonic()
             code = None
             try:
@@ -818,19 +821,24 @@ class CalendarService:
                     raise ValueError("No upcoming releases")
             except (TimeoutError, httpx.HTTPError, ValueError, TypeError, OverflowError) as exc:
                 logger.warning(
-                    "statcan_feed lang=%s kind=%s attempt=%d error=%s status=%s duration_ms=%d",
-                    language, kind, attempt, type(exc).__name__, code, round((monotonic() - started) * 1000),
+                    "statcan_feed lang=%s kind=%s channel=%s attempt=%d error=%s status=%s duration_ms=%d",
+                    language, kind, channel, attempt, type(exc).__name__, code, round((monotonic() - started) * 1000),
                 )
                 if code in (429, 503):
                     delay = _retry_delay(response.headers.get("retry-after", ""), now, 3600)
                     break
+                # Older relays accept "calendar" but reject "calendar-json".
+                # Use only the fixed public JSON URL, never retry a direct 400.
+                if via_relay and is_json and code == 400:
+                    retry_delay = 0
+                    continue
                 if not (isinstance(exc, (TimeoutError, *_RETRYABLE_ERRORS))
-                        or (code and code >= 500) or (proxy and attempt == 1 and code == 200)):
+                        or (code and code >= 500) or (via_relay and code == 200)):
                     break
             else:
                 logger.info(
-                    "statcan_feed lang=%s kind=%s attempt=%d status=%d events=%d duration_ms=%d",
-                    language, kind, attempt, code, len(events), round((monotonic() - started) * 1000),
+                    "statcan_feed lang=%s kind=%s channel=%s attempt=%d status=%d events=%d duration_ms=%d",
+                    language, kind, channel, attempt, code, len(events), round((monotonic() - started) * 1000),
                 )
                 checked = datetime.now(UTC)
                 result = _StatCanChannel(events, checked, checked, monotonic() + self.cache_ttl_seconds, False)

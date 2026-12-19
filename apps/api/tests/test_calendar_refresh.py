@@ -3,6 +3,7 @@ import asyncio
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from time import monotonic
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
@@ -62,6 +63,51 @@ def setup(monkeypatch):
         return service, calls
 
     return install
+
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+async def test_unsupported_json_relay_uses_official_feed_once(setup, monkeypatch, lang):
+    relay = "https://relay.invalid/feeds"
+    monkeypatch.setenv("STATCAN_PROXY_URL", relay)
+    direct = calendar.STATCAN_JSON_URLS[lang]
+
+    async def handler(url):
+        if url == direct:
+            return successful(JSON)
+        params = parse_qs(urlsplit(url).query)
+        assert url.startswith(relay + "?") and params["lang"] == [lang]
+        if params["resource"] == ["calendar-json"]:
+            return httpx.Response(400)
+        assert params["resource"] == ["calendar"]
+        return successful(HTML)
+
+    service, calls = setup(handler)
+    events, status = await service.get_statcan_events(lang)
+    assert status.status == "ok"
+    assert len(events) == 2 and events[0].url == direct
+    assert events[1].url == calendar.STATCAN_URLS[lang]
+    assert service._statcan[lang, "json"].last_success
+    assert await service.get_statcan_events(lang) == (events, status)
+    assert calls == {
+        f"{relay}?resource=calendar-json&lang={lang}": 1,
+        f"{relay}?resource=calendar&lang={lang}": 1,
+        direct: 1,
+    }
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 429, 503])
+async def test_no_repeat_of_direct_400_or_fallback_on_refusal(setup, monkeypatch, code):
+    if code != 400:
+        monkeypatch.setenv("STATCAN_PROXY_URL", "https://relay.invalid/feeds")
+
+    async def handler(url):
+        return httpx.Response(code) if url == JSON or "calendar-json" in url else successful(HTML)
+
+    service, calls = setup(handler)
+    events, status = await service.get_statcan_events()
+    assert status.status == "partial" and len(events) == 1
+    assert calls[JSON] == (1 if code == 400 else 0)
+    assert sum(calls.values()) == 2
 
 
 async def test_parallel_first_read_one_retry_and_shared_cache(setup):
