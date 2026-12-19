@@ -115,7 +115,7 @@ const groups: Array<{
       },
       {
         href: "/etf",
-        label: "ETF",
+        label: "Fonds",
         icon: CircleDollarSign,
         available: true,
       },
@@ -1095,7 +1095,7 @@ export function AppSidebar({
           aria-current={pathname.startsWith("/etf") ? "page" : undefined}
         >
           <CircleDollarSign size={20} />
-          <span>ETF</span>
+          <span>{pick(language, "Fonds", "Funds")}</span>
         </Link>
         <button
           type="button"

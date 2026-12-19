@@ -60,7 +60,8 @@ function AppStack() {
     <Stack.Screen name="article" options={{ headerShown: false, gestureEnabled: true }} />
     <Stack.Screen name="stock/[ticker]" options={{ title: "Focus", orientation: "all" }} />
     <Stack.Screen name="focus/[ticker]" options={{ title: "Focus" }} />
-    <Stack.Screen name="etf/index" options={{ title: pick("ETF canadiens", "Canadian ETFs") }} />
+    <Stack.Screen name="etf/index" options={{ title: pick("Fonds", "Funds") }} />
+    <Stack.Screen name="fund/[code]" options={{ title: pick("Fonds commun", "Mutual fund") }} />
     <Stack.Screen name="etf/[ticker]" options={{ title: "ETF" }} />
     <Stack.Screen name="screener/index" options={{ title: "Screener" }} />
     <Stack.Screen name="terminal/index" options={{ title: "Terminal Pro" }} />

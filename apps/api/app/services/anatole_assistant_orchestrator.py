@@ -664,6 +664,19 @@ class AnatoleAssistantOrchestrator:
         context = request.context
         symbols = _clean_symbols(request.message, context, state.symbols)
         skill, mixed_macro = _select_skill(request.message, context, symbols, state.skill)
+        view = context.metadata.get("view", "")
+        if (context.route == "/etf" and context.surface == "other" and view.startswith("fund:")
+                and skill not in {"guardrail", "portfolio_analysis", "options_education"}):
+            from app.services.funds import explain_series
+
+            code = view.removeprefix("fund:")
+            title, answer, source = explain_series(code, context.language, request.message)
+            base = self._simple("fund_analysis", title, answer, sources=[
+                AssistantSource(label=title, detail=source, status="internal")
+            ] if source else [])
+            bundle = _bundle_from_response("fund_analysis", base, [code] if source else [])
+            return self._response(base, context=context, conversation_id=conversation_id,
+                                  bundles=[bundle], actions=[])
         etf_query = history_query(request.message, context, state.etf_query if state.skill in ETF_HISTORY_SKILLS else None)
         if etf_query is not None and skill not in {"guardrail", "options_education"}:
             skill, mixed_macro = etf_query.skill, False

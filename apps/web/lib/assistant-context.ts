@@ -95,6 +95,7 @@ export function deriveAssistantContext(pathname: string, search: URLSearchParams
 
 export function assistantContextLabel(context: AssistantContext): string {
   if (context.surface === "stock") return `Focus · ${context.symbol ?? "Titre"}`;
+  if (context.route === "/etf" && context.metadata?.view?.startsWith("fund:")) return `${context.language === "en" ? "Fund" : "Fonds"} · ${context.metadata.view.slice(5)}`;
   if (context.surface === "etf") return `ETF · ${context.symbol ?? "Fonds"}`;
   if (context.surface === "portfolio") return "Mon portefeuille";
   if (context.surface === "compare") return `Comparateur${context.symbols.length ? ` · ${context.symbols.join(" / ")}` : ""}`;

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChartWebView } from "@/src/components/ChartWebView";
 import { EtfRiskPanel, EtfXRay } from "@/src/components/etf/EtfXRay";
+import { AnalysisLink } from "@/src/components/funds/FundUi";
 import { IntelligenceActions } from "@/src/components/search/IntelligenceActions";
 import { compactNumberOrNd, moneyOrNd, percentOrNd, valueOrNd } from "@/src/components/focus/format";
 import { Card, QueryState, Screen, ScreenHeader } from "@/src/components/ui";
@@ -87,6 +88,7 @@ export default function EtfDetailScreen() {
       {snapshot.message ? <Text style={styles.message}>{snapshot.message}</Text> : null}
     </Card> : null}
 
+    <AnalysisLink code={ticker} />
     <Card title={pick("Performance", "Performance")}>
       <View style={styles.ranges}>{ranges.map((item) => <Pressable accessibilityState={{ selected: range === item.key }} key={item.key} onPress={() => setRange(item.key)} style={[styles.range, range === item.key && styles.rangeActive]}><Text style={[styles.rangeText, range === item.key && styles.rangeTextActive]}>{item.label}</Text></Pressable>)}</View>
       {history.data && history.isError ? <Text accessibilityRole="alert" style={styles.stale}>{pick("Dernières données disponibles", "Latest available data")}</Text> : null}

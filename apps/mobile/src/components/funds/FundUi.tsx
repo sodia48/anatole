@@ -1,0 +1,110 @@
+import Constants from "expo-constants";
+import { useState } from "react";
+import { Linking, Pressable, Text, View } from "react-native";
+import { moneyOrNd, percentOrNd, valueOrNd } from "@/src/components/focus/format";
+import { useLocale } from "@/src/lib/i18n";
+import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
+import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
+
+const labels: Record<string, [string, string]> = {
+  balanced: ["Équilibré", "Balanced"],
+  canadian_equity: ["Actions canadiennes", "Canadian equity"],
+  fixed_income: ["Titres à revenu fixe", "Fixed income"],
+  global_equity: ["Actions mondiales", "Global equity"],
+  international_equity: ["Actions internationales", "International equity"],
+  money_market: ["Marché monétaire", "Money market"],
+  us_equity: ["Actions américaines", "US equity"],
+  low: ["Faible", "Low"],
+  low_medium: ["Faible à moyen", "Low to medium"],
+  medium: ["Moyen", "Medium"],
+  medium_high: ["Moyen à élevé", "Medium to high"],
+  high: ["Élevé", "High"],
+  monthly: ["Chaque mois", "Monthly"],
+  quarterly: ["Chaque trimestre", "Quarterly"],
+  annually: ["Chaque année", "Annually"],
+};
+
+export function useFundFormat() {
+  const { language, pick } = useLocale();
+  const nd = pick("N/D", "N/A");
+  return {
+    language, pick, nd, mer: pick("RFG", "MER"),
+    label(value?: string) {
+      if (!value) return nd;
+      const pair = labels[value];
+      return Array.isArray(pair) ? pick(...pair) : value;
+    },
+    pct: (n?: number | null) => Number.isFinite(n) ? percentOrNd(n, language) : nd,
+    nav: (n: number | undefined, currency: string) => Number.isFinite(n) ? `${valueOrNd(n, 4, language)} ${currency}` : nd,
+    money: (n: number | undefined, currency: string, compact = false) =>
+      Number.isFinite(n) ? moneyOrNd(n, currency, compact, language) : nd,
+  };
+}
+
+function secureUrl(value?: string | null): URL | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname && !url.username && !url.password ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+export function webFundUrl(codes: string[]): string | null {
+  const base = secureUrl(Constants.expoConfig?.extra?.webUrl);
+  if (!base || !codes.length || codes.length > 5 || codes.some(code => !/^[A-Z0-9.-]{1,20}$/.test(code))) return null;
+  const query = codes.length === 1 ? `view=analysis&code=${codes[0]}` : `view=compare&selected=${codes.join(",")}`;
+  return `${base.origin}/etf?${query}`;
+}
+
+export function FundLink({ url, label }: { url?: string | null; label: string }) {
+  useMobileTheme();
+  const { pick } = useLocale();
+  const [failed, setFailed] = useState(false);
+  const valid = secureUrl(url);
+  if (!valid) return null;
+  return <View>
+    <Pressable accessibilityRole="link" accessibilityLabel={label} style={ui.link}
+      onPress={() => { setFailed(false); void Linking.openURL(valid.href).catch(() => setFailed(true)); }}>
+      <Text style={ui.linkText}>{label} ↗</Text>
+    </Pressable>
+    {failed && <Text accessibilityRole="alert" style={ui.warning}>{pick("Impossible d’ouvrir le lien.", "Unable to open link.")}</Text>}
+  </View>;
+}
+
+export function AnalysisLink({ code }: { code: string }) {
+  const { pick } = useLocale();
+  return <FundLink url={webFundUrl([code])} label={pick("Analyse complète sur le Web", "Full analysis on the web")} />;
+}
+
+export function Chip({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {
+  useMobileTheme();
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[ui.chip, active && ui.active]}>
+    <Text style={[ui.chipText, active && ui.activeText]}>{label}</Text>
+  </Pressable>;
+}
+
+export function Fact({ label, value }: { label: string; value: string }) {
+  useMobileTheme();
+  return <View style={ui.line}>
+    <Text style={ui.key}>{label}</Text><Text style={ui.value}>{value}</Text>
+  </View>;
+}
+
+export const ui = createThemedStyles(colors => ({
+  link: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: radius.md, backgroundColor: colors.primarySurface, padding: spacing.sm },
+  linkText: { ...typography.body, color: colors.text, fontWeight: "700", textAlign: "center" },
+  warning: { ...typography.body, color: colors.warning },
+  chip: { minHeight: 44, justifyContent: "center", marginRight: spacing.sm, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, backgroundColor: colors.surface },
+  active: { borderColor: colors.primary, backgroundColor: colors.primarySurface },
+  chipText: { ...typography.label, color: colors.textMuted },
+  activeText: { color: colors.text, fontWeight: "800" },
+  line: { flexDirection: "row", gap: spacing.md, justifyContent: "space-between" },
+  key: { ...typography.body, flexShrink: 1, color: colors.textMuted },
+  value: { ...typography.body, flexShrink: 1, textAlign: "right", fontWeight: "700", fontVariant: ["tabular-nums"], color: colors.text },
+  note: { ...typography.label, color: colors.textMuted },
+  copy: { ...typography.body, color: colors.text },
+  name: { ...typography.body, color: colors.text, fontWeight: "700" },
+  accent: { ...typography.label, color: colors.primaryPressed },
+}));

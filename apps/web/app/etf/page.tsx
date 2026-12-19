@@ -1,760 +1,128 @@
-"use client";
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import EtfMap from "./EtfMap";
+import { Workspace } from "./Tools";
+import { AnalysisView, Compare, Source } from "./Views";
+import { load, local, pathFor, type Directory, type Query } from "./research";
+import s from "./funds.module.css";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+const keys=["kind","q","manager","category","max_mer","currency","risk","offset","sort","selected","code","other","window","rate","view","lang"];
+const filterKeys=keys.slice(0,9);
+const views=["home","screen","compare","managers","analysis"];
+const symbol=/^[A-Z0-9.-]{1,15}$/;
 
-import {
-  EtfHeatmap,
-  type EtfHeatmapItem,
-} from "../../components/etf/EtfHeatmap";
-import { getEtfDirectory } from "../../lib/api";
-import { usePreferences } from "../../components/providers/PreferencesProvider";
-import { localeFor, pick } from "../../lib/i18n";
-
-import styles from "./page.module.css";
-
-type RawObject = Record<string, unknown>;
-
-type DirectoryState = {
-  items: EtfHeatmapItem[];
-  generatedAt: string | null;
-  refreshAfterSeconds: number;
-};
-
-const EMPTY_DIRECTORY: DirectoryState = {
-  items: [],
-  generatedAt: null,
-  refreshAfterSeconds: 15,
-};
-
-const ETF_DIRECTORY_CACHE_KEY =
-  "anatole:etf-directory:v3";
-const ETF_DIRECTORY_CACHE_TTL_MS =
-  12 * 60 * 60 * 1000;
-
-function hasUsableQuote(
-  item: EtfHeatmapItem,
-): boolean {
-  return (
-    item.price > 0 &&
-    item.source.trim().toLowerCase() !==
-      "unavailable"
-  );
-}
-
-function mergeDirectory(
-  current: DirectoryState,
-  incoming: DirectoryState,
-): DirectoryState {
-  if (incoming.items.length === 0) {
-    return current.items.length
-      ? {
-          ...current,
-          generatedAt:
-            incoming.generatedAt ??
-            current.generatedAt,
-          refreshAfterSeconds:
-            incoming.refreshAfterSeconds,
-        }
-      : incoming;
+export default async function FundsPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+  const raw=await searchParams;
+  const p:Query={};
+  for(const key of keys){
+    const value=raw[key];
+    if(typeof value==="string"&&value.trim())p[key]=value.trim().slice(0,90);
   }
-
-  const previousByTicker = new Map(
-    current.items.map((item) => [
-      item.ticker,
-      item,
-    ]),
-  );
-
-  const mergedItems = incoming.items.map(
-    (item) => {
-      const previous =
-        previousByTicker.get(
-          item.ticker,
-        );
-
-      if (
-        hasUsableQuote(item) ||
-        !previous ||
-        !hasUsableQuote(previous)
-      ) {
-        return item;
-      }
-
-      /*
-       * Une réponse partielle ne doit jamais effacer une cotation déjà
-       * valide. Les métadonnées éditoriales restent celles du nouvel
-       * instantané, tandis que la dernière cotation fiable est conservée.
-       */
-      return {
-        ...item,
-        price: previous.price,
-        changePercent:
-          previous.changePercent,
-        volume: previous.volume,
-        currency: previous.currency,
-        delayed: true,
-        source: previous.source,
-      };
-    },
-  );
-
-  const incomingTickers = new Set(
-    mergedItems.map(
-      (item) => item.ticker,
-    ),
-  );
-
-  for (const previous of current.items) {
-    if (
-      !incomingTickers.has(
-        previous.ticker,
-      )
-    ) {
-      mergedItems.push(previous);
-    }
+  const en=p.lang==="en", {t,label,pct,number}=local(en);
+  const view=views.includes(p.view)?p.view:"home";
+  const kind=["mutual","etf"].includes(p.kind)?p.kind:"all";
+  const code=p.code?.toUpperCase();
+  const ids=[...new Set((p.selected||"").toUpperCase().split(",").filter(x=>symbol.test(x)))].slice(0,5);
+  p.selected=ids.join(",");
+  const base={lang:en?"en":"fr",kind,selected:p.selected};
+  const search={...base,view:"screen"};
+  const go=(changes:Query)=>pathFor(p,changes);
+  function link(url:string,body:ReactNode,current=false,cls=s.action){
+    return <Link scroll={false} prefetch={false} href={url} aria-current={current?"page":undefined} className={cls}>{body}</Link>;
   }
-
-  return {
-    items: mergedItems,
-    generatedAt:
-      incoming.generatedAt ??
-      current.generatedAt,
-    refreshAfterSeconds:
-      incoming.refreshAfterSeconds,
+  const names=[t("Vue d’ensemble","Overview"),"Screener",t("Comparateur","Compare"),t("Gestionnaires","Managers"),t("Analyse","Analysis")];
+  const dir:Query={...base,limit:view==="home"?"9":"12"};
+  delete dir.lang;
+  if(view==="screen") for(const k of filterKeys)if(p[k])dir[k]=p[k];
+  if(view==="home" && kind==="all")dir.kind="mutual";
+  const data=await load<Directory>("",dir);
+  const offset=Number(dir.offset)||0;
+  const selected=data?.selected||[];
+  const heading=t("Fonds","Funds");
+  const compare=(id:string)=>{
+    const active=ids.includes(id);
+    const url=go({selected:(active?ids.filter(x=>x!==id):[...ids,id]).join(",")});
+    return active||ids.length<5?link(url,active?t("✓ Retirer","✓ Remove"):t("+ Comparer","+ Compare"),false,s.choice)
+      :<span className={s.note}>{t("Limite de 5","5 selected")}</span>;
   };
-}
-
-function readCachedDirectory():
-  | DirectoryState
-  | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  try {
-    const raw =
-      window.localStorage.getItem(
-        ETF_DIRECTORY_CACHE_KEY,
-      );
-
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as {
-      savedAt?: number;
-      directory?: DirectoryState;
-    };
-
-    if (
-      !parsed.savedAt ||
-      !parsed.directory ||
-      Date.now() - parsed.savedAt >
-        ETF_DIRECTORY_CACHE_TTL_MS
-    ) {
-      return null;
-    }
-
-    if (
-      !Array.isArray(
-        parsed.directory.items,
-      )
-    ) {
-      return null;
-    }
-
-    return parsed.directory;
-  } catch {
-    return null;
-  }
-}
-
-function writeCachedDirectory(
-  directory: DirectoryState,
-): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    window.localStorage.setItem(
-      ETF_DIRECTORY_CACHE_KEY,
-      JSON.stringify({
-        savedAt: Date.now(),
-        directory,
-      }),
-    );
-  } catch {
-    // Le cache navigateur est une amélioration facultative.
-  }
-}
-
-function stringValue(
-  item: RawObject,
-  keys: string[],
-  fallback = "",
-): string {
-  for (const key of keys) {
-    const value = item[key];
-
-    if (
-      typeof value === "string" &&
-      value.trim()
-    ) {
-      return value.trim();
-    }
-  }
-
-  return fallback;
-}
-
-function numberValue(
-  item: RawObject,
-  keys: string[],
-): number {
-  for (const key of keys) {
-    const value = item[key];
-
-    if (
-      typeof value === "number" &&
-      Number.isFinite(value)
-    ) {
-      return value;
-    }
-
-    if (typeof value === "string") {
-      const parsed = Number(value);
-
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
-    }
-  }
-
-  return 0;
-}
-
-function booleanValue(
-  item: RawObject,
-  key: string,
-  fallback = true,
-): boolean {
-  const value = item[key];
-
-  return typeof value === "boolean"
-    ? value
-    : fallback;
-}
-
-function normalizeItem(
-  item: RawObject,
-): EtfHeatmapItem {
-  const ticker = stringValue(
-    item,
-    ["ticker", "symbol"],
-  ).toUpperCase();
-
-  return {
-    ticker,
-    name: stringValue(
-      item,
-      ["name"],
-      ticker,
-    ),
-    provider: stringValue(
-      item,
-      ["provider", "issuer"],
-      "Autre",
-    ),
-    sector: stringValue(
-      item,
-      ["category", "sector"],
-      "Autres expositions",
-    ),
-    exposure: stringValue(
-      item,
-      ["exposure", "description"],
-      "Exposition diversifiée",
-    ),
-    region: stringValue(
-      item,
-      ["region"],
-      "Canada / Global",
-    ),
-    price: numberValue(
-      item,
-      ["price"],
-    ),
-    changePercent: numberValue(
-      item,
-      [
-        "change_percent",
-        "changePercent",
-      ],
-    ),
-    volume: numberValue(
-      item,
-      ["volume"],
-    ),
-    currency: stringValue(
-      item,
-      ["currency"],
-      "CAD",
-    ),
-    delayed: booleanValue(
-      item,
-      "delayed",
-      true,
-    ),
-    source: stringValue(
-      item,
-      ["source"],
-      "unavailable",
-    ),
-  };
-}
-
-function normalizeSnapshot(
-  value: unknown,
-): DirectoryState {
-  const raw =
-    value &&
-    typeof value === "object"
-      ? (value as RawObject)
-      : {};
-
-  const sourceItems =
-    Array.isArray(raw.items)
-      ? raw.items
-      : Array.isArray(raw.etfs)
-        ? raw.etfs
-        : [];
-
-  const items = sourceItems
-    .filter(
-      (item): item is RawObject =>
-        Boolean(item) &&
-        typeof item === "object",
-    )
-    .map(normalizeItem)
-    .filter((item) => item.ticker);
-
-  return {
-    items,
-    generatedAt:
-      typeof raw.generated_at ===
-      "string"
-        ? raw.generated_at
-        : null,
-    refreshAfterSeconds: Math.max(
-      15,
-      numberValue(
-        raw,
-        ["refresh_after_seconds"],
-      ) || 15,
-    ),
-  };
-}
-
-export default function EtfPage() {
-  const { preferences } = usePreferences();
-  const language = preferences.language;
-  const requestRef =
-    useRef<AbortController | null>(
-      null,
-    );
-  const [directory, setDirectory] =
-    useState<DirectoryState>(
-      EMPTY_DIRECTORY,
-    );
-  const [loading, setLoading] =
-    useState(true);
-  const [error, setError] =
-    useState<string | null>(null);
-
-  const [query, setQuery] =
-    useState("");
-  const [
-    selectedSector,
-    setSelectedSector,
-  ] = useState("Tous");
-  const [
-    selectedProvider,
-    setSelectedProvider,
-  ] = useState("Tous");
-
-  const loadDirectory =
-    useCallback(async () => {
-      requestRef.current?.abort();
-
-      const controller =
-        new AbortController();
-      requestRef.current = controller;
-
-      try {
-        const snapshot =
-          await getEtfDirectory(
-            controller.signal,
-          );
-        const normalized =
-          normalizeSnapshot(snapshot);
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setDirectory((current) => {
-          const merged =
-            mergeDirectory(
-              current,
-              normalized,
-            );
-
-          writeCachedDirectory(merged);
-          return merged;
-        });
-        setError(null);
-      } catch (caught) {
-        if (
-          controller.signal.aborted
-        ) {
-          return;
-        }
-
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : pick(language, "Le répertoire ETF est temporairement indisponible.", "The ETF directory is temporarily unavailable."),
-        );
-      } finally {
-        if (
-          requestRef.current ===
-          controller
-        ) {
-          setLoading(false);
-        }
-      }
-    }, [language]);
-
-  useEffect(() => {
-    const cached =
-      readCachedDirectory();
-
-    const timer = window.setTimeout(() => {
-      if (cached?.items.length) {
-        setDirectory(cached);
-        setLoading(false);
-      }
-      void loadDirectory();
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timer);
-      requestRef.current?.abort();
-    };
-  }, [loadDirectory]);
-
-  useEffect(() => {
-    const refresh = () => {
-      if (!document.hidden) {
-        void loadDirectory();
-      }
-    };
-
-    const interval =
-      window.setInterval(
-        refresh,
-        directory.refreshAfterSeconds *
-          1000,
-      );
-
-    document.addEventListener(
-      "visibilitychange",
-      refresh,
-    );
-
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener(
-        "visibilitychange",
-        refresh,
-      );
-    };
-  }, [
-    directory.refreshAfterSeconds,
-    loadDirectory,
-  ]);
-
-  const sectors = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          directory.items.map(
-            (item) => item.sector,
-          ),
-        ),
-      ),
-    [directory.items],
-  );
-
-  const providers = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          directory.items.map(
-            (item) => item.provider,
-          ),
-        ),
-      ).sort((left, right) =>
-        left.localeCompare(
-          right,
-          "fr",
-        ),
-      ),
-    [directory.items],
-  );
-
-  const filteredItems = useMemo(() => {
-    const needle = query
-      .trim()
-      .toLocaleLowerCase("fr");
-
-    return directory.items.filter(
-      (item) => {
-        if (
-          selectedSector !== "Tous" &&
-          item.sector !==
-            selectedSector
-        ) {
-          return false;
-        }
-
-        if (
-          selectedProvider !==
-            "Tous" &&
-          item.provider !==
-            selectedProvider
-        ) {
-          return false;
-        }
-
-        if (!needle) {
-          return true;
-        }
-
-        return [
-          item.ticker,
-          item.name,
-          item.provider,
-          item.sector,
-          item.exposure,
-          item.region,
-        ].some((value) =>
-          value
-            .toLocaleLowerCase("fr")
-            .includes(needle),
-        );
-      },
-    );
-  }, [
-    directory.items,
-    query,
-    selectedProvider,
-    selectedSector,
-  ]);
-
-  const quotedCount =
-    directory.items.filter(
-      (item) => item.price > 0,
-    ).length;
-
-  return (
-    <main className={styles.page}>
-      <section className={styles.hero}>
-        <div>
-          <span
-            className={styles.eyebrow}
-          >
-            {pick(language, "RÉPERTOIRE ETF", "ETF DIRECTORY")}
-          </span>
-          <h1>
-            {pick(language, "Carte des ETF canadiens", "Canadian ETF map")}
-          </h1>
-          <p>
-            {pick(language, "Regroupement sectoriel, cotations de séance, liquidité et accès rapide aux principaux ETF suivis par Anatole.", "Sector groups, session quotes, liquidity, and quick access to the main ETFs tracked by Anatole.")}
-          </p>
-        </div>
-
-        <div
-          className={
-            styles.heroMetrics
-          }
-        >
-          <div>
-            <strong>
-              {loading &&
-              !directory.items.length
-                ? "—"
-                : directory.items.length}
-            </strong>
-            <span>{pick(language, "ETF suivis", "ETFs tracked")}</span>
-          </div>
-          <div>
-            <strong>
-              {quotedCount}
-            </strong>
-            <span>
-              {pick(language, "cotations actives", "active quotes")}
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <section
-        className={styles.liveBar}
-      >
-        <div>
-          <span
-            className={
-              styles.liveDot
-            }
-          />
-          <strong>LIVE</strong>
-          <span>
-            {pick(language, "actualisation automatique toutes les", "automatic refresh every")}{" "}
-            {
-              directory.refreshAfterSeconds
-            }{" "}
-            {pick(language, "secondes", "seconds")}
-          </span>
-        </div>
-
-        <span>
-          {pick(language, "Données potentiellement différées", "Data may be delayed")}
-        </span>
-      </section>
-
-      <section
-        className={styles.filters}
-      >
-        <label
-          className={styles.search}
-        >
-          <span aria-hidden="true">
-            ⌕
-          </span>
-          <input
-            value={query}
-            onChange={(event) =>
-              setQuery(
-                event.target.value,
-              )
-            }
-            placeholder={pick(language, "Ticker, secteur, fournisseur ou exposition", "Ticker, sector, provider, or exposure")}
-            aria-label={pick(language, "Rechercher un ETF", "Search ETFs")}
-          />
-        </label>
-
-        <label
-          className={
-            styles.selectField
-          }
-        >
-          <span>{pick(language, "SECTEUR", "SECTOR")}</span>
-          <select
-            value={selectedSector}
-            onChange={(event) =>
-              setSelectedSector(
-                event.target.value,
-              )
-            }
-          >
-            <option value="Tous">
-              {pick(language, "Tous les secteurs", "All sectors")}
-            </option>
-            {sectors.map(
-              (sector) => (
-                <option
-                  key={sector}
-                  value={sector}
-                >
-                  {sector}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
-
-        <label
-          className={
-            styles.selectField
-          }
-        >
-          <span>{pick(language, "FOURNISSEUR", "PROVIDER")}</span>
-          <select
-            value={
-              selectedProvider
-            }
-            onChange={(event) =>
-              setSelectedProvider(
-                event.target.value,
-              )
-            }
-          >
-            <option value="Tous">
-              {pick(language, "Tous", "All")}
-            </option>
-            {providers.map(
-              (provider) => (
-                <option
-                  key={provider}
-                  value={provider}
-                >
-                  {provider}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
-      </section>
-
-      {error ? (
-        <div
-          className={
-            styles.errorBanner
-          }
-        >
-          {error} {pick(language, "Les dernières données chargées restent affichées.", "The latest loaded data remains visible.")}
-        </div>
-      ) : null}
-
-      <EtfHeatmap
-        items={filteredItems}
-      />
-
-      <footer
-        className={styles.footer}
-      >
-        {pick(language, "Répertoire éditorial Anatole et cotations publiques potentiellement différées. Dernière synchronisation :", "Anatole editorial directory and potentially delayed public quotes. Last synchronization:")}{" "}
-        {directory.generatedAt
-          ? new Intl.DateTimeFormat(
-              localeFor(language),
-              {
-                dateStyle: "medium",
-                timeStyle: "medium",
-              },
-            ).format(
-              new Date(
-                directory.generatedAt,
-              ),
-            )
-          : pick(language, "en cours", "in progress")}
-        .
-      </footer>
-    </main>
-  );
+  const open=(id:string)=>go({view:"analysis",code:id,other:"",rate:""});
+  const rows=(data?.items??[]).map(r=><article key={r.code} className={s.row}>
+    <div><span className={s.badge}>{r.code}</span> <small>{r.manager}</small>
+      {link(open(r.code),r.name,false,s.title)}
+      <small>{r.series?t("Série ","Series ")+r.series:"ETF"} · {r.currency} · {label(r.category)}</small>
+    </div>
+    <div className={s.summary}>{r.series?<><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
+      <span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
+      <small>{r.nav_date?t("VL au ","NAV as of ")+r.nav_date:t("Document du ","Document dated ")+r.as_of}</small></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
+    <div className={s.actions}>{compare(r.code)}{link(open(r.code),t("Analyser","Analyze"))}</div>
+  </article>);
+  return <Workspace en={en}>
+    <header className={s.hero} data-compact={view!=="home"}>
+      <div><div className={s.kicker}>{t("Recherche de fonds","Fund research")}</div><h1>{heading}</h1>
+        <p>{t("Comparez les séries, les frais et les placements sur une même période.","Explore series, fees and investments over the same period.")}</p></div>
+      {data&&<div className={s.stats}>{[[data.etfs,"ETF"],[data.mutual_funds,t("fonds communs","mutual funds")],[data.series,t("séries","series")]].map(([v,k])=><span key={k}><b>{v}</b>{k}</span>)}</div>}
+    </header>
+    <div className={s.toolbar}>
+      <nav className={s.types} aria-label={t("Type de fonds","Fund type")}>
+        {["all","etf","mutual"].map((k,i)=><span key={k}>{link(pathFor(base,{kind:k,view:["compare","analysis"].includes(view)?"screen":view}),
+          [t("Tous les fonds","All funds"),"ETF",t("Fonds communs de placement","Mutual funds")][i],k===kind)}</span>)}
+      </nav>
+      <nav className={s.tabs} aria-label={t("Outils de recherche","Research tools")}>
+        {views.map((v,i)=><span key={v}>{link(go({view:v}),names[i]+(v==="compare"&&ids.length?" ("+ids.length+")":""),view===v)}</span>)}
+      </nav>
+    </div>
+    {!data&&<div role="alert" className={s.notice}>{t("Répertoire indisponible. Vérifiez les filtres ou réessayez.","Directory unavailable. Check the filters or retry.")} {link(pathFor(base,{}),t("Revenir à l’accueil","Overview"))}</div>}
+    {data?.stale&&<p role="status" className={s.notice}>{t("Mise à jour indisponible. Dernier lot valide conservé.","Update unavailable. Last verified data retained.")}</p>}
+    {!!ids.length&&view!=="compare"&&<div className={s.tray}>
+      {ids.map(id=><span key={id}>{link(go({selected:ids.filter(x=>x!==id).join(",")}),id+" ×",false,s.choice)}</span>)}
+      {link(go({view:"compare"}),t("Comparer","Compare")+" · "+ids.length+"/5",false,s.primary)}
+    </div>}
+    {view==="home"&&<>
+      {kind!=="etf"&&data&&<section className={s.block}>
+        <div className={s.head}><h2>{t("Explorer les fonds communs","Explore mutual funds")}</h2>
+          {link(pathFor(search,{kind:"mutual"}),t("Toutes les séries →","All series →"),false,s.textLink)}</div>
+        <p>{t("Sélection partielle. Valeur liquidative (VL) datée, généralement quotidienne. Les cours des ETF évoluent en séance.","Partial directory. Dated net asset values (NAV) are generally daily. ETF prices move intraday.")}</p>
+        <div className={s.cards}>{data.items.filter((f,i,list)=>list.findIndex(other=>other.manager===f.manager)===i).slice(0,3).map(f=><article key={f.code}>
+          <small>{f.manager} · {f.code} · {t("Série","Series")} {f.series}</small>
+          {link(open(f.code),f.name,false,s.title)}
+          <div className={s.actions}><Source fund={f} en={en}/>{compare(f.code)}</div>
+        </article>)}</div>
+      </section>}
+      {kind!=="mutual"&&<EtfMap/>}
+    </>}
+    {view==="screen"&&data&&<section className={s.block}>
+      <div className={s.head}><h2>{t("Screener de fonds","Fund screener")} · {data.total}</h2>
+        {link(pathFor(search,{}),t("Réinitialiser","Reset"),false,s.textLink)}</div>
+      <form action="/etf" data-filter="" className={s.fields} key={JSON.stringify(dir)}>
+        {Object.entries(search).map(([k,v])=><input type="hidden" key={k} name={k} value={v}/>)}
+        <label className={s.wide}>{t("Fonds, série ou code","Fund, series or code")}<input type="search" maxLength={90} name="q" defaultValue={p.q} placeholder="XIC, RBC, TDB900…"/></label>
+        {([["manager",names[3],data.managers.map(m=>m.name)],["category",t("Catégorie","Category"),data.categories],
+          ["currency",t("Devise","Currency"),["CAD","USD"]],["risk",t("Risque","Risk"),["low","low_medium","medium","medium_high","high"]]] as const).map(([k,title,list])=>
+          <label key={k}>{title}<select name={k} defaultValue={p[k]}><option value="">{t("Tous","All")}</option>
+            {list.map(value=><option key={value} value={value}>{label(value)}</option>)}</select></label>)}
+        <label>{t("RFG maximal (%)","Maximum MER (%)")}<input name="max_mer" type="number" min="0" max="100" step="any" defaultValue={p.max_mer}/></label>
+        <label>{t("Trier par","Sort by")}<select name="sort" defaultValue={p.sort}>
+          <option value="name">{t("Nom","Name")}</option><option value="code">Code</option><option value="mer">{t("RFG croissant","MER ascending")}</option></select></label>
+        <button className={s.primary}>{t("Appliquer","Apply")}</button>
+      </form>
+      <p>{t("Les filtres chiffrés excluent les données absentes. Les documents officiels font foi pour chaque série.","Numeric filters exclude missing values. Refer to each series’ official documents.")}</p>
+      {rows.length?rows:<p role="status">{t("Aucun résultat pour ces critères.","No matches for these filters.")}</p>}
+      <div className={s.actions}>{offset>0&&link(go({offset:String(Math.max(0,offset-12))}),t("← Précédent","← Previous"))}
+        {offset+12<data.total&&link(go({offset:String(offset+12)}),t("Suivant →","Next →"))}</div>
+    </section>}
+    {view==="managers"&&data&&<section className={s.block}>
+      <h2>{names[3]} · {data.managers.length}</h2>
+      <p>{t("Marques et fournisseurs du répertoire partiel. Les séries sont comptées séparément.","Brands and providers in our partial directory. Each series counts separately.")}</p>
+      <div className={s.cards}>{data.managers.map(m=><article key={m.name}>
+        {link(pathFor(search,{manager:m.name}),m.name+" →",false,s.title)}
+        <small>{m.etfs} ETF · {m.series} {t("séries","series")}</small>
+      </article>)}</div></section>}
+    <Suspense fallback={<p role="status">{t("Préparation des données…","Preparing data…")}</p>} key={JSON.stringify(p)}>
+      {view==="compare"&&<Compare state={p} selected={selected} en={en}/>}
+      {view==="analysis"&&(symbol.test(code||"")?<AnalysisView state={{...p,code}} en={en}/>:
+        <section className={s.block}><h2>{t("Choisissez un fonds à analyser","Choose a fund to analyze")}</h2>
+          <div className={s.actions}>{selected.map(f=><span key={f.code}>{link(open(f.code),f.code)}</span>)}
+            {link(pathFor(search,{}),t("Trouver un fonds","Find a fund"),false,s.primary)}</div></section>)}
+    </Suspense>
+  </Workspace>;
 }

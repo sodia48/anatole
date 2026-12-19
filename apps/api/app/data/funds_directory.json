@@ -1,0 +1,338 @@
+[
+  {
+    "manager": "RBC",
+    "code": "RBF266",
+    "series": "A",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://funds.rbcgam.com/pdf/fund-facts/funds/rbf266_f.pdf",
+    "as_of": "2026-06-30",
+    "name": "RBC Canadian Dividend Fund"
+  },
+  {
+    "manager": "RBC",
+    "code": "RBF607",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://funds.rbcgam.com/pdf/fund-facts/funds/rbf607_f.pdf",
+    "as_of": "2026-06-30",
+    "name": "RBC Canadian Dividend Fund"
+  },
+  {
+    "manager": "TD",
+    "code": "TDB900",
+    "series": "e",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.td.com/content/dam/tdam/ca/en/pdf/tdb900e-en.pdf",
+    "as_of": "2026-07-23",
+    "name": "TD Canadian Index Fund"
+  },
+  {
+    "manager": "TD",
+    "code": "TDB437",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.td.com/content/dam/tdam/ca/en/pdf/tdb437e-en.pdf",
+    "as_of": "2026-07-23",
+    "name": "TD Canadian Index Fund"
+  },
+  {
+    "manager": "CIBC",
+    "code": "ATL500",
+    "series": "A",
+    "currency": "CAD",
+    "category": "us_equity",
+    "source_url": "https://www.cibcassetmanagement.com/email/fund-facts/pdf/atl-500-en.pdf",
+    "as_of": "2026-06-18",
+    "name": "CIBC U.S. Index Fund"
+  },
+  {
+    "manager": "CIBC",
+    "code": "ATL279",
+    "series": "F",
+    "currency": "CAD",
+    "category": "us_equity",
+    "source_url": "https://www.cibcassetmanagement.com/email/fund-facts/pdf/atl-279-en.pdf",
+    "as_of": "2026-06-18",
+    "name": "CIBC U.S. Index Fund"
+  },
+  {
+    "manager": "BMO",
+    "code": "BMO70703",
+    "series": "A",
+    "currency": "CAD",
+    "category": "balanced",
+    "source_url": "https://fundfacts.bmo.com/RetailFrench/BMO_Balanced_ETF_Portfolio-FR-Series_A.pdf",
+    "as_of": "2026-05-26",
+    "name": "BMO Balanced ETF Portfolio"
+  },
+  {
+    "manager": "BMO",
+    "code": "BMO95703",
+    "series": "F",
+    "currency": "CAD",
+    "category": "balanced",
+    "source_url": "https://fundfacts.bmo.com/RetailEnglish/BMO_Balanced_ETF_Portfolio-EN-Series_F.pdf",
+    "as_of": "2026-05-26",
+    "name": "BMO Balanced ETF Portfolio"
+  },
+  {
+    "manager": "Scotia",
+    "code": "BNS386",
+    "series": "A",
+    "currency": "CAD",
+    "category": "fixed_income",
+    "source_url": "https://www.scotiafunds.com/content/dam/scotiafunds/documents/fund-facts/scotia_canadian_bond_index_a_en.pdf",
+    "as_of": "2026-06-11",
+    "name": "Scotia Canadian Bond Index Fund"
+  },
+  {
+    "manager": "Scotia",
+    "code": "BNS586",
+    "series": "F",
+    "currency": "CAD",
+    "category": "fixed_income",
+    "source_url": "https://www.scotiafunds.com/content/dam/scotiafunds/documents/fund-facts/scotia_canadian_bond_index_f_fr.pdf",
+    "as_of": "2026-06-11",
+    "name": "Scotia Canadian Bond Index Fund"
+  },
+  {
+    "manager": "Banque Nationale",
+    "code": "NBC815",
+    "series": "Investor",
+    "currency": "CAD",
+    "category": "money_market",
+    "source_url": "https://www.nbinvestments.ca/content/dam/bni/en/fund/regulatory/fund-facts/NBC815-Investor-fund-facts.pdf",
+    "as_of": "2026-05-14",
+    "name": "NBI Money Market Fund"
+  },
+  {
+    "manager": "Banque Nationale",
+    "code": "NBC715",
+    "series": "F",
+    "currency": "CAD",
+    "category": "money_market",
+    "source_url": "https://www.nbinvestments.ca/content/dam/bni/en/fund/regulatory/fund-facts/NBC715-F-fund-facts.pdf",
+    "as_of": "2026-05-14",
+    "name": "NBI Money Market Fund"
+  },
+  {
+    "manager": "Desjardins",
+    "code": "DJT00068",
+    "series": "A",
+    "currency": "CAD",
+    "category": "international_equity",
+    "source_url": "https://www.fondsdesjardins.com/information/00068_adf_a_fr.pdf",
+    "as_of": "2026-03-31",
+    "name": "Desjardins Overseas Equity Fund"
+  },
+  {
+    "manager": "Desjardins",
+    "code": "DJT03868",
+    "series": "F",
+    "currency": "CAD",
+    "category": "international_equity",
+    "source_url": "https://www.desjardinsfunds.com/information/03868_adf_f_en.pdf",
+    "as_of": "2026-03-31",
+    "name": "Desjardins Overseas Equity Fund"
+  },
+  {
+    "manager": "Manuvie",
+    "code": "MMF4539",
+    "series": "Advisor",
+    "currency": "CAD",
+    "category": "global_equity",
+    "source_url": "https://fundexpressweb.dfsco.com/manulife/files/Library/MK5705E.pdf",
+    "as_of": "2026-05-22",
+    "name": "Manulife Global Dividend Fund"
+  },
+  {
+    "manager": "Manuvie",
+    "code": "MMF4639",
+    "series": "F",
+    "currency": "CAD",
+    "category": "global_equity",
+    "source_url": "https://fundexpressweb.dfsco.com/manulife/files/Library/MK5707E.pdf",
+    "as_of": "2026-05-22",
+    "name": "Manulife Global Dividend Fund"
+  },
+  {
+    "manager": "Fidelity",
+    "code": "FID265",
+    "series": "B",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.fidelity.ca/content/dam/fidelity/en/documents/fund-facts/cg/FF_CG_B_en.pdf",
+    "as_of": "2026-11-09",
+    "name": "Fidelity Canadian Growth Company Fund",
+    "alias": "Fonds Fidelity Expansion Canada"
+  },
+  {
+    "manager": "Fidelity",
+    "code": "FID665",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.fidelity.ca/content/dam/fidelity/en/documents/fund-facts/cg/FF_CG_F_en.pdf",
+    "as_of": "2026-11-09",
+    "name": "Fidelity Canadian Growth Company Fund",
+    "alias": "Fonds Fidelity Expansion Canada"
+  },
+  {
+    "manager": "Mackenzie",
+    "code": "MFC2946",
+    "series": "A",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.mackenzieinvestments.com/content/dam/mackenzie/en/mackenzie-fundprofiles/fundprofile-canadian-equity-fund-a-02946-en.pdf",
+    "as_of": "2026-10-31",
+    "name": "Mackenzie Canadian Equity Fund",
+    "alias": "Fonds d’actions canadiennes Mackenzie"
+  },
+  {
+    "manager": "Mackenzie",
+    "code": "MFC4153",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.mackenzieinvestments.com/content/dam/mackenzie/en/mackenzie-fundprofiles/fundprofile-canadian-equity-fund-f-04153-en.pdf",
+    "as_of": "2026-10-31",
+    "name": "Mackenzie Canadian Equity Fund",
+    "alias": "Fonds d’actions canadiennes Mackenzie"
+  },
+  {
+    "manager": "Dynamic",
+    "code": "DYN1040",
+    "series": "A",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://fund.dynamic.ca/assets/static/fund-profiles-pdfs/H6JK-A-CAD-en-US.pdf",
+    "as_of": "2026-11-30",
+    "name": "Dynamic Canadian Dividend Fund",
+    "alias": "Fonds canadien de dividendes Dynamique"
+  },
+  {
+    "manager": "Dynamic",
+    "code": "DYN1840",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://fund.dynamic.ca/assets/static/fund-profiles-pdfs/H6JK-F-CAD-en-US.pdf",
+    "as_of": "2026-11-30",
+    "name": "Dynamic Canadian Dividend Fund",
+    "alias": "Fonds canadien de dividendes Dynamique"
+  },
+  {
+    "manager": "CI",
+    "code": "CIG11112",
+    "series": "A",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://funds.cifinancial.com/en/documents/static/Fund_ETF_Facts_%28POS%29/Mutual_Funds/2006/CICanadianDividendFund_Fund_fact_document.pdf",
+    "as_of": "2026-07-24",
+    "name": "CI Canadian Dividend Fund",
+    "alias": "Fonds canadien de dividendes CI"
+  },
+  {
+    "manager": "CI",
+    "code": "CIG11012",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://funds.cifinancial.com/en/documents/static/Fund_ETF_Facts_%28POS%29/Mutual_Funds/1786/CICanadianDividendFund_Fund_fact_document.pdf",
+    "as_of": "2026-07-24",
+    "name": "CI Canadian Dividend Fund",
+    "alias": "Fonds canadien de dividendes CI"
+  },
+  {
+    "manager": "CI",
+    "code": "AIM1553",
+    "series": "A",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://funds.cifinancial.com/en/documents/static/Fund_Profiles/Mutual_Funds/383063/CIAIMvestPureCanadianEquityFund_Monthly_Profile.pdf",
+    "as_of": "2026-09-30",
+    "name": "CI AIMvest Pure Canadian Equity Fund",
+    "alias": "Invesco Pure Canadian Equity Fund"
+  },
+  {
+    "manager": "CI",
+    "code": "AIM1557",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://funds.cifinancial.com/en/documents/static/Fund_Profiles/Mutual_Funds/383064/CIAIMvestPureCanadianEquityFund_Monthly_Profile.pdf",
+    "as_of": "2026-09-30",
+    "name": "CI AIMvest Pure Canadian Equity Fund",
+    "alias": "Invesco Pure Canadian Equity Fund"
+  },
+  {
+    "manager": "Russell",
+    "code": "FRC501",
+    "series": "B",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://russellinvestments.com/Publications/Factsheet/FS_RIPL_CanadianEquityPool_CA_SeriesB_CAD_EN.pdf",
+    "as_of": "2026-08-31",
+    "name": "Russell Investments Canadian Equity Pool",
+    "alias": "Fonds d’actions canadiennes Investissements Russell"
+  },
+  {
+    "manager": "Russell",
+    "code": "FRC502",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://russellinvestments.com/Publications/Factsheet/FS_RIPL_CanadianEquityPool_CA_SeriesF_CAD_FR.pdf",
+    "as_of": "2026-08-31",
+    "name": "Russell Investments Canadian Equity Pool",
+    "alias": "Fonds d’actions canadiennes Investissements Russell"
+  },
+  {
+    "manager": "Franklin Templeton",
+    "code": "TML202",
+    "series": "A",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.franklintempleton.ca/download/en-ca/fund-facts/2db3a1e9-c8dd-4632-a737-4c453e445adf/FundFacts-Franklin-Clearbridge-Canadian-Equity-Fund-Series-A-2541-A-CA-en-CA.pdf",
+    "as_of": "2026-05-15",
+    "name": "Franklin ClearBridge Canadian Equity Fund",
+    "alias": "Fonds d’actions canadiennes Franklin ClearBridge"
+  },
+  {
+    "manager": "Franklin Templeton",
+    "code": "TML232",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.franklintempleton.ca/download/en-ca/fund-facts/47604c14-a7ae-407b-a282-84fe255ee1e9/FundFacts-Franklin-Clearbridge-Canadian-Equity-Fund-Series-F-2541-F-CA-en-CA.pdf",
+    "as_of": "2026-05-15",
+    "name": "Franklin ClearBridge Canadian Equity Fund",
+    "alias": "Fonds d’actions canadiennes Franklin ClearBridge"
+  },
+  {
+    "manager": "AGF",
+    "code": "AGF799",
+    "series": "MF",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.agf.com/agf-files/en/regulatory-documents/fund-facts/agf-00799-ann-en.pdf",
+    "as_of": "2026-05-25",
+    "name": "AGF Canadian Dividend Income Fund",
+    "alias": "Fonds de revenu de dividendes canadiens AGF"
+  },
+  {
+    "manager": "AGF",
+    "code": "AGF185",
+    "series": "F",
+    "currency": "CAD",
+    "category": "canadian_equity",
+    "source_url": "https://www.agf.com/agf-files/en/regulatory-documents/fund-facts/agf-00185-ann-en.pdf",
+    "as_of": "2026-05-25",
+    "name": "AGF Canadian Dividend Income Fund",
+    "alias": "Fonds de revenu de dividendes canadiens AGF"
+  }
+]

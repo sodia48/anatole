@@ -12,7 +12,7 @@ type Turn = { role: "user" | "assistant"; text: string; result?: UnifiedAssistan
 const PORTFOLIO_CUE = /portefeuille|positions|allocation|concentration|diversification|sous.perform|underperform|chevauch|overlap|doublonn|cluster|contribu|watchtower|(?:mon|mes|my).{0,30}risqu|my portfolio|my positions|my risk/i;
 const EXPLICIT_SWITCH = /\b(?:ETF|FNB)\b|gouvernement|province|canada 360|qu[eé]bec|ontario|alberta|passeport|statistique|march[eé]|market|terminal|actualit[eé]|news|\b(?:SHOP|XIC|LSPD)\b|\bcompare\b/i;
 const EXPLICIT_INSTRUMENT = /\b(?:analyse|cours|prix)\s+(?:de|du|pour)\s+[A-Z][A-Z0-9.^-]{0,9}\b/;
-const SKILL_LABELS: Record<string, string> = { canada360: "Canada 360", fixed_income: "Taux & Obligations", portfolio_analysis: "Portefeuille", stock_analysis: "Focus", etf_analysis: "ETF", etf_performance: "Performance ETF", etf_ranking: "Classement ETF", etf_comparison: "Comparaison ETF", compare: "Comparateur", market_analysis: "Marché", news_context: "Actualités", data_quality: "Qualité des données", options_education: "Options" };
+const SKILL_LABELS: Record<string, string> = { canada360: "Canada 360", fixed_income: "Taux & Obligations", portfolio_analysis: "Portefeuille", stock_analysis: "Focus", etf_analysis: "ETF", fund_analysis: "Fonds / Funds", etf_performance: "Performance ETF", etf_ranking: "Classement ETF", etf_comparison: "Comparaison ETF", compare: "Comparateur", market_analysis: "Marché", news_context: "Actualités", data_quality: "Qualité des données", options_education: "Options" };
 const SAFE_HREF = /^\/(?:focus\/[A-Z0-9.^-]{1,15}(?:\?view=(?:diagnostic|peers|scenarios|documents))?|etf(?:\/[A-Z0-9.^-]{1,15})?|portefeuille|comparateur(?:\?symbols=[A-Z0-9.^,-]{1,80})?|actualites|canada|taux-obligations|terminal|screener|assistant|qualite)$/;
 
 function AssistantText({ text, collapseSources = false, onReady }: { text: string; collapseSources?: boolean; onReady: () => void }) {
@@ -61,7 +61,7 @@ export function GlobalAssistant() {
   const nearBottom = useRef(true);
   const readingPosition = useRef(0);
   const pending = useRef<AbortController | null>(null);
-  const contextKey = context.surface === "options" ? `${context.route}:${selection}` : context.route;
+  const contextKey = context.surface === "options" || context.route === "/etf" ? `${context.route}:${selection}` : context.route;
   const activeContext: AssistantContext = removedForRoute === contextKey
     ? { ...context, surface: "other", route: "", symbol: undefined, symbols: [], instrument_type: "unknown", metadata: {} }
     : context;
@@ -179,7 +179,7 @@ export function GlobalAssistant() {
         <header className={styles.header}><div><strong>Anatole Assistant</strong><small>Ask → Analyze → Navigate</small></div>
           <button type="button" onClick={() => setOpen(false)} aria-label="Fermer l’assistant"><X size={20} /></button></header>
         <div className={styles.toolbar}>
-          {removedForRoute !== contextKey && context.surface !== "other" && <span className={styles.chip}>{label}<button type="button" onClick={() => setRemovedForRoute(contextKey)} aria-label="Retirer le contexte"><X size={14} /></button></span>}
+          {removedForRoute !== contextKey && (context.surface !== "other" || (context.route === "/etf" && context.metadata?.view?.startsWith("fund:"))) && <span className={styles.chip}>{label}<button type="button" onClick={() => setRemovedForRoute(contextKey)} aria-label="Retirer le contexte"><X size={14} /></button></span>}
           <button type="button" className={styles.reset} onClick={() => { pending.current?.abort(); pending.current = null; setLoading(false); setError(null); setMessage(""); nearBottom.current = true; readingPosition.current = 0; setTurns([]); setConversationId(undefined); setAuthorized(false); setPendingPermission(null); }}>Nouvelle conversation</button>
         </div>
         <div className={styles.history} aria-label="Historique de la conversation" role="log" aria-live="polite" ref={history} onScroll={() => {
