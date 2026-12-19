@@ -60,7 +60,7 @@ type CalendarDisplayEvent = {
 };
 
 export function CalendarClient() {
-  const { preferences } =
+  const { preferences, hydrated } =
     usePreferences();
   const language =
     preferences.language;
@@ -95,10 +95,9 @@ export function CalendarClient() {
     [language],
   );
 
-  const [data, setData] =
-    useState<CalendarSnapshot | null>(
-      null,
-    );
+  const [nationalSnapshots, setNationalSnapshots] =
+    useState<Partial<Record<typeof language, CalendarSnapshot>>>({});
+  const data = nationalSnapshots[language] ?? null;
   const [provincialSnapshots, setProvincialSnapshots] =
     useState<Record<string, ProvincialMacroSnapshot>>({});
   const [error, setError] =
@@ -113,15 +112,16 @@ export function CalendarClient() {
     useState<RegionCode>("ALL");
   const [calendarSection, setCalendarSection] =
     useState<"economic" | "earnings">("economic");
-  const provinceMode =
-    isProvinceRegion(region);
-  const provincialKey = `${region}:${language}`;
+  const province = isProvinceRegion(region) ? region : null;
+  const provinceMode = province !== null;
+  const provincialKey = `${province}:${language}`;
   const provincialData = provinceMode
     ? provincialSnapshots[provincialKey] ?? null
     : null;
 
   useEffect(() => {
-    if (calendarSection !== "economic") return;
+    // Wait for the stored language before starting a shared request.
+    if (!hydrated || calendarSection !== "economic") return;
     let active = true;
     let controller =
       new AbortController();
@@ -150,9 +150,9 @@ export function CalendarClient() {
       let refreshAfter = 90;
 
       try {
-        const snapshot = provinceMode
+        const snapshot = province
           ? await getProvincialCalendarSnapshot(
-              region,
+              province,
               language,
               controller.signal,
             )
@@ -165,16 +165,21 @@ export function CalendarClient() {
           active &&
           !controller.signal.aborted
         ) {
-          refreshAfter = snapshot.refresh_after_seconds;
+          // A local fallback can win the network race. Pick up the fresh
+          // response while it is still in the shared 60-second memory cache.
+          refreshAfter = !provinceMode && "stale" in snapshot && snapshot.stale
+            ? 30
+            : snapshot.refresh_after_seconds;
           if (provinceMode) {
             setProvincialSnapshots((current) => ({
               ...current,
               [provincialKey]: snapshot as ProvincialMacroSnapshot,
             }));
           } else {
-            setData(
-              snapshot as CalendarSnapshot,
-            );
+            setNationalSnapshots((current) => ({
+              ...current,
+              [language]: snapshot as CalendarSnapshot,
+            }));
           }
           setError(null);
         }
@@ -207,7 +212,7 @@ export function CalendarClient() {
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [calendarSection, language, provinceMode, provincialKey, region]);
+  }, [calendarSection, hydrated, language, province, provinceMode, provincialKey]);
 
   const events = useMemo<CalendarDisplayEvent[]>(() => {
     if (provinceMode) {

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Card, QueryState, Screen, ScreenHeader } from "@/src/components/ui";
-import { AnalysisLink, Chip, Fact, FundLink, PeriodPicker, ui, useFundFormat } from "@/src/components/funds/FundUi";
+import { AnalysisLink, Chip, Fact, FundSource, PeriodPicker, ui, useFundFormat } from "@/src/components/funds/FundUi";
 import { fundsApi, type Fund, type FundAnalysis, type FundWeight, type FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
@@ -109,7 +109,7 @@ export default function MutualFundScreen() {
       <Text style={ui.note}>{pick("Conditions d’accès", "Access conditions")}</Text>
       <Text style={ui.copy}>{conditions || nd}</Text>
       <Text style={ui.note}>{pick("Document", "Document")} · {fund.as_of ?? nd}</Text>
-      <FundLink url={fund.source_url} label={pick("Source officielle", "Official source")} />
+      <FundSource fund={fund} />
     </Card>
     <Card title={pick("Caractéristiques", "Fund facts")}>
       <Fact label={pick("Risque publié", "Published risk")} value={label(fund.risk)} />

@@ -6,7 +6,7 @@ import { Button, Card, QueryState } from "@/src/components/ui";
 import { fundsApi, type FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
-import { Chip, Fact, FundLink, PeriodPicker, ui, useFundFormat, webFundUrl } from "./FundUi";
+import { Chip, Fact, FundLink, FundSource, PeriodPicker, ui, useFundFormat, webFundUrl } from "./FundUi";
 
 export type Selection = { codes: string[]; toggle: (code: string) => void };
 
@@ -51,7 +51,7 @@ function Comparison({ codes, period }: { codes: string[]; period: FundWindow }) 
         {fund.exposure && <Text style={ui.note}>{fund.exposure}</Text>}
         {fund.document_only && <Text style={ui.note}>{pick("Données chiffrées à vérifier dans le document officiel.",
           "Check the official document for figures.")}</Text>}
-        <FundLink url={fund.source_url} label={pick("Source officielle", "Official source")} />
+        <FundSource fund={fund} />
         <Fact label={mer} value={pct(fund.mer_pct)} />
         <Fact label={pick("Frais de gestion", "Management fee")} value={pct(fund.management_fee_pct)} />
         {fund.kind === "mutual" ? <>

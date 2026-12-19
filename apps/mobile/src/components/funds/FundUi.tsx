@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { moneyOrNd, percentOrNd, valueOrNd } from "@/src/components/focus/format";
 import { useLocale } from "@/src/lib/i18n";
-import type { FundWindow } from "@/src/lib/api/funds";
+import type { Fund, FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
 
@@ -78,6 +78,19 @@ export function FundLink({ url, label }: { url?: string | null; label: string })
 export function AnalysisLink({ code, period }: { code: string; period?: FundWindow }) {
   const { pick } = useLocale();
   return <FundLink url={webFundUrl([code], period)} label={pick("Analyse complète sur le Web", "Full analysis on the web")} />;
+}
+
+export function FundSource({ fund }: { fund: Fund }) {
+  useMobileTheme();
+  const { pick } = useLocale();
+  if (fund.kind === "mutual" && !secureUrl(fund.source_url)) {
+    return <Text selectable style={ui.note}>{pick(
+      `Recherchez ${fund.code} sur le site de ${fund.manager}`,
+      `Search for ${fund.code} on ${fund.manager}’s website`)}</Text>;
+  }
+  const label = fund.document_only ? pick("Document du fonds", "Fund document") + " · " + fund.code
+    : pick("Source officielle", "Official source");
+  return <FundLink label={label} url={fund.source_url} />;
 }
 
 const periods: Record<FundWindow, [string, string]> = {

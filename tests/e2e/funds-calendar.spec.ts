@@ -31,6 +31,43 @@ test("Historique documentaire sans VL inventée, neuf périodes et état non com
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
 });
 
+test("Le calendrier conserve la dernière lecture puis affiche la réponse en arrière-plan sans troisième appel", async ({ page }) => {
+  await page.clock.install();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let calls = 0;
+  const before = "Publication initiale";
+  const after = "Publication révisée";
+  await page.route("**/api/v1/discovery/calendar?lang=*", async route => {
+    const first = ++calls === 1;
+    if (!first) await pending;
+    await route.fulfill({ json: {
+      generated_at: "2026-12-19T15:00:00Z", refresh_after_seconds: 900,
+      source_statuses: [{ source: "Statistique Canada", status: "ok", detail: "1 événement" }],
+      events: [{ id: "publication", title: first ? before : after, source: "Statistique Canada",
+        importance: "Élevée", category: "Économie", starts_at: "2027-01-27T13:30:00Z" }],
+    } });
+  });
+  const cached = (title: string) => page.waitForFunction(value =>
+    Object.values(localStorage).some(item => item.includes(value)), title);
+  await page.goto("/calendrier");
+  const event = page.locator(".calendar-event");
+  await expect(event).toContainText(before);
+  await cached(before);
+  await page.reload();
+  try {
+    await expect(page.locator(".source-status-grid")).toContainText("Dernières données conservées");
+    await expect(event).toContainText(before);
+  } finally {
+    release();
+  }
+  await cached(after);
+  await page.clock.fastForward(31_000);
+  await expect(event).toContainText(after);
+  await expect(page.locator(".source-status-grid")).toContainText("Disponible");
+  expect(calls).toBe(2);
+});
+
 for(const lang of ["fr","en"]) {
   test("Banque du Canada · source et horaire de Toronto · "+lang, async ({page})=>{
     const fr=lang==="fr";
@@ -38,14 +75,18 @@ for(const lang of ["fr","en"]) {
     const title=fr?"Annonce du taux directeur":"Interest rate announcement";
     const source="Banque du Canada — événements";
     const url=fr?"https://www.banqueducanada.ca/medias/evenements-a-venir/":"https://www.bankofcanada.ca/press/upcoming-events/";
-    await page.route("**/api/v1/discovery/calendar?lang=*",route=>route.fulfill({json:{
-      generated_at:"2026-12-19T15:00:00Z",refresh_after_seconds:900,
-      source_statuses:[
-        {source:"Statistique Canada",status:"ok",detail:"96 événements"},
-        {source,status:fr?"stale":"unavailable",detail:"HTTP 403",last_success_at:"2026-12-18T15:00:00Z",source_url:url}],
-      events:fr?[{id:"boc",title,source:"Banque du Canada",importance:"Haute",description:null,
-        category:"Économie",country:"Canada",currency:"CAD",starts_at:"2027-01-27T14:45:00Z",regions:["CA"],url}]:[],
-    }}));
+    const requests: (string | null)[] = [];
+    await page.route("**/api/v1/discovery/calendar?lang=*", route => {
+      requests.push(new URL(route.request().url()).searchParams.get("lang"));
+      return route.fulfill({json:{
+        generated_at:"2026-12-19T15:00:00Z",refresh_after_seconds:900,
+        source_statuses:[
+          {source:"Statistique Canada",status:"ok",detail:"96 événements"},
+          {source,status:fr?"stale":"unavailable",detail:"HTTP 403",last_success_at:"2026-12-18T15:00:00Z",source_url:url}],
+        events:fr?[{id:"boc",title,source:"Banque du Canada",importance:"Haute",description:null,
+          category:"Économie",country:"Canada",currency:"CAD",starts_at:"2027-01-27T14:45:00Z",regions:["CA"],url}]:[],
+      }});
+    });
     await page.goto("/calendrier");
     await expect(page.locator("html")).toHaveAttribute("lang",lang+"-CA");
     const grid=page.locator(".source-status-grid");
@@ -55,6 +96,9 @@ for(const lang of ["fr","en"]) {
     await expect(grid).not.toContainText("403");
     await expect(grid).toContainText(fr?"Statistique Canada":"Statistics Canada");
     await expect(bank.getByRole("link")).toHaveAttribute("href",url);
+    await page.locator(".filter-bar").getByLabel(fr ? "Région" : "Region").selectOption("CA");
+    await expect(bank).toBeVisible();
+    expect(requests).toEqual([lang]);
     if(fr) {
       const event=page.locator(".calendar-event").filter({hasText:title});
       const search=page.locator(".filter-search input");

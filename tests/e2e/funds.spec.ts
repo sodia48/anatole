@@ -38,8 +38,13 @@ test("Tous les fonds ouvre le répertoire public et les séries comparables de R
   const series = result(page, "RBF266");
   await expect(series).toContainText("Série A · CAD");
   await expect(series.getByText("N/D", { exact: true })).toHaveCount(2);
+  const documentUrl = "https://funds.rbcgam.com/pdf/fund-facts/funds/rbf266_f.pdf";
+  const documentLink = { name: /Document du fonds · RBF266 · 2026-06-30/ };
+  await expect(series.getByRole("link", documentLink)).toHaveAttribute("href", documentUrl);
+  await expectNoPageOverflow(page);
   await series.getByRole("link", { name: "Analyser" }).click();
   await expect(page.getByRole("heading", { name: "RBC Canadian Dividend Fund" })).toBeVisible();
+  await expect(page.getByRole("link", documentLink)).toHaveAttribute("href", documentUrl);
   await expect(page.getByText(/RBC · RBF266 · Série A · CAD/)).toBeVisible();
   await page.getByRole("link", { name: "Comparer avec RBF607 · F · CAD" }).click();
 
@@ -47,6 +52,7 @@ test("Tous les fonds ouvre le répertoire public et les séries comparables de R
   await expect(table.getByRole("columnheader")).toHaveCount(3);
   await expect(table.getByRole("row", { name: /^Série / }).getByRole("cell")).toHaveText(["A", "F"]);
   await expect(table.getByRole("row", { name: /^RFG / }).getByRole("cell")).toHaveText(["N/D", "N/D"]);
+  await expect(table.getByRole("link", documentLink)).toHaveAttribute("href", documentUrl);
   await expectNoPageOverflow(page);
 });
 
@@ -89,6 +95,8 @@ test("English manager filters find former Invesco series and exclude unavailable
   await expect(page.getByRole("heading", { name: "Fund screener · 2", exact: true })).toBeVisible();
   for (const code of ["AIM1553", "AIM1557"]) {
     await expect(result(page, code)).toContainText("CI AIMvest Pure Canadian Equity Fund");
+    await expect(result(page, code)).toContainText(`Search for ${code} on CI’s website`);
+    await expect(result(page, code).locator('a[href^="https://"]')).toHaveCount(0);
   }
   await expectNoPageOverflow(page);
   await page.getByRole("spinbutton", { name: "Maximum MER (%)" }).fill("100");

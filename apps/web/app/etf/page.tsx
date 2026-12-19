@@ -81,7 +81,8 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
     </div>
     <div className={s.summary}>{r.series?<><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
       <span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
-      <small>{r.nav_date?t("VL au ","NAV as of ")+r.nav_date:t("Document du ","Document dated ")+r.as_of}</small></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
+      {r.nav_date&&<small>{t("VL au ","NAV as of ")+r.nav_date}</small>}
+      <Source fund={r} en={en}/></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
     <div className={s.actions}>{compare(r.code)}{link(open(r.code),t("Analyser","Analyze"))}</div>
   </article>);
   return <Workspace en={en}>

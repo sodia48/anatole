@@ -1,6 +1,6 @@
 # Anatole Fonds 2.0 et calendrier canadien
 
-État du 19 décembre 2026 • [PR #208](https://github.com/sodia48/anatole/pull/208) en brouillon. Les mesures ci-dessous concernent des essais locaux et des consultations publiques en lecture seule. Aucun déploiement.
+État du 19 décembre 2026 • [PR #208](https://github.com/sodia48/anatole/pull/208) en brouillon. Essais locaux et relevé de préproduction isolée. Aucun déploiement en production.
 
 ## Comparateur et données diffusables
 
@@ -12,6 +12,8 @@
 | Services de gestion distincts | 0 | 3 |
 
 Les [justificatifs des 15 marques](funds-2-catalogue.md) couvrent 119 séries en CAD et 3 en USD. La recherche et la pagination portent sur 297 codes, hors mandats de gestion. Chaque série a son identité et sa référence. Là où un lien profond doit être autorisé, le gestionnaire et le code permettent de retrouver la fiche.
+
+Le [registre de diffusion](funds-2-droits.md) détaille les références et conditions par marque. Le répertoire, les fiches et le comparateur proposent un lien pour 92 séries et une recherche par code chez le gestionnaire pour les 30 autres.
 
 Deux causes expliquaient les N/D. Le catalogue public ne donne aucun droit de redistribution des chiffres d’un gestionnaire. Certaines colonnes restaient aussi absentes de la comparaison lorsque les chiffres existaient dans une source autorisée. Le comparateur présente maintenant les frais distincts, le risque, la VL datée, les rendements, le minimum, l’actif, jusqu’à dix positions et les distributions. Il explicite les séries purement documentaires. Les frais de gestion inclus dans le RFG ne sont jamais déduits une seconde fois.
 
@@ -31,14 +33,13 @@ Les neuf périodes couvrent le début de l’année, 1, 3 et 6 mois, 1, 3, 5 et 
 
 Le [diagnostic de la Banque du Canada](funds-2-bank-canada.md) distingue le refus HTTP 403 sur l’ancien accès HTML du HTTP 200 de l’API agrégée. La cause exacte du refus côté fournisseur n’est pas connue. Les flux RSS de la Banque sont lus directement en français et anglais, avec complément du calendrier officiel vérifié jusqu’au 8 décembre 2027. Un nouveau calendrier officiel sera nécessaire pour prolonger ce secours. Les événements de Statistique Canada restent indépendants. Un 403 bloque toute nouvelle tentative de ce flux pendant la durée du processus. Les données antérieures sont signalées comme telles.
 
-| Contrôle de la source | FR | EN |
-| --- | --- | --- |
-| FastAPI locale puis réécriture Next locale, flux réseau réels | 96 StatCan + 16 Banque | 96 StatCan + 16 Banque |
-| Répartition des 16 événements de la Banque | 6 flux + 10 calendrier | 6 flux + 10 calendrier |
-| Préproduction Render existante, ancienne version | Échec du contrôle | Échec du contrôle |
-| Préproduction Render avec le correctif | Non déployé | Non déployé |
+| Mesure par langue | FR | EN |
+| --- | ---: | ---: |
+| Render isolé, calendrier initial du commit `4253d7e` | 96 lignes StatCan + 16 Banque | 96 lignes StatCan + 16 Banque |
+| FastAPI locale après correction, flux publics réels | 69 publications StatCan + 16 Banque | 69 publications StatCan + 16 Banque |
+| Répartition des 16 événements de la Banque | 6 RSS + 10 calendrier annuel | 6 RSS + 10 calendrier annuel |
 
-La [sonde en lecture seule](../scripts/check_boc_calendar.py) appelle chaque langue une fois. Elle refuse un flux manquant, périmé ou limité au calendrier de secours, un dernier succès vieux de plus d’une heure, des références non officielles, des doublons d’identifiants ou la perte de StatCan. Elle a renvoyé 0 en local et 1 sur l’ancienne préproduction malgré deux HTTP 200. Après autorisation et mise à disposition de la bonne version sur une préproduction isolée, exécuter `python scripts/check_boc_calendar.py <origine-HTTPS-de-test>` sans identifiant. Vérifier les deux horodatages et rapprocher les prochaines dates des [publications officielles](https://www.banqueducanada.ca/medias/evenements-a-venir/). Le bon fonctionnement depuis le réseau de Render reste à démontrer.
+Le service Render a été suspendu après l’essai initial. Le [relevé final](validation/funds-2/calendar-final.json) porte sur le code optimisé en local, sans réactivation du service. La [sonde](../scripts/check_boc_calendar.py) vérifie entre autres la présence d’un flux de la Banque récent, d’événements StatCan et de liens sur le domaine officiel.
 
 ## Performances
 

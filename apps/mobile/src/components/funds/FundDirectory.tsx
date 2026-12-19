@@ -7,7 +7,7 @@ import { fundsApi, type Filters, type Fund } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
 import { CompareToggle, type Selection } from "./FundComparison";
-import { Chip, FundLink, ui, useFundFormat } from "./FundUi";
+import { Chip, FundLink, FundSource, ui, useFundFormat } from "./FundUi";
 
 function ManagedPortfolios() {
   useMobileTheme();
@@ -56,18 +56,21 @@ function FundRow({ item, selection }: { item: Fund; selection: Selection }) {
     else router.push({ pathname: "/etf/[ticker]", params: { ticker: item.code } });
   }
   return <View style={styles.row}>
-    <Pressable accessibilityRole="button" onPress={open} style={styles.main} testID={`fund-row-${item.code}`}>
-      <Text style={ui.note}>
-        {mutual ? `${pick("Série", "Series")} ${item.series}` : pick("FNB", "ETF")} · {item.currency} · {item.manager}
-      </Text>
-      <Text style={ui.name}>{item.name}</Text>
-      <View style={styles.meta}>
-        <Text style={styles.code}>{item.code}</Text>
-        <Text style={ui.note}>{label(item.category)}</Text>
-        {mutual && <Text style={ui.note}>{mer} {pct(item.mer_pct)}</Text>}
-      </View>
-    </Pressable>
-    <CompareToggle code={item.code} selection={selection} />
+    <View style={styles.actions}>
+      <Pressable accessibilityRole="button" onPress={open} style={styles.main} testID={`fund-row-${item.code}`}>
+        <Text style={ui.note}>
+          {mutual ? `${pick("Série", "Series")} ${item.series}` : pick("FNB", "ETF")} · {item.currency} · {item.manager}
+        </Text>
+        <Text style={ui.name}>{item.name}</Text>
+        <View style={styles.meta}>
+          <Text style={styles.code}>{item.code}</Text>
+          <Text style={ui.note}>{label(item.category)}</Text>
+          {mutual && <Text style={ui.note}>{mer} {pct(item.mer_pct)}</Text>}
+        </View>
+      </Pressable>
+      <CompareToggle code={item.code} selection={selection} />
+    </View>
+    {mutual && item.mer_pct == null && <FundSource fund={item} />}
   </View>;
 }
 
@@ -139,8 +142,9 @@ export function FundDirectory({ kind, selection }: { kind: Filters["kind"]; sele
 const styles = createThemedStyles(colors => ({
   content: { padding: spacing.lg, paddingBottom: 60 },
   header: { gap: spacing.sm, marginBottom: spacing.md },
-  row: { flexDirection: "row", gap: spacing.sm, alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  main: { flex: 1, minWidth: 0, gap: spacing.xs, paddingVertical: spacing.md },
+  row: { gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  actions: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
+  main: { flex: 1, minWidth: 0, gap: spacing.xs },
   meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   code: { ...typography.label, color: colors.text, backgroundColor: colors.primarySurface, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.sm },
 }));

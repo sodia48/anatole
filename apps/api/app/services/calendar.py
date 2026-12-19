@@ -19,8 +19,9 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.schemas.discovery import CalendarSnapshot, EconomicEvent, FeedStatus
-from app.services.boc_calendar import BOC_URLS, BankCalendar
+from app.services.boc_calendar import BOC_URLS, BankCalendar, _retry_delay
 from app.services.regions import economic_regions
+from app.services.statcan_releases import merge_statcan_events, release_note, release_url
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +183,7 @@ _BLOCK_TAGS = {
     "div",
     "span",
 }
-_SKIP_TAGS = {"script", "style", "svg", "noscript"}
+_SKIP_TAGS = {"script", "style", "svg", "noscript", "nav", "footer"}
 
 _RETRYABLE_ERRORS = (
     httpx.ConnectError,
@@ -261,6 +262,7 @@ class HtmlBlock:
     tag: str
     text: str
     href: str | None = None
+    is_release_title: bool = False
 
 
 class _BlockParser(HTMLParser):
@@ -285,7 +287,11 @@ class _BlockParser(HTMLParser):
                     if not frame.get("href"):
                         frame["href"] = self._anchor_href
         if tag in _BLOCK_TAGS:
-            self._stack.append({"tag": tag, "parts": [], "href": self._anchor_href})
+            classes = (dict(attrs).get("class") or "").split()
+            self._stack.append({
+                "tag": tag, "parts": [], "href": self._anchor_href,
+                "release": "rtitle" in classes,
+            })
 
     def handle_data(self, data: str) -> None:
         if self._skip_depth or not self._stack:
@@ -317,7 +323,8 @@ class _BlockParser(HTMLParser):
             if text:
                 href = frame.get("href")
                 self.blocks.append(
-                    HtmlBlock(tag=tag, text=text, href=str(href) if href else None)
+                    HtmlBlock(tag=tag, text=text, href=str(href) if href else None,
+                              is_release_title=bool(frame["release"]))
                 )
             break
 
@@ -330,13 +337,9 @@ def _extract_blocks(content: str) -> list[HtmlBlock]:
     parser = _BlockParser()
     parser.feed(content)
     output: list[HtmlBlock] = []
-    previous: tuple[str, str] | None = None
     for block in parser.blocks:
-        key = (block.tag, block.text)
-        if key == previous:
-            continue
-        previous = key
-        output.append(block)
+        if not output or block != output[-1]:
+            output.append(block)
     return output
 
 
@@ -466,12 +469,19 @@ def _parse_statcan_html(
 
     current_day: date | None = None
     events: list[EconomicEvent] = []
+    # StatCan's list has optional </li> tags and separate contact paragraphs.
+    # rtitle includes the reference period, even for the last item of each day.
+    structured = any(block.is_release_title for block in blocks)
     for block in blocks:
         parsed_day = _parse_short_date(block.text, year)
         if parsed_day is not None and block.tag in {"h2", "h3", "h4"}:
+            if current_day and current_day.month == 12 and parsed_day.month == 1:
+                year += 1
+                parsed_day = parsed_day.replace(year=year)
             current_day = parsed_day
             continue
-        if current_day is None or block.tag != "li":
+        is_release = block.is_release_title if structured else block.tag == "li"
+        if current_day is None or not is_release:
             continue
         title = _strip_statcan_item(block.text)
         if not title or title.casefold().startswith("contact"):
@@ -486,12 +496,8 @@ def _parse_statcan_html(
                 title=title,
                 day=current_day,
                 event_time=time(8, 30),
-                url=source_url,
-                description=(
-                    "Publication prévue dans Le Quotidien à 8 h 30 (heure de l’Est)."
-                    if language == "fr"
-                    else "Scheduled for release in The Daily at 8:30 a.m. Eastern Time."
-                ),
+                url=release_url(source_url, block.href),
+                description=release_note(language),
             )
         )
 
@@ -545,36 +551,19 @@ def _parse_statcan_json(
         if datetime.combine(release_day, release_time, tzinfo=TORONTO) < cutoff:
             continue
         raw_url = str(item.get("url") or "").strip()
-        if raw_url.startswith("//"):
-            event_url = f"https:{raw_url}"
-        elif raw_url:
-            event_url = urljoin(source_url, raw_url)
-        else:
-            event_url = source_url
         reference_period = _clean_text(str(item.get("description") or ""))
-        release_note = (
-            "Publication prévue dans Le Quotidien à 8 h 30 (heure de l’Est)."
-            if language == "fr"
-            else "Scheduled for release in The Daily at 8:30 a.m. Eastern Time."
-        )
-        description = (
-            f"{reference_period}. {release_note}"
-            if reference_period
-            else release_note
-        )
         events.append(
             _event(
                 source="Statistique Canada",
                 title=title,
                 day=release_day,
                 event_time=release_time,
-                url=event_url,
-                description=description,
+                url=release_url(source_url, raw_url),
+                description=release_note(language, reference_period),
             )
         )
 
-    deduped = {(event.title.casefold(), event.starts_at): event for event in events}
-    return sorted(deduped.values(), key=lambda event: event.starts_at)
+    return sorted(events, key=lambda event: event.starts_at)
 
 
 def _statcan_official_schedule_fallback(
@@ -733,40 +722,31 @@ def _proxy_url(
     )
 
 
+@dataclass
+class _StatCanChannel:
+    events: list[EconomicEvent]
+    checked_at: datetime
+    last_success: datetime | None
+    next_check: float
+    failed: bool
+
+
 class CalendarService:
     cache_ttl_seconds = 1800.0
     failure_cache_ttl_seconds = 90.0
-    max_attempts = 2
-    retry_delays = (0.5,)
+    stale_limit = timedelta(hours=24)
+    statcan_attempt_seconds = 2.5
+    retry_delay = 0.2
 
     def __init__(self) -> None:
-        self._cached: dict[
-            str,
-            CalendarSnapshot,
-        ] = {}
-        self._cached_at: dict[
-            str,
-            float,
-        ] = {}
-        self._last_good_by_source: dict[
-            str,
-            list[EconomicEvent],
-        ] = {}
-        self._statcan_cached: dict[
-            str,
-            tuple[float, list[EconomicEvent], FeedStatus],
-        ] = {}
+        self._cached: dict[str, CalendarSnapshot] = {}
+        self._cached_at: dict[str, float] = {}
+        self._refreshing: dict[str, asyncio.Task[CalendarSnapshot]] = {}
+        self._statcan: dict[tuple[str, str], _StatCanChannel] = {}
         self._tls: ssl.SSLContext | None = None
         self._tls_lock = asyncio.Lock()
         self._boc = {language: BankCalendar() for language in CALENDAR_LANGUAGES}
-        self._locks = {
-            language: asyncio.Lock()
-            for language in CALENDAR_LANGUAGES
-        }
-        self._statcan_locks = {
-            language: asyncio.Lock()
-            for language in CALENDAR_LANGUAGES
-        }
+        self._statcan_locks = {language: asyncio.Lock() for language in CALENDAR_LANGUAGES}
 
     async def _verified_tls(self) -> ssl.SSLContext:
         # Loading the default CA bundle can block the event loop for seconds on
@@ -801,274 +781,130 @@ class CalendarService:
             return False
         return now - cached_at < cached.refresh_after_seconds
 
-    async def _download_text(
-        self,
-        client: httpx.AsyncClient,
-        *,
-        source: str,
-        url: str,
-        proxy_resource: str | None = None,
-        language: str = "fr",
-        expected: str = "html",
-    ) -> tuple[str, str, str | None]:
-        candidates: list[tuple[str, str]] = []
-        if proxy_resource:
-            proxy = _proxy_url(proxy_resource, language)
-            if proxy:
-                candidates.append(("proxy", proxy))
-        candidates.append(("direct", url))
-
-        last_error: Exception | None = None
-        for channel, candidate_url in candidates:
-            for attempt in range(1, self.max_attempts + 1):
-                started = monotonic()
-                try:
-                    response = await client.get(candidate_url)
-                    duration_ms = round((monotonic() - started) * 1000)
-                    retryable_status = response.status_code == 429 or 500 <= response.status_code < 600
-                    logger.info(
-                        "calendar_feed_http source=%r channel=%s attempt=%d duration_ms=%d "
-                        "status_code=%d content_type=%r size_bytes=%d",
-                        source,
-                        channel,
-                        attempt,
-                        duration_ms,
-                        response.status_code,
-                        response.headers.get("content-type", ""),
-                        len(response.content),
-                    )
-                    response.raise_for_status()
-                    text = response.text
-                    if expected == "json":
-                        if not text.lstrip().startswith(("[", "{")):
-                            raise ValueError("Réponse non JSON")
-                    elif (
-                        "<html" not in text[:1000].casefold()
-                        and "<!doctype html" not in text[:1000].casefold()
-                    ):
-                        raise ValueError("Réponse non HTML")
-                    return text, channel, None
-                except httpx.HTTPStatusError as exc:
-                    last_error = exc
-                    status = exc.response.status_code
-                    retryable = status == 429 or 500 <= status < 600
-                    logger.warning(
-                        "calendar_feed_error source=%r channel=%s attempt=%d exception=%s status_code=%d retryable=%s",
-                        source,
-                        channel,
-                        attempt,
-                        type(exc).__name__,
-                        status,
-                        retryable,
-                    )
-                    if not retryable:
-                        break
-                except _RETRYABLE_ERRORS as exc:
-                    last_error = exc
-                    logger.warning(
-                        "calendar_feed_error source=%r channel=%s attempt=%d exception=%s retryable=true",
-                        source,
-                        channel,
-                        attempt,
-                        type(exc).__name__,
-                    )
-                except Exception as exc:
-                    last_error = exc
-                    logger.warning(
-                        "calendar_feed_error source=%r channel=%s attempt=%d exception=%s detail=%r retryable=false",
-                        source,
-                        channel,
-                        attempt,
-                        type(exc).__name__,
-                        str(exc),
-                    )
-                    break
-                if attempt < self.max_attempts:
-                    await asyncio.sleep(self.retry_delays[attempt - 1])
-
-        if isinstance(last_error, httpx.HTTPStatusError):
-            return "", "none", f"HTTP {last_error.response.status_code}"
-        if last_error is not None:
-            return "", "none", f"{type(last_error).__name__} après {self.max_attempts} tentatives"
-        return "", "none", "Source indisponible"
-
-    async def _fetch_statcan(
+    async def _load_channel(
         self,
         client: httpx.AsyncClient,
         now: datetime,
         language: str,
-    ) -> tuple[list[EconomicEvent], FeedStatus]:
-        source = "Statistique Canada — Indicateurs clés"
-        statcan_url = STATCAN_URLS[language]
-        statcan_json_url = STATCAN_JSON_URLS[language]
-        json_result, html_result = await asyncio.gather(
-            self._download_text(
-                client,
-                source=f"{source} JSON",
-                url=statcan_json_url,
-                proxy_resource="calendar-json",
-                language=language,
-                expected="json",
-            ),
-            self._download_text(
-                client,
-                source=f"{source} HTML",
-                url=statcan_url,
-                proxy_resource="calendar",
-                language=language,
-            ),
-        )
+        kind: str,
+    ) -> _StatCanChannel:
+        """Each channel has its own freshness and last successful publication set."""
+        key = (language, kind)
+        cached = self._statcan.get(key)
+        if cached and monotonic() < cached.next_check:
+            return cached
 
-        json_content, json_channel, json_error = json_result
-        html_content, html_channel, html_error = html_result
-        events: list[EconomicEvent] = []
-        parse_errors: list[str] = []
-        if not json_error:
+        is_json = kind == "json"
+        url = (STATCAN_JSON_URLS if is_json else STATCAN_URLS)[language]
+        parse = _parse_statcan_json if is_json else _parse_statcan_html
+        proxy = _proxy_url("calendar-json" if is_json else "calendar", language)
+        delay = self.failure_cache_ttl_seconds
+        # One bounded retry on transient failure, including any proxy fallback.
+        for attempt, target in enumerate((proxy or url, url), start=1):
+            if attempt == 2:
+                await asyncio.sleep(self.retry_delay)
+            started = monotonic()
+            code = None
             try:
-                events.extend(
-                    _parse_statcan_json(
-                        json_content,
-                        now=now,
-                        language=language,
-                        url=statcan_json_url,
-                    )
+                async with asyncio.timeout(self.statcan_attempt_seconds):
+                    response = await client.get(target)
+                code = response.status_code
+                response.raise_for_status()
+                content = response.text
+                if not is_json and "<html" not in content[:1000].casefold() and "<!doctype html" not in content[:1000].casefold():
+                    raise ValueError("Invalid HTML")
+                events = parse(content, now=now, language=language, url=url)
+                if not events:
+                    raise ValueError("No upcoming releases")
+            except (TimeoutError, httpx.HTTPError, ValueError, TypeError, OverflowError) as exc:
+                logger.warning(
+                    "statcan_feed lang=%s kind=%s attempt=%d error=%s status=%s duration_ms=%d",
+                    language, kind, attempt, type(exc).__name__, code, round((monotonic() - started) * 1000),
                 )
-            except Exception as exc:
-                parse_errors.append(f"JSON: {type(exc).__name__}")
-        if not html_error:
-            try:
-                events.extend(
-                    _parse_statcan_html(
-                        html_content,
-                        now=now,
-                        language=language,
-                        url=statcan_url,
-                    )
+                if code in (429, 503):
+                    delay = _retry_delay(response.headers.get("retry-after", ""), now, 3600)
+                    break
+                if not (isinstance(exc, (TimeoutError, *_RETRYABLE_ERRORS))
+                        or (code and code >= 500) or (proxy and attempt == 1 and code == 200)):
+                    break
+            else:
+                logger.info(
+                    "statcan_feed lang=%s kind=%s attempt=%d status=%d events=%d duration_ms=%d",
+                    language, kind, attempt, code, len(events), round((monotonic() - started) * 1000),
                 )
-            except Exception as exc:
-                parse_errors.append(f"HTML: {type(exc).__name__}")
+                checked = datetime.now(UTC)
+                result = _StatCanChannel(events, checked, checked, monotonic() + self.cache_ttl_seconds, False)
+                self._statcan[key] = result
+                return result
 
-        deduped = {
-            (event.title.casefold(), event.starts_at): event
-            for event in events
-        }
-        events = sorted(deduped.values(), key=lambda event: event.starts_at)
-        if events:
-            channels = ", ".join(
-                label
-                for label, channel, error in (
-                    (f"JSON {json_channel}", json_channel, json_error),
-                    (f"HTML {html_channel}", html_channel, html_error),
-                )
-                if channel != "none" and not error
-            )
-            detail = f"{len(events)} événements — canaux officiels {channels}"
-            channel_errors = [
-                label
-                for label, error in (
-                    (f"JSON: {json_error}", json_error),
-                    (f"HTML: {html_error}", html_error),
-                )
-                if error
-            ]
-            if parse_errors or channel_errors:
-                detail += f" ({'; '.join(channel_errors + parse_errors)})"
-            return events, FeedStatus(source=source, status="ok", detail=detail)
+        result = _StatCanChannel(
+            cached.events if cached else [], datetime.now(UTC), cached.last_success if cached else None,
+            monotonic() + delay, True,
+        )
+        self._statcan[key] = result
+        return result
 
-        fallback = _statcan_official_schedule_fallback(
-            now=now,
-            language=language,
-        )
-        error_details = "; ".join(
-            detail
-            for detail in (json_error, html_error, *parse_errors)
-            if detail
-        )
-        if fallback:
-            detail = (
-                "Secours officiel daté: calendrier annuel Statistique Canada "
-                "2026-2027 (valide jusqu’au 31 mars 2027)."
-            )
-            if error_details:
-                detail += f" Canaux live: {error_details}."
-            return fallback, FeedStatus(
-                source=source,
-                status="unavailable",
-                detail=detail,
-            )
-        return [], FeedStatus(
-            source=source,
-            status="unavailable",
-            detail=(
-                error_details
-                or "Calendrier officiel reçu, mais aucun événement futur n’a été extrait"
-            ),
+    def _statcan_due(self, language: str) -> float:
+        return min(
+            (channel.next_check for (lang, _), channel in self._statcan.items() if lang == language),
+            default=monotonic() + self.cache_ttl_seconds,
         )
 
     async def get_statcan_events(
-        self,
-        language: str = "fr",
+        self, language: str = "fr",
     ) -> tuple[list[EconomicEvent], FeedStatus]:
-        """Return the shared StatCan feed without waiting for Bank of Canada."""
+        """Provincial and national requests share both channels, independently of the Bank."""
         language = self._normalize_language(language)
-        now_mono = monotonic()
-        cached = self._statcan_cached.get(language)
-        if cached:
-            cached_at, events, status = cached
-            ttl = (
-                self.cache_ttl_seconds
-                if events and status.status == "ok"
-                else self.failure_cache_ttl_seconds
-            )
-            if now_mono - cached_at < ttl:
-                return events, status
-
         async with self._statcan_locks[language]:
-            now_mono = monotonic()
-            cached = self._statcan_cached.get(language)
-            if cached:
-                cached_at, events, status = cached
-                ttl = (
-                    self.cache_ttl_seconds
-                    if events and status.status == "ok"
-                    else self.failure_cache_ttl_seconds
-                )
-                if now_mono - cached_at < ttl:
-                    return events, status
-
             now = datetime.now(UTC)
-            timeout = httpx.Timeout(
-                connect=8.0,
-                read=15.0,
-                write=8.0,
-                pool=8.0,
-            )
-            headers = {
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/150.0 Safari/537.36 Anatole/1.5.2"
-                ),
-                "Accept": "application/json,text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
-                "Accept-Language": (
-                    "fr-CA,fr;q=1.0,en-CA;q=0.5,en;q=0.4"
-                    if language == "fr"
-                    else "en-CA,en;q=1.0,fr-CA;q=0.5,fr;q=0.4"
-                ),
-            }
-            async with httpx.AsyncClient(
-                verify=await self._verified_tls(),
-                timeout=timeout,
-                headers=headers,
-                follow_redirects=True,
-            ) as client:
-                events, status = self._restore_last_good(
-                    f"{language}:statcan",
-                    *await self._fetch_statcan(client, now, language),
-                    now=now,
+            if (language, "html") not in self._statcan or (language, "json") not in self._statcan or self._statcan_due(language) <= monotonic():
+                async with httpx.AsyncClient(
+                    verify=await self._verified_tls(),
+                    timeout=self.statcan_attempt_seconds,
+                    headers={
+                        "User-Agent": "Anatole/2.0 (+https://github.com/sodia48/anatole)",
+                        "Accept": "application/json,text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+                        "Accept-Language": language + "-CA",
+                    },
+                    follow_redirects=True,
+                ) as client:
+                    await asyncio.gather(
+                        self._load_channel(client, now, language, "json"),
+                        self._load_channel(client, now, language, "html"),
+                    )
+            channels = [self._statcan[language, kind] for kind in ("json", "html")]
+            cutoff = now - timedelta(hours=2)
+            rows = [
+                [event for event in channel.events if event.starts_at >= cutoff]
+                if channel.last_success and now - channel.last_success <= self.stale_limit else []
+                for channel in channels
+            ]
+            events = merge_statcan_events(*rows)
+            fr = language == "fr"
+            latest = [c.last_success for c, found in zip(channels, rows) if found and c.last_success]
+            if events:
+                fresh = sum(bool(found) and not c.failed for c, found in zip(channels, rows))
+                status = ("stale", "partial", "ok")[fresh]
+                detail = (f"{len(events)} événements" if fr else f"{len(events)} events")
+                if fresh < 2:
+                    detail += " · " + ", ".join(
+                        f"{label} " + (("en cache" if fr else "cached") if found else
+                                      ("indisponible" if fr else "unavailable"))
+                        for label, c, found in zip(("JSON", "HTML"), channels, rows) if c.failed or not found
+                    )
+            else:
+                events = _statcan_official_schedule_fallback(now=now, language=language)
+                status = "unavailable"
+                detail = ("Calendrier annuel officiel daté." if fr else "Dated annual schedule.") if events else (
+                    "Aucune date vérifiable." if fr else "No verifiable dates."
                 )
-            self._statcan_cached[language] = (monotonic(), events, status)
-            return events, status
+            return events, FeedStatus(
+                source="Statistique Canada — Indicateurs clés",
+                status=status, detail=detail,
+                checked_at=max(c.checked_at for c in channels),
+                last_success_at=min(latest, default=None),
+                source_url=events[0].url if not latest and events else STATCAN_URLS[language],
+            )
 
     async def _fetch_boc(
         self,
@@ -1084,94 +920,66 @@ class CalendarService:
         ]
         return events, status
 
-    def _restore_last_good(
-        self,
-        source_key: str,
-        events: list[EconomicEvent],
-        status: FeedStatus,
-        *,
-        now: datetime,
-    ) -> tuple[list[EconomicEvent], FeedStatus]:
-        if events:
-            self._last_good_by_source[source_key] = events
-            return events, status
-        cached = [
-            event
-            for event in self._last_good_by_source.get(source_key, [])
-            if event.starts_at >= now.astimezone(TORONTO) - timedelta(hours=2)
-        ]
-        if not cached:
-            return events, status
-        detail = "Données en cache — source temporairement indisponible"
-        if status.detail:
-            detail += f" ({status.detail})"
-        return cached, FeedStatus(source=status.source, status="unavailable", detail=detail)
+    async def _refresh_snapshot(self, language: str) -> CalendarSnapshot:
+        now = datetime.now(UTC)
+        async with httpx.AsyncClient(verify=await self._verified_tls()) as client:
+            (stats, stat_status), (bank, bank_status) = await asyncio.gather(
+                self.get_statcan_events(language),
+                self._fetch_boc(client, now, language),
+            )
 
-    async def get_snapshot(
-        self,
-        language: str = "fr",
-    ) -> CalendarSnapshot:
-        language = self._normalize_language(
-            language
+        # Each provider has already resolved its own identities. Distinct
+        # reference periods may share a title and publication timestamp.
+        events = sorted(stats + bank, key=lambda event: event.starts_at)
+        next_check = min(self._statcan_due(language), self._boc[language].next_check)
+        snapshot = CalendarSnapshot(
+            events=events,
+            source_statuses=[stat_status, bank_status],
+            generated_at=now,
+            refresh_after_seconds=max(1, ceil(min(self.cache_ttl_seconds, next_check - monotonic()))),
         )
-        cache_now = monotonic()
-        if self._cache_is_fresh(
-            language,
-            cache_now,
-        ):
+        self._cached[language] = snapshot
+        self._cached_at[language] = monotonic()
+        return snapshot
+
+    def _finish_refresh(self, language: str, task: asyncio.Task[CalendarSnapshot]) -> None:
+        self._refreshing.pop(language, None)
+        if not task.cancelled() and (error := task.exception()) is not None:
+            logger.warning("calendar_refresh_failed lang=%s error=%s", language, type(error).__name__)
+
+    async def get_snapshot(self, language: str = "fr") -> CalendarSnapshot:
+        language = self._normalize_language(language)
+        clock = monotonic()
+        if self._cache_is_fresh(language, clock):
             return self._cached[language]
 
-        async with self._locks[language]:
-            cache_now = monotonic()
-            if self._cache_is_fresh(
-                language,
-                cache_now,
-            ):
-                return self._cached[language]
+        # The warmer and all HTTP callers join one task per language. A
+        # disconnect must not abort another caller's refresh.
+        task = self._refreshing.get(language)
+        if task is None:
+            task = asyncio.create_task(self._refresh_snapshot(language))
+            self._refreshing[language] = task
+            task.add_done_callback(lambda done: self._finish_refresh(language, done))
 
-            now = datetime.now(UTC)
-            async with httpx.AsyncClient(verify=await self._verified_tls()) as client:
-                statcan_result, boc_result = await asyncio.gather(
-                    self.get_statcan_events(language),
-                    self._fetch_boc(client, now, language),
-                )
-
-            statcan_events, statcan_status = statcan_result
-            boc_events, boc_status = boc_result
-            # A full StatCan page must not crowd the Bank's upcoming releases out.
-            events = statcan_events[:120] + boc_events
-            deduped: dict[
-                tuple[str, str, datetime],
-                EconomicEvent,
-            ] = {}
-            for event in events:
-                key = (
-                    event.source.casefold(),
-                    event.title.casefold(),
-                    event.starts_at,
-                )
-                deduped[key] = event
-            events = sorted(
-                deduped.values(),
-                key=lambda event:
-                    event.starts_at,
-            )
-
-            # Keep StatCan on its own cadence even during a Bank outage. The
-            # Bank checks its cooldown independently on every combined refresh.
-            ttl = (self.cache_ttl_seconds if statcan_events and statcan_status.status == "ok"
-                   else self.failure_cache_ttl_seconds)
-            ttl = min(ttl, max(1, self._boc[language].next_check - monotonic()))
-            snapshot = CalendarSnapshot(
-                events=events,
-                source_statuses=[statcan_status, boc_status],
-                generated_at=now,
-                refresh_after_seconds=ceil(ttl),
-            )
-            self._cached[language] = snapshot
-            self._cached_at[language] = monotonic()
-            return snapshot
-
+        cached = self._cached.get(language)
+        now = datetime.now(UTC)
+        if cached and now - cached.generated_at < self.stale_limit:
+            events = [
+                event for event in cached.events
+                if event.starts_at >= (now if event.source == "Banque du Canada" else now - timedelta(hours=2))
+            ]
+            if events:
+                message = "Actualisation en cours." if language == "fr" else "Refreshing."
+                due = (self._statcan_due(language), self._boc[language].next_check)
+                statuses = [
+                    status.model_copy(update={"status": "stale", "detail": message})
+                    if status.status == "ok" and deadline <= clock else status
+                    for status, deadline in zip(cached.source_statuses, due)
+                ]
+                return cached.model_copy(update={
+                    "events": events, "source_statuses": statuses, "refresh_after_seconds": 30,
+                })
+        return await asyncio.shield(task)
 
 
 calendar_service = CalendarService()

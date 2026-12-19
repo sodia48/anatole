@@ -196,6 +196,40 @@ it.each(["fr", "en"])("shows only published series facts and accessible links in
   expect(router.setParams).toHaveBeenCalledWith({ code: "ABC456" });
 });
 
+it.each(["fr", "en"])("opens the exact series document from the directory and comparison when MER is missing in %s", async language => {
+  mockLanguage = language;
+  const fr = language === "fr";
+  const row = { ...fund, mer_pct: undefined, document_only: true };
+  const reference = { ...row, code: "ABC456", series: "F", source_url: undefined };
+  mockRequest.mockResolvedValue({ items: [row, reference], managers: [], categories: [], total: 2 });
+  const view = await screen(<Funds />);
+  await fireEvent.press(view.getByTestId("fund-tab-mutual"));
+  const label = fr ? "Document du fonds · ABC123" : "Fund document · ABC123";
+  await fireEvent.press(await view.findByLabelText(label));
+  expect(view.getAllByText(fr ? "RFG N/D" : "MER N/A")).toHaveLength(2);
+  expect(Linking.openURL).toHaveBeenCalledWith(fund.source_url);
+  expect(router.push).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByTestId("compare-ABC123"));
+  await fireEvent.press(view.getByTestId("compare-ABC456"));
+  await fireEvent.press(view.getByText(fr ? "Comparer · 2/5" : "Compare · 2/5"));
+  await view.findAllByText(fr ? "Rendement publié" : "Published return");
+  const link = view.getAllByLabelText(label).at(-1);
+  if (!link) throw new Error("Missing series document in comparison");
+  await fireEvent.press(link);
+  expect(Linking.openURL).toHaveBeenCalledTimes(2);
+  expect(Linking.openURL).toHaveBeenLastCalledWith(fund.source_url);
+});
+
+it.each(["fr", "en"])("shows a searchable series reference when direct links are restricted in %s", async language => {
+  mockLanguage = language;
+  mockRequest.mockResolvedValue({ fund: { ...fund, document_only: true, mer_pct: undefined, source_url: undefined } });
+  const view = await screen(<MutualFundScreen />);
+  expect(await view.findByText(language === "fr" ? "Recherchez ABC123 sur le site de Alpha & Co"
+    : "Search for ABC123 on Alpha & Co’s website")).toBeTruthy();
+  expect(view.queryByLabelText(/Document du fonds|Fund document/)).toBeNull();
+  expect(Linking.openURL).not.toHaveBeenCalled();
+});
+
 it("limits the selection and rejects untrusted schemes or invalid identifiers", async () => {
   const selected = ["X", "Y", "Z", "A", "B"];
   expect(toggleCode(selected, "C")).toBe(selected);

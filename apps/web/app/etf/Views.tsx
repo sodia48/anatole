@@ -6,9 +6,17 @@ import s from "./funds.module.css";
 type Props={state:Query; en:boolean};
 
 export function Source({fund:f,en}:{fund:Fund;en:boolean}){
-  return f.source_url?.startsWith("https://") ?
-    <a className={s.textLink} href={f.source_url} target="_blank" rel="noopener noreferrer">
-      {f.source_name||(en?"Official source":"Source officielle")}{f.as_of?" · "+f.as_of:""} ↗</a>:<small>{f.source_name||f.manager}{f.as_of?" · "+f.as_of:""}</small>;
+  const date=f.as_of?" · "+f.as_of:"";
+  if(!f.source_url?.startsWith("https://")){
+    const reference=f.kind==="mutual"
+      ?(en?`Search for ${f.code} on ${f.manager}’s website`:`Recherchez ${f.code} sur le site de ${f.manager}`)
+      :f.source_name||f.manager;
+    return <small>{reference}{date}</small>;
+  }
+  const label=f.document_only?(en?"Fund document":"Document du fonds")+" · "+f.code
+    :f.source_name||(en?"Official source":"Source officielle");
+  return <a className={s.textLink} href={f.source_url} target="_blank" rel="noopener noreferrer">
+    {label}{date} ↗</a>;
 }
 
 function Parameters({state:p,en,pair=false}:Props&{pair?:boolean}){
