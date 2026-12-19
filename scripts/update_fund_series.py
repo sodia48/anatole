@@ -22,16 +22,26 @@ def _local(path: Path) -> Path:
     if str(path).startswith(("//", "\\\\")) or "://" in str(path):
         raise ValueError("Expected a local file")
     path = path.absolute()
-    for part in (*reversed(path.parents), path):
+    # Check each directory before consuming '..'. Passing the unshortened
+    # worktree + relative path to lstat can exceed MAX_PATH on Windows.
+    current = Path(path.anchor)
+    for index, name in enumerate(path.parts[1:], start=1):
+        if name == "..":
+            current = current.parent
+            continue
+        current /= name
+        last = index == len(path.parts) - 1
         try:
-            info = part.lstat()
+            info = current.lstat()
         except FileNotFoundError:
-            if part == path:
+            if last:
                 break
             raise
         if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
             raise ValueError("Links and junctions are not supported")
-    return path.resolve()
+        if not last and not stat.S_ISDIR(info.st_mode):
+            raise ValueError("Expected a local directory")
+    return current.resolve()
 
 
 def update(source: Path, target: Path) -> int:

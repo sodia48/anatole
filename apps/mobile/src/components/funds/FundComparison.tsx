@@ -6,7 +6,7 @@ import { Button, Card, QueryState } from "@/src/components/ui";
 import { fundsApi, type FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
-import { Chip, Fact, FundLink, ui, useFundFormat, webFundUrl } from "./FundUi";
+import { Chip, Fact, FundLink, PeriodPicker, ui, useFundFormat, webFundUrl } from "./FundUi";
 
 export type Selection = { codes: string[]; toggle: (code: string) => void };
 
@@ -28,25 +28,20 @@ export function CompareToggle({ selection, code }: { selection: Selection; code:
   </Pressable>;
 }
 
-function Comparison({ codes }: { codes: string[] }) {
+function Comparison({ codes, period }: { codes: string[]; period: FundWindow }) {
   useMobileTheme();
-  const { label, mer, money, nd, pct, pick } = useFundFormat();
+  const { label, language, mer, money, nav, nd, pct, pick } = useFundFormat();
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(320, Math.max(230, width * 0.77));
-  const [period, setPeriod] = useState<FundWindow>("1y");
   const query = useQuery({
     queryKey: ["fund-comparison", codes, period],
     queryFn: ({ signal }) => fundsApi.compare(codes, period, signal),
     staleTime: 120_000,
   });
   return <ScrollView>
-    <View style={styles.periods}>
-      {(["1y", "3y", "5y"] as const).map(key => <Chip key={key} active={key === period}
-        label={pick(key === "1y" ? "1 an" : key[0] + " ans", key === "1y" ? "1 year" : key[0] + " years")}
-        onPress={() => setPeriod(key)} />)}
-    </View>
     <QueryState loading={query.isLoading} error={!query.data ? query.error : null} onRetry={() => void query.refetch()} />
-    {query.data && query.isError && <Text style={ui.warning}>{pick("Dernières données disponibles", "Last available data")}</Text>}
+    {query.data && (query.data.stale || query.isError) && <Text style={ui.warning} accessibilityRole="alert">
+      {pick("Dernières données disponibles. Vérifiez les dates.", "Last available data. Check the dates.")}</Text>}
     <ScrollView horizontal snapToInterval={cardWidth + spacing.md} decelerationRate="fast" contentContainerStyle={styles.cards}>
       {query.data?.items.map(fund => <View key={fund.code} style={{ width: cardWidth }}>
         <Card title={fund.code}>
@@ -54,23 +49,43 @@ function Comparison({ codes }: { codes: string[] }) {
         <Text style={ui.note}>{fund.manager} · {fund.currency} · {fund.kind === "etf" ? pick("FNB", "ETF") : `${pick("Série", "Series")} ${fund.series}`}</Text>
         <Text style={ui.copy}>{label(fund.category)}</Text>
         {fund.exposure && <Text style={ui.note}>{fund.exposure}</Text>}
+        {fund.document_only && <Text style={ui.note}>{pick("Données chiffrées à vérifier dans le document officiel.",
+          "Check the official document for figures.")}</Text>}
+        <FundLink url={fund.source_url} label={pick("Source officielle", "Official source")} />
         <Fact label={mer} value={pct(fund.mer_pct)} />
+        <Fact label={pick("Frais de gestion", "Management fee")} value={pct(fund.management_fee_pct)} />
         {fund.kind === "mutual" ? <>
-          <Fact label={pick("Minimum", "Minimum")} value={money(fund.minimum, fund.currency)} />
-          <Fact label={pick("Risque publié", "Published risk")} value={label(fund.risk)} />
           <Text style={ui.note}>{pick("Document", "Document")} · {fund.as_of ?? nd}</Text>
+          <Fact label={pick("Valeur liquidative", "Net asset value")} value={nav(fund.nav, fund.currency)} />
+          {!!fund.nav_date && <Text style={ui.note}>{fund.nav_date}</Text>}
           <Fact label={pick("Rendement publié", "Published return")} value={pct(fund.published_return)} />
-          {!!fund.returns_date && <Text style={ui.note}>{fund.returns_date}</Text>}
-        </> : <>
-          <Fact label={pick("Variation du cours", "Price change")} value={pct(fund.price_change)} />
-          {!!fund.start && !!fund.end && <Text style={ui.note}>{fund.start} – {fund.end}</Text>}
+          {fund.published_return != null && <Text style={ui.note}>{fund.returns_date} · {pick(
+            "Net, distributions réinvesties, annualisé au-delà d’un an.",
+            "Net with distributions reinvested, annualized beyond a year.")}</Text>}
+          <Fact label={pick("Rendement total cumulé", "Cumulative total return")} value={pct(fund.published_cumulative)} />
+          <Fact label={pick("Variation de la VL", "NAV change")} value={pct(fund.nav_change)} />
+        </> : <Fact label={pick("Variation du cours", "Price change")} value={pct(fund.price_change)} />}
+        <Fact label={pick("Variation annualisée", "Annualized change")} value={pct(fund.annualized_change)} />
+        {!!fund.start && !!fund.end && <Text style={ui.note}>{fund.start} – {fund.end}</Text>}
+        {fund.kind === "mutual" && <>
+          <Fact label={pick("Minimum", "Minimum")} value={money(fund.minimum, fund.currency)} />
+          <Fact label={pick("Actif du fonds", "Fund assets")} value={money(fund.assets, fund.currency, true)} />
+          {!!fund.assets_date && <Text style={ui.note}>{fund.assets_date}</Text>}
+          <Fact label={pick("Risque publié", "Published risk")} value={label(fund.risk)} />
+          <Fact label="Distributions" value={label(fund.distributions)} />
+          <Fact label={pick("Indice", "Benchmark")} value={fund.benchmark || nd} />
+          <Text style={ui.note}>{(language === "fr" ? fund.conditions_fr : fund.conditions_en) || nd}</Text>
         </>}
         {!!fund.calendar_returns && <>
-          <Text style={ui.name}>{pick("Rendements civils", "Calendar returns")}</Text>
+          <Text style={ui.name}>{fund.kind === "mutual" ? pick("Rendements civils", "Calendar returns")
+            : pick("Variation du cours par année civile", "Calendar price changes")}</Text>
           {Object.keys(fund.calendar_returns).sort().reverse().map(year =>
             <Fact key={year} label={year} value={pct(fund.calendar_returns?.[year])} />)}
         </>}
-        <FundLink url={fund.source_url} label="Source" />
+        {!!fund.holdings?.length && <>
+          <Text style={ui.name}>{pick("Principales positions", "Top holdings")} · {fund.holdings_date ?? nd}</Text>
+          {fund.holdings.map((position, index) => <Fact key={index} label={position.name} value={pct(position.weight_pct)} />)}
+        </>}
         </Card>
       </View>)}
     </ScrollView>
@@ -80,6 +95,7 @@ function Comparison({ codes }: { codes: string[] }) {
 export function CompareTray({ selection, open, onOpen }: { selection: Selection; open: boolean; onOpen: (show: boolean) => void }) {
   useMobileTheme();
   const { pick } = useFundFormat();
+  const [period, setPeriod] = useState<FundWindow>("1y");
   const { codes, toggle } = selection;
   if (!codes.length) return null;
   return <View style={styles.tray}>
@@ -93,10 +109,11 @@ export function CompareTray({ selection, open, onOpen }: { selection: Selection;
           <Text accessibilityRole="header" style={styles.title}>{pick("Comparaison", "Comparison")}</Text>
           <Button label={pick("Fermer", "Close")} onPress={() => onOpen(false)} variant="secondary" />
         </View>
-        <Text style={ui.note}>{pick("Balayez pour voir les fonds. La variation du cours des FNB exclut les distributions et diffère du rendement publié des fonds communs.",
-          "Swipe through funds. ETF price changes exclude distributions and differ from mutual funds’ published returns.")}</Text>
-        <Comparison codes={codes} />
-        <FundLink url={webFundUrl(codes)} label={pick("Comparaison sur le Web", "Compare on the web")} />
+        <Text style={ui.note}>{pick("Balayez pour comparer. Les variations de cours et de VL excluent le réinvestissement des distributions. Les frais de gestion sont inclus dans le RFG.",
+          "Swipe to compare. Price and NAV changes exclude reinvested distributions. Management fees are included in the MER.")}</Text>
+        <View><PeriodPicker period={period} onChange={setPeriod} /></View>
+        <Comparison codes={codes} period={period} />
+        <FundLink url={webFundUrl(codes, period)} label={pick("Comparaison sur le Web", "Compare on the web")} />
       </SafeAreaView>
     </Modal>}
   </View>;
@@ -111,5 +128,4 @@ const styles = createThemedStyles(colors => ({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   title: { ...typography.section, color: colors.text, flex: 1 },
   cards: { gap: spacing.md, paddingBottom: spacing.md },
-  periods: { flexDirection: "row", marginBottom: spacing.md },
 }));

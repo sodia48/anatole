@@ -7,9 +7,11 @@ import json
 import logging
 import os
 import re
+import ssl
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from html.parser import HTMLParser
+from math import ceil
 from time import monotonic
 from urllib.parse import urlencode, urljoin
 from zoneinfo import ZoneInfo
@@ -17,6 +19,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.schemas.discovery import CalendarSnapshot, EconomicEvent, FeedStatus
+from app.services.boc_calendar import BOC_URLS, BankCalendar
 from app.services.regions import economic_regions
 
 logger = logging.getLogger(__name__)
@@ -34,10 +37,6 @@ STATCAN_JSON_URLS = {
 STATCAN_ANNUAL_SCHEDULE_URLS = {
     "fr": "https://www150.statcan.gc.ca/release-diffusion/2026-fra.pdf",
     "en": "https://www150.statcan.gc.ca/n1/en/release-diffusion/2026-eng.pdf",
-}
-BOC_URLS = {
-    "fr": "https://www.banqueducanada.ca/medias/evenements-a-venir/",
-    "en": "https://www.bankofcanada.ca/press/upcoming-events/",
 }
 TORONTO = ZoneInfo("America/Toronto")
 
@@ -526,6 +525,10 @@ def _parse_statcan_json(
     if not isinstance(payload, list):
         raise ValueError("Le calendrier JSON de StatCan n'est pas une liste")
 
+    # Most entries in StatCan's multi-year feed are archived. Skip them
+    # before the regional classification, link and model work.
+    cutoff = now.astimezone(TORONTO) - timedelta(hours=2)
+    release_time = time(8, 30)
     events: list[EconomicEvent] = []
     for item in payload:
         if not isinstance(item, dict):
@@ -539,6 +542,8 @@ def _parse_statcan_json(
         except ValueError:
             continue
 
+        if datetime.combine(release_day, release_time, tzinfo=TORONTO) < cutoff:
+            continue
         raw_url = str(item.get("url") or "").strip()
         if raw_url.startswith("//"):
             event_url = f"https:{raw_url}"
@@ -562,18 +567,13 @@ def _parse_statcan_json(
                 source="Statistique Canada",
                 title=title,
                 day=release_day,
-                event_time=time(8, 30),
+                event_time=release_time,
                 url=event_url,
                 description=description,
             )
         )
 
-    cutoff = now.astimezone(TORONTO) - timedelta(hours=2)
-    deduped = {
-        (event.title.casefold(), event.starts_at): event
-        for event in events
-        if event.starts_at >= cutoff
-    }
+    deduped = {(event.title.casefold(), event.starts_at): event for event in events}
     return sorted(deduped.values(), key=lambda event: event.starts_at)
 
 
@@ -676,7 +676,7 @@ def _parse_boc_html(
         if _is_boc_holiday(title):
             continue
 
-        parsed_time = time(10, 0)
+        parsed_time = None
         description: str | None = None
         for candidate in blocks[index + 1 : index + 10]:
             if candidate is title_block:
@@ -696,6 +696,8 @@ def _parse_boc_html(
                 description = candidate.text[:500]
                 break
 
+        if parsed_time is None:
+            continue
         href = title_block.href
         event_url = urljoin(source_url, href) if href else source_url
         events.append(
@@ -754,6 +756,9 @@ class CalendarService:
             str,
             tuple[float, list[EconomicEvent], FeedStatus],
         ] = {}
+        self._tls: ssl.SSLContext | None = None
+        self._tls_lock = asyncio.Lock()
+        self._boc = {language: BankCalendar() for language in CALENDAR_LANGUAGES}
         self._locks = {
             language: asyncio.Lock()
             for language in CALENDAR_LANGUAGES
@@ -762,6 +767,15 @@ class CalendarService:
             language: asyncio.Lock()
             for language in CALENDAR_LANGUAGES
         }
+
+    async def _verified_tls(self) -> ssl.SSLContext:
+        # Loading the default CA bundle can block the event loop for seconds on
+        # Windows. Reuse httpx's normal, fully verified trust context.
+        if self._tls is None:
+            async with self._tls_lock:
+                if self._tls is None:
+                    self._tls = await asyncio.to_thread(httpx.create_ssl_context)
+        return self._tls
 
     @staticmethod
     def _normalize_language(
@@ -785,17 +799,7 @@ class CalendarService:
         )
         if cached is None:
             return False
-        statcan_unavailable = any(
-            status.source.startswith("Statistique Canada")
-            and status.status != "ok"
-            for status in cached.source_statuses
-        )
-        ttl = (
-            self.cache_ttl_seconds
-            if cached.events and not statcan_unavailable
-            else self.failure_cache_ttl_seconds
-        )
-        return now - cached_at < ttl
+        return now - cached_at < cached.refresh_after_seconds
 
     async def _download_text(
         self,
@@ -1053,6 +1057,7 @@ class CalendarService:
                 ),
             }
             async with httpx.AsyncClient(
+                verify=await self._verified_tls(),
                 timeout=timeout,
                 headers=headers,
                 follow_redirects=True,
@@ -1071,28 +1076,13 @@ class CalendarService:
         now: datetime,
         language: str,
     ) -> tuple[list[EconomicEvent], FeedStatus]:
-        source = "Banque du Canada — événements"
-        boc_url = BOC_URLS[language]
-        content, _channel, error = await self._download_text(
-            client,
-            source=source,
-            url=boc_url,
-            language=language,
-        )
-        if error:
-            return [], FeedStatus(source=source, status="unavailable", detail=error)
-        events = _parse_boc_html(
-            content,
-            now=now,
-            url=boc_url,
-        )
-        if not events:
-            return [], FeedStatus(
-                source=source,
-                status="unavailable",
-                detail="Page officielle reçue, mais aucun événement futur n’a été extrait",
-            )
-        return events, FeedStatus(source=source, status="ok", detail=f"{len(events)} événements")
+        releases, status = await self._boc[language].get(client, now, language)
+        events = [
+            _event(source="Banque du Canada", title=item.title, day=item.day,
+                   event_time=item.at, url=item.url)
+            for item in releases
+        ]
+        return events, status
 
     def _restore_last_good(
         self,
@@ -1140,47 +1130,16 @@ class CalendarService:
                 return self._cached[language]
 
             now = datetime.now(UTC)
-            timeout = httpx.Timeout(
-                connect=8.0,
-                read=15.0,
-                write=10.0,
-                pool=10.0,
-            )
-            headers = {
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/150.0 Safari/537.36 Anatole/1.3.9"
-                ),
-                "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
-                "Accept-Language": (
-                    "fr-CA,fr;q=1.0,en-CA;q=0.5,en;q=0.4"
-                    if language == "fr"
-                    else "en-CA,en;q=1.0,fr-CA;q=0.5,fr;q=0.4"
-                ),
-            }
-            async with httpx.AsyncClient(
-                timeout=timeout,
-                headers=headers,
-                follow_redirects=True,
-            ) as client:
+            async with httpx.AsyncClient(verify=await self._verified_tls()) as client:
                 statcan_result, boc_result = await asyncio.gather(
                     self.get_statcan_events(language),
-                    self._fetch_boc(
-                        client,
-                        now,
-                        language,
-                    ),
+                    self._fetch_boc(client, now, language),
                 )
 
             statcan_events, statcan_status = statcan_result
-            boc_events, boc_status = self._restore_last_good(
-                f"{language}:boc",
-                *boc_result,
-                now=now,
-            )
-
-            events = statcan_events + boc_events
+            boc_events, boc_status = boc_result
+            # A full StatCan page must not crowd the Bank's upcoming releases out.
+            events = statcan_events[:120] + boc_events
             deduped: dict[
                 tuple[str, str, datetime],
                 EconomicEvent,
@@ -1198,18 +1157,16 @@ class CalendarService:
                     event.starts_at,
             )
 
+            # Keep StatCan on its own cadence even during a Bank outage. The
+            # Bank checks its cooldown independently on every combined refresh.
+            ttl = (self.cache_ttl_seconds if statcan_events and statcan_status.status == "ok"
+                   else self.failure_cache_ttl_seconds)
+            ttl = min(ttl, max(1, self._boc[language].next_check - monotonic()))
             snapshot = CalendarSnapshot(
-                events=events[:120],
-                source_statuses=[
-                    statcan_status,
-                    boc_status,
-                ],
+                events=events,
+                source_statuses=[statcan_status, boc_status],
                 generated_at=now,
-                refresh_after_seconds=(
-                    1800
-                    if events and statcan_status.status == "ok"
-                    else 90
-                ),
+                refresh_after_seconds=ceil(ttl),
             )
             self._cached[language] = snapshot
             self._cached_at[language] = monotonic()

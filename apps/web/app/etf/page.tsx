@@ -2,9 +2,37 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import EtfMap from "./EtfMap";
 import { Workspace } from "./Tools";
-import { AnalysisView, Compare, Source } from "./Views";
+import { AnalysisView, Compare, ManagedPortfolios, Source } from "./Views";
 import { load, local, pathFor, type Directory, type Query } from "./research";
 import s from "./funds.module.css";
+
+const SHORT_GROUP_LABELS:
+  Record<string, string> = {
+    "Obligations et liquidités":
+      "Obligations",
+    "Marché américain": "États-Unis",
+    "Marché canadien": "Canada",
+    "International et émergents":
+      "International",
+    "Revenu amélioré et options":
+      "Revenu / options",
+    "Finance et dividendes":
+      "Finance",
+    "Portefeuilles tout-en-un":
+      "Tout-en-un",
+    "Immobilier, infrastructures et services publics":
+      "Immobilier / infra",
+    "Matériaux et métaux":
+      "Matériaux",
+    "Consommation et santé":
+      "Conso. / santé",
+    "Technologie et innovation":
+      "Technologie",
+    "Actifs numériques et matières premières":
+      "Actifs numériques",
+    "Énergie et ressources":
+      "Énergie",
+  };
 
 const keys=["kind","q","manager","category","max_mer","currency","risk","offset","sort","selected","code","other","window","rate","view","lang"];
 const filterKeys=keys.slice(0,9);
@@ -88,7 +116,7 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
           <div className={s.actions}><Source fund={f} en={en}/>{compare(f.code)}</div>
         </article>)}</div>
       </section>}
-      {kind!=="mutual"&&<EtfMap/>}
+      {kind!=="mutual"&&<EtfMap labels={SHORT_GROUP_LABELS}/>}
     </>}
     {view==="screen"&&data&&<section className={s.block}>
       <div className={s.head}><h2>{t("Screener de fonds","Fund screener")} · {data.total}</h2>
@@ -117,6 +145,7 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
         {link(pathFor(search,{manager:m.name}),m.name+" →",false,s.title)}
         <small>{m.etfs} ETF · {m.series} {t("séries","series")}</small>
       </article>)}</div></section>}
+    {(view==="home"||view==="managers")&&kind==="all"&&<Suspense fallback={null}><ManagedPortfolios en={en}/></Suspense>}
     <Suspense fallback={<p role="status">{t("Préparation des données…","Preparing data…")}</p>} key={JSON.stringify(p)}>
       {view==="compare"&&<Compare state={p} selected={selected} en={en}/>}
       {view==="analysis"&&(symbol.test(code||"")?<AnalysisView state={{...p,code}} en={en}/>:

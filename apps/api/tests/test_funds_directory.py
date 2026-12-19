@@ -71,23 +71,73 @@ def client():
         yield api
 
 
-def test_public_directory_has_only_identities_and_172_distinct_etfs(client, providers, monkeypatch):
+def test_public_directory_preserves_172_etfs_and_adds_documented_series(client, providers, monkeypatch):
     public = funds.SeriesStore(funds.DATA / "funds_directory.json")
     monkeypatch.setattr(funds, "store", public)
-    mutual = client.get(URL, params={"kind": "mutual", "limit": 100}).json()
-    assert mutual["series"] == mutual["total"] == len(public.base)
-    assert 0 < mutual["mutual_funds"] < mutual["series"]
-    assert all(set(row) <= {"kind", "code", "manager", "series", "currency", "source_url",
-                            "as_of", "category", "name", "alias"} for row in mutual["items"])
-    assert all(row["source_url"].startswith("https://") for row in mutual["items"])
+    pages = [client.get(URL, params={"kind": "mutual", "sort": "code", "offset": offset,
+                                     "limit": 100}).json() for offset in range(0, len(public.base), 100)]
+    mutual = [row for page in pages for row in page["items"]]
+    assert [row["code"] for row in mutual] == sorted(public.base)
+    assert all(page["series"] == page["total"] == len(public.base) == 122 for page in pages)
+    assert pages[0]["mutual_funds"] == len({(r["manager"], r["name"]) for r in mutual}) == 62
+    assert len({(r["manager"], r["name"], r["series"], r["currency"]) for r in mutual}) == len(mutual)
+    assert all(set(row) <= {"kind", "code", "manager", "series", "currency", "source_url", "source_name",
+                            "as_of", "category", "name", "alias", "document_only"} for row in mutual)
+    for row in mutual:
+        assert row["document_only"]
+        original = public.base[row["code"]]
+        assert original.source_url.startswith("https://")
+        assert row["as_of"] == original.as_of.isoformat()
+        if row["manager"] in {"Fidelity", "Mackenzie", "CI"}:
+            assert "source_url" not in row
+            assert row["source_name"] == f"{original.manager} · {original.code}"
+        else:
+            assert row["source_url"] == original.source_url
+    assert len({row["manager"] for row in mutual}) == 15
     pages = [client.get(URL, params={"kind": "etf", "sort": "code", "offset": offset,
                                      "limit": 100}).json() for offset in (0, 100)]
     etfs = [row["code"] for page in pages for row in page["items"]]
-    assert len(etfs) == len(set(etfs)) == pages[0]["etfs"] == pages[0]["total"] == 172
+    assert len(etfs) == len(set(etfs)) == pages[0]["etfs"] == pages[0]["total"] == 175
+    assert len(set(etfs) - {"WSRI", "WSRD", "WSHR"}) == 172
     assert set(etfs).isdisjoint(public.base)
     assert etfs == sorted(etfs)
     for provider in providers:
         provider.assert_not_called()
+
+
+def test_public_identities_distinguish_currencies_and_series_sharing_a_document(client, monkeypatch):
+    public = funds.SeriesStore(funds.DATA / "funds_directory.json")
+    monkeypatch.setattr(funds, "store", public)
+    matches = client.get(URL, params={"kind": "mutual", "manager": "TD", "currency": "USD"}).json()
+    assert {(r["code"], r["series"]) for r in matches["items"]} == {("TDB952", "e"), ("TDB2558", "F")}
+    for row in matches["items"]:
+        assert row["name"] == "TD U.S. Index Fund"
+        assert row["currency"] == "USD"
+    matches = client.get(URL, params={"q": "djt02404", "selected": "DJT02104,DJT02404"}).json()
+    assert [r["code"] for r in matches["items"]] == ["DJT02404"]
+    a, k = matches["selected"]
+    assert a["source_url"] == k["source_url"] and a["name"] == k["name"]
+    assert (a["series"], k["series"]) == ("A", "K")
+    assert client.get(URL, params={"q": "mfc027"}).json()["items"][0]["code"] == "MFC027"
+
+
+@pytest.mark.parametrize("code", ["MFC027", "FID233", "CIG837", "AIM1553"])
+def test_restricted_links_leave_a_traceable_reference_without_deep_link(client, monkeypatch, code):
+    public = funds.SeriesStore(funds.DATA / "funds_directory.json")
+    monkeypatch.setattr(funds, "store", public)
+    original = public.base[code]
+    expected = f"{original.manager} · {original.code}"
+    selected = client.get(URL, params={"selected": code}).json()["selected"][0]
+    analysis = client.get(f"{URL}/{code}/analysis").json()["fund"]
+    comparison = client.get(f"{URL}/compare", params={"selected": code}).json()["items"][0]
+    for row in (selected, analysis, comparison):
+        assert "source_url" not in row
+        assert row["source_name"] == expected
+        assert row["as_of"] == original.as_of.isoformat()
+    for lang in ("fr", "en"):
+        _, answer, reference = funds.explain_series(code, lang, "RFG / MER")
+        assert reference == f"{expected} · {original.as_of}"
+        assert original.source_url not in answer
 
 
 def test_filters_families_missing_fees_and_selection_outside_page(client, synthetic):
@@ -294,3 +344,17 @@ def test_comparison_suppresses_noncomparable_prices(client, synthetic, providers
     prices.side_effect = [history([20, 22, 24]), history([3, 4, 5], **options)]
     items = client.get(URL + "/compare?selected=VFV,XIC").json()["items"]
     assert len(items) == 2 and all(r.get("price_change") is None for r in items)
+
+
+def test_calendar_updates_retain_history_and_allow_corrections(synthetic, client):
+    _, stale = refresh(synthetic, [dict(DATA_A, calendar_returns={"2021": 2, "2022": -4})])
+    assert not stale
+    update = dict(A, as_of="2024-07-30", calendar_returns={"2022": -3, "2023": 5},
+                  returns={"1y": 9}, returns_date="2024-06-30")
+    records, stale = refresh(synthetic, [update])
+    assert not stale
+    assert records["TST101"].returns == {"1y": 9}
+    result = client.get(URL + "/compare?selected=TST101&window=3y").json()
+    assert result["items"][0]["calendar_returns"] == {"2021": 2, "2022": -3, "2023": 5}
+    assert result["curves"][0]["dates"] == ["2020", "2021", "2022", "2023"]
+    assert result["curves"][0]["lines"]["TST101"][-1] == pytest.approx(1.02 * .97 * 1.05)

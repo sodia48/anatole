@@ -1,5 +1,7 @@
 # Anatole Fonds 1.0
 
+> État historique du premier lot. Voir [Fonds 2.0](anatole-funds-2.md) pour la couverture actuelle.
+
 L’entrée **Fonds / Funds** réutilise `/etf` et les fiches `/etf/[ticker]`. Le type de produit, les filtres, le code analysé et la sélection du comparateur sont encodés dans le lien. Les hypothèses du simulateur de frais et les seuils d’alerte personnels restent dans le navigateur.
 
 ## Couverture au 19 décembre 2026
@@ -25,7 +27,7 @@ Le répertoire public comprend les 172 ETF existants et [32 séries CAD de 16 fo
 | Franklin Templeton | TML202, TML232 |
 | AGF | AGF799, AGF185 |
 
-Les deux produits CI représentent quatre séries sous une seule marque actuelle. [CI confirme le changement de nom et la continuité des codes AIM](https://www.cifinancial.com/ci-gam/ca/en/newsroom/press-releases/ci-global-asset-management-announces-name-changes-for-37-former-invesco-mutual-funds-and-etfs.html). L’alias Invesco permet de les retrouver. Le filtre de catégorie couvre sept groupes de fonds communs, dont 20 séries d’actions canadiennes et deux séries dans chacun des six autres groupes.
+Les deux produits CI représentent quatre séries sous une seule marque actuelle. Le communiqué de CI sur l’intégration d’Invesco confirme le changement de nom et la continuité des codes AIM. L’alias Invesco permet de les retrouver. Le filtre de catégorie couvre sept groupes de fonds communs, dont 20 séries d’actions canadiennes et deux séries dans chacun des six autres groupes.
 
 ### Deux niveaux de disponibilité
 

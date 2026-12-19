@@ -21,6 +21,15 @@ US_ETF_LISTINGS = {
     "VOO": "https://advisors.vanguard.com/investments/products/voo/vanguard-sp-500-etf",
 }
 
+# Identities and CAD listings checked against Mackenzie's 2026-12-14 notice.
+# WSHR trades on Cboe Canada (formerly NEO). Its Yahoo suffix is .NE.
+CBOE_CANADA_ETFS: Final = frozenset({"WSHR"})
+WEALTHSIMPLE_ETF_SOURCES: Final = {
+    "WSRI": "https://www.wealthsimple.com/en-ca/quote/tsx/wsri",
+    "WSRD": "https://www.wealthsimple.com/en-ca/quote/tsx/wsrd",
+    "WSHR": "https://www.wealthsimple.com/en-ca/quote/neo/wshr",
+}
+
 #
 # Les catégories sont volontairement utilisées comme groupes sectoriels dans
 # l'interface. Le cours, la variation et le volume proviennent du service de
@@ -1402,6 +1411,30 @@ ETF_CATALOG: Final[list[EtfCatalogEntry]] = [
         "category": "Actifs numériques et matières premières",
         "exposure": "Ether détenu directement",
         "region": "Actifs numériques — ether"
+    },
+    {
+        "ticker": "WSRI",
+        "name": "Wealthsimple North America Socially Responsible Index ETF",
+        "provider": "Wealthsimple",
+        "category": "International et émergents",
+        "exposure": "Actions canadiennes et américaines socialement responsables",
+        "region": "Amérique du Nord"
+    },
+    {
+        "ticker": "WSRD",
+        "name": "Wealthsimple Developed Markets ex North America Socially Responsible Index ETF",
+        "provider": "Wealthsimple",
+        "category": "International et émergents",
+        "exposure": "Actions socialement responsables des marchés développés hors Amérique du Nord",
+        "region": "Marchés développés hors Amérique du Nord"
+    },
+    {
+        "ticker": "WSHR",
+        "name": "Wealthsimple Shariah World Equity Index ETF",
+        "provider": "Wealthsimple",
+        "category": "International et émergents",
+        "exposure": "Actions mondiales conformes à la charia",
+        "region": "Marchés développés"
     }
 ]
 

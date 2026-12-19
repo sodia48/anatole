@@ -81,3 +81,32 @@ export function Threshold({code, value, labels:l, field}:{code:string;value?:num
     <output>{error?l[3]:saved?l[value==null?4:value>=Number(saved)?5:6]+" · "+saved:""}</output>
   </div>;
 }
+
+type HistoryProps = {
+  dates:string[];lines:Record<string,number[]>;locale:string;currency:string;colors:string[];
+  label:string;dateLabel:string;children:ReactNode;
+};
+
+export function HistoricalCapital({dates,lines,locale,currency,colors,label,dateLabel,children}:HistoryProps){
+  const ready=useReady();
+  const [capital,set]=useState("10000");
+  const [day,move]=useState("");
+  const end=dates.length-1;
+  const i=Math.min(end,Number(day||end));
+  const amount=Number(capital);
+  const format=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+  return <figure className={s.chart}>
+    <div className={s.fields}>
+      <label>{label} · {currency}<input type="number" disabled={!ready} min="0.01" max="10000000000" step="any" value={capital} onChange={e=>set(e.target.value)}/></label>
+      <strong>{dates[i]}</strong>
+    </div>
+    <div className={s.plot}>{children}
+      <i style={{left:100*i/end+"%"}}/>
+      <input disabled={!ready} type="range" min={0} max={end} value={i} aria-label={dateLabel} aria-valuetext={dates[i]} onChange={e=>move(e.target.value)}/>
+    </div>
+    <output className={s.values}>{Object.entries(lines).map(([code,values],index)=>
+      <span key={code} style={{borderColor:colors[index]}}>{code} · {format.format((values[i]-1)*100)} %
+        <strong>{amount>0&&amount<=1e10?format.format(amount*values[i])+" "+currency:"—"}</strong>
+      </span>)}</output>
+  </figure>;
+}

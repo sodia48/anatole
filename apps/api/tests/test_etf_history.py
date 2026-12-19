@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
+import app.services.etf_history as history
 from app.services.etf_history import (
     build_history_snapshot,
     normalize_history_frame,
@@ -64,3 +66,45 @@ def test_history_performance_is_calculated() -> None:
     assert snapshot.change_percent == 10.0
     assert snapshot.period_high == 112.0
     assert snapshot.period_low == 99.0
+
+
+@pytest.mark.parametrize("failure", ["empty", "timeout"])
+async def test_last_good_prices_survive_failed_refresh_and_recover(monkeypatch, failure):
+    now = 0.0
+    monkeypatch.setattr(history, "monotonic", lambda: now)
+    service = history.EtfHistoryService()
+    calls = 0
+
+    def fetch(symbol, spec):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            if failure == "timeout":
+                raise TimeoutError
+            return pd.DataFrame(), "", None
+        frame = pd.DataFrame(
+            {"Open": [100], "High": [105], "Low": [99], "Close": [100 + calls]},
+            index=pd.to_datetime(["2025-05-05"]),
+        )
+        return frame, "CAD", "TOR"
+
+    monkeypatch.setattr(history, "_fetch_history_sync", fetch)
+    valid = await service.snapshot("XIU", "max", native_currency=True)
+    assert valid.status == "available" and valid.last_close == 101
+    saved = await service.snapshot("XIU", "max", native_currency=True, force_refresh=True)
+    assert saved.status == "available" and saved.stale and not valid.stale
+    assert saved.points == valid.points and saved.generated_at == valid.generated_at
+    assert saved.native_currency == "CAD" and saved.exchange == "TOR"
+    assert 0 < saved.refresh_after_seconds < valid.refresh_after_seconds
+    now += saved.refresh_after_seconds - 1
+    assert (await service.snapshot("XIU", "max", native_currency=True)).stale
+    assert calls == 2
+    now += 1
+    recovered = await service.snapshot("XIU", "max", native_currency=True)
+    assert calls == 3 and not recovered.stale and recovered.last_close == 103
+
+
+async def test_empty_first_download_has_no_stale_quote(monkeypatch):
+    monkeypatch.setattr(history, "_fetch_history_sync", lambda *args: (pd.DataFrame(), "", None))
+    result = await history.EtfHistoryService().snapshot("XIU", "1y")
+    assert result.status == "unavailable" and not result.stale and not result.points

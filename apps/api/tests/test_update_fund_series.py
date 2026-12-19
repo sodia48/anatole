@@ -119,3 +119,26 @@ def test_reject_symlinks(paths, monkeypatch, side):
     with pytest.raises(ValueError, match="Links"):
         updater.update(delta, target)
     assert not target.exists()
+
+
+def test_repeated_parent_steps_are_checked_before_shortening(paths, monkeypatch):
+    delta, target = paths
+    folder = delta.parent / "input"
+    folder.mkdir()
+    monkeypatch.chdir(delta.parent)
+    source = Path("input", "..") / delta.name
+    original = Path.lstat
+
+    def checked(path):
+        assert ".." not in path.parts
+        if path == folder:
+            return os.stat_result((0o120777,) + (0,) * 9)
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", checked)
+    with pytest.raises(ValueError, match="Links"):
+        updater.update(source, target)
+    assert not target.exists()
+    monkeypatch.setattr(Path, "lstat", original)
+    long_relative = Path(*(["input", ".."] * 32), delta.name)
+    assert updater.update(long_relative, target) == 2

@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Card, QueryState, Screen, ScreenHeader } from "@/src/components/ui";
-import { AnalysisLink, Chip, Fact, FundLink, ui, useFundFormat } from "@/src/components/funds/FundUi";
-import { fundsApi, type Fund, type FundWeight } from "@/src/lib/api/funds";
+import { AnalysisLink, Chip, Fact, FundLink, PeriodPicker, ui, useFundFormat } from "@/src/components/funds/FundUi";
+import { fundsApi, type Fund, type FundAnalysis, type FundWeight, type FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
 
@@ -39,6 +40,36 @@ function Disclosure({ title, date, rows }: { title: string; date?: string; rows?
   </Card>;
 }
 
+function NavHistory({ code, initial }: { code: string; initial?: FundAnalysis["metrics"] }) {
+  const { pick, pct } = useFundFormat();
+  const [period, setPeriod] = useState<FundWindow>("1y");
+  const query = useQuery({
+    queryKey: ["fund-analysis", code, period],
+    queryFn: ({ signal }) => fundsApi.analysis(code, signal, period),
+    enabled: period !== "1y",
+    staleTime: 120_000,
+  });
+  const stats = period === "1y" ? initial : query.data?.metrics;
+  return <>
+    <Card title={pick("Historique de la valeur liquidative", "Net asset value history")}>
+      <PeriodPicker period={period} onChange={setPeriod} />
+      <QueryState loading={query.isLoading} error={!stats ? query.error : null} onRetry={() => void query.refetch()} />
+      {stats && (query.isError || query.data?.fund.stale) && <Text style={ui.warning} accessibilityRole="alert">
+        {pick("Dernières données disponibles", "Last available data")}</Text>}
+      {stats?.basis === "nav" && stats.start_date && stats.end_date ? <>
+        <Text style={ui.note}>{stats.start_date} – {stats.end_date}</Text>
+        <Fact label={pick("Variation cumulée", "Cumulative change")} value={pct(stats.return_pct)} />
+        <Fact label={pick("Variation annualisée", "Annualized change")} value={pct(stats.annualized_return_pct)} />
+        <Fact label={pick("Volatilité annualisée", "Annualized volatility")} value={pct(stats.volatility_pct)} />
+        <Fact label={pick("Repli maximal", "Max drawdown")} value={pct(stats.max_drawdown_pct)} />
+        <Text style={ui.note}>{pick("Hors réinvestissement des distributions.", "Excludes reinvested distributions.")}</Text>
+      </> : !query.isLoading && !query.error && <Text style={ui.note}>{pick(
+        "Historique de VL insuffisant sur cette période.", "Insufficient NAV history for this period.")}</Text>}
+    </Card>
+    <AnalysisLink code={code} period={period} />
+  </>;
+}
+
 export default function MutualFundScreen() {
   useMobileTheme();
   const { code: param } = useLocalSearchParams<{ code?: string | string[] }>();
@@ -64,6 +95,8 @@ export default function MutualFundScreen() {
     <ScreenHeader eyebrow={`${fund.manager} · ${code}`} title={fund.name}
       subtitle={`${pick("Série", "Series")} ${fund.series} · ${fund.currency} · ${label(fund.category)}`} />
     {(query.isError || fund.stale) && <Text style={ui.warning} accessibilityRole="alert">{pick("Dernières données disponibles", "Last available data")}</Text>}
+    {fund.document_only && <Text style={ui.note}>{pick("Les chiffres sont à vérifier dans le document officiel.",
+      "Check the official document for figures.")}</Text>}
     {!!fund.siblings?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false}>
       {fund.siblings.map(series => <Chip active={code === series.code} key={series.code}
         label={`${series.series} · ${series.code} · ${series.currency}`}
@@ -87,19 +120,13 @@ export default function MutualFundScreen() {
       <Fact label="Distributions" value={label(fund.distributions)} />
       <Fact label={pick("Indice de référence", "Benchmark")} value={fund.benchmark ?? nd} />
     </Card>
-    <AnalysisLink code={code} />
+    {fund.document_only ? <AnalysisLink code={code} /> : <NavHistory key={code} code={code} initial={stats} />}
     <CalendarReturns fund={fund} />
     {!!fund.returns && <Card title={pick("Rendements publiés", "Published returns")}>
-      <Text style={ui.note}>{fund.returns_date ?? nd}</Text>
+      <Text style={ui.note}>{fund.returns_date ?? nd} · {pick("Nets, distributions réinvesties, annualisés au-delà d’un an.",
+        "Net with distributions reinvested, annualized beyond a year.")}</Text>
       {(Object.keys(periods) as (keyof typeof periods)[]).map(period =>
         <Fact key={period} label={periods[period]} value={pct(fund.returns?.[period])} />)}
-    </Card>}
-    {stats?.basis === "nav" && stats.start_date && stats.end_date && <Card title={pick("Historique de la valeur liquidative", "Net asset value history")}>
-      <Text style={ui.note}>{stats.start_date} – {stats.end_date}</Text>
-      <Fact label={pick("Variation", "Change")} value={pct(stats.return_pct)} />
-      <Fact label={pick("Volatilité annualisée", "Annualized volatility")} value={pct(stats.volatility_pct)} />
-      <Fact label={pick("Repli maximal", "Max drawdown")} value={pct(stats.max_drawdown_pct)} />
-      <Text style={ui.note}>{pick("Hors réinvestissement des distributions.", "Excludes reinvested distributions.")}</Text>
     </Card>}
     <Disclosure title={pick("Principales positions", "Top holdings")} date={fund.holdings_date} rows={fund.holdings} />
     <Disclosure title={pick("Secteurs", "Sectors")} date={fund.holdings_date} rows={fund.sectors} />

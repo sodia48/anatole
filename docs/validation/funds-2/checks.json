@@ -1,0 +1,160 @@
+{
+  "checked_at": "2026-12-19T19:33:02.102195+00:00",
+  "environment": "isolated local FastAPI + Next production build, no deployed change",
+  "calendar": [
+    {
+      "via": "FastAPI",
+      "lang": "fr",
+      "http": 200,
+      "ms": 193.6,
+      "counts": {
+        "Statistique Canada": 96,
+        "Banque du Canada": 16
+      },
+      "status": "ok",
+      "last_success": "2026-12-19T19:31:56.359367Z",
+      "next_three": [
+        "2026-12-23T13:30:00-05:00",
+        "2027-01-18T11:30:00-05:00",
+        "2027-01-27T09:45:00-05:00"
+      ],
+      "feed_url": "https://www.banqueducanada.ca/medias/evenements-a-venir/"
+    },
+    {
+      "via": "Next",
+      "lang": "fr",
+      "http": 200,
+      "ms": 70.8,
+      "counts": {
+        "Statistique Canada": 96,
+        "Banque du Canada": 16
+      },
+      "status": "ok",
+      "last_success": "2026-12-19T19:31:56.359367Z",
+      "next_three": [
+        "2026-12-23T13:30:00-05:00",
+        "2027-01-18T11:30:00-05:00",
+        "2027-01-27T09:45:00-05:00"
+      ],
+      "feed_url": "https://www.banqueducanada.ca/medias/evenements-a-venir/"
+    },
+    {
+      "via": "FastAPI",
+      "lang": "en",
+      "http": 200,
+      "ms": 24.6,
+      "counts": {
+        "Statistique Canada": 96,
+        "Banque du Canada": 16
+      },
+      "status": "ok",
+      "last_success": "2026-12-19T19:32:03.794328Z",
+      "next_three": [
+        "2026-12-23T13:30:00-05:00",
+        "2027-01-18T11:30:00-05:00",
+        "2027-01-27T09:45:00-05:00"
+      ],
+      "feed_url": "https://www.bankofcanada.ca/press/upcoming-events/"
+    },
+    {
+      "via": "Next",
+      "lang": "en",
+      "http": 200,
+      "ms": 36.4,
+      "counts": {
+        "Statistique Canada": 96,
+        "Banque du Canada": 16
+      },
+      "status": "ok",
+      "last_success": "2026-12-19T19:32:03.794328Z",
+      "next_three": [
+        "2026-12-23T13:30:00-05:00",
+        "2027-01-18T11:30:00-05:00",
+        "2027-01-27T09:45:00-05:00"
+      ],
+      "feed_url": "https://www.bankofcanada.ca/press/upcoming-events/"
+    }
+  ],
+  "quotes": [
+    {
+      "via": "FastAPI",
+      "window": "1y",
+      "codes": [
+        "WSRI",
+        "WSRD",
+        "WSHR"
+      ],
+      "http": 200,
+      "ms": 1570.2,
+      "series": [
+        {
+          "basis": "price",
+          "count": 251,
+          "start": "2025-12-18",
+          "end": "2026-12-17",
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "via": "FastAPI",
+      "window": "ytd",
+      "codes": [
+        "WSRI",
+        "WSRD",
+        "WSHR"
+      ],
+      "http": 200,
+      "ms": 14.3,
+      "series": [
+        {
+          "basis": "price",
+          "count": 244,
+          "start": "2025-12-31",
+          "end": "2026-12-17",
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "via": "FastAPI",
+      "window": "3mo",
+      "codes": [
+        "WSRI",
+        "WSRD",
+        "WSHR"
+      ],
+      "http": 200,
+      "ms": 408.9,
+      "series": [
+        {
+          "basis": "price",
+          "count": 64,
+          "start": "2026-09-18",
+          "end": "2026-12-17",
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "via": "FastAPI",
+      "window": "max",
+      "codes": [
+        "WSRI",
+        "WSRD",
+        "WSHR"
+      ],
+      "http": 200,
+      "ms": 1247.2,
+      "series": [
+        {
+          "basis": "price",
+          "count": 1406,
+          "start": "2021-05-12",
+          "end": "2026-12-17",
+          "lines": 3
+        }
+      ]
+    }
+  ]
+}

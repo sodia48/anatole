@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core.data_hub import shared_data_hub
 from app.core.resilience import AsyncStaleCache, shared_http_client
+from app.data.etf_catalog import CBOE_CANADA_ETFS
 from app.schemas.stocks import Quote
 from app.services.currency_conversion import currency_conversion_service
 
@@ -52,6 +53,8 @@ class SessionQuoteService:
             return raw
         if value.startswith("^") or value.endswith(("=F", "=X")):
             return value
+        if value in CBOE_CANADA_ETFS:
+            return f"{value}.NE"
         if value.endswith((".TO", ".V", ".CN", ".NE")):
             return value
         return f"{value.replace('.', '-')}.TO"

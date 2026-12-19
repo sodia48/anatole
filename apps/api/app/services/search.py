@@ -1,5 +1,5 @@
 from app.schemas.search import SymbolSearchItem, SymbolSearchResponse
-from app.data.etf_catalog import ETF_CATALOG
+from app.data.etf_catalog import CBOE_CANADA_ETFS, ETF_CATALOG
 from app.services.tsx_composite_universe import tsx_composite_universe_service
 from app.services.tsx60 import TSX60
 from app.services.tsx_venture_universe import tsx_venture_universe_service
@@ -12,11 +12,20 @@ class SymbolSearchService:
 
     async def search(self, query: str, limit: int = 8) -> SymbolSearchResponse:
         normalized = self._normalize(query)
+        if normalized.removesuffix(".NE") in CBOE_CANADA_ETFS:
+            normalized = normalized.removesuffix(".NE")
         if not normalized:
             return SymbolSearchResponse(query=query, items=[], count=0)
 
         rows: list[SymbolSearchItem] = [SymbolSearchItem(symbol=item.symbol, ticker=item.symbol, name=item.name, sector=item.sector, universe="tsx60") for item in TSX60]
-        rows.extend(SymbolSearchItem(symbol=item["ticker"], ticker=item["ticker"], name=item["name"], sector=item["category"], exchange="TSX", universe="etf", instrument_type="etf", provider=item["provider"], exposure=item["exposure"]) for item in ETF_CATALOG)
+        rows.extend(
+            SymbolSearchItem(
+                symbol=item["ticker"], ticker=item["ticker"], name=item["name"], sector=item["category"],
+                exchange="Cboe Canada" if item["ticker"] in CBOE_CANADA_ETFS else "TSX",
+                universe="etf", instrument_type="etf", provider=item["provider"], exposure=item["exposure"],
+            )
+            for item in ETF_CATALOG
+        )
 
         def rank_rows(candidates: list[SymbolSearchItem]) -> list[tuple[int, SymbolSearchItem]]:
             output: list[tuple[int, SymbolSearchItem]] = []

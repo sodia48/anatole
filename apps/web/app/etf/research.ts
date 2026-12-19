@@ -3,6 +3,8 @@ import "server-only";
 export type Weight={name:string;weight_pct:number};
 export type Fund={
   kind:"etf"|"mutual";code:string;name:string;currency:string;manager:string;category:string;series?:string;
+  document_only?:boolean;nav_change?:number;annualized_change?:number;published_cumulative?:number;
+  composition_source?:string;composition_url?:string;
   as_of?:string;source_url?:string;source_name?:string;history_source?:string;stale?:boolean;
   nav?:number;nav_date?:string;mer_pct?:number;management_fee_pct?:number;minimum?:number;
   assets?:number;assets_date?:string;distributions?:string;benchmark?:string;risk?:string;
@@ -15,7 +17,12 @@ export type Directory={
   items:Fund[];total:number;etfs:number;mutual_funds:number;series:number;categories:string[];
   managers:{name:string;series:number;etfs:number}[];selected:Fund[];stale:boolean;
 };
+export type Curve={basis:string;currency:string;dates:string[];lines:Record<string,number[]>;observations:number};
+export type Managed={name_en:string; name_fr:string; service_fee_fr:string; service_fee_en:string;
+  underlying_mer_fr:string;underlying_mer_en:string;conditions_fr:string;conditions_en:string;
+  source_url:string;source_url_fr:string;fees_url:string;fees_url_fr:string;verified_at:string};
 export type Analysis={
+  curves?:Curve[];
   fund:Fund;benchmark?:string;points:{date:string;value:number}[];
   metrics:Record<string,number|null> & {start_date?:string;end_date?:string;benchmark_start_date?:string;benchmark_end_date?:string};
   overlap?:{overlap_pct:number|null;common_count:number;partial:boolean;common:Weight[];left_coverage_pct:number;right_coverage_pct:number};

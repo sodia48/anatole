@@ -5,7 +5,8 @@ import { Linking } from "react-native";
 import Funds from "@/app/etf";
 import MutualFundScreen from "@/app/fund/[code]";
 import { toggleCode } from "@/src/components/funds/FundComparison";
-import { FundLink, webFundUrl } from "@/src/components/funds/FundUi";
+import { FundLink, PeriodPicker, webFundUrl } from "@/src/components/funds/FundUi";
+import { fundsApi, type FundWindow } from "@/src/lib/api/funds";
 import { setActiveMobileTheme } from "@/src/theme/palettes";
 
 const mockRequest = jest.fn();
@@ -36,6 +37,17 @@ const fund = {
   siblings: [{ code: "ABC123", currency: "CAD", series: "A" }, { code: "ABC456", currency: "CAD", series: "F" }],
 };
 const exchange = { kind: "etf", code: "XYZ", manager: "Beta", name: "Index", category: "Equity", currency: "CAD" };
+const managed = {
+  kind: "managed", manager: "Wealthsimple", name_fr: "Profil test", name_en: "Test profile",
+  conditions_fr: "Mandat de test", conditions_en: "Test mandate",
+  service_fee_fr: "Tarif selon le profil", service_fee_en: "Profile-based fee",
+  underlying_mer_fr: "RFG pondéré", underlying_mer_en: "Weighted MER",
+  source_url: "https://help.wealthsimple.com/hc/en-ca/articles/test",
+  source_url_fr: "https://help.wealthsimple.com/hc/fr-ca/articles/test",
+  fees_url: "https://help.wealthsimple.com/hc/en-ca/articles/fees",
+  fees_url_fr: "https://help.wealthsimple.com/hc/fr-ca/articles/frais",
+  verified_at: "2026-11-30",
+};
 const endpoint = "/api/v1/discovery/funds";
 let client: QueryClient;
 
@@ -50,8 +62,16 @@ beforeEach(() => {
   jest.spyOn(Linking, "openURL").mockResolvedValue(true);
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   mockRequest.mockImplementation(async (path: string) => {
-    if (path.includes("/compare?")) return { items: [fund, exchange] };
-    if (path.endsWith("/analysis")) return {
+    if (path.endsWith("/managed")) return { items: [managed] };
+    if (path.includes("/compare?")) return { items: [{
+      ...fund, nav: 9.25, nav_date: "2025-02-14", management_fee_pct: 1.1, risk: "low_medium",
+      distributions: "monthly", benchmark: "Test Index", nav_change: 2.5,
+      published_return: 4, published_cumulative: 4, returns_date: "2025-01-31",
+    }, exchange] };
+    if (path.endsWith("/analysis?window=10y")) return {
+      fund, metrics: { basis: "nav", start_date: "2015-01-02", end_date: "2025-01-02", annualized_return_pct: 2.16 },
+    };
+    if (path.includes("/analysis")) return {
       fund: path.includes("/XYZ/") ? exchange : fund,
       metrics: { basis: path.includes("/XYZ/") ? "price" : "nav" },
     };
@@ -102,14 +122,63 @@ it("retains selections across tabs and loads analysis only on comparison", async
   await fireEvent.press(view.getByText("Comparer · 2/5"));
   expect(await view.findByText("Rendement publié")).toBeTruthy();
   expect(await view.findByText("Variation du cours")).toBeTruthy();
+  expect(view.getByText("Faible à moyen")).toBeTruthy();
+  expect(view.getByText("Test Index")).toBeTruthy();
+  expect(view.getByText("Chaque mois")).toBeTruthy();
+  expect(view.getByText("Example Company")).toBeTruthy();
+  expect(view.getByText("1,10 %")).toBeTruthy();
+  expect(view.getByText("1,50 %")).toBeTruthy();
+  expect(view.getByText("2025-02-14")).toBeTruthy();
   expect(mockRequest.mock.calls.at(-1)?.[0]).toBe(`${endpoint}/compare?selected=ABC123%2CXYZ&window=1y`);
   await fireEvent.press(view.getByText("3 ans"));
-  await waitFor(() => expect(mockRequest.mock.calls.at(-1)?.[0]).toContain("window=3y"));
+  await waitFor(() => expect(mockRequest.mock.calls.at(-1)?.[0]).toBe(`${endpoint}/compare?selected=ABC123%2CXYZ&window=3y`));
   await fireEvent.press(view.getByLabelText("Comparaison sur le Web"));
-  expect(Linking.openURL).toHaveBeenCalledWith("https://web.example/etf?view=compare&selected=ABC123,XYZ");
+  expect(Linking.openURL).toHaveBeenCalledWith("https://web.example/etf?view=compare&selected=ABC123,XYZ&window=3y");
   await fireEvent.press(view.getByText("Fermer"));
   await fireEvent.press(view.getByTestId("compare-XYZ"));
   expect(view.getByText("Comparer · 1/5")).toBeTruthy();
+});
+
+it.each<[string, FundWindow]>([
+  ["YTD", "ytd"], ["1 mois", "1mo"], ["3 mois", "3mo"], ["6 mois", "6mo"],
+  ["1 an", "1y"], ["3 ans", "3y"], ["5 ans", "5y"], ["10 ans", "10y"], ["MAX", "max"],
+])("routes the %s window to the matching comparison horizon", async (label, period) => {
+  const view = await screen(<PeriodPicker period="1y" onChange={key => void fundsApi.compare(["ABC123", "XYZ"], key)} />);
+  await fireEvent.press(view.getByText(label));
+  expect(mockRequest.mock.calls[0]?.[0]).toBe(`${endpoint}/compare?selected=ABC123%2CXYZ&window=${period}`);
+});
+
+it.each(["fr", "en"])("separates managed portfolios from selectable funds and only fetches on expansion in %s", async language => {
+  mockLanguage = language;
+  const fr = language === "fr";
+  const view = await screen(<Funds />);
+  await fireEvent.press(view.getByTestId("fund-tab-all"));
+  await view.findByTestId("fund-row-ABC123");
+  const requests = () => mockRequest.mock.calls.filter(([path]) => path.endsWith("/managed"));
+  expect(requests()).toHaveLength(0);
+  await fireEvent.press(view.getByTestId("managed-portfolios"));
+  expect(await view.findByText(fr ? managed.name_fr : managed.name_en)).toBeTruthy();
+  expect(view.getByText(fr ? managed.service_fee_fr : managed.service_fee_en)).toBeTruthy();
+  expect(view.getByText(fr ? managed.underlying_mer_fr : managed.underlying_mer_en)).toBeTruthy();
+  expect(view.getAllByRole("checkbox")).toHaveLength(1);
+  await fireEvent.press(view.getByLabelText(fr ? "Tarifs et RFG" : "Fees and MER"));
+  expect(Linking.openURL).toHaveBeenCalledWith(fr ? managed.fees_url_fr : managed.fees_url);
+  await fireEvent.press(view.getByTestId("managed-portfolios"));
+  await fireEvent.press(view.getByTestId("managed-portfolios"));
+  expect(requests()).toHaveLength(1);
+});
+
+it("uses the observed window for NAV, restores the cached first period and forwards the window to the web", async () => {
+  const view = await screen(<MutualFundScreen />);
+  await fireEvent.press(await view.findByText("10 ans"));
+  expect(await view.findByText("2015-01-02 – 2025-01-02")).toBeTruthy();
+  expect(view.getByText("2,16 %")).toBeTruthy();
+  await fireEvent.press(view.getByLabelText("Analyse complète sur le Web"));
+  expect(Linking.openURL).toHaveBeenCalledWith("https://web.example/etf?view=analysis&code=ABC123&window=10y");
+  await fireEvent.press(view.getByText("1 an"));
+  expect(view.queryByText("2,16 %")).toBeNull();
+  expect(view.getByText("Historique de VL insuffisant sur cette période.")).toBeTruthy();
+  expect(mockRequest).toHaveBeenCalledTimes(2);
 });
 
 it.each(["fr", "en"])("shows only published series facts and accessible links in %s", async language => {

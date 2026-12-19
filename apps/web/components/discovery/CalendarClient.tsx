@@ -279,16 +279,10 @@ export function CalendarClient() {
     return (
       events
     ).filter((item) => {
-      const text =
-        `${item.title} ${
-          item.description ?? ""
-        }`.toLowerCase();
-
       return (
         (!normalized ||
-          text.includes(
-            normalized,
-          )) &&
+          `${item.title} ${item.description ?? ""} ${localizeSource(item.source, language)}`
+            .toLowerCase().includes(normalized)) &&
         (importance === "Toutes" ||
           item.importance ===
             importance) &&
@@ -301,6 +295,7 @@ export function CalendarClient() {
     category,
     events,
     importance,
+    language,
     query,
   ]);
 
@@ -345,17 +340,20 @@ export function CalendarClient() {
           detail: item.detail,
         }),
       )
-    : (data?.source_statuses ?? []).map(
-        (item) => ({
+    : (data?.source_statuses ?? []).map((item) => {
+        const bank = /^(Banque du Canada|Bank of Canada)/.test(item.source);
+        const updated = item.last_success_at || (item.status === "ok" && data?.generated_at);
+        return {
           key: item.source,
           label: item.source,
-          status:
-            item.status === "ok"
-              ? "available"
-              : "unavailable",
+          status: item.status === "ok" ? data?.stale ? "stale" : "available" : item.status,
           detail: item.detail,
-        }),
-      );
+          official: bank ? (/^https:\/\/www\.ban(kofcanada|queducanada)\.ca\//.test(item.source_url || "")
+            ? item.source_url : pick(language, "https://www.banqueducanada.ca/medias/evenements-a-venir/", "https://www.bankofcanada.ca/press/upcoming-events/")) : null,
+          updated: updated && Number.isFinite(Date.parse(updated))
+            ? new Date(updated).toLocaleString(localeFor(language), {timeZone:"America/Toronto", dateStyle:"medium", timeStyle:"short"}) : null,
+        };
+      });
 
   const sectionTabs = (
     <nav className={styles.sectionTabs} aria-label={pick(language, "Sections du calendrier", "Calendar sections")}>
@@ -468,11 +466,11 @@ export function CalendarClient() {
         {sourceStatuses.map(
           (item) => (
             <article
-              className={`panel source-status source-${item.status === "unavailable" ? "unavailable" : "ok"}`}
+              className={`panel source-status source-${item.status === "stale" ? pick(language,"Dernières données conservées","Last saved schedule") : item.status === "available" ? "ok" : "unavailable"}`}
               key={item.key}
             >
               <span>
-                {item.status === "available"
+                {item.status === "stale" ? pick(language,"Dernières données conservées","Last saved schedule") : item.status === "available"
                   ? pick(
                       language,
                       "Disponible",
@@ -502,6 +500,10 @@ export function CalendarClient() {
                   language,
                 )}
               </small>
+              {"updated" in item && item.updated && <small>{pick(language,"Mis à jour","Updated")} · {item.updated} {pick(language,"HE","ET")}</small>}
+              {"official" in item && item.official && <a href={item.official} target="_blank" rel="noopener noreferrer">
+                {pick(language,"Calendrier adapté · source officielle gratuite","Adapted schedule · free official source")} ↗
+              </a>}
             </article>
           ),
         )}

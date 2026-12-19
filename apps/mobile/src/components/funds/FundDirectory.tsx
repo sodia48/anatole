@@ -1,13 +1,51 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, Field, QueryState } from "@/src/components/ui";
+import { Button, Card, Field, QueryState } from "@/src/components/ui";
 import { fundsApi, type Filters, type Fund } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
 import { CompareToggle, type Selection } from "./FundComparison";
-import { Chip, ui, useFundFormat } from "./FundUi";
+import { Chip, FundLink, ui, useFundFormat } from "./FundUi";
+
+function ManagedPortfolios() {
+  useMobileTheme();
+  const { language, pick, mer } = useFundFormat();
+  const [open, setOpen] = useState(false);
+  const query = useQuery({
+    queryKey: ["managed-portfolios"],
+    queryFn: ({ signal }) => fundsApi.managed(signal),
+    enabled: open,
+    staleTime: 3_600_000,
+  });
+  const fr = language === "fr";
+  const items = query.data?.items.filter(p => p.kind === "managed" && p.manager === "Wealthsimple");
+  return <>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} testID="managed-portfolios"
+      onPress={() => setOpen(value => !value)} style={ui.link}>
+      <Text style={ui.linkText}>Wealthsimple · {pick("Portefeuilles gérés", "Managed portfolios")} {open ? "−" : "+"}</Text>
+    </Pressable>
+    {open && <>
+      <Text style={ui.note}>{pick("Ces services sont exclus de la comparaison des titres. Consultez le barème officiel pour les montants à jour.",
+        "These services are separate from fund comparisons. Check the official fee schedule for current amounts.")}</Text>
+      <QueryState loading={query.isLoading} error={!items ? query.error : null}
+        empty={!!items && !items.length} onRetry={() => void query.refetch()} />
+      {items && query.isError && <Text style={ui.warning}>{pick("Dernières données disponibles", "Last available data")}</Text>}
+      {items?.map(item => <Card key={item.name_en} title={fr ? item.name_fr : item.name_en}>
+        <Text style={ui.copy}>{fr ? item.conditions_fr : item.conditions_en}</Text>
+        <Text style={ui.name}>{pick("Frais du service", "Service fee")}</Text>
+        <Text style={ui.copy}>{fr ? item.service_fee_fr : item.service_fee_en}</Text>
+        <Text style={ui.name}>{pick("RFG des fonds", "Fund MER")}</Text>
+        <Text style={ui.copy}>{fr ? item.underlying_mer_fr : item.underlying_mer_en}</Text>
+        <Text style={ui.note}>{pick("Vérifié le", "Verified on")} {item.verified_at}</Text>
+        <FundLink label={pick("Consulter le portefeuille", "View portfolio")}
+          url={fr ? item.source_url_fr : item.source_url} />
+        <FundLink label={pick("Tarifs et", "Fees and") + " " + mer} url={fr ? item.fees_url_fr : item.fees_url} />
+      </Card>)}
+    </>}
+  </>;
+}
 
 function FundRow({ item, selection }: { item: Fund; selection: Selection }) {
   useMobileTheme();
@@ -69,6 +107,7 @@ export function FundDirectory({ kind, selection }: { kind: Filters["kind"]; sele
     initialNumToRender={10}
     renderItem={({ item }) => <FundRow item={item} selection={selection} />}
     ListHeaderComponent={<View style={styles.header}>
+      {kind === "all" && <ManagedPortfolios />}
       <Field label={pick("Rechercher", "Search")} autoCorrect={false} maxLength={90} value={search}
         onChangeText={setSearch} placeholder={pick("Nom, code, gestionnaire…", "Name, code, manager…")} />
       <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}>

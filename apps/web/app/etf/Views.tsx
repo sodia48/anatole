@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Ask, Simulator, Threshold } from "./Tools";
-import { load, local, pathFor, type Analysis, type Fund, type Query, type Weight } from "./research";
+import { Ask, Simulator, Threshold, HistoricalCapital } from "./Tools";
+import { load, local, pathFor, type Analysis, type Fund, type Query, type Weight, type Managed, type Curve } from "./research";
 import s from "./funds.module.css";
 
 type Props={state:Query; en:boolean};
@@ -8,7 +8,7 @@ type Props={state:Query; en:boolean};
 export function Source({fund:f,en}:{fund:Fund;en:boolean}){
   return f.source_url?.startsWith("https://") ?
     <a className={s.textLink} href={f.source_url} target="_blank" rel="noopener noreferrer">
-      {f.source_name||(en?"Official source":"Source officielle")}{f.as_of?" · "+f.as_of:""} ↗</a>:<small>{f.source_name||f.manager}</small>;
+      {f.source_name||(en?"Official source":"Source officielle")}{f.as_of?" · "+f.as_of:""} ↗</a>:<small>{f.source_name||f.manager}{f.as_of?" · "+f.as_of:""}</small>;
 }
 
 function Parameters({state:p,en,pair=false}:Props&{pair?:boolean}){
@@ -16,8 +16,10 @@ function Parameters({state:p,en,pair=false}:Props&{pair?:boolean}){
   return <form data-filter="" action="/etf" className={s.fields}>
     {Object.entries(p).filter(([k])=>!["window","other","rate"].includes(k)).map(([k,v])=>
       <input key={k} type="hidden" name={k} value={v}/>)}
-    <label>{t("Période","Period")}<select name="window" defaultValue={p.window}>
-      {["1y","3y","5y"].map((v,i)=><option key={v} value={v}>{v[0]} {t(i?"ans":"an",i?"years":"year")}</option>)}
+    <label>{t("Période","Period")}<select name="window" defaultValue={p.window||"1y"}>
+      {["ytd","1mo","3mo","6mo","1y","3y","5y","10y","max"].map((v,i)=><option key={v} value={v}>
+        {[t("Depuis janvier (YTD)","Year to date"),t("1 mois","1 month"),t("3 mois","3 months"),t("6 mois","6 months"),
+          t("1 an","1 year"),t("3 ans","3 years"),t("5 ans","5 years"),t("10 ans","10 years"),"MAX"][i]}</option>)}
     </select></label>
     {pair&&<>
       <label>{t("Fonds de référence (code)","Reference fund (code)")}<input name="other" maxLength={15} defaultValue={p.other} placeholder="XIC"/></label>
@@ -29,20 +31,28 @@ function Parameters({state:p,en,pair=false}:Props&{pair?:boolean}){
 
 export async function Compare({state:p,en,selected}:Props&{selected:Fund[]}){
   const {t,pct,number,label,nd}=local(en);
-  const result=selected.length?await load<{items:Fund[]}>("/compare",{selected:p.selected,window:p.window||"1y"}):null;
+  const result=selected.length?await load<{items:Fund[];curves?:Curve[]}>("/compare",{selected:p.selected,window:p.window||"1y"}):null;
   const items=result?.items??selected;
-  const rows:[string,(f:Fund)=>string][]=[
+  const mutual=items.some(r=>r.kind==="mutual");
+  const anyETF=items.some(r=>r.kind==="etf");
+  const rows:[string,(f:Fund)=>string,boolean?][]=[
     [t("Gestionnaire","Manager"),r=>r.manager],
     [t("Série","Series"),r=>r.series||"ETF"],
     [t("Devise","Currency"),r=>r.currency],
     [t("Catégorie","Category"),r=>label(r.category)],
-    [t("Variation du cours ETF","ETF price change"),r=>pct(r.price_change)+(r.start?" · "+r.start+" – "+r.end:"")],
-    [t("VL par part","NAV per unit"),r=>number(r.nav,r.currency)+(r.nav_date?" · "+r.nav_date:"")],
+    [t("Variation du cours ETF","ETF price change"),r=>pct(r.price_change)+(r.start?" · "+r.start+" – "+r.end:""),anyETF],
+    [t("VL par part","NAV per unit"),r=>number(r.nav,r.currency)+(r.nav_date?" · "+r.nav_date:""),mutual],
+    [t("Variation de la VL","NAV change"),r=>pct(r.nav_change)+(r.start&&r.nav_change!=null?" · "+r.start+" – "+r.end:""),mutual],
+    [t("Variation annualisée hors distributions","Annualized change excluding distributions"),r=>pct(r.annualized_change)],
     [t("RFG","MER"),r=>pct(r.mer_pct)],
     [t("Frais de gestion","Management fee"),r=>pct(r.management_fee_pct)],
     [t("Minimum initial","Initial minimum"),r=>number(r.minimum,r.currency)],
     [t("Risque publié","Reported risk"),r=>label(r.risk)],
-    [t("Rendement net publié","Published net return"),r=>pct(r.published_return)+(r.published_return!=null?" · "+r.returns_date:"")],
+    [t("Rendement net publié","Published net return"),r=>pct(r.published_return)+(r.published_return!=null?" · "+r.returns_date:""),mutual],
+    [t("Rendement total cumulé","Cumulative total return"),r=>pct(r.published_cumulative),mutual],
+    [t("Actif du fonds","Fund assets"),r=>number(r.assets,r.currency)+(r.assets_date?" · "+r.assets_date:"")],
+    [t("Principales positions","Top holdings"),r=>r.holdings?.length?[r.holdings_date,...r.holdings.map(h=>h.name+" "+pct(h.weight_pct))].join(" · "):nd,mutual],
+    [t("Années civiles","Calendar years"),r=>Object.entries(r.calendar_returns||{}).map(([yr,v])=>yr+" · "+pct(v)).join(" / ")||nd],
     [t("Distributions","Distributions"),r=>label(r.distributions)],
     [t("Indice","Benchmark"),r=>r.benchmark||nd],
     [t("Conditions","Terms"),r=>(en?r.conditions_en:r.conditions_fr)||nd],
@@ -53,6 +63,8 @@ export async function Compare({state:p,en,selected}:Props&{selected:Fund[]}){
     {items.length>0?<><Parameters state={p} en={en}/>
       <p>{t("Les rendements nets incluent les frais du fonds et le réinvestissement des distributions. Sur plusieurs années, ils sont annualisés. La variation du cours ETF est cumulative, hors distributions.","Net returns include fund expenses and reinvested distributions. Multi-year net returns are annualized. ETF price changes are cumulative and exclude distributions.")}</p>
       <p>{t("Une date ou une devise différente rend les rendements non comparables. N/D indique une base incompatible ou une donnée absente.","Returns require matching dates and currencies. N/A indicates incompatible or unavailable data.")}</p>
+      {items.some(f=>f.document_only)&&<p className={s.notice}>{t("Fiches documentaires uniquement pour","Official documents only for")} {items.filter(f=>f.document_only).map(f=>f.code).join(", ")}. {t("Les chiffres sans autorisation de diffusion restent N/D. Consultez la source de chaque série.","Figures not cleared for redistribution are N/A. Check each series’ official source.")}</p>}
+      {result&&<Histories curves={result.curves} en={en}/>}
       {!result&&<p role="status">{t("Historique indisponible.","History unavailable.")}</p>}
       <div className={s.table} tabIndex={0} role="region" aria-label={t("Tableau comparatif","Comparison table")}>
       <table><thead><tr><th scope="col">{t("Indicateur","Metric")}</th>
@@ -62,7 +74,7 @@ export async function Compare({state:p,en,selected}:Props&{selected:Fund[]}){
           <Link className={s.choice} prefetch={false} scroll={false} href={pathFor(p,{selected:items.filter(f=>f.code!==r.code).map(f=>f.code).join(",")})}>{t("Retirer","Remove")}</Link>
         </th>)}</tr></thead><tbody>
           <tr><th scope="row">Source</th>{items.map(f=><td key={f.code}><Source fund={f} en={en}/></td>)}</tr>
-          {rows.map(([key,render])=><tr key={key}><th scope="row">{key}</th>{items.map(f=><td key={f.code}>{render(f)}</td>)}</tr>)}
+          {rows.filter(([, ,visible])=>visible!==false).map(([key,render])=><tr key={key}><th scope="row">{key}</th>{items.map(f=><td key={f.code}>{render(f)}</td>)}</tr>)}
         </tbody></table></div></>:<p>{t("Sélectionnez jusqu’à cinq séries ou ETF dans le screener.","Select up to five series or ETFs from the screener.")}</p>}
   </section>;
 }
@@ -90,8 +102,6 @@ export async function AnalysisView({state:p,en}:Props){
   const etf=f.kind==="etf", code=f.code;
   const selected=(p.selected||"").split(",").filter(Boolean);
   const last=points.at(-1);
-  const history=points.map(r=>r.value);
-  const min=Math.min(...history), span=Math.max(...history)-min||1;
   const fields=(rows:[string,string][])=> <div className={s.values}>{rows.map(([k,v])=><span key={k}>{k}<strong>{v}</strong></span>)}</div>;
   const fee=t("RFG (%)","MER (%)");
   const show=(v?:string)=>v||nd;
@@ -128,14 +138,12 @@ export async function AnalysisView({state:p,en}:Props){
     <section className={s.block}><h2>{t("Historique et risque","History and risk")}</h2>
       <Parameters state={p} en={en} pair/>
       <p>{f.basis==="total_return"?t("Rendement total","Total return"):etf?t("Clôtures de marché hors distributions","Market closes excluding distributions"):t("Valeurs liquidatives par part hors distributions","Unit NAV excluding distributions")} · {number(points.length)} {t("observations","observations")} · {f.history_source||f.manager}</p>
-      {points.length>1?<figure className={s.chart}>
-        <svg role="img" aria-label={t("Évolution de la valeur","Value history")} viewBox="0 0 800 150" preserveAspectRatio="none">
-          <polyline points={points.map((r,i)=>[800*i/(points.length-1),145-(r.value-min)/span*140].join(",")).join(" ")}
-            fill="none" stroke="currentColor" strokeWidth="2.6" vectorEffect="non-scaling-stroke"/>
-        </svg>
-        <figcaption>{points[0].date} · {number(points[0].value,f.currency)} → {last?.date} · {number(last?.value,f.currency)}</figcaption>
-      </figure>:<p>{t("Historique insuffisant pour tracer une évolution.","Not enough observations to chart a history.")}</p>}
-      {fields([[t("Variation cumulée","Cumulative change"),pct(m.return_pct)],[t("Volatilité annuelle","Annual volatility"),pct(m.volatility_pct)],
+      <Histories curves={data.curves} en={en}/>
+      {points.length>1&&<p>{points[0].date} · {number(points[0].value,f.currency)} → {last?.date} · {number(last?.value,f.currency)}</p>}
+      {etf&&!!Object.keys(f.calendar_returns||{}).length&&<div className={s.values}>
+        {Object.entries(f.calendar_returns||{}).map(([year,v])=><span key={year}>{year}<strong>{pct(v)}</strong></span>)}
+      </div>}
+      {fields([[t("Variation cumulée","Cumulative change"),pct(m.return_pct)],[t("Variation annualisée","Annualized change"),pct(m.annualized_return_pct)],[t("Volatilité annuelle","Annual volatility"),pct(m.volatility_pct)],
         [t("Repli maximal","Maximum drawdown"),pct(m.max_drawdown_pct)],["Sharpe",number(m.sharpe)],["Sortino",number(m.sortino)]])}
       {data.benchmark&&<>
         <h3>{t("Référence","Reference")} · {data.benchmark}</h3>
@@ -157,6 +165,7 @@ export async function AnalysisView({state:p,en}:Props){
     <section className={s.block}>
       <h2>{t("Composition publiée","Published portfolio")} · {show(f.holdings_date)}</h2>
       <p>{t("Les extraits de portefeuille peuvent être partiels. Les poids ne sont pas ramenés à 100 %.","Portfolio excerpts can be partial. Weights are not rescaled to 100%.")}</p>
+      {f.composition_source&&<p>{f.composition_source}</p>}
       <div className={s.columns}><Breakdown title={t("Positions","Holdings")} rows={f.holdings} nd={nd}/>
         <Breakdown title={t("Secteurs","Sectors")} rows={f.sectors} nd={nd}/>
         <Breakdown title={t("Géographie","Geography")} rows={f.geography} nd={nd}/></div>
@@ -175,4 +184,55 @@ export async function AnalysisView({state:p,en}:Props){
           t("Stockage indisponible","Storage unavailable"),t("En attente d’une valeur","Awaiting data"),t("Seuil atteint","Threshold met"),t("Sous le seuil","Below threshold")]}/>)}
     </section>
   </>;
+}
+
+const palette=["#158ce5","#c7751a","#169c85","#a36dde","#cd637b"];
+
+function Histories({curves,en}:{curves?:Curve[];en:boolean}){
+  const {t,pct,locale}=local(en);
+  if(!curves?.length)return <p>{t("Pas d’historique comparable pour cette période. Essayez MAX ou consultez la source.","No comparable observations for this period. Try MAX or check the source.")}</p>;
+  return <>{curves.map(c=>{
+    const values=Object.values(c.lines).flat();
+    const low=Math.min(...values),high=Math.max(...values),span=high-low||1;
+    const y=(v:number)=>145-(v-low)/span*138;
+    const annual=c.basis==="calendar_total";
+    const title=annual?t("Années civiles · rendement total net","Calendar years · net total return"):
+      c.basis==="nav"?t("VL hors distributions","NAV excluding distributions"):
+      c.basis==="total_return"?t("Rendement total","Total return"):t("Cours hors distributions","Prices excluding distributions");
+    return <div key={c.basis} className={s.history}>
+      <div className={s.head}><h3>{title}</h3><small>{c.dates[0]} → {c.dates.at(-1)} · {c.observations} {annual?t("an(s)","year(s)"):t("observations","observations")}</small></div>
+      <p>{annual?t("Capitalisation aux fins d’années publiées uniquement, distributions réinvesties. Aucun point quotidien déduit.","Compounded only at published year ends with reinvested distributions. No daily values inferred."):
+        t("Variation sur les dates observées, sans conversion de devise. La période effective peut être plus courte que la fenêtre demandée.","Change on observed dates without currency conversion. Actual coverage may be shorter than requested.")}</p>
+      <HistoricalCapital dates={c.dates} lines={c.lines} locale={locale} currency={c.currency} colors={palette}
+        label={t("Capital simulé","Simulated capital")} dateLabel={t("Date observée","Observation date")}>
+        <svg role="img" aria-label={title} viewBox="0 0 800 150" preserveAspectRatio="none">
+          <line x1={0} x2={800} y1={y(1)} y2={y(1)} stroke="currentColor" strokeDasharray="4 5" opacity=".5"/>
+          {Object.entries(c.lines).map(([code,line],index)=><polyline key={code}
+            points={line.map((r,i)=>[Math.round(800*i/(line.length-1)),Number(y(r).toFixed(1))].join(",")).join(" ")}
+            fill="none" stroke={palette[index]} strokeWidth="2.5" vectorEffect="non-scaling-stroke"/>)}
+        </svg>
+      </HistoricalCapital>
+      <small>{t("Amplitude affichée","Displayed range")} · {pct((low-1)*100)} — {pct((high-1)*100)}. {t("Sans versement, fiscalité ni seconde déduction de frais.","No deposits, taxes or additional fee deduction.")}</small>
+    </div>;
+  })}</>;
+}
+
+export async function ManagedPortfolios({en}:{en:boolean}){
+  const {t}=local(en);
+  const response=await load<{items:Managed[]}>("/managed",{});
+  return <section className={s.block}>
+    <h2>{t("Portefeuilles gérés","Managed portfolios")} · Wealthsimple</h2>
+    <p>{t("Ces mandats de gestion sont distincts des ETF cotés et des fonds communs. Le tarif du service dépend du compte et le RFG des placements dépend de la composition.","These accounts are separate from listed ETFs and mutual funds. The service fee depends on your account and the underlying MER depends on the allocation.")}</p>
+    <div className={s.cards}>{response?.items.map(r=><article key={r.name_en}>
+      <small>Wealthsimple · {r.verified_at}</small>
+      <h3>{en?r.name_en:r.name_fr}</h3>
+      <p>{en?r.conditions_en:r.conditions_fr}</p>
+      <details><summary>{t("Service et frais des fonds","Service and fund costs")}</summary>
+        <p><b>{t("Gestion du compte","Account management")}</b> · {en?r.service_fee_en:r.service_fee_fr}</p>
+        <p><b>{t("RFG sous-jacent","Underlying MER")}</b> · {en?r.underlying_mer_en:r.underlying_mer_fr}</p>
+      </details>
+      <div className={s.actions}>{[[en?r.source_url:r.source_url_fr,t("Mandat","Portfolio")],[en?r.fees_url:r.fees_url_fr,t("Frais","Costs")]].map(([url,label])=>
+        <a key={label} className={s.textLink} href={url} rel="noopener noreferrer" target="_blank">{label} ↗</a>)}</div>
+    </article>)??<p>{t("Détails indisponibles.","Details currently unavailable.")}</p>}</div>
+  </section>;
 }

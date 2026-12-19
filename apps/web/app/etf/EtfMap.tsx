@@ -167,7 +167,11 @@ function readCachedDirectory():
       return null;
     }
 
-    return parsed.directory;
+    return {
+      ...parsed.directory,
+      items: parsed.directory.items.filter(x=>x && typeof x === "object")
+        .map(item=>normalizeItem({...item})).filter(item=>item.ticker),
+    };
   } catch {
     return null;
   }
@@ -285,10 +289,7 @@ function normalizeItem(
       ["region"],
       "Canada / Global",
     ),
-    price: numberValue(
-      item,
-      ["price"],
-    ),
+    price: Math.max(0, numberValue(item, ["price"])),
     changePercent: numberValue(
       item,
       [
@@ -296,15 +297,12 @@ function normalizeItem(
         "changePercent",
       ],
     ),
-    volume: numberValue(
-      item,
-      ["volume"],
-    ),
+    volume: Math.max(0, numberValue(item, ["volume"])),
     currency: stringValue(
       item,
       ["currency"],
       "CAD",
-    ),
+    ).toUpperCase(),
     delayed: booleanValue(
       item,
       "delayed",
@@ -360,7 +358,7 @@ function normalizeSnapshot(
   };
 }
 
-export default function EtfMap() {
+export default function EtfMap({labels}:{labels:Record<string,string>}) {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const requestRef =
@@ -487,34 +485,11 @@ export default function EtfMap() {
     loadDirectory,
   ]);
 
-  const sectors = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          directory.items.map(
-            (item) => item.sector,
-          ),
-        ),
-      ),
-    [directory.items],
-  );
-
-  const providers = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          directory.items.map(
-            (item) => item.provider,
-          ),
-        ),
-      ).sort((left, right) =>
-        left.localeCompare(
-          right,
-          "fr",
-        ),
-      ),
-    [directory.items],
-  );
+  const [sectors, providers] = useMemo(() => {
+    const choices = (key:"sector"|"provider") =>
+      [...new Set(directory.items.map(item=>item[key]))].sort((a,b)=>a.localeCompare(b,"fr"));
+    return [choices("sector"), choices("provider")];
+  }, [directory.items]);
 
   const filteredItems = useMemo(() => {
     const needle = query
@@ -669,7 +644,7 @@ export default function EtfMap() {
         </div>
       ) : null}
 
-      <EtfHeatmap
+      <EtfHeatmap labels={labels}
         items={filteredItems}
       />
 

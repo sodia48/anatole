@@ -62,6 +62,7 @@ def _cached_source(
     source: str,
     detail: str,
     coverage: float,
+    degraded: bool = False,
 ) -> DataQualitySource:
     age = _age(cached_at)
     if cached is None:
@@ -69,7 +70,7 @@ def _cached_source(
         detail = f"{detail} Pas encore réchauffé depuis le dernier démarrage."
     elif age is not None and age > ttl * 2:
         status = "stale"
-    elif count <= 0:
+    elif count <= 0 or degraded:
         status = "degraded"
     else:
         status = "healthy"
@@ -119,6 +120,8 @@ class DataQualityService:
             calendar_service._cached,
             calendar_service._cached_at,
         )
+        calendar_feeds = calendar.source_statuses if calendar else []
+        impaired = [feed.source for feed in calendar_feeds if feed.status != "ok"]
         psychology = psychology_service._cached
         ipo = ipo_service._cached
 
@@ -230,8 +233,11 @@ class DataQualityService:
                 ttl=calendar_service.cache_ttl_seconds,
                 count=len(calendar.events) if calendar else 0,
                 source="Banque du Canada + Statistique Canada",
-                detail="Événements officiels canadiens, importance et catégories.",
-                coverage=(100 if calendar and calendar.events else 0),
+                detail=("Source(s) en repli ou indisponible(s) — " + ", ".join(impaired)
+                        if impaired else "Événements officiels canadiens, importance et catégories."),
+                coverage=(100 * (len(calendar_feeds) - len(impaired)) / len(calendar_feeds)
+                          if calendar_feeds and calendar.events else 0),
+                degraded=bool(impaired),
             ),
             _cached_source(
                 key="psychology",

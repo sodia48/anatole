@@ -1,8 +1,9 @@
 import Constants from "expo-constants";
 import { useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { moneyOrNd, percentOrNd, valueOrNd } from "@/src/components/focus/format";
 import { useLocale } from "@/src/lib/i18n";
+import type { FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
 
@@ -22,6 +23,7 @@ const labels: Record<string, [string, string]> = {
   monthly: ["Chaque mois", "Monthly"],
   quarterly: ["Chaque trimestre", "Quarterly"],
   annually: ["Chaque année", "Annually"],
+  semi_annually: ["Chaque semestre", "Semi-annually"],
 };
 
 export function useFundFormat() {
@@ -51,11 +53,11 @@ function secureUrl(value?: string | null): URL | null {
   }
 }
 
-export function webFundUrl(codes: string[]): string | null {
+export function webFundUrl(codes: string[], period?: FundWindow): string | null {
   const base = secureUrl(Constants.expoConfig?.extra?.webUrl);
   if (!base || !codes.length || codes.length > 5 || codes.some(code => !/^[A-Z0-9.-]{1,20}$/.test(code))) return null;
   const query = codes.length === 1 ? `view=analysis&code=${codes[0]}` : `view=compare&selected=${codes.join(",")}`;
-  return `${base.origin}/etf?${query}`;
+  return `${base.origin}/etf?${query}${period ? "&window=" + encodeURIComponent(period) : ""}`;
 }
 
 export function FundLink({ url, label }: { url?: string | null; label: string }) {
@@ -73,9 +75,23 @@ export function FundLink({ url, label }: { url?: string | null; label: string })
   </View>;
 }
 
-export function AnalysisLink({ code }: { code: string }) {
+export function AnalysisLink({ code, period }: { code: string; period?: FundWindow }) {
   const { pick } = useLocale();
-  return <FundLink url={webFundUrl([code])} label={pick("Analyse complète sur le Web", "Full analysis on the web")} />;
+  return <FundLink url={webFundUrl([code], period)} label={pick("Analyse complète sur le Web", "Full analysis on the web")} />;
+}
+
+const periods: Record<FundWindow, [string, string]> = {
+  ytd: ["YTD", "YTD"], "1mo": ["1 mois", "1 month"], "3mo": ["3 mois", "3 months"],
+  "6mo": ["6 mois", "6 months"], "1y": ["1 an", "1 year"], "3y": ["3 ans", "3 years"],
+  "5y": ["5 ans", "5 years"], "10y": ["10 ans", "10 years"], max: ["MAX", "MAX"],
+};
+
+export function PeriodPicker({ period, onChange }: { period: FundWindow; onChange: (window: FundWindow) => void }) {
+  const { pick } = useLocale();
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+    {(Object.keys(periods) as FundWindow[]).map(key => <Chip key={key} active={key === period}
+      label={pick(...periods[key])} onPress={() => onChange(key)} />)}
+  </ScrollView>;
 }
 
 export function Chip({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {

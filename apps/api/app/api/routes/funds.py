@@ -3,6 +3,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.services import funds
+from app.services.fund_performance import Window
 
 router = APIRouter()
 
@@ -37,11 +38,17 @@ def directory(
                            max_mer=max_mer, risk=risk, selected=codes, offset=offset, limit=limit, sort=sort)
 
 
+@router.get("/managed")
+def managed(response: Response):
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return {"items": funds.MANAGED}
+
+
 @router.get("/{code}/analysis")
 async def analysis(
     code: str,
     response: Response,
-    window: Literal["1y", "3y", "5y"] = "1y",
+    window: Window = "1y",
     other: str | None = None,
     rate: float | None = Query(None, ge=-10, le=100),
 ):
@@ -55,10 +62,11 @@ async def analysis(
 
 
 @router.get("/compare")
-async def compare(selected: str = Query(max_length=90), window: Literal["1y", "3y", "5y"] = "1y"):
+async def compare(response: Response, selected: str = Query(max_length=90), window: Window = "1y"):
     codes = list(dict.fromkeys(c.strip().upper() for c in selected.split(",") if c.strip()))
     if not 1 <= len(codes) <= 5:
         raise HTTPException(422, "Choose between one and five series")
     for code in codes:
         _known(code)
+    response.headers["Cache-Control"] = "public, max-age=120, stale-if-error=3600"
     return await funds.comparison(codes, window)

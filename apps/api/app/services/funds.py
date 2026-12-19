@@ -14,12 +14,14 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.data.etf_catalog import ETF_CATALOG, US_ETF_LISTINGS
+from app.data.etf_catalog import ETF_CATALOG, US_ETF_LISTINGS, WEALTHSIMPLE_ETF_SOURCES
+from app.services.fund_performance import calendar_changes, clip, curve, published_growth, year_curve
 from app.services.etf_history import etf_history_service
 from app.services.etf_holdings import etf_holdings_service
 from app.services.fund_metrics import metrics, overlap
 
 DATA = Path(__file__).resolve().parents[1] / "data"
+MANAGED = json.loads((DATA / "wealthsimple_managed.json").read_text(encoding="utf8"))
 Pct = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
 Money = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
@@ -97,6 +99,9 @@ class Series(BaseModel):
             if self.nav_date and (self.nav_date < days[-1] or (
                     self.nav_date == days[-1] and self.nav != self.nav_history[-1].value)):
                 raise ValueError("Inconsistent NAV")
+        if any(not -100 <= value < 1e10 for values in (self.returns, self.calendar_returns)
+               for value in (values or {}).values()):
+            raise ValueError("Invalid reported return")
         for y in self.calendar_returns or {}:
             if len(y) != 4 or not y.isdigit() or int(y) >= today.year:
                 raise ValueError("Not a completed calendar year")
@@ -154,6 +159,10 @@ class SeriesStore:
                             if patch.get("holdings_date") != old.holdings_date and "holdings_date" in patch:
                                 for k in ("holdings", "sectors", "geography"):
                                     values.pop(k, None)
+                            # Years are independent observations. Trailing returns, by contrast,
+                            # belong to a single reporting date and must be replaced together.
+                            if item.calendar_returns is not None:
+                                patch["calendar_returns"] = {**(old.calendar_returns or {}), **item.calendar_returns}
                             history = {p.date: p for p in old.nav_history or []}
                             if old.nav_date:
                                 history[old.nav_date] = Observation(date=old.nav_date, value=old.nav)
@@ -181,7 +190,7 @@ def _etf(item):
     return dict(kind="etf", code=code, name=item["name"], category=item["category"],
                 manager=item["provider"], exposure=item["exposure"],
                 currency="USD" if code in US_ETF_LISTINGS else "CAD",
-                source_url=US_ETF_LISTINGS.get(code))
+                source_url=WEALTHSIMPLE_ETF_SOURCES.get(code) or US_ETF_LISTINGS.get(code))
 
 
 ETF = {item["ticker"]: _etf(item) for item in ETF_CATALOG}
@@ -191,14 +200,31 @@ if ETF.keys() & store.base.keys():
     raise ValueError("Ambiguous fund identifier")
 
 
+_REFERENCE_ONLY = {"Fidelity", "Mackenzie", "CI"}
+
+
+def _public(row: Series, *, full=False):
+    fields = row.model_dump(mode="json", exclude_none=True,
+                            exclude=set() if full else {"holdings", "nav_history", "geography", "sectors"})
+    if row.manager in _REFERENCE_ONLY:
+        fields.pop("source_url", None)
+        fields["source_name"] = f"{row.manager} · {row.code}"
+    return dict(kind="mutual", document_only=row == store.base[row.code], **fields)
+
+
+# A validated feed publishes a new dict, so the projection never mutates a live snapshot.
+_projection = (None, [])
+
+
 def directory(*, kind="all", q="", manager="", category="", currency="", max_mer=None,
               risk="", offset=0, limit=12, sort="name", selected=()):
+    global _projection
     rows, stale = store.snapshot()
-    items = [dict(item) for item in ETF.values()] + [
-        dict(kind="mutual", **r.model_dump(mode="json", exclude_none=True,
-                                         exclude={"holdings", "nav_history", "geography", "sectors"}))
-        for r in rows.values()
-    ]
+    cached_rows, projection = _projection
+    if rows is not cached_rows:
+        projection = [_public(r) for r in rows.values()]
+        _projection = (rows, projection)
+    items = [dict(item) for item in ETF.values()] + [dict(item) for item in projection]
     scope = [r for r in items if kind == "all" or r["kind"] == kind]
     needle = _key(q.strip())
     def keep(r):
@@ -224,29 +250,32 @@ async def _data(code: str, window: str):
     if code not in ETF:
         items, stale = store.snapshot()
         row = items[code]
-        out = dict(kind="mutual", stale=stale or bool(
-            row.nav_date and datetime.now(UTC).date() - row.nav_date > timedelta(days=4)), basis="nav",
-                   **row.model_dump(mode="json", exclude_none=True))
+        out = dict(_public(row, full=True), basis="nav", stale=stale or bool(
+            row.nav_date and datetime.now(UTC).date() - row.nav_date > timedelta(days=4)))
         out["siblings"] = [dict(code=v.code, series=v.series, currency=v.currency, mer_pct=v.mer_pct)
                            for v in items.values() if v.name == row.name and v.manager == row.manager]
         values = out.pop("nav_history", [])
         if not values and row.nav_date:
             values = [dict(date=row.nav_date.isoformat(), value=row.nav)]
         if values:
-            cutoff = date.fromisoformat(values[-1]["date"]) - timedelta(days=365*int(window[:-1]))
-            values = [p for p in values if date.fromisoformat(p["date"]) >= cutoff]
+            scoped = clip({date.fromisoformat(p["date"]): p["value"] for p in values}, window)
+            values = [dict(date=d.isoformat(), value=v) for d, v in scoped.items()]
         return out, values
     data = {**ETF[code], "basis": "price"}
     hist, comp = await asyncio.gather(
-        asyncio.wait_for(etf_history_service.snapshot(code, window, native_currency=True), 12),
+        asyncio.wait_for(etf_history_service.snapshot(code, "1y" if window == "ytd" else window, native_currency=True), 12),
         asyncio.wait_for(etf_holdings_service.snapshot(code, limit=25), 12), return_exceptions=True)
     points = []
     if not isinstance(hist, BaseException) and hist.status == "available" and hist.native_currency:
         data.update(currency=hist.native_currency, history_source=hist.source_name,
                     stale=hist.stale, basis="total_return" if hist.return_basis == "total" else "price")
-        points = [dict(date=p.timestamp.date().isoformat(), value=p.close) for p in hist.points]
+        observed = clip({p.timestamp.date(): p.close for p in hist.points if p.close > 0}, window)
+        data["calendar_returns"] = calendar_changes(observed, datetime.now(UTC).date())
+        points = [dict(date=d.isoformat(), value=v) for d, v in observed.items()]
     if not isinstance(comp, BaseException) and comp.status != "unavailable":
-        data.update(source_url=comp.source_url or data.get("source_url"), source_name=comp.source_name,
+        data.update(source_url=WEALTHSIMPLE_ETF_SOURCES.get(code) or comp.source_url or data.get("source_url"),
+                    source_name=("Wealthsimple" if code in WEALTHSIMPLE_ETF_SOURCES else comp.source_name),
+                    composition_source=comp.source_name, composition_url=comp.source_url,
                     holdings_date=comp.composition_as_of, stale=comp.stale or data.get("stale", False),
                     holdings=[dict(name=h.name, weight_pct=h.weight_percent, id=h.symbol)
                               for h in comp.holdings],
@@ -268,7 +297,11 @@ async def analyse(code, window="1y", other=None, rate=None):
         common = overlap(fund.get("holdings", []), benchmark.get("holdings", []),
                          left_date=str(fund.get("holdings_date") or ""),
                          right_date=str(benchmark.get("holdings_date") or ""))
-    return dict(fund=fund, benchmark=benchmark.get("code"), metrics=result, overlap=common, points=points)
+    series = {code: {date.fromisoformat(p["date"]): p["value"] for p in points}}
+    line = curve(series, fund["currency"], fund["basis"], [{"code": code}])
+    annual = year_curve([fund], window) if fund["kind"] == "mutual" else None
+    return dict(fund=fund, benchmark=benchmark.get("code"), metrics=result, overlap=common, points=points,
+                curves=[x for x in (line, annual) if x])
 
 
 def explain_series(code: str, language: str, question: str):
@@ -298,37 +331,48 @@ def explain_series(code: str, language: str, question: str):
     if stale:
         blocks.append("Last saved data. Update unavailable." if en else "Dernières données conservées. Mise à jour indisponible.")
     title = f"{item.name} · {item.series} · {item.code}"
-    return title, "\n\n".join([title, *blocks, str(item.as_of)]), item.source_url
+    return title, "\n\n".join([title, *blocks, str(item.as_of)]), (
+        f"{item.manager} · {item.code} · {item.as_of}" if item.manager in _REFERENCE_ONLY else item.source_url)
 
 
 async def comparison(codes: list[str], window: str):
-    """Only compare price changes on a common observed interval, separately from net total returns."""
+    """Independent observed price, NAV and published total-return groups."""
     async def history(code):
         try:
             snapshot = await asyncio.wait_for(etf_history_service.snapshot(
-                code, window, native_currency=True), 12)
+                code, "1y" if window == "ytd" else window, native_currency=True), 12)
             if (snapshot.status != "available" or snapshot.return_basis != "price"
                     or not snapshot.native_currency or snapshot.stale):
                 return None
-            return (snapshot.native_currency,
-                    {p.timestamp.date(): p.close for p in snapshot.points if p.close > 0})
+            values = clip({p.timestamp.date(): p.close for p in snapshot.points if p.close > 0}, window)
+            return snapshot.native_currency, values
         except Exception:
             return None
 
-    funds = directory(selected=codes)["selected"]
-    etfs = [r["code"] for r in funds if r["kind"] == "etf"]
+    page = directory(selected=codes)
+    funds = page["selected"]
+    etfs = [r for r in funds if r["kind"] == "etf"]
     series = [r for r in funds if r["kind"] == "mutual"]
-    prices = await asyncio.gather(*(history(c) for c in etfs))
-    if etfs and all(prices) and len({h[0] for h in prices}) == 1:
-        common = sorted(set.intersection(*(set(h[1]) for h in prices)))
-        if len(common) >= 2:
-            for r in funds:
-                if r["kind"] == "etf":
-                    currency, values = prices[etfs.index(r["code"])]
-                    r.update(price_change=(values[common[-1]] / values[common[0]] - 1) * 100,
-                             start=common[0], end=common[-1], currency=currency)
+    records, _ = store.snapshot()
+    curves = []
+    navs = {}
+    for item in series:
+        row = records[item["code"]]
+        if row.holdings:
+            item["holdings"] = [h.model_dump() for h in row.holdings[:10]]
+        navs[row.code] = clip({p.date: p.value for p in row.nav_history or []}, window)
+    if series and len({r["currency"] for r in series}) == 1:
+        curves.append(curve(navs, series[0]["currency"], "nav", series))
+        curves.append(year_curve(series, window))
     coherent = len({(r.get("returns_date"), r["currency"]) for r in series}) == 1
     for item in series:
         item["published_return"] = (item.get("returns", {}).get(window)
                                     if coherent and item.get("returns_date") else None)
-    return {"items": funds}
+        item["published_cumulative"] = published_growth(item["published_return"], window)
+    prices = await asyncio.gather(*(history(r["code"]) for r in etfs))
+    if etfs and all(prices) and len({h[0] for h in prices}) == 1:
+        observed = {item["code"]: h[1] for item, h in zip(etfs, prices)}
+        curves.append(curve(observed, prices[0][0], "price", etfs))
+        for item in etfs:
+            item["calendar_returns"] = calendar_changes(observed[item["code"]], datetime.now(UTC).date())
+    return {"items": funds, "stale": page["stale"], "curves": [x for x in curves if x]}

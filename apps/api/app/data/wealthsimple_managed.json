@@ -1,0 +1,53 @@
+[
+  {
+    "kind": "managed",
+    "manager": "Wealthsimple",
+    "name_fr": "Classique",
+    "name_en": "Classic",
+    "service_fee_fr": "Le tarif de gestion du compte dépend du statut du client et de son mandat de conseil.",
+    "service_fee_en": "The account management rate depends on the client’s tier and advisory arrangement.",
+    "underlying_mer_fr": "Les frais des FNB sont intégrés à leur valeur. Le RFG du portefeuille dépend des pondérations.",
+    "underlying_mer_en": "ETF expenses are reflected in their value. The portfolio MER depends on the allocation.",
+    "conditions_fr": "Rééquilibrage et réinvestissement des dividendes. Les nouveaux portefeuilles sont ouverts en dollars canadiens.",
+    "conditions_en": "Rebalancing and dividend reinvestment. New portfolios are opened in Canadian dollars.",
+    "source_url": "https://help.wealthsimple.com/hc/en-ca/articles/35584545350555-Open-a-Classic-portfolio",
+    "source_url_fr": "https://help.wealthsimple.com/hc/fr-ca/articles/35584545350555-Ouvrir-un-portefeuille-Classique",
+    "fees_url": "https://help.wealthsimple.com/hc/en-ca/articles/360056584334-Management-expense-ratio-MER-fees-for-managed-investing-portfolios",
+    "fees_url_fr": "https://help.wealthsimple.com/hc/fr-ca/articles/360056584334-Ratio-des-frais-de-gestion-RFG-pour-les-comptes-g%C3%A9r%C3%A9s",
+    "verified_at": "2026-12-19"
+  },
+  {
+    "kind": "managed",
+    "manager": "Wealthsimple",
+    "name_fr": "Investissement socialement responsable (ISR)",
+    "name_en": "Socially responsible investing (SRI)",
+    "service_fee_fr": "Le tarif de gestion du compte dépend du statut du client et de son mandat de conseil.",
+    "service_fee_en": "The account management rate depends on the client’s tier and advisory arrangement.",
+    "underlying_mer_fr": "Le RFG estimé tient compte des fonds sous-jacents. Les frais de WSRI et WSRD y sont déjà inclus.",
+    "underlying_mer_en": "The estimated MER reflects the underlying funds. It already includes WSRI and WSRD expenses.",
+    "conditions_fr": "La pondération des actions sélectionnées selon des critères sociaux et environnementaux dépend du profil de risque.",
+    "conditions_en": "The allocation to socially and environmentally screened stocks depends on the risk profile.",
+    "source_url": "https://help.wealthsimple.com/hc/en-ca/articles/360058461173-Socially-Responsible-Investing",
+    "source_url_fr": "https://help.wealthsimple.com/hc/fr-ca/articles/360059844573-Envisager-les-risques-et-les-d%C3%A9lais-en-mati%C3%A8re-de-placements",
+    "fees_url": "https://help.wealthsimple.com/hc/en-ca/articles/360056584334-Management-expense-ratio-MER-fees-for-managed-investing-portfolios",
+    "fees_url_fr": "https://help.wealthsimple.com/hc/fr-ca/articles/360056584334-Ratio-des-frais-de-gestion-RFG-pour-les-comptes-g%C3%A9r%C3%A9s",
+    "verified_at": "2026-12-19"
+  },
+  {
+    "kind": "managed",
+    "manager": "Wealthsimple",
+    "name_fr": "Halal",
+    "name_en": "Halal",
+    "service_fee_fr": "Le tarif de gestion du compte dépend du statut du client et de son mandat de conseil.",
+    "service_fee_en": "The account management rate depends on the client’s tier and advisory arrangement.",
+    "underlying_mer_fr": "Le RFG estimé inclut déjà la part des frais de WSHR correspondant à son poids dans le portefeuille.",
+    "underlying_mer_en": "The estimated MER already includes WSHR expenses in proportion to its portfolio weight.",
+    "conditions_fr": "Le mandat suit les principes de la finance islamique. Consulter les consignes du gestionnaire sur la purification des dividendes.",
+    "conditions_en": "The mandate follows Islamic finance principles. Check the provider’s guidance on dividend purification.",
+    "source_url": "https://help.wealthsimple.com/hc/en-ca/articles/360058456273-Understanding-halal-investing",
+    "source_url_fr": "https://help.wealthsimple.com/hc/fr-ca/articles/360058456273-Placements-halal",
+    "fees_url": "https://help.wealthsimple.com/hc/en-ca/articles/360056584334-Management-expense-ratio-MER-fees-for-managed-investing-portfolios",
+    "fees_url_fr": "https://help.wealthsimple.com/hc/fr-ca/articles/360056584334-Ratio-des-frais-de-gestion-RFG-pour-les-comptes-g%C3%A9r%C3%A9s",
+    "verified_at": "2026-12-19"
+  }
+]

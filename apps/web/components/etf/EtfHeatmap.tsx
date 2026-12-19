@@ -28,14 +28,6 @@ export type EtfHeatmapItem = {
   source: string;
 };
 
-type RawItem = Partial<EtfHeatmapItem> & {
-  symbol?: unknown;
-  issuer?: unknown;
-  category?: unknown;
-  description?: unknown;
-  change_percent?: unknown;
-};
-
 type GroupingMode =
   | "sector"
   | "provider"
@@ -90,34 +82,6 @@ const GROUPING_LABELS: Record<GroupingMode, readonly [string, string]> = {
   direction: ["Hausses / baisses", "Gainers / decliners"],
 };
 
-const SHORT_GROUP_LABELS:
-  Record<string, string> = {
-    "Obligations et liquidités":
-      "Obligations",
-    "Marché américain": "États-Unis",
-    "Marché canadien": "Canada",
-    "International et émergents":
-      "International",
-    "Revenu amélioré et options":
-      "Revenu / options",
-    "Finance et dividendes":
-      "Finance",
-    "Portefeuilles tout-en-un":
-      "Tout-en-un",
-    "Immobilier, infrastructures et services publics":
-      "Immobilier / infra",
-    "Matériaux et métaux":
-      "Matériaux",
-    "Consommation et santé":
-      "Conso. / santé",
-    "Technologie et innovation":
-      "Technologie",
-    "Actifs numériques et matières premières":
-      "Actifs numériques",
-    "Énergie et ressources":
-      "Énergie",
-  };
-
 function clamp(
   value: number,
   minimum: number,
@@ -127,91 +91,6 @@ function clamp(
     Math.max(value, minimum),
     maximum,
   );
-}
-
-function textValue(
-  value: unknown,
-  fallback = "",
-): string {
-  return typeof value === "string" &&
-    value.trim()
-    ? value.trim()
-    : fallback;
-}
-
-function numberValue(
-  value: unknown,
-  fallback = 0,
-): number {
-  const parsed =
-    typeof value === "number"
-      ? value
-      : typeof value === "string"
-        ? Number.parseFloat(value)
-        : Number.NaN;
-
-  return Number.isFinite(parsed)
-    ? parsed
-    : fallback;
-}
-
-function normalizeItem(
-  raw: unknown,
-): EtfHeatmapItem | null {
-  if (!raw || typeof raw !== "object") {
-    return null;
-  }
-
-  const item = raw as RawItem;
-  const ticker = textValue(
-    item.ticker,
-    textValue(item.symbol),
-  ).toUpperCase();
-
-  if (!ticker) {
-    return null;
-  }
-
-  return {
-    ticker,
-    name: textValue(item.name, ticker),
-    provider: textValue(
-      item.provider,
-      textValue(
-        item.issuer,
-        "Autres fournisseurs",
-      ),
-    ),
-    sector: textValue(
-      item.sector,
-      textValue(
-        item.category,
-        "Autres expositions",
-      ),
-    ),
-    exposure: textValue(
-      item.exposure,
-      textValue(item.description),
-    ),
-    region: textValue(item.region),
-    price: Math.max(
-      numberValue(item.price),
-      0,
-    ),
-    changePercent: numberValue(
-      item.changePercent,
-      numberValue(item.change_percent),
-    ),
-    volume: Math.max(
-      numberValue(item.volume),
-      0,
-    ),
-    currency:
-      textValue(item.currency, "CAD")
-        .toUpperCase(),
-    delayed: Boolean(item.delayed),
-    source: textValue(item.source),
-  };
 }
 
 function liquidityWeight(
@@ -491,46 +370,12 @@ function binaryTreemap<T>(
   ];
 }
 
-function tileBackground(
-  item: EtfHeatmapItem,
-): string {
-  if (item.price <= 0) {
-    return (
-      "repeating-linear-gradient(135deg, " +
-      "rgba(35, 58, 74, .98) 0, " +
-      "rgba(35, 58, 74, .98) 8px, " +
-      "rgba(25, 45, 59, .98) 8px, " +
-      "rgba(25, 45, 59, .98) 16px)"
-    );
-  }
-
-  const strength = clamp(
-    Math.abs(item.changePercent) / 5,
-    0.16,
-    1,
-  );
-
-  if (item.changePercent > 0.005) {
-    return `linear-gradient(145deg, rgba(11, 154, 112, ${
-      0.44 + strength * 0.48
-    }), rgba(5, 78, 63, ${
-      0.78 + strength * 0.18
-    }))`;
-  }
-
-  if (item.changePercent < -0.005) {
-    return `linear-gradient(145deg, rgba(206, 35, 71, ${
-      0.45 + strength * 0.47
-    }), rgba(103, 35, 50, ${
-      0.78 + strength * 0.18
-    }))`;
-  }
-
-  return (
-    "linear-gradient(145deg, " +
-    "rgba(67, 91, 111, .94), " +
-    "rgba(31, 51, 67, .98))"
-  );
+function tileColor(item: EtfHeatmapItem): CSSProperties {
+  const state = item.price <= 0 ? "missing" : item.changePercent > .005 ? "up" : item.changePercent < -.005 ? "down" : "flat";
+  return {
+    "--intensity": clamp(Math.abs(item.changePercent) / 5, .16, 1),
+    background: `var(--heat-${state})`,
+  } as CSSProperties;
 }
 
 function formatGroupChange(
@@ -576,15 +421,6 @@ function formatPrice(
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     },
-  );
-}
-
-function shortGroupLabel(
-  label: string,
-): string {
-  return (
-    SHORT_GROUP_LABELS[label] ??
-    label
   );
 }
 
@@ -682,10 +518,12 @@ function useTreemapViewport(): Viewport {
 }
 
 export function EtfHeatmap({
-  items,
+  items, labels,
 }: {
-  items: readonly unknown[];
+  labels: Record<string,string>;
+  items: EtfHeatmapItem[];
 }) {
+  const shortGroupLabel = (label:string) => labels[label] ?? label;
   const { preferences } = usePreferences();
   const language = preferences.language;
   const [grouping, setGrouping] =
@@ -695,33 +533,15 @@ export function EtfHeatmap({
   const viewport =
     useTreemapViewport();
 
-  const normalizedItems = useMemo(
-    () =>
-      items
-        .map(normalizeItem)
-        .filter(
-          (
-            item,
-          ): item is EtfHeatmapItem =>
-            item !== null,
-        ),
-    [items],
-  );
-
   const groups = useMemo(
     () =>
       buildGroups(
-        normalizedItems,
+        items,
         grouping,
         language,
       ),
-    [grouping, language, normalizedItems],
+    [grouping, language, items],
   );
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setExpandedGroup(null), 0);
-    return () => window.clearTimeout(timer);
-  }, [grouping]);
 
   const visibleGroups = useMemo(() => {
     if (!expandedGroup) {
@@ -827,7 +647,7 @@ export function EtfHeatmap({
     );
   }, [viewport, visibleGroups]);
 
-  if (normalizedItems.length === 0) {
+  if (items.length === 0) {
     return (
       <section
         className={`panel ${styles.panel}`}
@@ -858,7 +678,7 @@ export function EtfHeatmap({
           </span>
           <h2>{pick(language, "ETF canadiens", "Canadian ETFs")}</h2>
           <p>
-            {normalizedItems.length} {pick(language, "ETF affichés · couleur selon la variation · taille proportionnelle sur ordinateur.", "ETFs shown · colour reflects change · size is proportional on desktop.")}
+            {items.length} {pick(language, "ETF affichés · couleur selon la variation · taille proportionnelle sur ordinateur.", "ETFs shown · colour reflects change · size is proportional on desktop.")}
           </p>
         </div>
 
@@ -870,15 +690,10 @@ export function EtfHeatmap({
             <select
               aria-label={pick(language, "Regroupement de la carte des ETF", "ETF map grouping")}
               value={grouping}
-              onChange={(
-                event:
-                  ChangeEvent<HTMLSelectElement>,
-              ) =>
-                setGrouping(
-                  event.target
-                    .value as GroupingMode,
-                )
-              }
+              onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                setExpandedGroup(null);
+                setGrouping(event.target.value as GroupingMode);
+              }}
             >
               {Object.entries(
                 GROUPING_LABELS,
@@ -913,7 +728,7 @@ export function EtfHeatmap({
 
       <div
         className={styles.mobileMap}
-        aria-label={pick(language, `Carte mobile de ${normalizedItems.length} ETF avec leurs variations`, `Mobile map of ${normalizedItems.length} ETFs and their changes`)}
+        aria-label={pick(language, `Carte mobile de ${items.length} ETF avec leurs variations`, `Mobile map of ${items.length} ETFs and their changes`)}
       >
         {visibleGroups.map((group) => (
           <section
@@ -956,7 +771,7 @@ export function EtfHeatmap({
                     href={`/etf/${encodeURIComponent(item.ticker)}`}
                     className={styles.mobileTile}
                     data-quoted={item.price > 0 ? "true" : "false"}
-                    style={{ background: tileBackground(item) }}
+                    style={tileColor(item)}
                     aria-label={accessibleLabel}
                     title={`${item.name} · ${item.provider} · ${formatItemChange(
                       item,
@@ -976,7 +791,7 @@ export function EtfHeatmap({
 
       <div
         className={styles.treemap}
-        aria-label={pick(language, `Carte de ${normalizedItems.length} ETF canadiens`, `Map of ${normalizedItems.length} Canadian ETFs`)}
+        aria-label={pick(language, `Carte de ${items.length} ETF canadiens`, `Map of ${items.length} Canadian ETFs`)}
         data-layout-ready="true"
       >
         {positionedGroups.map(
@@ -1093,8 +908,7 @@ export function EtfHeatmap({
                         tileRect.height,
                         rect.height,
                       ),
-                      background:
-                        tileBackground(item),
+                      ...tileColor(item),
                     } as CSSProperties;
                     const accessibleLabel = `${item.ticker}, ${item.name}, ${formatItemChange(
                       item,
