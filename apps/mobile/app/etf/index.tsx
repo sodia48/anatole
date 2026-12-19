@@ -5,6 +5,9 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Field, QueryState, ScreenHeader } from "@/src/components/ui";
 import { EtfHeatmap } from "@/src/components/etf/EtfHeatmap";
+import { CompareToggle, CompareTray, toggleCode, type Selection } from "@/src/components/funds/FundComparison";
+import { FundDirectory } from "@/src/components/funds/FundDirectory";
+import type { FundKind } from "@/src/lib/api/funds";
 import { marketApi } from "@/src/lib/api/market";
 import type { EtfDirectoryItem } from "@/src/lib/api/types";
 import { useLocale } from "@/src/lib/i18n";
@@ -56,6 +59,27 @@ function Chip({ active, label, onPress }: { active: boolean; label: string; onPr
 export default function EtfDirectoryScreen() {
   useMobileTheme();
   const { pick } = useLocale();
+  const [kind, setKind] = useState<FundKind>("etf");
+  const [codes, setCodes] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const selection = { codes, toggle: (code: string) => setCodes(previous => toggleCode(previous, code)) };
+  const tabs = { all: pick("Tous", "All"), etf: pick("FNB", "ETFs"), mutual: pick("Fonds communs", "Mutual funds") };
+  return <SafeAreaView edges={["bottom"]} style={styles.safe} testID="etf-directory-screen">
+    <View accessibilityRole="tablist" style={[styles.viewSwitch, styles.fundTabs]}>
+      {(Object.keys(tabs) as FundKind[]).map(key => <Pressable accessibilityRole="tab" key={key}
+        accessibilityState={{ selected: kind === key }} onPress={() => setKind(key)}
+        style={[styles.viewButton, kind === key && styles.viewButtonActive]} testID={`fund-tab-${key}`}>
+        <Text style={[styles.viewText, kind === key && styles.viewTextActive]}>{tabs[key]}</Text>
+      </Pressable>)}
+    </View>
+    {kind === "etf" ? <EtfDirectory selection={selection} /> : <FundDirectory key={kind} kind={kind} selection={selection} />}
+    <CompareTray selection={selection} open={open} onOpen={setOpen} />
+  </SafeAreaView>;
+}
+
+function EtfDirectory({ selection }: { selection: Selection }) {
+  useMobileTheme();
+  const { pick } = useLocale();
   const [view, setView] = useState<"map" | "list">("map");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
@@ -85,8 +109,7 @@ export default function EtfDirectoryScreen() {
     {view === "map" && items.length > 0 ? <EtfHeatmap items={items} onOpen={(ticker) => router.push({ pathname: "/etf/[ticker]", params: { ticker } })} onViewAllSector={(sector) => { setCategory(sector); setProvider("all"); setView("list"); }} /> : null}
   </View>;
 
-  return <SafeAreaView edges={["bottom"]} style={styles.safe} testID="etf-directory-screen">
-    <FlatList
+  return <FlatList
       ListEmptyComponent={view === "list" && !query.isLoading && !query.error ? <Text style={styles.empty}>{pick("Aucun ETF ne correspond aux filtres.", "No ETF matches these filters.")}</Text> : null}
       ListHeaderComponent={header}
       contentContainerStyle={styles.content}
@@ -96,14 +119,17 @@ export default function EtfDirectoryScreen() {
       maxToRenderPerBatch={20}
       refreshControl={<RefreshControl onRefresh={() => void query.refetch()} refreshing={query.isRefetching} tintColor={colors.primary} />}
       removeClippedSubviews
-      renderItem={({ item }) => <EtfRow item={item} />}
+      renderItem={({ item }) => <View style={styles.entry}>
+        <EtfRow item={item} /><CompareToggle selection={selection} code={item.ticker} />
+      </View>}
       windowSize={7}
-    />
-  </SafeAreaView>;
+    />;
 }
 
 const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
+  fundTabs: { marginHorizontal: spacing.lg, marginTop: spacing.md },
+  entry: { flexDirection: "row", gap: spacing.sm, alignItems: "center" },
   content: { padding: spacing.lg, paddingBottom: 80 },
   header: { gap: spacing.md, marginBottom: spacing.md },
   stale: { ...typography.caption, color: colors.warning, padding: spacing.sm, borderWidth: 1, borderColor: colors.warning, borderRadius: radius.sm },
@@ -115,7 +141,7 @@ const styles = createThemedStyles((colors) => ({
   chipActive: { borderColor: colors.primary, backgroundColor: "rgba(44,156,255,.18)" },
   chipText: { ...typography.caption, color: colors.textMuted },
   chipTextActive: { color: colors.text, fontWeight: "800" },
-  row: { minHeight: 90, flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  row: { flex: 1, minWidth: 0, minHeight: 90, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   pressed: { opacity: 0.7 },
   badge: { minWidth: 58, alignItems: "center", paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, borderRadius: radius.sm, backgroundColor: colors.primarySurface },
   badgeText: { ...typography.label, color: colors.primary },

@@ -28,6 +28,7 @@ const NAV_ENGLISH: Record<string, string> = {
   "Actualités": "News",
   "Calendrier": "Calendar",
   "IPO & insiders": "IPO & insiders",
+  "Fonds": "Funds",
   "Analyse": "Analysis",
   "Comparateur": "Comparator",
   "Psychologie": "Psychology",
