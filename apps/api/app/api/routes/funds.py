@@ -8,6 +8,11 @@ from app.services.fund_performance import Window
 router = APIRouter()
 
 
+def _cache(response: Response, seconds: int):
+    response.headers["Cache-Control"] = ("private, no-store" if funds.store.database
+                                         else f"public, max-age={seconds}, stale-if-error=3600")
+
+
 def _known(code: str):
     if code not in funds.ETF and code not in funds.store.base:
         raise HTTPException(status_code=404, detail="Unknown fund")
@@ -33,9 +38,15 @@ def directory(
         raise HTTPException(422, "Maximum five series")
     for code in codes:
         _known(code)
-    response.headers["Cache-Control"] = "public, max-age=60, stale-if-error=3600"
+    _cache(response, 60)
     return funds.directory(kind=kind, q=q, manager=manager, category=category, currency=currency,
                            max_mer=max_mer, risk=risk, selected=codes, offset=offset, limit=limit, sort=sort)
+
+
+@router.get("/coverage")
+def coverage(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return funds.coverage_summary()
 
 
 @router.get("/managed")
@@ -57,7 +68,7 @@ async def analysis(
     if other:
         other = other.strip().upper()
         _known(other)
-    response.headers["Cache-Control"] = "public, max-age=120, stale-if-error=3600"
+    _cache(response, 120)
     return await funds.analyse(code, window, other, rate)
 
 
@@ -68,5 +79,5 @@ async def compare(response: Response, selected: str = Query(max_length=90), wind
         raise HTTPException(422, "Choose between one and five series")
     for code in codes:
         _known(code)
-    response.headers["Cache-Control"] = "public, max-age=120, stale-if-error=3600"
+    _cache(response, 120)
     return await funds.comparison(codes, window)

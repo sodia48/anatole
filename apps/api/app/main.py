@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 import uuid
 from collections.abc import Awaitable
@@ -277,12 +278,19 @@ async def lifespan(_: FastAPI):
         )
         else None
     )
+    funds_task = None
+    if os.getenv("FUNDS_SYNC_ENABLED") == "1":
+        from app.services.fund_storage import maintain
+        if all(os.getenv(key) for key in ("FUNDS_FEED_URL", "FUNDS_DATABASE_URL", "FUNDS_WRITER_DATABASE_URL")):
+            funds_task = asyncio.create_task(maintain(), name="anatole-funds-sync")
+        else:
+            logger.error("funds_sync_failed error=missing_configuration")
     logger.info("anatole_api_started shared_http_pool=true")
     try:
         yield
     finally:
         tasks_to_stop = (
-            warm_task, baseline_task, reminder_task,
+            warm_task, baseline_task, reminder_task, funds_task,
             institution_bootstrap_task, institution_discovery_task,
         )
         for task in tasks_to_stop:

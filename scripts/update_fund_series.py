@@ -87,9 +87,24 @@ def update(source: Path, target: Path) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True, help="Authorized local JSON delta")
-    parser.add_argument("--target", type=Path, required=True, help="Private funds.private*.json file")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--source", type=Path, help="Authorized local JSON delta")
+    source.add_argument("--remote", action="store_true", help="Fetch contracted JSON from FUNDS_FEED_URL")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--target", type=Path, help="Private funds.private*.json file")
+    target.add_argument("--postgres", action="store_true", help="Use FUNDS_WRITER_DATABASE_URL and per-series grants")
     args = parser.parse_args()
+    if args.remote and not args.postgres:
+        parser.error("A remote update requires --postgres")
+    if args.postgres:
+        from app.services.fund_storage import publish, refresh
+        try:
+            count = refresh() if args.remote else publish(
+                os.environ["FUNDS_WRITER_DATABASE_URL"], _local(args.source).read_bytes())
+        except Exception as exc:
+            parser.error(f"funds_sync_failed error={type(exc).__name__}")
+        print(f"Approved observations updated ({count} series).")
+        return
     try:
         count = update(args.source, args.target)
     except (OSError, ValueError) as exc:

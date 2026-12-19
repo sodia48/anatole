@@ -82,7 +82,7 @@ def test_public_directory_preserves_172_etfs_and_adds_documented_series(client, 
     assert pages[0]["mutual_funds"] == len({(r["manager"], r["name"]) for r in mutual}) == 62
     assert len({(r["manager"], r["name"], r["series"], r["currency"]) for r in mutual}) == len(mutual)
     assert all(set(row) <= {"kind", "code", "manager", "series", "currency", "source_url", "source_name",
-                            "as_of", "category", "name", "alias", "document_only"} for row in mutual)
+                            "as_of", "category", "name", "alias", "document_only", "coverage"} for row in mutual)
     for row in mutual:
         assert row["document_only"]
         original = public.base[row["code"]]

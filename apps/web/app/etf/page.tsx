@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import EtfMap from "./EtfMap";
 import { Workspace } from "./Tools";
-import { AnalysisView, Compare, loadComparison, ManagedPortfolios, Source } from "./Views";
+import { AnalysisView, Compare, FieldDate, loadComparison, ManagedPortfolios, Source } from "./Views";
 import { load, local, pathFor, type Directory, type Query } from "./research";
 import s from "./funds.module.css";
 
@@ -82,9 +82,10 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
       {link(open(r.code),r.name,false,s.title)}
       <small>{r.series?t("Série ","Series ")+r.series:"ETF"} · {r.currency} · {label(r.category)}</small>
     </div>
-    <div className={s.summary}>{r.series?<><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
-      <span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
-      {r.nav_date&&<small>{t("VL au ","NAV as of ")+r.nav_date}</small>}
+    <div className={s.summary}>{r.series?<><div><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
+      <FieldDate fund={r} field="nav" en={en}/></div>
+      <div><span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
+      <FieldDate fund={r} field="mer_pct" en={en}/></div>
       <Source fund={r} en={en}/></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
     <div className={s.actions}>{compare(r.code)}{link(open(r.code),t("Analyser","Analyze"))}</div>
   </article>);

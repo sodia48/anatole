@@ -18,7 +18,10 @@ function load(file, overrides) {
 
 const modules = {
   "./research": load("research.ts", { "server-only": {} }),
-  "./Tools": { Workspace: "main" },
+  "./Tools": {
+    Workspace: "main", Ask: () => null, Simulator: () => null, Threshold: () => null,
+    HistoricalCapital: ({ children }) => children,
+  },
   "./EtfMap": { default: "div" },
   "./funds.module.css": { default: {} },
   "next/link": { default: ({ children }) => children },
@@ -56,4 +59,56 @@ test("a directory outage does not lose the five selected funds or block their co
   for (const code of codes) assert.ok(output.includes(code + " ↗"));
   assert.doesNotMatch(output, /RBF607/);
   assert.equal(requests.length, 2);
+});
+
+test("reported figures remain dated per field, with missing figures distinct from zero", async (t) => {
+  const fund = {
+    kind: "mutual", code: "TEST0", manager: "Synthetic", currency: "CAD", name: "Demo",
+    source_url: "https://fund.example/series", as_of: "2025-01-31",
+    nav: 123.9876, nav_date: "2025-01-30", mer_pct: 0, management_fee_pct: 0,
+    returns: { ytd: -2.5 }, returns_date: "2025-01-20",
+    coverage: {
+      nav: { status: "stale", as_of: "2025-01-30", source_url: "https://fund.example/nav" },
+      mer_pct: { status: "available", as_of: "2024-06-30", source_url: "https://fund.example/mer" },
+      management_fee_pct: { status: "available", as_of: "2024-06-01" },
+      risk: { status: "not_supplied" },
+      returns: { status: "stale", as_of: "2025-01-20" },
+    },
+  };
+  t.mock.method(globalThis, "fetch", async (_url, options) => {
+    assert.equal(options.cache, "no-store");
+    return { ok: true, json: async () => ({ fund, metrics: {}, points: [] }) };
+  });
+  const state = { code: fund.code, window: "max" };
+  const details = renderToStaticMarkup(await views.AnalysisView({ state, en: false }));
+  const comparison = renderToStaticMarkup(await views.Compare({
+    state, selected: [fund], en: false, comparison: Promise.resolve({ items: [fund] }),
+  }));
+  for (const output of [details, comparison]) {
+    assert.match(output, /123,9876 CAD/);
+    assert.match(output, /href="https:\/\/fund.example\/nav"/);
+    assert.match(output, /href="https:\/\/fund.example\/mer"/);
+    for (const stamp of ["2025-01-30", "2025-01-20", "2024-06-30", "2024-06-01"]) {
+      assert.ok(output.includes('dateTime="' + stamp + '"'));
+    }
+    assert.match(output, /Périmé/);
+    assert.match(output, /Non fourni · Risque/);
+    assert.match(output, /0 %/);
+    assert.match(output, /YTD<strong>-2,5 %/);
+    assert.doesNotMatch(output, /<svg/);
+  }
+  assert.match(comparison, /Rendements publiés hors comparaison/);
+});
+
+test("incomplete or single-point histories do not render a simulated curve", async () => {
+  const fund = { kind: "mutual", code: "TEST1", currency: "CAD",
+    coverage: { risk: { status: "rights_pending" } } };
+  const curve = { basis: "nav", dates: ["2025-01-06"], lines: { TEST1: [1] } };
+  const output = renderToStaticMarkup(await views.Compare({
+    state: { window: "1y" }, en: true, selected: [fund],
+    comparison: Promise.resolve({ items: [fund], curves: [curve, { ...curve, dates: ["2025-01-06", "2025-01-07"] }] }),
+  }));
+  assert.match(output, /Redistribution pending approval · Risk/);
+  assert.match(output, /No comparable observations/);
+  assert.doesNotMatch(output, /<svg/);
 });

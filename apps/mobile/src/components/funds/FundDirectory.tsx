@@ -49,7 +49,7 @@ function ManagedPortfolios() {
 
 function FundRow({ item, selection }: { item: Fund; selection: Selection }) {
   useMobileTheme();
-  const { label, mer, pct, pick } = useFundFormat();
+  const { label, mer, nav, pct, pick } = useFundFormat();
   const mutual = item.kind === "mutual";
   function open() {
     if (mutual) router.push({ pathname: "/fund/[code]", params: { code: item.code } });
@@ -65,7 +65,12 @@ function FundRow({ item, selection }: { item: Fund; selection: Selection }) {
         <View style={styles.meta}>
           <Text style={styles.code}>{item.code}</Text>
           <Text style={ui.note}>{label(item.category)}</Text>
-          {mutual && <Text style={ui.note}>{mer} {pct(item.mer_pct)}</Text>}
+          {mutual && <Text style={ui.note}>{mer} {pct(item.mer_pct)}
+            {item.coverage?.mer_pct?.as_of && " · " + item.coverage.mer_pct.as_of}
+            {item.coverage?.mer_pct?.status === "stale" && pick(" · Périmé", " · Outdated")}</Text>}
+          {mutual && item.nav != null && item.nav_date && <Text style={ui.note}>
+            {pick("VL", "NAV")} {nav(item.nav, item.currency)} · {item.nav_date}
+            {item.coverage?.nav?.status === "stale" && pick(" · Périmé", " · Outdated")}</Text>}
         </View>
       </Pressable>
       <CompareToggle code={item.code} selection={selection} />

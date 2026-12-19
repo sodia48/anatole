@@ -65,6 +65,8 @@
 .values{grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr))}
 .values span {border-left:2px solid var(--border);padding:3px 12px;color:var(--text-secondary);font-size:13px}
 .values strong{display:block;color:var(--text);font-size:17px;font-variant-numeric:tabular-nums}
+.stamp{display:block;margin-top:4px;font-weight:400;font-variant-numeric:tabular-nums}
+.stamp a{display:inline-block;min-height:24px;color:var(--accent-text);text-decoration:underline;text-underline-offset:3px}
 .page summary {padding:10px 0;color:var(--accent-text);font-weight:650}
 .page details[open]{display:grid;gap:12px}
 .table{overflow:auto;max-width:100%;overscroll-behavior-inline:contain}

@@ -6,7 +6,7 @@ import { Button, Card, QueryState } from "@/src/components/ui";
 import { fundsApi, type FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
-import { Chip, Fact, FundLink, FundSource, PeriodPicker, ui, useFundFormat, webFundUrl } from "./FundUi";
+import { Chip, Fact, FundLink, FundSource, FundStamp, PeriodPicker, ui, useFundFormat, webFundUrl } from "./FundUi";
 
 export type Selection = { codes: string[]; toggle: (code: string) => void };
 
@@ -53,13 +53,19 @@ function Comparison({ codes, period }: { codes: string[]; period: FundWindow }) 
           "Check the official document for figures.")}</Text>}
         <FundSource fund={fund} />
         <Fact label={mer} value={pct(fund.mer_pct)} />
+        <FundStamp fund={fund} field="mer_pct" />
         <Fact label={pick("Frais de gestion", "Management fee")} value={pct(fund.management_fee_pct)} />
+        <FundStamp fund={fund} field="management_fee_pct" />
         {fund.kind === "mutual" ? <>
           <Text style={ui.note}>{pick("Document", "Document")} · {fund.as_of ?? nd}</Text>
           <Fact label={pick("Valeur liquidative", "Net asset value")} value={nav(fund.nav, fund.currency)} />
-          {!!fund.nav_date && <Text style={ui.note}>{fund.nav_date}</Text>}
+          <FundStamp fund={fund} field="nav" />
           <Fact label={pick("Rendement publié", "Published return")} value={pct(fund.published_return)} />
-          {fund.published_return != null && <Text style={ui.note}>{fund.returns_date} · {pick(
+          <FundStamp fund={fund} field="returns" />
+          {fund.published_return == null && !!fund.returns && <Text style={ui.note}>{pick(
+            "Période, date ou devise incompatible. Consultez la fiche de la série.",
+            "Mismatched period, date or currency. Check the series details.")}</Text>}
+          {fund.published_return != null && <Text style={ui.note}>{pick(
             "Net, distributions réinvesties, annualisé au-delà d’un an.",
             "Net with distributions reinvested, annualized beyond a year.")}</Text>}
           <Fact label={pick("Rendement total cumulé", "Cumulative total return")} value={pct(fund.published_cumulative)} />
@@ -72,6 +78,7 @@ function Comparison({ codes, period }: { codes: string[]; period: FundWindow }) 
           <Fact label={pick("Actif du fonds", "Fund assets")} value={money(fund.assets, fund.currency, true)} />
           {!!fund.assets_date && <Text style={ui.note}>{fund.assets_date}</Text>}
           <Fact label={pick("Risque publié", "Published risk")} value={label(fund.risk)} />
+          <FundStamp fund={fund} field="risk" />
           <Fact label="Distributions" value={label(fund.distributions)} />
           <Fact label={pick("Indice", "Benchmark")} value={fund.benchmark || nd} />
           <Text style={ui.note}>{(language === "fr" ? fund.conditions_fr : fund.conditions_en) || nd}</Text>

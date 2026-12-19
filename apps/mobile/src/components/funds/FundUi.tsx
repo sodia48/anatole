@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { moneyOrNd, percentOrNd, valueOrNd } from "@/src/components/focus/format";
 import { useLocale } from "@/src/lib/i18n";
-import type { Fund, FundWindow } from "@/src/lib/api/funds";
+import type { Fund, FundField, FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
 
@@ -83,14 +83,38 @@ export function AnalysisLink({ code, period }: { code: string; period?: FundWind
 export function FundSource({ fund }: { fund: Fund }) {
   useMobileTheme();
   const { pick } = useLocale();
-  if (fund.kind === "mutual" && !secureUrl(fund.source_url)) {
-    return <Text selectable style={ui.note}>{pick(
-      `Recherchez ${fund.code} sur le site de ${fund.manager}`,
-      `Search for ${fund.code} on ${fund.manager}’s website`)}</Text>;
-  }
   const label = fund.document_only ? pick("Document du fonds", "Fund document") + " · " + fund.code
     : pick("Source officielle", "Official source");
-  return <FundLink label={label} url={fund.source_url} />;
+  return <>
+    {fund.document_only && Object.values(fund.coverage ?? {}).some(field => field.status === "rights_pending") &&
+      <Text style={ui.note}>{pick("Diffusion en attente d’autorisation", "Redistribution pending approval")}</Text>}
+    {fund.kind === "mutual" && !secureUrl(fund.source_url)
+      ? <Text selectable style={ui.note}>{pick(
+        `Recherchez ${fund.code} sur le site de ${fund.manager}`,
+        `Search for ${fund.code} on ${fund.manager}’s website`)}</Text>
+      : <FundLink label={label} url={fund.source_url} />}
+  </>;
+}
+
+export function FundStamp({ fund, field }: { fund: Fund; field: FundField }) {
+  useMobileTheme();
+  const { pick } = useLocale();
+  const info = fund.coverage?.[field];
+  if (info?.status === "rights_pending") {
+    if (fund.document_only) return null;
+    return <Text style={ui.note}>{pick("Diffusion en attente d’autorisation", "Redistribution pending approval")}</Text>;
+  }
+  if (info?.status === "not_supplied") {
+    return <Text style={ui.note}>{pick("Non fourni", "Not supplied")}</Text>;
+  }
+  const date = info?.as_of ?? (field === "nav" ? fund.nav_date : field === "returns" ? fund.returns_date : undefined);
+  if (!date) return null;
+  const stale = info?.status === "stale";
+  return <>
+    <Text style={stale ? ui.warning : ui.note}>{date}{stale && pick(" · Périmé", " · Outdated")}</Text>
+    {info?.source_url && info.source_url !== fund.source_url &&
+      <FundLink url={info.source_url} label={pick("Source de la donnée", "Observation source") + " · " + date} />}
+  </>;
 }
 
 const periods: Record<FundWindow, [string, string]> = {

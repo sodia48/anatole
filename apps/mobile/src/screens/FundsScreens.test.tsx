@@ -196,6 +196,32 @@ it.each(["fr", "en"])("shows only published series facts and accessible links in
   expect(router.setParams).toHaveBeenCalledWith({ code: "ABC456" });
 });
 
+it.each(["fr", "en"])("dates NAV, fees, risk and returns independently on native series pages in %s", async language => {
+  mockLanguage = language;
+  const fr = language === "fr";
+  const source = "https://issuer.example/observations";
+  mockRequest.mockResolvedValue({ fund: {
+    ...fund, nav: 123.9876, nav_date: "2025-02-14", management_fee_pct: 0, risk: "low",
+    returns: { ytd: -1.25 }, returns_date: "2025-01-31",
+    coverage: {
+      nav: { status: "stale", as_of: "2025-02-14", source_url: source },
+      mer_pct: { status: "available", as_of: "2024-12-31" },
+      management_fee_pct: { status: "available", as_of: "2024-11-30" },
+      risk: { status: "available", as_of: "2024-10-31" },
+    },
+  } });
+  const view = await screen(<MutualFundScreen />);
+  expect(await view.findByText(fr ? "123,9876 CAD" : "123.9876 CAD")).toBeTruthy();
+  expect(view.getByText(fr ? "2025-02-14 · Périmé" : "2025-02-14 · Outdated")).toBeTruthy();
+  for (const date of ["2024-12-31", "2024-11-30", "2024-10-31", "2025-01-31"]) {
+    expect(view.getByText(date)).toBeTruthy();
+  }
+  expect(view.getByText(fr ? "-1,25 %" : "-1.25 %")).toBeTruthy();
+  expect(view.getByText(fr ? "Faible" : "Low")).toBeTruthy();
+  await fireEvent.press(view.getByLabelText(fr ? "Source de la donnée · 2025-02-14" : "Observation source · 2025-02-14"));
+  expect(Linking.openURL).toHaveBeenCalledWith(source);
+});
+
 it.each(["fr", "en"])("opens the exact series document from the directory and comparison when MER is missing in %s", async language => {
   mockLanguage = language;
   const fr = language === "fr";

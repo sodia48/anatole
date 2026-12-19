@@ -41,6 +41,8 @@ jobs:
         # No application secret or external database URL. Large-volume results
         # are recorded separately; CI exercises the same paths with 100 managers.
         run: python scripts/validate_institutions_postgres.py --synthetic-only --positions 10
+      - name: Validate Funds ingestion in a separate synthetic database
+        run: python scripts/validate_funds_postgres.py --synthetic-only
 
   web-build:
     runs-on: ubuntu-latest
@@ -123,6 +125,8 @@ jobs:
         env:
           MARKET_DATA_PROVIDER: demo
         run: pnpm test:e2e
+      - name: Validate dated Funds data on desktop, iPhone and Android
+        run: pnpm exec playwright test --config tests/e2e/funds-verified.config.ts --workers=2 --reporter=list
       - uses: actions/upload-artifact@v4
         if: always()
         with:

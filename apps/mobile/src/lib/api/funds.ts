@@ -29,6 +29,12 @@ export type ComparisonFund = Fund & {
   end?: string;
 };
 export type FundWeight = { name: string; weight_pct: number };
+export type FundField = "nav" | "mer_pct" | "management_fee_pct" | "risk" | "returns";
+type FundCoverage = {
+  status: "available" | "stale" | "not_supplied" | "rights_pending";
+  as_of?: string;
+  source_url?: string;
+};
 export type Fund = {
   code: string;
   kind: "mutual" | "etf";
@@ -48,6 +54,7 @@ export type Fund = {
   minimum?: number;
   nav?: number;
   nav_date?: string;
+  coverage?: Partial<Record<FundField, FundCoverage>>;
   assets?: number;
   assets_date?: string;
   risk?: string;
@@ -56,7 +63,7 @@ export type Fund = {
   conditions_fr?: string;
   conditions_en?: string;
   calendar_returns?: Record<string, number>;
-  returns?: Partial<Record<"1y" | "3y" | "5y" | "10y", number>>;
+  returns?: Partial<Record<"ytd" | "1y" | "3y" | "5y" | "10y", number>>;
   returns_date?: string;
 };
 
