@@ -209,6 +209,27 @@ async def test_reads_never_call_sec_even_when_refresh_requested(tmp_path: Path) 
     assert calls == 0
 
 
+@pytest.mark.parametrize("unit,zip_override,expected", [
+    ("PRN", None, "PRN"), ("UNKNOWN", None, "UNKNOWN"), ("SH", "PRN", "PRN"),
+])
+def test_published_detail_and_index_agree_on_non_share_units(tmp_path, unit, zip_override, expected):
+    store = InstitutionStore(create_engine(f"sqlite:///{tmp_path / 'units.db'}"))
+    snapshot, details = fixture_data()
+    cik = details[0].institution.cik
+    details[0].holdings[0].amount_type = unit
+    units = {(cik, "67066G104", "COM", ""): zip_override} if zip_override else None
+    store.publish(snapshot, details, amount_types=units)
+    period = snapshot.report_period
+    assert store.detail(cik, period).holdings[0].amount_type == expected
+    assert store.detail(cik, period, limit=1).holdings[0].amount_type == expected
+    row, = store.flow_rows(period, cik)
+    assert row.amount_type == expected
+    assert store.activity("67066G104", period).aggregate_share_change is None
+    assert store.position_history("67066G104").periods[0].shares is None
+    flow, = InstitutionService._live_flows([(details[0].institution, [row], False)], "increased")
+    assert flow.aggregate_share_change is None
+
+
 def test_run_lease_excludes_concurrent_collectors(tmp_path: Path) -> None:
     store = InstitutionStore(create_engine(f"sqlite:///{tmp_path / 'institutions.db'}"))
     assert store.start_run("first", "https://www.sec.gov/first.zip")
@@ -224,13 +245,18 @@ def test_streamed_bootstrap_preserves_newer_period_and_verifies_symbols(tmp_path
     with gzip.open(bundle, "wt", encoding="utf-8") as output:
         for row in [
             {"kind": "snapshot", "payload": snapshot.model_dump(mode="json")},
-            *({"kind": "detail", "payload": detail.model_dump(mode="json"), "amount_types": []} for detail in details),
+            *({"kind": "detail", "payload": detail.model_dump(mode="json"),
+               "amount_types": [["67066G104", "COM", "", unit]]}
+              for detail, unit in zip(details, ("PRN", "SH"), strict=True)),
         ]:
             output.write(json.dumps(row) + "\n")
     seed_nvda(store, tmp_path)
     assert store.bootstrap_bundle(bundle)
     assert not store.bootstrap_bundle(bundle)
     assert store.activity("NVDA", snapshot.report_period).institutions_holding == 2
+    assert store.activity("NVDA", snapshot.report_period).aggregate_share_change is None
+    assert store.detail("0000000001").holdings[0].amount_type == "PRN"
+    assert store.detail("0000000002").holdings[0].amount_type == "SH"
 
 
 def test_controlled_bundle_cli_import_and_restart_verification(tmp_path: Path) -> None:

@@ -188,6 +188,7 @@ def parse_13f_information_table(
         if not cusip or not issuer:
             continue
         shares = max(0.0, _number(_text(row, "sshprnamt")))
+        unit = _text(row, "sshprnamttype").upper()
         value = max(
             0.0,
             _number(_text(row, "value")) * value_multiplier,
@@ -199,6 +200,7 @@ def parse_13f_information_table(
                 ticker=None,
                 issuer=issuer,
                 security_class=_text(row, "titleofclass"),
+                amount_type=unit if unit in {"SH", "PRN"} else "UNKNOWN",
                 shares=shares,
                 previous_shares=0,
                 share_change=0,
@@ -240,6 +242,10 @@ def _aggregate_holdings(
             output[key] = holding
             continue
         output[key] = previous.model_copy(update={
+            # A repeated key can span multiple discretion rows. Preserve
+            # market value but never report mixed units as a share count.
+            "amount_type": (previous.amount_type if previous.amount_type == holding.amount_type
+                            else "UNKNOWN"),
             "shares": previous.shares + holding.shares,
             "value": previous.value + holding.value,
         })
@@ -861,7 +867,7 @@ class InstitutionService:
                     item["value"] += holding.value
                 if holding.status in {"increased", "reduced", "new", "closed"}:
                     item[holding.status].add(institution.cik)
-                if holding.put_call:
+                if holding.put_call or holding.amount_type not in {None, "SH"}:
                     item["share_change_reliable"] = False
                 else:
                     item["share_change"] += holding.share_change
@@ -1439,7 +1445,7 @@ class InstitutionService:
             institutions_closed=len(closed_ciks),
             aggregate_share_change=(
                 None
-                if any(item.put_call for item in holdings)
+                if any(item.put_call or item.amount_type not in {None, "SH"} for item in holdings)
                 else sum(item.share_change for item in holdings)
             ),
             current_reported_value=sum(item.value for item in holdings),
