@@ -191,6 +191,138 @@ def test_discovered_accession_cannot_move_between_manager_or_period(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_legacy_sec_document_gap_does_not_block_q2_recovery_or_q3(tmp_path, monkeypatch):
+    from test_institution_store import fixture_data
+
+    q2, q3 = date(2026, 6, 30), date(2026, 9, 30)
+    monkeypatch.setattr("app.services.institution_collector._latest_closed_quarter", lambda _: q3)
+    store = prepared_store(tmp_path)
+    snapshot, details = fixture_data()
+    store.publish(snapshot.model_copy(update={"period_status": "published_edgar"}), details)
+
+    class LegacyWorker(SECWorker):
+        async def get_submissions(self, cik, **kwargs):
+            data, stale = await super().get_submissions(cik, **kwargs)
+            if cik == "0000000001":
+                recent = data["filings"]["recent"]
+                recent["form"].extend(["13F-HR", "13F-HR"])
+                recent["accessionNumber"].extend([f"{cik}-26-000002", f"{cik}-00-000001"])
+                recent["filingDate"].extend(["2026-08-10", "2000-05-16"])
+                recent["reportDate"].extend(["2026-06-30", "2000-03-31"])
+                recent["primaryDocument"].extend(["q2.xml", ""])
+            return data, stale
+
+    worker = LegacyWorker()
+    worker.reporting.add("0000000002")
+    result = await collect_recent_13f(store, worker=worker, min_coverage=1)
+    assert result.failed == 0 and result.published_period == q3
+    assert store.published_manager_accessions(q2, "0000000001") == ["0000000001-26-000002"]
+    assert store.published_manager_accessions(q3, "0000000001") == ["0000000001-26-000003"]
+    assert len(worker.table_requests) == 3
+
+
+@pytest.mark.asyncio
+async def test_verified_notice_survives_failed_historical_amendment(tmp_path, monkeypatch, caplog):
+    from test_institution_store import fixture_data
+
+    q3 = date(2026, 9, 30)
+    monkeypatch.setattr("app.services.institution_collector._latest_closed_quarter", lambda _: q3)
+    store = prepared_store(tmp_path)
+    snapshot, details = fixture_data()
+    store.publish(snapshot.model_copy(update={"period_status": "published_edgar"}), details)
+
+    class NoticeWorker(SECWorker):
+        async def get_submissions(self, cik, **kwargs):
+            data, stale = await super().get_submissions(cik, **kwargs)
+            if cik == "0000000002":
+                data["filings"]["recent"] = {
+                    "form": ["13F-NT", "13F-HR/A"],
+                    "accessionNumber": [f"{cik}-26-000005", f"{cik}-26-000004"],
+                    "filingDate": ["2026-11-16", "2026-09-09"],
+                    "reportDate": ["2026-09-30", "2026-06-30"],
+                    "primaryDocument": ["notice.xml", "amendment.xml"],
+                }
+            return data, stale
+
+        async def _sec_request(self, url):
+            if url.endswith("notice.xml"):
+                return SimpleNamespace(text="<root><coverPage><reportType>13F NOTICE</reportType>"
+                                            "</coverPage></root>")
+            raise TimeoutError("Private diagnostic")
+
+    result = await collect_recent_13f(store, worker=NoticeWorker(), min_coverage=.5)
+    assert result.failed == 1 and result.published_period == q3
+    assert "phase=amendments" in caplog.text and "Private diagnostic" not in caplog.text
+    check = store.reporting_checks(q3)["0000000002"]
+    assert check["status"] == "notice" and check["accession"] == "0000000002-26-000005"
+    assert store.detail("0000000002", q3) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("form,missing,filed_at", [
+    ("13F-HR", "filingDate", "2026-11-20"),
+    ("13F-HR/A", "primaryDocument", "2026-11-20"),
+    ("13F-HR/A", "reportDate", "2026-11-20"),
+    ("13F-NT", "primaryDocument", "2026-11-20"),
+    ("13F-NT", "reportDate", "2026-11-20"),
+    # An old filing date cannot justify ignoring a contradictory recent quarter.
+    ("13F-HR/A", "primaryDocument", "2000-05-16"),
+])
+async def test_incomplete_recent_sec_row_blocks_publication(tmp_path, monkeypatch, form, missing, filed_at):
+    q3 = date(2026, 9, 30)
+    monkeypatch.setattr("app.services.institution_collector._latest_closed_quarter", lambda _: q3)
+    store = prepared_store(tmp_path)
+    before = store.latest_snapshot().model_dump_json()
+
+    class IncompleteWorker(SECWorker):
+        async def get_submissions(self, cik, **kwargs):
+            data, stale = await super().get_submissions(cik, **kwargs)
+            if cik == "0000000001":
+                recent = data["filings"]["recent"]
+                recent["form"][-1] = form
+                recent["filingDate"][-1] = filed_at
+                recent[missing][-1] = ""
+            return data, stale
+
+    worker = IncompleteWorker()
+    worker.amended = form == "13F-HR/A"
+    result = await collect_recent_13f(store, worker=worker, min_coverage=.5)
+    assert result.failed == 1 and result.published_period is None
+    assert store.reporting_checks(q3)["0000000001"]["status"] == "unverified"
+    assert store.latest_snapshot().model_dump_json() == before
+    assert not worker.table_requests
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("broken_recent", [False, True])
+async def test_sec_column_lengths_checked_per_page_before_concatenation(broken_recent):
+    def page(accession):
+        return {"form": ["13F-HR"], "accessionNumber": [accession],
+                "filingDate": ["2026-11-01"], "reportDate": ["2026-09-30"],
+                "primaryDocument": ["primary.xml"]}
+
+    recent, archive = page("recent"), page("archived")
+    if broken_recent:
+        # Concatenation alone would silently pair the recent filing with an archived document.
+        recent["primaryDocument"].clear()
+        archive["primaryDocument"].append("other.xml")
+    else:
+        archive["reportDate"].clear()
+
+    class ArchiveWorker:
+        async def get_submissions(self, cik, **kwargs):
+            return {"cik": 1, "filings": {"recent": recent, "files": [
+                {"name": "CIK0000000001-submissions-001.json", "filingTo": "2026-11-30"},
+            ]}}, False
+
+        async def _sec_request(self, url):
+            return SimpleNamespace(json=lambda: archive)
+
+    with pytest.raises(ValueError):
+        await _collection_submissions(ArchiveWorker(), "0000000001", date(2026, 6, 30))
+
+
+@pytest.mark.asyncio
 async def test_collection_reads_bounded_official_archive_without_external_url():
     calls=[]
     class Worker:

@@ -43,6 +43,22 @@ from app.schemas.institutions import (
 )
 
 
+def _with_zip_units(
+    detail: InstitutionDetail, units: dict[tuple[str, str, str, str], str],
+) -> InstitutionDetail:
+    """Persist ZIP units in the detail too, so later exits retain their unit."""
+    if not units:
+        return detail
+    holdings = []
+    for item in detail.holdings:
+        key = (detail.institution.cik, item.cusip, item.security_class, item.put_call or "")
+        if key in units:
+            unit = units[key].strip().upper()
+            item = item.model_copy(update={"amount_type": unit if unit in {"SH", "PRN"} else "UNKNOWN"})
+        holdings.append(item)
+    return detail.model_copy(update={"holdings": holdings})
+
+
 def snapshot_from_payload(payload: dict[str, Any]) -> InstitutionsSnapshot:
     """Keep builder provenance when converting its JSON to the API model."""
     snapshot = InstitutionsSnapshot.model_validate(payload)
@@ -256,7 +272,10 @@ class InstitutionStore:
                     if cik not in known or cik in seen or detail.institution.report_period != snapshot.report_period:
                         raise ValueError("Invalid manager detail in bundle")
                     seen.add(cik)
-                    types = {(item[0], item[1], item[2]): item[3] for item in row["amount_types"]}
+                    detail = _with_zip_units(detail, {
+                        (cik, cusip, security_class, put_call or ""): unit
+                        for cusip, security_class, put_call, unit in row["amount_types"]
+                    })
                     holdings = [{
                         "period": period, "cik": cik,
                         "cusip": item.cusip, "security_class": item.security_class,
@@ -265,7 +284,7 @@ class InstitutionStore:
                         "issuer": item.issuer, "status": item.status,
                         "shares": item.shares, "previous_shares": item.previous_shares,
                         "share_change": item.share_change, "value": item.value,
-                        "amount_type": types.get((item.cusip, item.security_class, item.put_call or ""), "SH"),
+                        "amount_type": item.amount_type or "SH",
                     } for item in detail.holdings]
                     with self.engine.begin() as connection:
                         connection.execute(insert(self.details).values(
@@ -597,7 +616,7 @@ class InstitutionStore:
         h = self.holdings.c
         with self.engine.connect() as connection:
             yield from connection.execute(
-                select(h.cusip, h.issuer, h.status, h.value, h.put_call, h.share_change)
+                select(h.cusip, h.issuer, h.status, h.value, h.put_call, h.share_change, h.amount_type)
                 .where(h.period == period.isoformat(), h.cik == cik)
                 .order_by(h.cusip, h.security_class, h.put_call)
                 .execution_options(yield_per=2048)
@@ -689,6 +708,7 @@ class InstitutionStore:
                 connection.execute(delete(self.details).where(and_(
                     self.details.c.period == period_text, self.details.c.cik == cik,
                 )))
+                detail = _with_zip_units(detail, amount_types)
                 connection.execute(insert(self.details).values(
                     period=period_text,
                     cik=detail.institution.cik,
@@ -696,7 +716,6 @@ class InstitutionStore:
                 ))
                 rows = []
                 for holding in detail.holdings:
-                    key = (detail.institution.cik, holding.cusip, holding.security_class, holding.put_call or "")
                     rows.append({
                         "period": period_text,
                         "cik": detail.institution.cik,
@@ -710,7 +729,7 @@ class InstitutionStore:
                         "previous_shares": holding.previous_shares,
                         "share_change": holding.share_change,
                         "value": holding.value,
-                        "amount_type": amount_types.get(key, "SH"),
+                        "amount_type": holding.amount_type or "SH",
                     })
                 if rows:
                     self._insert_holdings(connection, rows)

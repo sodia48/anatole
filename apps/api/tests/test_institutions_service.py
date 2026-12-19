@@ -195,6 +195,32 @@ def test_parse_current_13f_xml_and_put_call() -> None:
     assert parsed[0].ticker is None
 
 
+@pytest.mark.parametrize(("unit", "expected"), [
+    ("SH", "SH"), (" prn ", "PRN"), ("", "UNKNOWN"), ("OTHER", "UNKNOWN"),
+])
+def test_13f_amount_units_survive_staging_and_closure(unit: str, expected: str) -> None:
+    xml = information_xml([{"cusip": "00164VAJ2", "amount_type": unit}])
+    if not unit:
+        xml = xml.replace("<sshPrnamtType></sshPrnamtType>", "")
+    position, = parse_13f_information_table(xml)
+    staged = InstitutionHolding.model_validate(position.model_dump(mode="json"))
+    closed, = compare_holdings([], [staged])
+    assert staged.amount_type == closed.amount_type == expected
+    assert closed.status == "closed" and closed.previous_shares == 100
+    flow, = InstitutionService._live_flows([(summary("1"), [closed], False)], "closed")
+    assert flow.aggregate_share_change == (-100 if expected == "SH" else None)
+
+
+def test_mixed_amount_units_keep_market_value_without_a_share_aggregate() -> None:
+    rows = parse_13f_information_table(information_xml([
+        {"cusip": "00164VAJ2", "amount_type": unit} for unit in ("SH", "PRN")
+    ]))
+    merged, = compare_holdings(rows, [])
+    assert merged.amount_type == "UNKNOWN" and merged.value == 2000
+    flow, = InstitutionService._live_flows([(summary("1"), [merged], False)], "new")
+    assert flow.current_reported_value == 2000 and flow.aggregate_share_change is None
+
+
 def test_parse_legacy_13f_value_in_thousands() -> None:
     parsed = parse_13f_information_table(
         information_xml([{

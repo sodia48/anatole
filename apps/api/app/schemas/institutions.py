@@ -52,6 +52,9 @@ class InstitutionHolding(BaseModel):
     ticker: str | None = None
     issuer: str
     security_class: str
+    # None denotes a legacy detail without an embedded unit. New XML always
+    # carries an explicit value, including UNKNOWN for a missing/invalid unit.
+    amount_type: Literal["SH", "PRN", "UNKNOWN"] | None = None
     shares: float = Field(ge=0)
     previous_shares: float = Field(ge=0)
     share_change: float
