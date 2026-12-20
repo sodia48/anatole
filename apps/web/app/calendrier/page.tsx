@@ -1,2 +1,3 @@
+import { Explore } from "@/components/EconomicLab";
 import { CalendarClient } from "@/components/discovery/CalendarClient";
-export default function CalendrierPage() { return <CalendarClient />; }
+export default function CalendrierPage() { return <><Explore links={["calendar"]} /><CalendarClient /></>; }

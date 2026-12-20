@@ -35,6 +35,7 @@ from app.services.canada_360_sources import (
 from app.services.provincial_statistics import provincial_statistics_service
 from app.services.bank_of_canada import bank_of_canada_valet_service
 from app.services.provincial_debt_sources import provincial_profile
+from app.services.fixed_income_brief import finance_topic, structured_brief
 from app.services.municipal_debt_sources import municipal_debt_service
 
 CONVERSATION_TTL_SECONDS = 2 * 60 * 60
@@ -1005,6 +1006,10 @@ def _history_for_prompt(
 
     rows = []
     for turn in history[-MAX_MODEL_HISTORY_TURNS:]:
+        # Keep private scenario variables out of later provider prompts as well.
+        if (turn.role == "user" and finance_topic(turn.text) in {"mortgage", "risk"}
+                or any(a.href.endswith(("?view=renewal", "?view=risk")) for a in turn.actions)):
+            continue
         role = "User" if turn.role == "user" else "Canada 360"
         rows.append(f"{role}: {turn.text[:1200]}")
     return "\n".join(rows)
@@ -1292,7 +1297,22 @@ class Canada360AssistantService:
         base_response: Canada360AssistantResponse | None = None
         answer_path = "provider"
 
-        if not document_text and _fixed_income_question(question):
+        report = None if document_text else await structured_brief(question, lang, effective_jurisdiction)
+        if report:
+            links = [
+                Canada360AssistantLink(label=s.label, agency=s.label, url=s.url,
+                    level="statistics" if "statcan.gc.ca/" in s.url else
+                    "provincial" if report.topic == "wall" and "canada.ca/" not in s.url else "federal",
+                    updated_at=s.timestamp.date().isoformat() if s.timestamp else None)
+                for s in report.bundle.sources if s.url
+            ]
+            base_response = Canada360AssistantResponse(
+                answer=report.render(), jurisdiction=effective_jurisdiction, mode=mode,
+                links=links, actions=report.bundle.navigation_actions,
+            )
+            intent = "fixed_income"
+            answer_path = "structured"
+        elif not document_text and _fixed_income_question(question):
             base_response = await _official_fixed_income_answer(question, lang, effective_jurisdiction, mode)
             intent = "fixed_income"
             answer_path = "structured"
@@ -1374,6 +1394,7 @@ class Canada360AssistantService:
         )
         assistant_turn = Canada360AssistantTurn(
             role="assistant",
+            actions=base_response.actions,
             text=base_response.answer,
             links=base_response.links,
             source_line=base_response.source_line,

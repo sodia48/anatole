@@ -1,3 +1,4 @@
+import { Explore } from "@/components/EconomicLab";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import EtfMap from "./EtfMap";
@@ -89,6 +90,7 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
     <div className={s.actions}>{compare(r.code)}{link(open(r.code),t("Analyser","Analyze"))}</div>
   </article>);
   return <Workspace en={en}>
+    <Explore links={["funds"]} />
     <header className={s.hero} data-compact={view!=="home"}>
       <div><div className={s.kicker}>{t("Recherche de fonds","Fund research")}</div><h1>{heading}</h1>
         <p>{t("Comparez les séries, les frais et les placements sur une même période.","Explore series, fees and investments over the same period.")}</p></div>

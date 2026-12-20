@@ -19,6 +19,9 @@ const formatting = load("../lib/debt-profile-format.ts");
 const directory = load("../lib/fixed-income-directory.ts");
 const charts = load("../app/taux-obligations/Charts.tsx", { "@/components/fixed-income/FixedIncomeClient.module.css": { default: {} } });
 const Page = load("../app/taux-obligations/page.tsx", {
+  "@/components/EconomicLab": load("../components/EconomicLab.tsx", {
+    "./eco.css": {}, "./LabPanel": load("../components/LabPanel.tsx"),
+  }),
   "./Charts": charts,
   "../../public/anatole-bonds.mjs": await import("../public/anatole-bonds.mjs"),
   "@/lib/debt-profile-format": formatting,
@@ -32,7 +35,9 @@ const base = { coverage: "limited", borrowing_program_amount: null, debt_outstan
 const rich = { coverage: "partial", quality: { ...quality, status: "partial" } };
 async function render(t, tab, rows) {
   t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => rows }));
-  return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ tab }) }));
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ tab }) }));
+  assert.match(html, /href="\/canada\/observatoire\?view=finance"/);
+  return html;
 }
 
 test("debt amounts use locale, millions/billions and at most two decimals", () => {

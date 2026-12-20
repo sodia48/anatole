@@ -1,0 +1,76 @@
+import type { ReactNode } from "react";
+import "./eco.css";
+import { LabPanel } from "./LabPanel";
+
+const views = {
+  finance: ["Finances publiques", "Public finances"],
+  map: ["Carte du Canada", "Canada map"],
+  province: ["Profils régionaux", "Regional profiles"],
+  compare: ["Comparateur", "Compare regions"],
+  transmission: ["Taux et économie", "Rates and economy"],
+  index: ["Santé économique", "Economic health"],
+  monitor: ["Ralentissement", "Slowdown monitor"],
+  shock: ["Scénarios", "Scenarios"],
+  calendar: ["Calendrier élargi", "Expanded calendar"],
+  news: ["Décryptage", "Release analysis"],
+  alerts: ["Alertes macro", "Macro alerts"],
+  focus: ["Focus macro", "Macro Focus"],
+  portfolio: ["Sensibilité macroéconomique", "Macro sensitivity"],
+  renewal: ["Renouvellement hypothécaire", "Mortgage renewal"],
+  shopping: ["Repères bancaires", "Banking benchmarks"],
+  curve: ["Courbe animée", "Curve replay"],
+  heatmap: ["Carte thermique", "Heatmap"],
+  international: ["International", "International"],
+  decisions: ["Décisions", "Policy decisions"],
+  real: ["Inflation et taux réels", "Inflation and real yields"],
+  spreads: ["Écarts", "Spreads"],
+  registry: ["Recherche obligataire", "Bond search"],
+  auctions: ["Adjudications", "Auctions"],
+  sustainable: ["Finance durable", "Sustainable debt"],
+  wall: ["Mur des échéances", "Maturity wall"],
+  ladder: ["Échelle obligataire", "Bond ladder"],
+  income: ["Revenus", "Income"],
+  risk: ["Risque et DV01", "Risk and DV01"],
+  funds: ["FNB obligataires", "Bond ETFs"],
+} as const;
+
+type View = keyof typeof views;
+const Canada: View[] = ["finance","map","province","compare","transmission","index","monitor","shock","calendar","news","alerts"];
+const bonds: View[] = ["curve","heatmap","international","spreads","real","decisions","registry","auctions","sustainable","wall","ladder","income","risk","funds"];
+const tools: View[] = ["focus","portfolio","renewal","shopping"];
+const text = (fr:ReactNode,en:ReactNode) => <><span className="el-fr">{fr}</span><span className="el-en">{en}</span></>;
+function item(key:View, active?:View, extra?:string) {
+  const path = bonds.includes(key) ? "/taux-obligations/marches" : "/canada/observatoire";
+  return <a key={key} data-tool={key} href={path+"?view="+key+(extra||"")} aria-current={active===key?"page":undefined}>
+    {text(views[key][0],views[key][1])}
+  </a>;
+}
+
+export function Explore({links,extra}:{links:View[];extra?:string}) {
+  return <div className="eco-access">
+    {links.map(k=>item(k,undefined,extra))}
+  </div>;
+}
+
+export async function EconomicLab({searchParams,bond=false}:{searchParams:Promise<{view?:string}>;bond?:boolean}) {
+  const requested=(await searchParams).view;
+  const view:View=requested && Object.hasOwn(views,requested)?requested as View:bond?"curve":"finance";
+  const isRates=bonds.includes(view);
+  const group=isRates?bonds:tools.includes(view)?tools:Canada;
+  const other=isRates?["finance","map","transmission","calendar","alerts"] as View[]:["curve","registry","wall","auctions"] as View[];
+  return <div className="eco-lab" data-economic={view}>
+    <header>
+      <div className="eco-trail"><a href="/canada">Canada 360</a> / <a href="/taux-obligations">{text("Taux & Obligations","Rates & Bonds")}</a></div>
+      <h1>{text(views[view][0], views[view][1])}</h1>
+      <nav aria-label="Outils / Tools">{group.map(k=>item(k,view))}</nav>
+    </header>
+    <LabPanel key={view}>
+      <div className="panel" role="status">{text("Chargement des observations…","Loading observations…")}</div>
+    </LabPanel>
+    <footer>
+      <h2>{text("Explorer aussi","Explore more")}</h2>
+      <div className="eco-access">{[...other,...(group===tools?Canada:tools)].map(k=>item(k,view))}<a href="/canada#assistant">{text("Assistant Canada","Canada Assistant")}</a></div>
+    </footer>
+    <script type="module" async src="/eco-lab.mjs"/>
+  </div>;
+}

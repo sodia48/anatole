@@ -1,0 +1,214 @@
+"""Analysis on dated public series. Differential signs always follow left minus right."""
+from __future__ import annotations
+
+import asyncio
+import html
+import re
+from bisect import bisect_right
+from calendar import monthrange
+from datetime import date, datetime, timedelta
+
+from app.core.data_hub import shared_data_hub
+from app.core.resilience import shared_http_client
+from app.services.boc_calendar import TORONTO, _supplement
+from app.services.rates_series import BILLS, BONDS, BOC, canadian, oecd, series, treasury, zero_coupon
+
+POLICY_PAGE = "https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/"
+_schedule = shared_data_hub.cache("boc-rate-decisions-v3", max_entries=1)
+PERIODS = ("1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "10Y")
+MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60, "10Y": 120}
+CANADA_PAIRS = (
+    ("10Y", "2Y"), ("5Y", "2Y"), ("10Y", "3M"), ("Long", "5Y"),
+    ("Long", "10Y"), ("5Y", "Policy"), ("10Y", "Policy"),
+)
+NOMINAL = (*BILLS, *BONDS)
+
+
+def _base(end: date, period: str) -> date:
+    if period in ("1D", "1W"):
+        return end - timedelta(days=1 if period == "1D" else 7)
+    if period == "YTD":
+        return date(end.year - 1, 12, 31)
+    year, month = divmod(end.year * 12 + end.month - 1 - MONTHS[period], 12)
+    return date(year, month + 1, min(end.day, monthrange(year, month + 1)[1]))
+
+
+def movements(history: list) -> dict:
+    """No lookahead. A gap of more than a week invalidates a daily comparison."""
+    if not history:
+        return {}
+    end = date.fromisoformat(history[-1][0])
+    changes = {}
+    for period in PERIODS:
+        target = _base(end, period)
+        i = bisect_right(history, target.isoformat(), key=lambda point: point[0]) - 1
+        if i < 0 or (target - date.fromisoformat(history[i][0])).days > 6:
+            continue
+        day, value = history[i]
+        changes[period] = {"from": day, "value": value, "bps": round((history[-1][1] - value) * 100, 4)}
+    return changes
+
+
+def _curves(rows: dict) -> dict:
+    return {k: {**s, "changes": movements(s["history"])} if k in (*NOMINAL, "30Y", "Policy", "Real Long") else s
+            for k, s in rows.items()}
+
+
+def _crossings(rows: dict) -> list:
+    two = dict(rows["2Y"]["history"])
+    events = []
+    previous = None
+    for day, value in rows["10Y"]["history"]:
+        if day not in two:
+            continue
+        change = round((value - two[day]) * 100, 3)
+        if change == 0:
+            continue
+        if previous and (previous[1] < 0) != (change < 0):
+            events.append({"date": day, "previous": previous[0], "bps": change,
+                           "kind": "inversion" if change < 0 else "normalization"})
+        previous = day, change
+    return events
+
+
+async def rates(*, include_zero: bool = False) -> dict:
+    if include_zero:
+        canada, spot = await asyncio.gather(canadian(), zero_coupon())
+        canada["30Y"] = spot
+    else:
+        canada = await canadian()
+    return {"series": _curves(canada), "crossings": _crossings(canada), "periods": PERIODS}
+
+
+async def references() -> dict:
+    ca, loans = await asyncio.gather(rates(), canadian(lending=True))
+    return {"series": {**ca["series"], **loans}}
+
+
+async def international() -> dict:
+    ca, us, monthly = await asyncio.gather(canadian(), treasury(), oecd())
+    return {"countries": {
+        "CA": {"currency": "CAD", "series": _curves({k: ca[k] for k in NOMINAL})},
+        "US": {"currency": "USD", "series": _curves(us)},
+    }, "monthly": monthly}
+
+
+def differential(a: dict, b: dict, key: str) -> dict:
+    if a["frequency"] != b["frequency"] or a["unit"] != "%" or b["unit"] != "%":
+        raise ValueError("Mismatched rate periods or units")
+    right = dict(b["history"])
+    points = [(d, round((v - right[d]) * 100, 4)) for d, v in a["history"] if d in right]
+    source = a["source"] if a["source"] == b["source"] else f"{a['source']} − {b['source']}"
+    row = series({
+        "history": points,
+        "stale": "stale" in (a["freshness"], b["freshness"]),
+        "checked_at": min((x["checked_at"] for x in (a, b) if x.get("checked_at")), default=None),
+    }, key, source, a["url"], a["frequency"], unit="bp")
+    if points:
+        values = [v for _, v in points]
+        row["stats"] = {
+            "min": min(values), "max": max(values), "mean": round(sum(values) / len(values), 3),
+            "percentile": round(100 * sum(v <= values[-1] for v in values) / len(values), 2),
+            "count": len(values), "start": points[0][0],
+        }
+    row["urls"] = [a["url"], b["url"]]
+    row["partial"] = bool(a.get("partial") or b.get("partial"))
+    return row
+
+
+async def spreads() -> dict:
+    ca, us = await asyncio.gather(canadian(), treasury())
+    items = {f"{a}-{b}": differential(ca[a], ca[b], f"{a}-{b}") for a, b in CANADA_PAIRS}
+    items.update({f"CA-US-{k}": differential(ca[k], us[k], f"CA-US-{k}") for k in ("2Y", "5Y", "10Y")})
+    return {"series": items}
+
+
+def _cells(fragment: str) -> list[str]:
+    cells = re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", fragment, re.I | re.S)
+    return [" ".join(html.unescape(re.sub("<[^>]*>", "", c)).split()) for c in cells]
+
+
+def _when(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value) if "-" in value else datetime.strptime(value, "%B %d %Y").date()
+    except ValueError:
+        return None
+
+
+def parse_decisions(body: str, day: date) -> dict:
+    """Use the decision table. Effective dates and unchanged policy closes are not announcements."""
+    decisions, upcoming = {}, {}
+    for table in re.findall(r"<table\b(.*?)</table>", body, re.I | re.S):
+        caption = re.search(r"Schedule for (\d{4})", table)
+        for tr in re.findall(r"<tr\b[^>]*>(.*?)</tr>", table, re.I | re.S):
+            fields = _cells(tr)
+            match = re.search(r'data-date="(\d{4}-\d\d-\d\d)"', tr)
+            if match and len(fields) == 3 and 'id="target-table"' in table:
+                date_key = match[1]
+                when = _when(date_key)
+                raw_change = fields[2].replace("−", "-")
+                if not when or when > day or not re.fullmatch(r"-?\d+(?:\.\d+)?", fields[1]):
+                    continue
+                if raw_change == "---":
+                    raw_change = "0"
+                if not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", raw_change):
+                    continue
+                rate, change = float(fields[1]), float(raw_change)
+                if not (-10 <= rate <= 100 and -10 <= change <= 10):
+                    continue
+                # Use only actual Bank links in the official page, never guessed URLs.
+                press = re.search(r'https://www\.bankofcanada\.ca/\d{4}/\d{2}/fad-press-release-' + date_key + "/", body)
+                report = re.search(r'https://www\.bankofcanada\.ca/publications/mpr/mpr-' + date_key + "/", body)
+                decisions[date_key] = {"date": date_key, "rate": rate, "change_bps": round(change * 100, 4),
+                                       "url": press[0] if press else POLICY_PAGE, "report_url": report[0] if report else None}
+            elif caption and len(fields) == 2 and "Interest rate announcement" in fields[1]:
+                when = _when(f"{fields[0]} {caption[1]}")
+                if when and when > day:
+                    upcoming[when.isoformat()] = {"date": when.isoformat(), "url": POLICY_PAGE,
+                                                  "report": "Monetary Policy Report" in fields[1]}
+    if not decisions:
+        raise ValueError("Missing Bank of Canada decision table")
+    return {"decisions": [decisions[d] for d in sorted(decisions, reverse=True)],
+            "upcoming": [upcoming[d] for d in sorted(upcoming)]}
+
+
+async def _policy():
+    response = await shared_http_client.request("GET", POLICY_PAGE, attempts=1, timeout=6, follow_redirects=False)
+    if response.status_code != 200 or len(response.content) > 1_000_000:
+        raise ValueError("Unexpected Bank of Canada response")
+    return parse_decisions(response.text, datetime.now(TORONTO).date())
+
+
+async def _calendar() -> dict:
+    try:
+        data = await _schedule.get_or_load("events", _policy, fresh_seconds=1800, stale_seconds=7 * 86400)
+    except Exception:
+        data = {"decisions": [], "upcoming": []}
+    now = datetime.now(TORONTO)
+    upcoming = [e for e in data["upcoming"] if e["date"] > now.date().isoformat()]
+    if not upcoming:
+        upcoming = [{"date": e.day.isoformat(), "url": e.url, "report": "Report" in e.title}
+                    for e in _supplement("en", now, None) if "Interest rate announcement" in e.title
+                    and e.day.isoformat() not in {d["date"] for d in data["decisions"]}]
+    fresh = _schedule.peek("events", max_age_seconds=1800) is not None
+    return {"decisions": data["decisions"], "upcoming": upcoming, "url": POLICY_PAGE,
+            "freshness": "delayed" if fresh else "stale" if data["decisions"] else "unavailable"}
+
+
+async def decisions() -> dict:
+    policy, ca = await asyncio.gather(_calendar(), canadian())
+    histories = {key: ca[key]["history"] for key in ("2Y", "5Y", "10Y")}
+    rows = []
+    for item in policy["decisions"]:
+        changes, previous = {}, {}
+        stamp = item["date"]
+        for key, values in histories.items():
+            i = bisect_right(values, stamp, key=lambda p: p[0]) - 1
+            if i < 1 or values[i][0] != stamp:
+                continue
+            prior = values[i - 1][0]
+            if (date.fromisoformat(stamp) - date.fromisoformat(prior)).days <= 7:
+                changes[key] = round((values[i][1] - values[i - 1][1]) * 100, 4)
+                previous[key] = prior
+        rows.append({**item, "reaction_bps": changes, "previous": previous})
+    return {**policy, "decisions": rows, "reaction_source": BOC, "reaction_url": ca["10Y"]["url"]}

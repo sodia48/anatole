@@ -1,3 +1,4 @@
+import { Explore } from "@/components/EconomicLab";
 import { scenario } from "../../public/anatole-bonds.mjs";
 import { BenchmarkChart, HistoryChart, periodRows, tenors, term } from "./Charts";
 import type { ReactNode } from "react";
@@ -309,6 +310,7 @@ export default async function FixedIncomePage({ searchParams }: { searchParams: 
   return <main className={styles.page}>
     <header className={styles.hero}><span className="eyebrow">ANATOLE · {bi("REVENU FIXE", "FIXED INCOME")}</span><h1>{bi("Taux & Obligations", "Rates & Bonds")}</h1><p>{bi("Suivez les taux fédéraux et explorez les emprunts des provinces et des villes.", "Track Canadian yields and explore provincial and municipal borrowing.")}</p></header>
     <nav className={styles.tabs} aria-label="Rates and bonds sections / Taux et obligations">{(["canada", "provinces", "municipalities", "issues", "simulator"]).map((item) => <a key={item} href={"/taux-obligations?tab=" + item} aria-current={tab === item ? "page" : undefined}>{item === "canada" ? "Canada" : item === "provinces" ? "Provinces" : item === "municipalities" ? bi("Municipalités", "Municipalities") : item === "simulator" ? bi("Simulateur", "Simulator") : bi("Émissions", "Issues")}</a>)}</nav>
+    <Explore links={["curve","heatmap","international","registry","auctions","wall","risk","ladder","funds","finance","transmission","alerts"]} />
     {(tab === "canada" || tab === "simulator") && <script type="module" async src="/anatole-bonds.mjs" />}
     {tab === "simulator" && simulator()}
     {tab === "canada" && canadaPanel(curve, history, period, params)}

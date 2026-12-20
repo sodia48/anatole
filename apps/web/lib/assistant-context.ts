@@ -86,7 +86,9 @@ export function deriveAssistantContext(pathname: string, search: URLSearchParams
     ? (search.get("symbols") ?? "").split(",").map((value) => value.toUpperCase().replace(/\.TO$/, "")).filter((value) => SYMBOL.test(value)).slice(0, 5)
     : symbol && SYMBOL.test(symbol) ? [symbol] : [];
   const surface: AssistantSurface = focus || (institutionalSymbol && symbols.length) ? "stock" : etf ? "etf" : route === "/portefeuille" ? "portfolio"
-    : route === "/comparateur" ? "compare" : route === "/actualites" ? "news" : route === "/canada" ? "canada360" : route === "/taux-obligations" ? "fixed_income"
+    : route === "/comparateur" ? "compare" : route === "/actualites" ? "news"
+    : route === "/canada" || route === "/canada/observatoire" ? "canada360"
+    : route === "/taux-obligations" || route === "/taux-obligations/marches" ? "fixed_income"
     : route === "/terminal" || route === "/screener" ? "market" : route === "/options" ? "options" : "other";
   return { surface, route, symbol: symbols[0], symbols,
     instrument_type: focus || (institutionalSymbol && symbols.length) ? "stock" : etf ? "etf" : "unknown",
