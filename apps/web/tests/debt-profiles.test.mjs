@@ -17,7 +17,10 @@ function load(relative, overrides = {}) {
 }
 const formatting = load("../lib/debt-profile-format.ts");
 const directory = load("../lib/fixed-income-directory.ts");
+const charts = load("../app/taux-obligations/Charts.tsx", { "@/components/fixed-income/FixedIncomeClient.module.css": { default: {} } });
 const Page = load("../app/taux-obligations/page.tsx", {
+  "./Charts": charts,
+  "../../public/anatole-bonds.mjs": await import("../public/anatole-bonds.mjs"),
   "@/lib/debt-profile-format": formatting,
   "@/lib/fixed-income-directory": directory,
   "@/components/fixed-income/FixedIncomeClient.module.css": { default: {} },
@@ -92,6 +95,107 @@ test("published issue yield is labelled at issuance and never inferred from coup
     recent_issues: [{ issue_date: "2026-09-28", coupon_percent: 3.25, yield_percent: 3.862,
       yield_source: "https://investorrelations.gov.nl.ca/", currency: "CAD", issue_amount: 600_000_000 }] }]);
   assert.match(html, /Rendement publié à l’émission/);
-  assert.match(html, /3,86 %/);
+  assert.match(html, /3,862 %/);
   assert.doesNotMatch(html, /spread|Rendement marché/);
+});
+
+test("the selected period trims Valet padding and clamps month ends", () => {
+  const rows = ["2024-02-28","2024-02-29","2024-03-01","2024-03-31"].map(observed_at => ({observed_at}));
+  assert.deepEqual(charts.periodRows(rows,"1M"), rows.slice(1));
+  assert.deepEqual(charts.periodRows(rows,"1D"), rows.slice(-2));
+  assert.deepEqual(charts.periodRows(rows,"1W"), rows.slice(-1));
+});
+
+test("Canada draws the full window, leaves gaps and paginates all six tenors", async t => {
+  const observations = Array.from({length: 16}, (_, i) => ({
+    observed_at: "2026-09-" + String(i+1).padStart(2,"0"),
+    yields_percent: { "2Y": 0, "3Y": 1, "5Y": 2, "7Y": -0.1, ...(i !== 7 && {"10Y":3+i/100}), Long:4 },
+  }));
+  const points = Object.entries(observations.at(-1).yields_percent).map(([tenor, latest]) =>
+    ({tenor, latest, observed_at: "2026-09-16", bp_change: 1, freshness: "delayed"}));
+  t.mock.method(globalThis,"fetch", async url => ({ok:true, json:async () =>
+    url.endsWith("/curve") ? {points,marketable_averages:[],spread_2s10s_bps:315} : {observations}}));
+  const html = renderToStaticMarkup(await Page({searchParams:Promise.resolve({period:"1M", p:"2"})}));
+  assert.equal((html.match(/<svg/g) ?? []).length,2);
+  assert.match(html,/d="M[^"]+M/);
+  assert.match(html,/stroke-dasharray/);
+  assert.match(html,/\+15 pb/);
+  assert.match(html,/0,00 %/);
+  assert.match(html,/-0,10 %/);
+  assert.equal((html.match(/<td>/g) ?? []).length, 4 * 6);
+  assert.doesNotMatch(html,/NaN|Infinity/);
+});
+
+test("missing federal sources show a message and keep navigation", async t => {
+  t.mock.method(globalThis,"fetch", async () => ({ok:false}));
+  const html = renderToStaticMarkup(await Page({searchParams:Promise.resolve({})}));
+  assert.match(html,/Historique temporairement indisponible/);
+  assert.match(html,/period=10Y/);
+  assert.doesNotMatch(html,/<svg|NaN|Infinity|0,00 %/);
+});
+
+test("an issuance yield never appears as a market quotation", async t => {
+  const html = await render(t, "issues", {quality, issues: [{issuer:"NL", coupon_percent:3.25,
+    yield_percent:3.862, yield_source:"https://investorrelations.gov.nl.ca/", issue_date:"2026-09-28"}]});
+  assert.match(html,/Rendement à l’émission/);
+  assert.match(html,/2026-09-28/);
+  assert.equal((html.split("<tbody>")[1].match(/3,862 %/g) ?? []).length,1);
+  assert.match(html,/<td>—<\/td>/);
+});
+
+test("fixed-coupon repricing at par, zero yield, negative yields and zero coupon", async () => {
+  const { valueBond } = await import("../public/anatole-bonds.mjs");
+  const near = (a,b) => assert.ok(Math.abs(a-b)<1e-7);
+  near(valueBond(10000, 4, 5, 4).price,10000);
+  near(valueBond(10000, 4, 5, 0).price,12000);
+  near(valueBond(10000, 0, 1, 6).price,10000/1.03**2);
+  near(valueBond(10000, 0, 1, 6).duration,1/1.03);
+  assert.ok(valueBond(10000, 0, 1, -1).price > 10000);
+  assert.equal(valueBond(10000, 1, 0.25, 2),null);
+  assert.equal(valueBond(NaN, 1, 1, 2),null);
+  assert.equal(valueBond(100, 5, 2, 3).interest,2.5);
+});
+
+test("CSV emits signed same-day spreads and preserves missing observations", async () => {
+  const { toCSV } = await import("../public/anatole-bonds.mjs");
+  assert.equal(toCSV([["2026-01-01",3,2],["2026-01-02",null,0]],["2Y","10Y"]),
+    "Date,2Y (%),10Y (%),10Y-2Y (bp)\r\n2026-01-01,3,2,-100\r\n2026-01-02,,0,");
+});
+
+test("discounted cash flows match the annuity formula and the numerical price sensitivity", async () => {
+  const { scenario, valueBond } = await import("../public/anatole-bonds.mjs");
+  const price = y => 200 * (1 - (1 + y / 2) ** -10) / (y / 2) + 10000 / (1 + y / 2) ** 10;
+  const modified = (price(0.0399) - price(0.0401)) / (0.0002 * price(0.04));
+  assert.ok(Math.abs(valueBond(10000, 4, 5, 4).duration - modified) < 1e-6);
+  const after = valueBond(10000, 4, 5, 4.5);
+  assert.ok(Math.abs(after.price - price(0.045)) < 1e-8);
+  const { labels } = scenario(10000, 4, 5, 3.101, 50);
+  assert.deepEqual(labels.get("rate"), ["3,601 %", "3.601 %"]);
+  assert.equal(labels.get("gain")[1], labels.get("move50")[1]);
+});
+
+test("issue pagination retains combined search filters and the last valid page", async t => {
+  const issues = Array.from({ length: 13 }, (_, i) => ({issuer: "Bond " + i}));
+  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => ({quality, issues}) }));
+  const searchParams = Promise.resolve({ tab: "issues", province: "ON", query: "Toronto 2036", p: "90" });
+  const html = renderToStaticMarkup(await Page({ searchParams }));
+  assert.match(html, /province=ON&amp;query=Toronto\+2036&amp;p=1#emissions/);
+  assert.match(html, /Bond 12/);
+  assert.doesNotMatch(html, /Bond 11/);
+});
+
+test("insufficient history has no orphaned scrubber", () => {
+  const html=renderToStaticMarkup(charts.HistoryChart({rows:[
+    {observed_at:"2026-01-02",yields_percent:{"2Y":2}},
+    {observed_at:"2026-01-03",yields_percent:{"10Y":3}},
+  ],tenor:"2Y",compare:"10Y"}));
+  assert.doesNotMatch(html,/data-scrub|data-cursor/);
+});
+
+test("simulator has server-rendered results and CSV includes the selected pair", async t => {
+  const html=await render(t,"simulator",[]);
+  assert.match(html,/data-result="price"/);
+  assert.match(html,/10,000.00/);
+  const {toCSV}=await import("../public/anatole-bonds.mjs");
+  assert.match(toCSV([["2026-02-02",3,2,4]],["2Y","5Y","10Y"],["5Y","2Y"]),/5Y-2Y \(bp\)\r\n2026-02-02,3,2,4,100,-100/);
 });

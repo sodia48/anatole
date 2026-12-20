@@ -272,7 +272,8 @@ async def test_municipal_enrichment_keeps_independent_program_and_issue_dates():
     assert vancouver.field_sources["bond_programs"].observed_at is None
     assert vancouver.recent_issues[0].settlement_date.isoformat() == "2018-09-21"
     assert vancouver.recent_issues[0].currency is None  # '$' alone is ambiguous.
-    assert vancouver.recent_issues[0].yield_percent is None
+    assert vancouver.recent_issues[0].yield_percent == 3.101
+    assert vancouver.recent_issues[0].yield_source == MUNICIPALITIES["vancouver"][2]
     quebec = await municipal_debt_service.profile("quebec")
     assert quebec.borrowing_program_amount == 251_000_000  # Not the approximate 280M multi-year volume.
     assert quebec.fiscal_year == "2026"
@@ -362,3 +363,224 @@ async def test_source_fetch_distinguishes_unavailable_from_unparsed(monkeypatch,
     monkeypatch.setattr(shared_http_client, "request", request)
     assert await parsing.official_html("https://www.ofina.on.ca/borrowing_debt/borrowing.htm") == expected
     parsing._pages._entries.clear()
+
+
+def test_issue_directory_shares_verified_profiles():
+    with TestClient(app) as client:
+        def issues(**params):
+            response = client.get("/api/v1/fixed-income/issues", params=params)
+            assert response.status_code == 200
+            return response.json()["issues"]
+
+        rows = issues()
+        assert {row["jurisdiction"] for row in rows} == {"BC", "ON", "NB", "NL"}
+        dates = [row["settlement_date"] or row["issue_date"] for row in rows]
+        assert dates == sorted(dates, reverse=True)
+        assert issues(query="2036 Toronto")[0]["city"] == "Toronto"
+        assert issues(query="Ontario CAD 891288EK4")[0]["city"] == "Toronto"
+        assert issues(query="British Columbia", type="GREEN")[0]["city"] == "Vancouver"
+        assert issues(province="bc", type="green")[0]["city"] == "Vancouver"
+        assert issues(province="NL")[0]["yield_source"]
+        assert not issues(city="Toronto", province="NB")
+        assert not issues(province="BC", currency="CAD")
+        ontario = issues(province="ON")
+        page = client.get("/api/v1/fixed-income/issues?province=ON&offset=1&limit=1").json()
+        assert page["issues"] == ontario[1:2] and page["total"] == len(ontario)
+        assert not issues(province="ON", offset=len(ontario))
+        assert client.get("/api/v1/fixed-income/issues?offset=-1").status_code == 422
+        assert client.get("/api/v1/fixed-income/issues?limit=0").status_code == 422
+
+
+def test_issues_survive_partial_source_outage(monkeypatch):
+    async def failed(_):
+        raise TimeoutError
+
+    monkeypatch.setattr(municipal_debt_service, "profile", failed)
+    with TestClient(app) as client:
+        body = client.get("/api/v1/fixed-income/issues").json()
+        assert body["quality"]["status"] == "partial"
+        assert {row["jurisdiction"] for row in body["issues"]} == {"NB", "NL"}
+
+
+def test_no_spread_across_closing_dates():
+    from app.services.bank_of_canada import _curve_point, _spread
+    now = datetime.now(UTC)
+    assert _spread(_curve_point("2Y", [(now, 2)], now),
+                   _curve_point("10Y", [(now - timedelta(days=1), 3)], now)) is None
+
+
+@pytest.mark.parametrize(("period", "start"), [
+    ("1D", "2024-03-30"), ("1W", "2024-03-24"), ("1M", "2024-02-29"),
+    ("3M", "2023-12-31"), ("1Y", "2023-03-31"), ("5Y", "2019-03-31"), ("10Y", "2014-03-31"),
+])
+def test_calendar_boundaries(period, start):
+    from datetime import date
+    from app.services.bank_of_canada import _history_start
+    assert _history_start(date(2024, 3, 31), period).isoformat() == start
+    assert _history_start(date(2024, 2, 29), "1Y") == date(2023, 2, 28)
+
+
+@pytest.mark.asyncio
+async def test_history_only_returns_real_closes_in_period(monkeypatch):
+    end = datetime.now(UTC).date() - timedelta(days=1)
+
+    async def payload(*args, **kwargs):
+        observations = [{
+            "d": (end - timedelta(days=days)).isoformat(),
+            **{series[0]: {"v": value} for series in CURVE_SERIES.values()},
+        } for days, value in [(9, 2.0), (7, 2.1), (4, 2.2), (0, 2.3), (0, 2.4), (-3, 2.5)]]
+        return {"observations": observations}
+
+    monkeypatch.setattr(shared_http_client, "get_json", payload)
+    service = BankOfCanadaValetService()
+    service._curve_cache._entries.clear()
+    week = await service.history("1W")
+    assert [row.observed_at for row in week.observations] == [end - timedelta(days=i) for i in (7, 4, 0)]
+    day = await service.history("1D")
+    assert day.observations == week.observations[-2:]
+    assert day.observations[-1].yields_percent["2Y"] == 2.4
+    assert (await service.curve()).points[0].previous == 2.2
+    assert (await service.history("10Y")).quality.status == "partial"
+
+
+@pytest.mark.asyncio
+async def test_asynchronous_closes_do_not_create_spurious_signals(monkeypatch):
+    payload = official_payload()
+    latest, previous = payload["observations"]
+    latest.pop(CURVE_SERIES["5Y"][0])
+    previous.pop(CURVE_SERIES["2Y"][0])
+    payload["observations"].append({
+        "d": (datetime.now(UTC).date() - timedelta(days=3)).isoformat(), CURVE_SERIES["2Y"][0]: {"v": "6.0"}
+    })
+
+    async def rates(*args, **kwargs):
+        return payload
+
+    monkeypatch.setattr(shared_http_client, "get_json", rates)
+    service = BankOfCanadaValetService()
+    service._curve_cache._entries.clear()
+    curve = await service.curve()
+    assert curve.quality.status == "partial" and curve.spread_2s5s_bps is None
+    assert curve.spread_2s10s_bps == 70
+    assert not any(s.kind.startswith("curve_") for s in curve.signals)
+    assert (await service.history("1D")).quality.status == "partial"
+
+
+def test_issues_french_and_missing_sources(monkeypatch):
+    with TestClient(app) as client:
+        path = "/api/v1/fixed-income/issues"
+        assert client.get(path, params={"query": "Nouveau-Brunswick"}).json()["issues"][0]["jurisdiction"] == "NB"
+        assert client.get(path, params={"query": "Terre Neuve"}).json()["issues"][0]["jurisdiction"] == "NL"
+
+        async def fail(_):
+            raise TimeoutError
+
+        monkeypatch.setattr(municipal_debt_service, "profile", fail)
+        body = client.get(path).json()
+        assert "2/4 issuers" in body["quality"]["coverage"]
+        assert client.get(path, params={"province": "BC"}).json()["quality"]["status"] == "unavailable"
+
+
+@pytest.mark.asyncio
+async def test_history_outage_uses_only_the_last_successful_period(monkeypatch):
+    from app.services.bank_of_canada import _parse_curve_observations
+    keys = ("2Y", "3Y", "5Y", "7Y", "10Y", "Long")
+    service = BankOfCanadaValetService()
+    service._curve_cache._entries.clear()
+    rows = _parse_curve_observations(official_payload(days_old=9), keys)
+    service._curve_cache.store("history:1M", rows, age_seconds=1801)
+
+    async def outage(*args, **kwargs):
+        raise TimeoutError
+
+    monkeypatch.setattr(shared_http_client, "get_json", outage)
+    month = await service.history("1M")
+    assert month.quality.freshness == "stale" and len(month.observations) == 2
+    year = await service.history("1Y")
+    assert year.quality.status == "unavailable" and not year.observations
+    service._curve_cache._entries.clear()
+
+
+@pytest.mark.asyncio
+async def test_valet_recent_closes_report_stale_after_failed_refresh_and_recover(monkeypatch):
+    service = BankOfCanadaValetService()
+    cache = service._curve_cache
+    cache._entries.clear()
+    online = True
+
+    async def rates(*args, **kwargs):
+        if not online:
+            raise TimeoutError
+        return official_payload()
+
+    monkeypatch.setattr(shared_http_client, "get_json", rates)
+    curve, history = await service.curve(), await service.history("1D")
+    assert curve.quality.status == history.quality.status == "full"
+    for key in ("latest", "history:1D"):
+        cache.store(key, cache.peek(key), age_seconds=1801)
+    online = False
+    fallback, closes = await service.curve(), await service.history("1D")
+    assert fallback.quality.status == closes.quality.status == "partial"
+    assert fallback.quality.freshness == closes.quality.freshness == "stale"
+    assert all(point.freshness == "stale" for point in fallback.points + [fallback.policy_rate])
+    assert fallback.quality.observed_at == curve.quality.observed_at
+    assert closes.observations == history.observations
+    online = True
+    assert (await service.curve()).quality.status == "full"
+    assert (await service.history("1D")).quality.status == "full"
+    cache._entries.clear()
+
+
+@pytest.mark.asyncio
+async def test_terminal_uses_same_valet_closes_as_fixed_income(monkeypatch):
+    service = BankOfCanadaValetService()
+    payload = official_payload()
+    latest = payload["observations"][0]["d"]
+    payload["observations"].extend([
+        {"d": latest, CURVE_SERIES["2Y"][0]: {"v": "3.33"}},
+        {"d": latest, CURVE_SERIES["10Y"][0]: {"v": "nan"}},
+        {"d": latest, CURVE_SERIES["10Y"][0]: {"v": False}},
+        {"d": "2999-01-01", CURVE_SERIES["2Y"][0]: {"v": "6.66"}},
+    ])
+
+    async def rates(*args, **kwargs):
+        return payload
+
+    monkeypatch.setattr(shared_http_client, "get_json", rates)
+    terminal = await service._load()
+    assert [v for _, v in terminal["V39051"]] == [3.18, 3.33]
+    assert [v for _, v in terminal["V39055"]] == [3.85, 3.9]
+
+
+@pytest.mark.asyncio
+async def test_canada360_preserves_individual_yields_but_requires_matching_dates_for_spread(monkeypatch):
+    from app.services.canada_360 import canada_360_service
+
+    values = {"V39051": [(1704067200, 3.0)], "V39055": [(1704153600, 3.5)]}
+
+    async def rates():
+        return values
+
+    monkeypatch.setattr(bank_of_canada_valet_service, "yields", rates)
+    metrics = await canada_360_service._load_rates("fr")
+    assert {m.key for m in metrics} == {"canada_2y", "canada_10y"}
+    values["V39051"].append((1704153600, 3.25))
+    metrics = await canada_360_service._load_rates("en")
+    assert next(m.value for m in metrics if m.key == "curve_10y_2y") == 0.25
+
+
+def test_issue_directory_reports_stale_only_for_matching_sources(monkeypatch):
+    profile = municipal_debt_service.profile
+
+    async def cached_profile(slug):
+        result = await profile(slug)
+        if slug == "toronto":
+            result.quality.freshness = "stale"
+        return result
+
+    monkeypatch.setattr(municipal_debt_service, "profile", cached_profile)
+    with TestClient(app) as client:
+        path = "/api/v1/fixed-income/issues"
+        assert client.get(path).json()["quality"]["freshness"] == "stale"
+        assert client.get(path + "?query=Toronto").json()["quality"]["freshness"] == "stale"
+        assert client.get(path + "?query=Nouveau-Brunswick").json()["quality"]["freshness"] == "delayed"

@@ -5,13 +5,12 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import UTC, datetime
-from html.parser import HTMLParser
 
 from app.core.data_hub import shared_data_hub
 from app.core.resilience import AsyncStaleCache, shared_http_client
 from app.schemas.fixed_income import FixedIncomeDataQuality, GovernmentBondIssue, MunicipalDebtProfile
 from app.schemas.fixed_income import DebtFieldSource
-from app.services.debt_profile_parsing import Document, dated, number, official_html
+from app.services.debt_profile_parsing import Document, StalePage, dated, number, official_html
 
 
 TORONTO_ISSUES_URL = "https://www.toronto.ca/city-government/budget-finances/city-finance/investor-relations/recently-settled-bond-issues/"
@@ -30,32 +29,6 @@ MUNICIPALITIES = {
 }
 
 
-class _Table(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.rows: list[list[str]] = []
-        self.row: list[str] | None = None
-        self.cell: list[str] | None = None
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "tr":
-            self.row = []
-        elif tag in {"td", "th"} and self.row is not None:
-            self.cell = []
-
-    def handle_data(self, data: str) -> None:
-        if self.cell is not None:
-            self.cell.append(data)
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in {"td", "th"} and self.cell is not None and self.row is not None:
-            self.row.append(" ".join(" ".join(self.cell).split()))
-            self.cell = None
-        elif tag == "tr" and self.row is not None:
-            self.rows.append(self.row)
-            self.row = None
-
-
 def _amount(raw: str) -> float | None:
     match = re.fullmatch(r"\$?\s*([\d,.]+)\s*(million|billion)", raw, re.I)
     if not match:
@@ -65,33 +38,33 @@ def _amount(raw: str) -> float | None:
 
 
 def parse_toronto_issues(html: str) -> list[GovernmentBondIssue]:
-    if len(html) > 1_000_000:
-        return []
-    parser = _Table()
-    parser.feed(html)
+    header = ["Settled Date", "Coupon", "Maturity Date", "Currency", "Issue Amount",
+              "CUSIP", "Total Debenture Outstanding as of Settlement Date"]
+    rows = next((table[1:] for table in Document(html).tables if table and table[0] == header), [])
     result: list[GovernmentBondIssue] = []
-    for row in parser.rows:
+    for row in rows:
         if len(row) != 7:
             continue
         settled, coupon, maturity, currency, amount, cusip, outstanding = row
-        try:
-            settled_date = datetime.strptime(settled, "%B %d, %Y").date()
-            maturity_date = datetime.strptime(maturity.removesuffix(" (reopening)"), "%B %d, %Y").date()
-            coupon_percent = float(coupon.removesuffix("%"))
-        except ValueError:
+        settlement = dated(settled)
+        due = dated(re.sub(r"\s*\((?:re-?opening|new)\)$", "", maturity))
+        if not settlement or not due or settlement >= due or settlement > datetime.now(UTC):
             continue
         if not re.fullmatch(r"[A-Z0-9]{9}", cusip) or currency not in {"CAD", "USD"}:
             continue
-        if not 0 <= coupon_percent <= 25 or maturity_date <= settled_date or _amount(amount) is None:
+        rate = re.fullmatch(r"(\d+(?:\.\d+)?)%", coupon)
+        coupon_percent = number(rate[1]) if rate else None
+        principal = _amount(amount)
+        if coupon_percent is None or coupon_percent > 25 or principal is None or principal <= 0:
             continue
         result.append(GovernmentBondIssue(
             issuer_level="municipal", issuer="City of Toronto", jurisdiction="ON", city="Toronto",
-            cusip=cusip, settlement_date=settled_date, maturity_date=maturity_date,
-            coupon_percent=coupon_percent, issue_amount=_amount(amount), currency=currency,
+            cusip=cusip, settlement_date=settlement.date(), maturity_date=due.date(),
+            coupon_percent=coupon_percent, issue_amount=principal, currency=currency,
             outstanding_amount=_amount(outstanding), official_url=TORONTO_ISSUES_URL,
-            observed_at=datetime.combine(settled_date, datetime.min.time(), UTC),
+            observed_at=settlement,
         ))
-    return sorted(result, key=lambda row: row.settlement_date, reverse=True)[:30]
+    return sorted(result, key=lambda row: row.settlement_date, reverse=True)[:100]
 
 
 def parse_vancouver_programs(html: str) -> list[str]:
@@ -113,11 +86,20 @@ def parse_vancouver_issue(html: str) -> list[GovernmentBondIssue]:
         return []
     settled, matures = dated(settlement[1]), dated(maturity[1])
     value, rate = number(amount[1]), number(coupon[1])
-    if not settled or not matures or matures <= settled or value is None or value <= 0 or rate is None or rate > 25:
+    if not settled or not matures or matures <= settled or settled > datetime.now(UTC):
         return []
+    if value is None or value <= 0 or rate is None or rate > 25:
+        return []
+    # Only the term sheet's labelled yield is an issuance yield. Never use the benchmark rate.
+    terms = section[coupon.end():cusip.start()]
+    match = re.search(r"(?:^|Price: \$\d+(?:\.\d+)?)\s+Yield: (\d+(?:\.\d+)?)%\s*$", terms)
+    issue_yield = number(match[1]) if match and terms.count("Yield:") == 1 else None
+    if issue_yield is not None and issue_yield > 25:
+        issue_yield = None
     # Currency is not explicitly stated in this term sheet: do not infer it from '$'.
     return [GovernmentBondIssue(issuer_level="municipal", issuer="City of Vancouver", jurisdiction="BC",
         city="Vancouver", settlement_date=settled.date(), maturity_date=matures.date(), coupon_percent=rate,
+        yield_percent=issue_yield, yield_source=MUNICIPALITIES["vancouver"][2] if issue_yield is not None else None,
         issue_amount=value, cusip=cusip[1], green=True, bond_type="green",
         official_url=MUNICIPALITIES["vancouver"][2], observed_at=settled)]
 
@@ -178,6 +160,9 @@ class MunicipalDebtService:
         coverage = "partial" if issues or programs or amount is not None else "limited" if html is not None else "unavailable"
         source = TORONTO_ISSUES_URL if slug == "toronto" else official_url
         observed = max((row.observed_at for row in issues if row.observed_at), default=None)
+        stale = isinstance(html, StalePage)
+        if slug == "toronto" and issues and self._cache.peek("toronto") is issues:
+            stale = stale or self._cache.peek("toronto", max_age_seconds=1800) is None
         fields = {}
         if issues:
             fields["recent_issues"] = DebtFieldSource(official_url=source, observed_at=observed,
@@ -197,7 +182,7 @@ class MunicipalDebtService:
             quality=FixedIncomeDataQuality(
                 scope="municipal_issues" if issues else "municipal_profiles", status=coverage, source=source,
                 observed_at=observed,
-                freshness="delayed" if observed else "unavailable",
+                freshness="stale" if stale and observed else "delayed" if observed else "unavailable",
                 coverage=f"{len(issues)} official issues" if issues else "Official financing profile" if programs or amount is not None
                 else "Official source only" if html is not None else "Official source temporarily inaccessible",
             ),

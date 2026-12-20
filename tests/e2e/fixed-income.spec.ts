@@ -123,8 +123,12 @@ test("hub affiche la courbe, les profils officiels et les émissions sans faux r
   await page.getByRole("link", { name: "Municipalités" }).click();
   await expect(page.getByRole("heading", { name: /Toronto/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Montréal/ })).toBeVisible();
-  await page.getByRole("link", { name: "Émissions" }).click();
-  await page.getByRole("textbox", { name: "Search an issue" }).fill("Toronto 2036");
+  await page.getByRole("link", { name: "Émissions", exact: true }).click();
+  // Finish the streamed navigation before typing into the new document.
+  await page.waitForURL(/tab=issues/, { waitUntil: "load" });
+  const search = page.getByRole("textbox", { name: "Search an issue" });
+  await search.fill("Toronto 2036");
+  await expect(search).toHaveValue("Toronto 2036");
   await page.getByRole("button", { name: "Filtrer" }).click();
   await expect(page).toHaveURL(/query=Toronto(\+|%20)2036/);
   await expect(page.getByText(/Le coupon n’est pas un rendement de marché/).filter({ visible: true })).toBeVisible();
@@ -151,7 +155,7 @@ test("Assistant explique la courbe et renvoie au hub", async ({ page }) => {
 });
 
 for (const theme of ["blue", "dark"] as const) {
-  for (const tab of ["canada", "provinces", "municipalities", "issues"]) {
+  for (const tab of ["canada", "provinces", "municipalities", "issues", "simulator"]) {
     test(`Taux & Obligations garde son onglet ${tab} lisible (${theme})`, async ({ page, isMobile }, testInfo) => {
       test.setTimeout(120_000);
       await preferTheme(page, theme);
@@ -228,14 +232,14 @@ for (const theme of ["blue", "dark"] as const) {
         const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
         expect(widths[0]).toBeLessThanOrEqual(widths[1] + 1);
       }
-      for (const cell of await hub.locator("td").all()) {
-        expect((await painted(cell)).color).toBe(text);
-      }
-      for (const value of await hub.locator('article strong span, [class*="metrics"] strong span').all()) {
-        expect((await painted(value)).color).toBe(text);
-      }
-      for (const sourceText of await hub.locator('a[href^="https:"] span').all()) {
-        expect((await painted(sourceText)).color).toBe(link);
+      // Check every cell and link in one pass per colour, including the mobile cards.
+      for (const [selector, expected] of [
+        ['td, article strong span, [class*="metrics"] strong span', text],
+        ['a[href^="https:"] span', link],
+      ]) {
+        const colours = await hub.locator(selector).evaluateAll(nodes =>
+          Array.from(new Set(nodes.map(node => getComputedStyle(node).color))));
+        for (const colour of colours) expect(colour).toBe(expected);
       }
       const contrast = await new AxeBuilder({ page })
         .include('main[class*="FixedIncomeClient"]').withRules(["color-contrast"]).analyze();
@@ -244,8 +248,9 @@ for (const theme of ["blue", "dark"] as const) {
       await page.screenshot({ path: testInfo.outputPath(`${tab}-${theme}.png`), fullPage: true });
       if (tab === "issues") {
         await page.goto("/taux-obligations?tab=issues&query=no-matching-issue-contrast-test");
-        await expect(page.getByText("émissions correspondant aux filtres", { exact: true })).toBeVisible();
-        await expect(page.locator('main[class*="FixedIncomeClient"] tbody tr')).toHaveCount(0);
+        await expect(hub).toHaveCount(1);
+        await expect(hub.getByText("émissions correspondant aux filtres", { exact: true })).toBeVisible();
+        await expect(hub.locator("tbody tr")).toHaveCount(0);
         const emptyContrast = await new AxeBuilder({ page })
           .include('main[class*="FixedIncomeClient"]').withRules(["color-contrast"]).analyze();
         expect(emptyContrast.violations).toEqual([]);
