@@ -26,11 +26,12 @@ test("Courbes, comparaison, dates manquantes et export CSV", async ({ page, isMo
   await page.goto("/taux-obligations");
   const tabs = page.getByRole("navigation", { name: "Rates and bonds sections" });
   await expect(tabs.getByRole("link")).toHaveCount(5);
-  const periods = page.locator("[data-ranges]");
+  const periods = page.locator("[data-ranges]:visible");
   await expect(periods.locator("a:visible")).toHaveText(
     ["1J", "1S", "1M", "3M", "1A", "5A", "10A"], { useInnerText: true },
   );
   await periods.locator('[data-period="1W"]').click();
+  await page.waitForURL(/period=1W.*#courbe/);
   await expect(periods.locator("[aria-current]")).toHaveAttribute("data-period", "1W");
   await expect(page.locator("#courbe svg path")).toHaveCount(2);
   await expect(page.locator("#courbe")).toContainText("2024-03-11");
@@ -38,7 +39,7 @@ test("Courbes, comparaison, dates manquantes et export CSV", async ({ page, isMo
   await expect(page.getByText("périmée", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await page.locator('#courbe a[aria-label^="5Y"]').click();
   await page.waitForURL(/period=1W.*tenor=5Y.*#historique/);
-  const history = page.locator("#historique");
+  const history = page.locator("#historique:visible");
   const plot = history.locator("[data-timeplot]");
   await expect(plot).toHaveAccessibleName(/5Y.*2Y/);
   await expect(plot.locator("svg path")).toHaveCount(2);
@@ -71,19 +72,23 @@ test("Courbes, comparaison, dates manquantes et export CSV", async ({ page, isMo
     "2024-03-14,3.15,3.3,3.55,3.7,4,4.1,85,40",
   ]);
   await history.getByRole("link", { name: "Aucun" }).click();
+  await page.waitForURL(/compare=off.*#historique/);
   await expect(plot.locator("svg path")).toHaveCount(1);
   await periods.locator('[data-period="1D"]').click();
+  await page.waitForURL(/period=1D.*#courbe/);
   await expect(history.locator("tbody tr")).toHaveCount(2);
   await expect(page).toHaveURL(/period=1D.*tenor=5Y.*compare=off/);
 });
 
 test("Filtres cumulés, coupon et rendement publié distincts du rendement marché", async ({ page, isMobile }) => {
   await page.goto("/taux-obligations?tab=issues");
-  const rows = page.locator("[data-issues] tbody tr");
+  const hub = page.locator('main[class*="FixedIncomeClient"]:visible');
+  await expect(hub).toHaveCount(1);
+  const rows = hub.locator("[data-issues] tbody tr");
   await expect(rows).toHaveCount(2);
   // The second issuer record has a numeric yield but no supporting source.
   await expect(rows.filter({ hasText: "FIX000102" }).locator("td").nth(7)).toHaveText("—");
-  const form = page.locator('form[action="/taux-obligations"]');
+  const form = hub.locator('form[action="/taux-obligations"]');
   await form.locator("[name=query]").fill("FIX000101");
   await form.locator("[name=province]").selectOption("ON");
   await form.locator("[name=city]").fill("Toronto");
@@ -91,6 +96,7 @@ test("Filtres cumulés, coupon et rendement publié distincts du rendement march
   await form.locator("[name=currency]").selectOption("CAD");
   await form.locator("[name=type]").selectOption("green");
   await form.getByRole("button", { name: "Filtrer" }).click();
+  await page.waitForURL(/currency=CAD/);
   await expect(rows).toHaveCount(1);
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
     tab: "issues", query: "FIX000101", province: "ON", city: "Toronto",
@@ -103,13 +109,16 @@ test("Filtres cumulés, coupon et rendement publié distincts du rendement march
   await expect(cells.nth(8)).toHaveText("—");
   if (isMobile) {
     await expect(page.getByRole("heading", { name: "Synthetic issuer" })).toBeVisible();
-    await expect(page.locator("main p b").getByText("3,862 %", { exact: true })).toBeVisible();
+    await expect(hub.locator("p b").getByText("3,862 %", { exact: true })).toBeVisible();
   }
   await checkWidth(page);
   await form.locator("[name=currency]").selectOption("USD");
   await form.getByRole("button", { name: "Filtrer" }).click();
+  await page.waitForURL(/currency=USD/);
+  await expect(hub).toHaveCount(1);
+  await expect(hub.getByRole("status")).toContainText("Aucune émission trouvée");
+  await expect(hub.getByRole("status")).toBeVisible();
   await expect(rows).toHaveCount(0);
-  await expect(page.getByText(/Aucune émission trouvée/)).toBeVisible();
   await form.getByRole("link", { name: "Réinitialiser" }).click();
   await expect(rows).toHaveCount(2);
 });
@@ -124,7 +133,7 @@ test("Simulator uses two discounted payments and seven independently priced shoc
   await page.getByRole("navigation", { name: "Rates and bonds sections" })
     .getByRole("link", { name: "Simulator" }).click();
   await page.waitForURL(/tab=simulator/);
-  const form = page.locator("form[data-bond]");
+  const form = page.locator("form[data-bond]:visible");
   const result = (key: string) => form.locator(`[data-result="${key}"] > span:visible`);
   const value = async (key: string) => Number((await result(key).innerText()).replace(/[$,%\s]/g, ""));
   await expect(result("price")).toContainText("10,000.00");
