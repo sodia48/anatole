@@ -1,0 +1,58 @@
+{
+  "BC": {
+    "as_of": "2025-06-30",
+    "label_fr": "Dette brute",
+    "label_en": "Gross debt",
+    "source_url": "https://www2.gov.bc.ca/assets/gov/british-columbians-our-governments/government-finances/debt-management/bc-net-debt-maturities.pdf#page=1",
+    "observations": [[2027,6446300000],[2028,7941900000],[2029,4967000000],[2030,7385100000],[2031,6580400000],[2032,6266700000],[2033,3888100000],[2034,5967300000],[2035,11366200000],[2036,7695500000],[2037,774400000],[2038,1757700000],[2039,873100000],[2040,3134500000],[2041,5417700000],[2042,263600000],[2043,4268500000],[2044,294800000],[2045,4414900000],[2046,50000000],[2047,73700000],[2049,5927300000],[2050,1555800000],[2051,6400000000],[2053,4300000000],[2054,4916800000],[2056,7390000000],[2063,230500000]]
+  },
+  "SK": {
+    "as_of": "2026-03-31",
+    "label_fr": "Dette brute hors billets à court terme",
+    "label_en": "Gross debt excluding short-term promissory notes",
+    "source_url": "https://publications.saskatchewan.ca/api/v1/products/130210/formats/157848/download#page=76",
+    "observations": [[2027,1655153000],[2028,2282323000],[2029,1723087000],[2030,1733610000],[2031,1428982000]]
+  },
+  "MB": {
+    "as_of": "2026-03-31",
+    "label_fr": "Emprunts, bons du Trésor compris",
+    "label_en": "Borrowings including Treasury bills",
+    "source_url": "https://www.gov.mb.ca/asset_library/en/finances/annual-report-and-public-accounts-2025-26.fr.pdf#page=133",
+    "observations": [[2027,5904000000],[2028,1799000000],[2029,4122000000],[2030,2529000000],[2031,2708000000]]
+  },
+  "NS": {
+    "as_of": "2026-03-31",
+    "label_fr": "Capital net hors baux et PPP",
+    "label_en": "Net principal excluding leases and P3s",
+    "source_url": "https://notices.novascotia.ca/files/public-accounts/2026/pa-volume-1-financial-statements-2026.pdf#page=122",
+    "observations": [[2027,14490000],[2028,1197925000],[2029,1073480000],[2030,1109811000],[2031,1206107000]]
+  },
+  "NT": {
+    "as_of": "2026-03-31",
+    "label_fr": "Capital de la dette à long terme",
+    "label_en": "Long-term debt principal",
+    "source_url": "https://www.fin.gov.nt.ca/sites/fin/files/2025-2026_public_accounts_section_i_-_consolidated_financial_statements.pdf#page=46",
+    "observations": [[2027,8470000],[2028,8599000],[2029,33788000],[2030,8994000],[2031,9413000]]
+  },
+  "NU": {
+    "as_of": "2025-03-31",
+    "label_fr": "Capital des prêts et hypothèques",
+    "label_en": "Loan and mortgage principal",
+    "source_url": "https://www.gov.nu.ca/sites/default/files/documents/2026-01/2024-25_Public_Accounts_with_FSDA_and_Audit_Opinion.pdf#page=42",
+    "observations": [[2027,12510000],[2028,17929000],[2029,25770000],[2030,22909000]]
+  },
+  "YT": {
+    "as_of": "2026-03-31",
+    "label_fr": "Obligations intérieures directes",
+    "label_en": "Direct domestic bonds",
+    "source_url": "https://open.yukon.ca/information/738d2113-b12d-4944-aa33-1f8ca6587b06/resource/35efd149-7287-4056-a0b1-63938ed3afff/download/fin-2025-26-public-accounts-government-yukon-consolidated-financial-statements.pdf#page=40",
+    "observations": [[2031,200000000],[2036,200000000]]
+  },
+  "PE": {
+    "as_of": "2023-03-31",
+    "label_fr": "Débentures publiques brutes hors RPC",
+    "label_en": "Gross public issues excluding CPP",
+    "source_url": "https://www.princeedwardisland.ca/sites/default/files/publications/public_accounts_volume_i_2023.pdf#page=87",
+    "observations": [[2028,225000000],[2030,80000000],[2032,300000000],[2033,200000000],[2034,100000000],[2036,100000000],[2037,100000000],[2038,200000000],[2042,200000000],[2043,200000000],[2052,225000000],[2053,325000000],[2055,125000000]]
+  }
+}

@@ -1660,9 +1660,7 @@ export function AdvisorV9Layer({
             {csvStatus ? <small className={"anatole-advisor9_status__"}>{csvStatus}</small> : null}
           </article>
 
-          <article className={"anatole-advisor9_card__"} data-module="03">
-            <div className={"anatole-advisor9_cardEyebrow__"}>03 · ANATOLE PULSE</div>
-            <h3>{pick(language, "Ce qui mérite ton attention maintenant", "What deserves attention now")}</h3>
+          <ModuleCard number="03" label="ANATOLE PULSE" title={pick(language, "Ce qui mérite ton attention maintenant", "What deserves attention now")}>
             <div className={"anatole-advisor9_changeGrid__"}>
               <div>
                 <span>{pick(language, "Patrimoine", "Net worth")}</span>
@@ -1691,11 +1689,9 @@ export function AdvisorV9Layer({
                 </div>
               ) : null}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="04">
-            <div className={"anatole-advisor9_cardEyebrow__"}>04 · RECURRING DETECTOR</div>
-            <h3>{pick(language, "Abonnements et dépenses récurrentes", "Subscriptions and recurring expenses")}</h3>
+          <ModuleCard number="04" label="RECURRING DETECTOR" title={pick(language, "Abonnements et dépenses récurrentes", "Subscriptions and recurring expenses")}>
             <div className={"anatole-advisor9_list__"}>
               {recurring.map((item) => (
                 <div key={item.label}>
@@ -1708,11 +1704,9 @@ export function AdvisorV9Layer({
               ) : null}
             </div>
             <footer>{pick(language, "Total récurrent détecté", "Detected recurring total")} · <b>{money(estimatedSubscriptions, currency, language)}</b></footer>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="05">
-            <div className={"anatole-advisor9_cardEyebrow__"}>05 · ANOMALY RADAR</div>
-            <h3>{pick(language, "Transactions inhabituelles", "Unusual transactions")}</h3>
+          <ModuleCard number="05" label="ANOMALY RADAR" title={pick(language, "Transactions inhabituelles", "Unusual transactions")}>
             <div className={"anatole-advisor9_list__"}>
               {anomalies.map((item) => (
                 <div key={item.id}>
@@ -1724,11 +1718,9 @@ export function AdvisorV9Layer({
                 <p>{pick(language, "Aucune anomalie détectable avec l’échantillon actuel.", "No anomaly detectable in the current sample.")}</p>
               ) : null}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="06">
-            <div className={"anatole-advisor9_cardEyebrow__"}>06 · UNIVERSAL FINANCIAL CALENDAR</div>
-            <h3>{pick(language, "Tout sur une seule ligne du temps", "Everything on one financial timeline")}</h3>
+          <ModuleCard number="06" label="UNIVERSAL FINANCIAL CALENDAR" title={pick(language, "Tout sur une seule ligne du temps", "Everything on one financial timeline")}>
             <div className={"anatole-advisor9_timelineMini__"}>
               {timeline.slice(0, 7).map((item) => (
                 <div key={item.id}>
@@ -1741,7 +1733,7 @@ export function AdvisorV9Layer({
                 <p>{pick(language, "Ajoute des objectifs ou événements pour construire la timeline.", "Add goals or events to build the timeline.")}</p>
               ) : null}
             </div>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
@@ -1762,9 +1754,7 @@ export function AdvisorV9Layer({
             <p>{pick(language, "Lecture structurée : revenus → liquidités → dettes / objectifs → placements. Aucun transfert réel n’est exécuté.", "Structured view: income → cash → debt / goals → investments. No real transfer is executed.")}</p>
           </article>
 
-          <article className={"anatole-advisor9_card__"} data-module="07">
-            <div className={"anatole-advisor9_cardEyebrow__"}>07 · COUPLE / FAMILY MODE</div>
-            <h3>{pick(language, "Finances solo, couple ou famille", "Solo, couple or family finances")}</h3>
+          <ModuleCard number="07" label="COUPLE / FAMILY MODE" title={pick(language, "Finances solo, couple ou famille", "Solo, couple or family finances")}>
             <div className={"anatole-advisor9_segmented__"}>
               {(["solo", "couple", "family"] as const).map((mode) => (
                 <button
@@ -1781,11 +1771,9 @@ export function AdvisorV9Layer({
               <div><span>{pick(language, "Revenu ménage", "Household income")}</span><strong>{money(totalIncome, currency, language)}</strong></div>
               <div><span>{pick(language, "Personnes", "People")}</span><strong>{Math.max(1, v9.family.length + 1)}</strong></div>
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="08">
-            <div className={"anatole-advisor9_cardEyebrow__"}>08 · FAMILY FINANCIAL TREE</div>
-            <h3>{pick(language, "Qui dépend de quoi", "Who depends on what")}</h3>
+          <ModuleCard number="08" label="FAMILY FINANCIAL TREE" title={pick(language, "Qui dépend de quoi", "Who depends on what")}>
             <div className={"anatole-advisor9_inlineForm__"}>
               <input
                 value={newFamilyName}
@@ -1810,11 +1798,9 @@ export function AdvisorV9Layer({
                 <span key={member.id}>{member.name} · {member.role}</span>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="24">
-            <div className={"anatole-advisor9_cardEyebrow__"}>24 · CONSENT & PRIVACY CENTER</div>
-            <h3>{pick(language, "Chaque source sous ton contrôle", "Every source under your control")}</h3>
+          <ModuleCard number="24" label="CONSENT & PRIVACY CENTER" title={pick(language, "Chaque source sous ton contrôle", "Every source under your control")}>
             <div className={"anatole-advisor9_privacyStatus__"}>
               <strong>{pick(language, "Stockage V9 sensible", "Sensitive V9 storage")}</strong>
               <span>{pick(language, "Local uniquement · hors advisor_workspace synchronisé", "Local only · excluded from synced advisor_workspace")}</span>
@@ -1831,11 +1817,9 @@ export function AdvisorV9Layer({
               />
               <span>{pick(language, "Autoriser les imports locaux", "Allow local imports")}</span>
             </label>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="32">
-            <div className={"anatole-advisor9_cardEyebrow__"}>32 · DIGITAL VAULT</div>
-            <h3>{pick(language, "Coffre documentaire — métadonnées seulement", "Document vault — metadata only")}</h3>
+          <ModuleCard number="32" label="DIGITAL VAULT" title={pick(language, "Coffre documentaire — métadonnées seulement", "Document vault — metadata only")}>
             <label className={"anatole-advisor9_fileButton__"}>
               {pick(language, "Indexer des documents", "Index documents")}
               <input type="file" multiple onChange={onDocumentMetadata} />
@@ -1849,7 +1833,7 @@ export function AdvisorV9Layer({
               ))}
             </div>
             <small>{pick(language, "Le contenu du fichier n’est pas stocké dans localStorage par ce module.", "File contents are not stored in localStorage by this module.")}</small>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
@@ -1872,9 +1856,7 @@ export function AdvisorV9Layer({
             <small>{pick(language, "Les prestations publiques sont saisies par l’utilisateur; Anatole ne les invente pas.", "Public benefits are user-entered; Anatole does not invent them.")}</small>
           </article>
 
-          <article className={"anatole-advisor9_card__"} data-module="10">
-            <div className={"anatole-advisor9_cardEyebrow__"}>10 · INSURANCE GAP LAB</div>
-            <h3>{pick(language, "Couverture déclarée vs besoin déclaré", "Entered coverage vs entered need")}</h3>
+          <ModuleCard number="10" label="INSURANCE GAP LAB" title={pick(language, "Couverture déclarée vs besoin déclaré", "Entered coverage vs entered need")}>
             <div className={"anatole-advisor9_formGrid__"}>
               <label><span>{pick(language, "Couverture vie", "Life coverage")}</span><input type="number" min="0" value={v9.lifeCoverage ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ lifeCoverage: numberFromInput(event.target.value) })} /></label>
               <label><span>{pick(language, "Besoin à protéger", "Protection need")}</span><input type="number" min="0" value={v9.insuranceNeed ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ insuranceNeed: numberFromInput(event.target.value) })} /></label>
@@ -1882,11 +1864,9 @@ export function AdvisorV9Layer({
             </div>
             <strong className={"anatole-advisor9_bigNumber__"}>{money(insuranceGap, currency, language)}</strong>
             <small>{pick(language, "Écart descriptif basé uniquement sur les montants saisis.", "Descriptive gap based only on entered amounts.")}</small>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="11">
-            <div className={"anatole-advisor9_cardEyebrow__"}>11 · CREDIT CENTER</div>
-            <h3>{pick(language, "Utilisation, coût et échéances", "Utilization, cost and timing")}</h3>
+          <ModuleCard number="11" label="CREDIT CENTER" title={pick(language, "Utilisation, coût et échéances", "Utilization, cost and timing")}>
             <div className={"anatole-advisor9_formGrid__"}>
               <label><span>{pick(language, "Limite totale", "Total limit")}</span><input type="number" min="0" value={v9.creditLimit ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ creditLimit: numberFromInput(event.target.value) })} /></label>
               <label><span>{pick(language, "Solde", "Balance")}</span><input type="number" min="0" value={v9.creditBalance ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ creditBalance: numberFromInput(event.target.value) })} /></label>
@@ -1897,52 +1877,44 @@ export function AdvisorV9Layer({
               <div><span>{pick(language, "Utilisation", "Utilization")}</span><strong>{pct(creditUtilization, language)}</strong></div>
               <div><span>{pick(language, "Intérêt mensuel approx.", "Approx. monthly interest")}</span><strong>{money(creditMonthlyInterest, currency, language)}</strong></div>
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="12">
-            <div className={"anatole-advisor9_cardEyebrow__"}>12 · SALARY & CAREER LAB</div>
-            <h3>{pick(language, "Promotion, changement d’emploi, bonus", "Promotion, job change, bonus")}</h3>
+          <ModuleCard number="12" label="SALARY & CAREER LAB" title={pick(language, "Promotion, changement d’emploi, bonus", "Promotion, job change, bonus")}>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Revenu mensuel futur", "Future monthly income")}</span><input type="number" min="0" value={v9.careerFutureMonthlyIncome ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ careerFutureMonthlyIncome: numberFromInput(event.target.value) })} /></label>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "À partir du mois", "Starting month")}</span><input type="number" min="0" max="120" value={v9.careerChangeMonth} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ careerChangeMonth: finite(Number(event.target.value)) })} /></label>
             <strong className={"anatole-advisor9_bigNumber__"}>{careerDelta == null ? pick(language, "N/D", "N/A") : money(careerDelta, currency, language)}</strong>
             <small>{pick(language, "Variation mensuelle avant modélisation fiscale détaillée.", "Monthly change before detailed tax modelling.")}</small>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="13">
-            <div className={"anatole-advisor9_cardEyebrow__"}>13 · SELF-EMPLOYED MODE</div>
-            <h3>{pick(language, "Revenus irréguliers et réserve fiscale", "Irregular income and tax reserve")}</h3>
+          <ModuleCard number="13" label="SELF-EMPLOYED MODE" title={pick(language, "Revenus irréguliers et réserve fiscale", "Irregular income and tax reserve")}>
             <label className={"anatole-advisor9_switchRow__"}><input type="checkbox" checked={v9.selfEmployed} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ selfEmployed: event.target.checked })} /><span>{pick(language, "Travail autonome / entreprise", "Self-employed / business")}</span></label>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Dépenses entreprise / mois", "Business expenses / month")}</span><input type="number" min="0" value={v9.businessMonthlyExpenses ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ businessMonthlyExpenses: numberFromInput(event.target.value) })} /></label>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Réserve fiscale choisie %", "Chosen tax reserve %")}</span><input type="number" min="0" max="100" value={v9.taxReservePercent} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ taxReservePercent: finite(Number(event.target.value)) })} /></label>
             <strong className={"anatole-advisor9_bigNumber__"}>{v9.selfEmployed ? money(selfEmployedReserve, currency, language) : pick(language, "Mode inactif", "Mode off")}</strong>
             <small>{pick(language, "Ce pourcentage est une hypothèse utilisateur, pas un taux fiscal calculé.", "This percentage is a user assumption, not a calculated tax rate.")}</small>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "today" ? (
         <div className={"anatole-advisor9_zone__"} data-testid="advisor-v9-intelligence">
-          <article className={"anatole-advisor9_card__"} data-module="17">
-            <div className={"anatole-advisor9_cardEyebrow__"}>17 · GOAL SCORECARD</div>
-            <h3>{pick(language, "Quatre dimensions descriptives", "Four descriptive dimensions")}</h3>
+          <ModuleCard number="17" label="GOAL SCORECARD" title={pick(language, "Quatre dimensions descriptives", "Four descriptive dimensions")}>
             <div className={"anatole-advisor9_scoreGrid__"}>
               <div><span>{pick(language, "Données", "Data")}</span><strong>{health.completenessPercent}%</strong></div>
               <div><span>{pick(language, "Confiance", "Confidence")}</span><strong>{health.confidencePercent}%</strong></div>
               <div><span>{pick(language, "Progression", "Progress")}</span><strong>{pct(health.goalProgressPercent, language)}</strong></div>
               <div><span>{pick(language, "Runway", "Runway")}</span><strong>{health.runwayMonths == null ? "N/D" : `${health.runwayMonths.toFixed(1)}m`}</strong></div>
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="18">
-            <div className={"anatole-advisor9_cardEyebrow__"}>18 · PERSONAL BENCHMARKS</div>
-            <h3>{pick(language, "Comparer à ta propre référence", "Compare against your own reference")}</h3>
+          <ModuleCard number="18" label="PERSONAL BENCHMARKS" title={pick(language, "Comparer à ta propre référence", "Compare against your own reference")}>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Épargne mensuelle de référence", "Reference monthly savings")}</span><input type="number" min="0" value={v9.benchmarkMonthlySavings ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ benchmarkMonthlySavings: numberFromInput(event.target.value) })} /></label>
             <div className={"anatole-advisor9_metricGrid__"}>
               <div><span>{pick(language, "Taux d’épargne actuel", "Current savings rate")}</span><strong>{pct(personalSavingsRate, language)}</strong></div>
               <div><span>{pick(language, "Écart à ta référence", "Gap vs your reference")}</span><strong>{money(benchmarkGap, currency, language)}</strong></div>
             </div>
             <small>{pick(language, "Aucune comparaison démographique n’est inventée sans source publique explicite.", "No demographic benchmark is invented without an explicit public source.")}</small>
-          </article>
+          </ModuleCard>
 
           <article className={`${"anatole-advisor9_card__"} ${"anatole-advisor9_span2__"}`} data-module="19">
             <div className={"anatole-advisor9_cardEyebrow__"}>19 · TRANSPARENT MONTE CARLO</div>
@@ -1956,9 +1928,7 @@ export function AdvisorV9Layer({
             <p>{pick(language, `400 simulations déterministes · rendement ${expectedReturn.toFixed(1)} % · volatilité ${volatility.toFixed(1)} %.`, `400 deterministic simulations · return ${expectedReturn.toFixed(1)}% · volatility ${volatility.toFixed(1)}%.`)}</p>
           </article>
 
-          <article className={"anatole-advisor9_card__"} data-module="20">
-            <div className={"anatole-advisor9_cardEyebrow__"}>20 · SCENARIO COMPOSER</div>
-            <h3>{pick(language, "Combiner plusieurs événements", "Combine several events")}</h3>
+          <ModuleCard number="20" label="SCENARIO COMPOSER" title={pick(language, "Combiner plusieurs événements", "Combine several events")}>
             <div className={"anatole-advisor9_formGrid__"}>
               <label><span>Δ {pick(language, "revenu / mois", "income / month")}</span><input type="number" value={v9.scenarioIncomeDelta} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ scenarioIncomeDelta: finite(Number(event.target.value)) })} /></label>
               <label><span>Δ {pick(language, "dépenses / mois", "expenses / month")}</span><input type="number" value={v9.scenarioExpenseDelta} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ scenarioExpenseDelta: finite(Number(event.target.value)) })} /></label>
@@ -1966,35 +1936,29 @@ export function AdvisorV9Layer({
               <label><span>{pick(language, "Durée mois", "Months")}</span><input type="number" min="1" max="120" value={v9.scenarioDurationMonths} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ scenarioDurationMonths: Math.max(1, finite(Number(event.target.value))) })} /></label>
             </div>
             <strong className={"anatole-advisor9_bigNumber__"}>{money(scenarioTwelveMonthImpact, currency, language)}</strong>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="21">
-            <div className={"anatole-advisor9_cardEyebrow__"}>21 · WHAT WOULD HAVE HAPPENED?</div>
-            <h3>{pick(language, "Regarder en arrière sans promettre l’avenir", "Look backward without promising the future")}</h3>
+          <ModuleCard number="21" label="WHAT WOULD HAVE HAPPENED?" title={pick(language, "Regarder en arrière sans promettre l’avenir", "Look backward without promising the future")}>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Mois passés", "Past months")}</span><input type="number" min="1" max="120" value={v9.hindsightMonths} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ hindsightMonths: Math.max(1, finite(Number(event.target.value))) })} /></label>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Contribution supplémentaire / mois", "Extra contribution / month")}</span><input type="number" min="0" value={v9.hindsightMonthlyDelta} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ hindsightMonthlyDelta: Math.max(0, finite(Number(event.target.value))) })} /></label>
             <strong className={"anatole-advisor9_bigNumber__"}>{money(hindsightValue, currency, language)}</strong>
             <small>{pick(language, "Illustration calculée avec l’hypothèse de rendement courante; ce n’est pas un rendement historique réel.", "Illustration using the current return assumption; it is not actual historical performance.")}</small>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "decide" ? (
         <div className={"anatole-advisor9_zone__"} data-testid="advisor-v9-decisions">
-          <article className={"anatole-advisor9_card__"} data-module="14">
-            <div className={"anatole-advisor9_cardEyebrow__"}>14 · DOCUMENT INTELLIGENCE</div>
-            <h3>{pick(language, "Classifier avant d’extraire", "Classify before extraction")}</h3>
+          <ModuleCard number="14" label="DOCUMENT INTELLIGENCE" title={pick(language, "Classifier avant d’extraire", "Classify before extraction")}>
             <p>{pick(language, "Anatole classe localement les métadonnées par nom de fichier. L’extraction PDF/OCR complète n’est pas simulée : elle nécessite un moteur document explicite.", "Anatole classifies filename metadata locally. Full PDF/OCR extraction is not faked: it requires an explicit document engine.")}</p>
             <div className={"anatole-advisor9_chips__"}>
               {v9.documents.slice(-6).map((documentItem) => (
                 <span key={documentItem.id}>{documentItem.category}</span>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="15">
-            <div className={"anatole-advisor9_cardEyebrow__"}>15 · FINANCIAL INBOX</div>
-            <h3>{pick(language, "Une boîte de réception financière", "A financial inbox")}</h3>
+          <ModuleCard number="15" label="FINANCIAL INBOX" title={pick(language, "Une boîte de réception financière", "A financial inbox")}>
             <div className={"anatole-advisor9_signalList__"}>
               {inbox.map((item) => (
                 <div key={item.id} data-tone={item.tone}>
@@ -2003,11 +1967,9 @@ export function AdvisorV9Layer({
                 </div>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="16">
-            <div className={"anatole-advisor9_cardEyebrow__"}>16 · ACTION CENTER</div>
-            <h3>{pick(language, "Transformer les signaux en checklist", "Turn signals into a checklist")}</h3>
+          <ModuleCard number="16" label="ACTION CENTER" title={pick(language, "Transformer les signaux en checklist", "Turn signals into a checklist")}>
             <div className={"anatole-advisor9_actionList__"}>
               {actions.map((action) => (
                 <label key={action.id}>
@@ -2025,34 +1987,28 @@ export function AdvisorV9Layer({
                 </label>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="22">
-            <div className={"anatole-advisor9_cardEyebrow__"}>22 · ANATOLE EXPLAIN</div>
-            <h3>{pick(language, "Pourquoi ce chiffre ?", "Why this number?")}</h3>
+          <ModuleCard number="22" label="ANATOLE EXPLAIN" title={pick(language, "Pourquoi ce chiffre ?", "Why this number?")}>
             <div className={"anatole-advisor9_explainRows__"}>
               <div><strong>{pick(language, "Valeur nette", "Net worth")}</strong><span>{pick(language, "Actifs saisis − dettes détaillées.", "Entered assets − detailed debt.")}</span></div>
               <div><strong>{pick(language, "Marge", "Margin")}</strong><span>{pick(language, "Revenus − dépenses − dette − contributions.", "Income − expenses − debt − contributions.")}</span></div>
               <div><strong>{pick(language, "Projection", "Projection")}</strong><span>{pick(language, "Capital initial + contributions avec rendement hypothétique visible.", "Initial capital + contributions under the visible assumed return.")}</span></div>
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="23">
-            <div className={"anatole-advisor9_cardEyebrow__"}>23 · CONFIDENCE LAYER</div>
-            <h3>{pick(language, "Confiance dans les données, pas dans la personne", "Confidence in the data, not the person")}</h3>
+          <ModuleCard number="23" label="CONFIDENCE LAYER" title={pick(language, "Confiance dans les données, pas dans la personne", "Confidence in the data, not the person")}>
             <div className={"anatole-advisor9_confidenceRing__"} style={{ "--confidence": `${health.confidencePercent}%` } as CSSProperties}>
               <strong>{health.confidencePercent}%</strong>
             </div>
             <p>{pick(language, `${health.knownFields}/${health.totalFields} champs clés sont connus.`, `${health.knownFields}/${health.totalFields} key fields are known.`)}</p>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "goals" ? (
         <div className={"anatole-advisor9_zone__"} data-testid="advisor-v9-optimize">
-          <article className={"anatole-advisor9_card__"} data-module="26">
-            <div className={"anatole-advisor9_cardEyebrow__"}>26 · DECISION HISTORY</div>
-            <h3>{pick(language, "Pourquoi le plan a changé", "Why the plan changed")}</h3>
+          <ModuleCard number="26" label="DECISION HISTORY" title={pick(language, "Pourquoi le plan a changé", "Why the plan changed")}>
             <button
               type="button"
               className={"anatole-advisor9_action__"}
@@ -2065,15 +2021,13 @@ export function AdvisorV9Layer({
                 <div key={item.id}><strong>{item.label}</strong><span>{new Date(item.createdAt).toLocaleString(localeFor(language))}</span></div>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="27">
-            <div className={"anatole-advisor9_cardEyebrow__"}>27 · GOAL CONSTRAINTS</div>
-            <h3>{pick(language, "Ce qui est négociable ou non", "What is negotiable or not")}</h3>
+          <ModuleCard number="27" label="GOAL CONSTRAINTS" title={pick(language, "Ce qui est négociable ou non", "What is negotiable or not")}>
             <label className={"anatole-advisor9_switchRow__"}><input type="checkbox" checked={v9.fixedGoalDate} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ fixedGoalDate: event.target.checked })} /><span>{pick(language, "Date fixe", "Fixed date")}</span></label>
             <label className={"anatole-advisor9_switchRow__"}><input type="checkbox" checked={v9.fixedGoalAmount} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ fixedGoalAmount: event.target.checked })} /><span>{pick(language, "Montant fixe", "Fixed amount")}</span></label>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Réserve minimale", "Minimum reserve")}</span><input type="number" min="0" value={v9.minimumReserve ?? ""} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ minimumReserve: numberFromInput(event.target.value) })} /></label>
-          </article>
+          </ModuleCard>
 
           <article className={`${"anatole-advisor9_card__"} ${"anatole-advisor9_span2__"}`} data-module="28">
             <div className={"anatole-advisor9_cardEyebrow__"}>28 · CONSTRAINT SOLVER</div>
@@ -2087,20 +2041,16 @@ export function AdvisorV9Layer({
             <p>{pick(language, "Le solver décrit les variables nécessaires; il ne sélectionne pas une décision à ta place.", "The solver describes required variables; it does not select a decision for you.")}</p>
           </article>
 
-          <article className={"anatole-advisor9_card__"} data-module="29">
-            <div className={"anatole-advisor9_cardEyebrow__"}>29 · ANATOLE MARKET BRIDGE</div>
-            <h3>{pick(language, "Relier Conseil au reste d’Anatole", "Connect Advice to the rest of Anatole")}</h3>
+          <ModuleCard number="29" label="ANATOLE MARKET BRIDGE" title={pick(language, "Relier Conseil au reste d’Anatole", "Connect Advice to the rest of Anatole")}>
             <div className={"anatole-advisor9_metricGrid__"}>
               <div><span>{pick(language, "Positions reliées", "Linked positions")}</span><strong>{portfolioCount}</strong></div>
               <div><span>{pick(language, "Placements déclarés", "Entered investments")}</span><strong>{money(household.investments, currency, language)}</strong></div>
             </div>
             <Link href="/portefeuille" className={"anatole-advisor9_actionLink__"}>{pick(language, "Ouvrir Portefeuille", "Open Portfolio")}</Link>
             <small>{pick(language, "Les valeurs de portefeuille ne sont pas ajoutées automatiquement au patrimoine pour éviter le double comptage.", "Portfolio values are not automatically added to net worth to avoid double counting.")}</small>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="30">
-            <div className={"anatole-advisor9_cardEyebrow__"}>30 · ANATOLE AGENT</div>
-            <h3>{pick(language, "Préparer, structurer, demander confirmation", "Prepare, structure, ask for confirmation")}</h3>
+          <ModuleCard number="30" label="ANATOLE AGENT" title={pick(language, "Préparer, structurer, demander confirmation", "Prepare, structure, ask for confirmation")}>
             <textarea
               value={v9.agentGoal}
               placeholder={pick(language, "Ex. Prépare-moi un plan pour acheter dans 24 mois", "E.g. Prepare a plan to buy in 24 months")}
@@ -2110,19 +2060,17 @@ export function AdvisorV9Layer({
               {agentBrief.map((line) => <span key={line}>{line}</span>)}
             </div>
             <small>{pick(language, "Ce module prépare les données et questions; il n’exécute pas d’opération financière.", "This module prepares data and questions; it does not execute financial transactions.")}</small>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "file" ? (
         <div className={"anatole-advisor9_zone__"} data-testid="advisor-v9-pro">
-          <article className={"anatole-advisor9_card__"} data-module="25">
-            <div className={"anatole-advisor9_cardEyebrow__"}>25 · ADVISOR COLLAB PACKAGE</div>
-            <h3>{pick(language, "Partager un scénario, pas tout ton compte", "Share a scenario, not your whole account")}</h3>
+          <ModuleCard number="25" label="ADVISOR COLLAB PACKAGE" title={pick(language, "Partager un scénario, pas tout ton compte", "Share a scenario, not your whole account")}>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Expiration descriptive (jours)", "Descriptive expiry (days)")}</span><input type="number" min="1" max="90" value={v9.shareExpiryDays} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ shareExpiryDays: Math.max(1, finite(Number(event.target.value))) })} /></label>
             <button type="button" className={"anatole-advisor9_action__"} onClick={exportAdvisorPackage}>{pick(language, "Exporter le package conseiller", "Export advisor package")}</button>
             <small>{pick(language, "Export local JSON : aucune URL de partage serveur n’est inventée.", "Local JSON export: no server sharing URL is fabricated.")}</small>
-          </article>
+          </ModuleCard>
 
           <article className={`${"anatole-advisor9_card__"} ${"anatole-advisor9_span2__"}`} data-module="31">
             <div className={"anatole-advisor9_cardEyebrow__"}>31 · 30-YEAR FINANCIAL TIMELINE</div>
@@ -2144,9 +2092,7 @@ export function AdvisorV9Layer({
             <div className={"anatole-advisor9_timelineLabels__"}><span>{pick(language, "Aujourd’hui", "Today")}</span><span>10y</span><span>20y</span><span>30y</span></div>
           </article>
 
-          <article className={"anatole-advisor9_card__"} data-module="33">
-            <div className={"anatole-advisor9_cardEyebrow__"}>33 · EMERGENCY MODE</div>
-            <h3>{pick(language, "Recentrer le cockpit sur la liquidité", "Refocus the cockpit on liquidity")}</h3>
+          <ModuleCard number="33" label="EMERGENCY MODE" title={pick(language, "Recentrer le cockpit sur la liquidité", "Refocus the cockpit on liquidity")}>
             <label className={"anatole-advisor9_switchRow__"}>
               <input
                 type="checkbox"
@@ -2158,11 +2104,9 @@ export function AdvisorV9Layer({
             </label>
             <label className={"anatole-advisor9_field__"}><span>{pick(language, "Réduction hypothétique dépenses %", "Assumed expense reduction %")}</span><input type="number" min="0" max="80" value={v9.emergencyExpenseCutPercent} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV9({ emergencyExpenseCutPercent: finite(Number(event.target.value)) })} /></label>
             <strong className={"anatole-advisor9_bigNumber__"}>{emergencyRunway == null ? "N/D" : `${emergencyRunway.toFixed(1)} ${pick(language, "mois", "months")}`}</strong>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor9_card__"} data-module="34">
-            <div className={"anatole-advisor9_cardEyebrow__"}>34 · FINANCIAL HEALTH API</div>
-            <h3>{pick(language, "Un moteur central pour tous les modules", "One central engine for every module")}</h3>
+          <ModuleCard number="34" label="FINANCIAL HEALTH API" title={pick(language, "Un moteur central pour tous les modules", "One central engine for every module")}>
             <pre className={"anatole-advisor9_apiPreview__"}>{JSON.stringify({
               netWorth: health.netWorth,
               monthlyMargin: health.monthlyMargin,
@@ -2171,7 +2115,7 @@ export function AdvisorV9Layer({
               confidence: health.confidencePercent,
             }, null, 2)}</pre>
             <small>{pick(language, "Calculé par apps/web/lib/advisor-financial-health.ts.", "Computed by apps/web/lib/advisor-financial-health.ts.")}</small>
-          </article>
+          </ModuleCard>
 
           <article className={`${"anatole-advisor9_card__"} ${"anatole-advisor9_span2__"}`} data-module="35">
             <div className={"anatole-advisor9_cardEyebrow__"}>35 · ANATOLE INTELLIGENCE LAYER</div>
@@ -2203,5 +2147,20 @@ export function AdvisorV9Layer({
         </div>
       </footer>
     </section>
+  );
+}
+
+function ModuleCard({ number, label, title, children }: {
+  number: string;
+  label: React.ReactNode;
+  title: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <article className="anatole-advisor9_card__" data-module={number}>
+      <div className="anatole-advisor9_cardEyebrow__">{number} · {label}</div>
+      <h3>{title}</h3>
+      {children}
+    </article>
   );
 }

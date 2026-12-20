@@ -31,7 +31,7 @@ export function download(rows,name='Anatole'){
 }
 export const palette=['#109982','#4486df','#d18a24','#d05a89','#9261dd','#169cb5'];
 export const chip=(label,i)=>`<span><i class="swatch" style="background:${palette[i%6]}"></i>${escape(label)}</span>`;
-export const table=(heads,rows)=>`<div class="scroll" tabindex="0"><table><thead><tr>${heads.map(x=>'<th scope="col">'+escape(x)+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
+export const table=(heads,rows)=>`<div class="scroll" tabindex="0"><table data-mobile-scroll><thead><tr>${heads.map(x=>'<th scope="col">'+escape(x)+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
 export function values(form){return Object.fromEntries([...form.elements].filter(i=>i.name).map(i=>[i.name,i.type==='number'?i.valueAsNumber:i.type==='checkbox'?i.checked:i.value]))}
 export function queryView(view,params={}){
  const proc=new URLSearchParams({view,...params});return '/canada/observatoire?'+escape(String(proc))

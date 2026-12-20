@@ -161,7 +161,42 @@ export function newsRows(data,t,today) {
         {change:decision.reaction_bps["10Y"],previous:decision.previous["10Y"]}:null,
       reactionUrl:data.decisions.reaction_url});
   }
+  // Only final weighted-average yields for like nominal tenors. The price,
+  // coupon and real-return allotment yield are not substitutes.
+  const byTerm=new Map();
+  for(const sale of data.auctions?.auctions||[]){
+    if(sale.status!=="result"||sale.security_type!=="bond"||!valid(sale.auction_date)||
+       sale.auction_date>today||!finite(sale.average_yield)||!/^(2|3|5|7|10|30)Y$/.test(sale.term))continue;
+    const grouped=byTerm.get(sale.term)||[];
+    grouped.push(sale);
+    byTerm.set(sale.term,grouped);
+  }
+  for(const [term,group] of byTerm){
+    group.sort((a,b)=>b.auction_date.localeCompare(a.auction_date));
+    const current=group[0];
+    const other=group.find(r=>r.auction_date<current.auction_date);
+    const publication=current.auction_date;
+    if(dayDistance(publication,today)>180)continue;
+    const years=term.slice(0,-1);
+    rows.push({name:"auction",category:"auctions",date:publication,publication,
+      title:t("Rendement moyen à l’adjudication · "+years+" ans","Average auction yield · "+years+" years"),
+      value:current.average_yield,unit:"%",previous:other?.average_yield,previousDate:other?.auction_date,
+      change:other?current.average_yield-other.average_yield:null,provider:t("Banque du Canada","Bank of Canada"),
+      meaning:t("Même terme nominal, titres possiblement différents. Un rendement plus élevé peut accroître le coût des nouvelles émissions.",
+        "Same nominal tenor, possibly different securities. A higher yield may raise the cost of new borrowing."),
+      url:current.official_url,stale:Boolean(current.stale||other?.stale),
+      reaction:dailyReaction(rates["10Y"]?.history||[],publication),reactionUrl:rates["10Y"]?.url});
+  }
   return rows.sort((a,b)=>(b.publication||b.date).localeCompare(a.publication||a.date));
+}
+
+function sectors(name,t){
+  if(name==="auction"||name==="policy")return t("Finances publiques, banques et crédit immobilier","Public finance, banks and mortgage lending");
+  if(name==="Housing"||name==="Prices")return t("Construction et immobilier","Construction and real estate");
+  if(name==="CPI"||name==="Retail"||name==="Consumption")return t("Commerce et biens de consommation","Retail and consumer goods");
+  if(name==="Unemployment"||name==="Employment")return t("Emploi, services et commerce","Labour, services and retail");
+  if(name==="Insolvencies")return t("Crédit et services financiers","Credit and financial services");
+  return t("Industrie, services et investissement","Industry, services and investment");
 }
 function isoMonth(date) {return date.toISOString().slice(0,7);}
 function signed(n,fmt) {return (n>0?"+":"")+fmt(n,3);}
@@ -171,19 +206,21 @@ function describeRelease(r,ctx) {
   const unit=billions?t("G$ de 2017","B 2017 CAD"):r.unit;
   const value=n=>fmt(n/(billions?1e9:1),3)+" "+unit;
   const direction=r.change>0?t("Hausse","Increase"):r.change<0?t("Baisse","Decrease"):t("Stable","Unchanged");
-  const length=r.name==="policy"?10:7;
+  const length=["policy","auction"].includes(r.name)?10:7;
   const reference=r.quarterly?t("T","Q")+(Math.floor((Number(r.date.slice(5,7))-1)/3)+1)+" "+r.date.slice(0,4):r.date.slice(0,length);
   return `<article class="panel">
     <div class="legend">${source(r.url,r.provider)} ${r.publication ? t("Publié le ","Released ")+esc(r.publication) : t("Date de diffusion non précisée","Release date unavailable")} ${r.stale?t(" · données en cache à revérifier"," · cached data to recheck"):""}</div>
     <h3>${esc(r.title)} · ${esc(reference)}</h3>
     <div class="stats">${stat(t("Observation","Observation"),value(r.value))}
-      ${finite(r.previous)?stat(t("Précédent","Previous"),value(r.previous),prefix(r.previousDate,7)):""}
+      ${finite(r.previous)?stat(t("Précédent","Previous"),value(r.previous),prefix(r.previousDate,length)):""}
       ${finite(r.change)?stat(direction,signed(r.change/(billions?1e9:1),fmt)+" "+(r.unit==="%"?t("point(s) de %","pp"):unit)):""}
     </div>
     <p>${esc(r.meaning)}</p>
+    <small>${t("Secteurs à suivre","Sectors to watch")} · ${esc(sectors(r.name,t))}</small>
     ${r.reaction ? `<p>${source(r.reactionUrl,t("Rendement fédéral à 10 ans","10-year Canada yield"))} · <strong>${signed(r.reaction.change,fmt)} ${t("pb","bp")}</strong>
      ${t("du","from")} ${esc(r.reaction.previous)} ${t("au","to")} ${esc(r.publication)}.</p>`:""}
-    <a href="/canada/observatoire?view=transmission">${t("Explorer les liens avec les taux","Explore relationships with interest rates")} →</a>
+    ${r.name==="auction"?`<a href="/taux-obligations/marches?view=auctions&amp;date=${esc(r.publication)}">${t("Voir les résultats","See results")} →</a>`:
+    `<a href="/canada/observatoire?view=transmission">${t("Explorer les liens avec les taux","Explore relationships with interest rates")} →</a>`}
     </article>`;
 }
 
@@ -226,7 +263,7 @@ export async function mount(root,ctx) {
   const labels=topics(t);
   let visible=[],page=0;
   const baseQueries=isNews ? {
-    macro:"/canada/economic-series",rates:"/fixed-income/rates",decisions:"/fixed-income/decisions"
+    macro:"/canada/economic-series",rates:"/fixed-income/rates",decisions:"/fixed-income/decisions",auctions:"/fixed-income/auctions"
   }:{
     base:"/discovery/calendar?lang="+lang,publications:"/fixed-income/publications",auctions:"/fixed-income/auctions"
   };
@@ -236,7 +273,7 @@ export async function mount(root,ctx) {
       <h2>${t("Les publications en contexte","Economic releases in context")}</h2>
       <p class="muted">${t("Variations entre périodes consécutives. Les mouvements des taux le jour de la publication ne prouvent pas un lien causal. Aucun consensus de marché vérifié n’est disponible.",
       "Changes compare consecutive periods. Same-day yield moves do not establish causation. No verified market consensus is available.")}</p>
-      <div class="controls">${select("topic",t("Indicateur","Indicator"),{"":t("Tous","All"),policy:t("Taux directeur","Policy rate"),...Object.fromEntries(Object.entries(indicators(t)).map(([k,v])=>[k,v[0]]))},"")}
+      <div class="controls">${select("topic",t("Indicateur","Indicator"),{"":t("Tous","All"),policy:t("Taux directeur","Policy rate"),auction:t("Adjudications","Auctions"),...Object.fromEntries(Object.entries(indicators(t)).map(([k,v])=>[k,v[0]]))},"")}
       <button data-export>${t("Exporter","Export")} CSV ↓</button><a href="/canada/observatoire?view=calendar">${t("Calendrier","Calendar")} →</a></div></section>
       <div data-status role="status"></div><div class="grid" data-publications></div>`;
   } else {

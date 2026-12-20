@@ -343,6 +343,7 @@ export function AppSidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const readingData = pathname === "/canada/observatoire" || pathname === "/taux-obligations/marches";
   const { user } = useAccount();
   const { preferences } = usePreferences();
   const language = preferences.language;
@@ -685,7 +686,7 @@ export function AppSidebar({
           <Menu size={21} />
         </button>
 
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/aujourdhui"
           className="mobile-appbar-brand"
           aria-label={pick(language, "Accueil Anatole", "Anatole home")}
@@ -864,7 +865,7 @@ export function AppSidebar({
         <div
           className={`mobile-drawer-heading ${guardStyles.mobileDrawerHeading}`}
         >
-          <Link
+          <Link prefetch={readingData ? false : null}
             href="/aujourdhui"
             className="mobile-drawer-brand"
             onClick={() => setDrawerOpen(false)}
@@ -887,7 +888,7 @@ export function AppSidebar({
         </div>
 
         <div className="desktop-sidebar-header">
-          <Link
+          <Link prefetch={readingData ? false : null}
             href="/aujourdhui"
             className="brand desktop-brand"
             aria-label="Anatole"
@@ -939,7 +940,7 @@ export function AppSidebar({
           <kbd>⌘K</kbd>
         </button>
 
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/parametres?section=account"
           className={`sidebar-account-shortcut ${
             pathname.startsWith("/parametres") ? "is-active" : ""
@@ -959,7 +960,7 @@ export function AppSidebar({
           </span>
         </Link>
 
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/"
           data-testid="persona-switch-link"
           className="sidebar-account-shortcut"
@@ -1006,7 +1007,7 @@ export function AppSidebar({
                 );
 
                 return (
-                  <Link
+                  <Link prefetch={readingData ? false : null}
                     key={item.label}
                     href={item.href}
                     onPointerEnter={() => {
@@ -1054,7 +1055,7 @@ export function AppSidebar({
 
         <div className="sidebar-footer">
           <AccountStatus />
-          <Link href="/roadmap">
+          <Link prefetch={readingData ? false : null} href="/roadmap">
             Anatole {ANATOLE_VERSION_LABEL}
           </Link>
           <span>{pick(language, "Centre de contrôle · synchronisation active", "Control center · synchronization active")}</span>
@@ -1065,7 +1066,7 @@ export function AppSidebar({
         className={`mobile-bottom-nav ${guardStyles.mobileBottomNav}`}
         aria-label={pick(language, "Accès rapide Anatole", "Anatole quick access")}
       >
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/aujourdhui"
           className={pathname === "/aujourdhui" ? "is-active" : ""}
           aria-current={pathname === "/aujourdhui" ? "page" : undefined}
@@ -1073,7 +1074,7 @@ export function AppSidebar({
           <LayoutDashboard size={20} />
           <span>{pick(language, "Aujourd’hui", "Today")}</span>
         </Link>
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/cockpit"
           className={pathname === "/cockpit" ? "is-active" : ""}
           aria-current={pathname === "/cockpit" ? "page" : undefined}
@@ -1081,7 +1082,7 @@ export function AppSidebar({
           <Activity size={20} />
           <span>Cockpit</span>
         </Link>
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/screener"
           className={pathname === "/screener" ? "is-active" : ""}
           aria-current={pathname === "/screener" ? "page" : undefined}
@@ -1089,7 +1090,7 @@ export function AppSidebar({
           <TableProperties size={20} />
           <span>Screener</span>
         </Link>
-        <Link
+        <Link prefetch={readingData ? false : null}
           href="/etf"
           className={pathname.startsWith("/etf") ? "is-active" : ""}
           aria-current={pathname.startsWith("/etf") ? "page" : undefined}

@@ -186,6 +186,7 @@ export function NotificationsClient() {
         <div>
           <span className={styles.eyebrow}>{pick(language, "CENTRE DE NOTIFICATIONS", "NOTIFICATION CENTER")}</span>
           <h1>{pick(language, "Tes signaux Anatole", "Your Anatole signals")}</h1>
+          <a href="/canada/observatoire?view=alerts">{pick(language, "Alertes macro et historique", "Macro alerts and history")} →</a>
           <p>{pick(language, "Alertes, calendrier et résumés réunis dans un fil lié à ton compte.", "Alerts, calendar events, and digests in one account-linked feed.")}</p>
         </div>
         <div className={styles.unread} aria-label={pick(language, `${feed?.unread_count ?? 0} non lues`, `${feed?.unread_count ?? 0} unread`)}>

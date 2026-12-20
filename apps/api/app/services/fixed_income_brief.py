@@ -13,7 +13,7 @@ import httpx
 from app.schemas.assistant_context import AnatoleEvidenceBundle, EvidenceFact, EvidenceSource, NavigationAction
 from app.services import bond_registry, economic_lab, rates_intelligence, rates_series
 from app.services.bank_of_canada import CURVE_SOURCE_URL, bank_of_canada_valet_service
-from app.services.public_finance import REGIONS, finance_service
+from app.services.public_finance import CAPITALS, REGIONS, finance_service
 
 CANADA = "/canada/observatoire?view="
 RATES = "/taux-obligations/marches?view="
@@ -25,6 +25,10 @@ VIEWS = {
     "growth": (CANADA + "compare", "Comparer les régions", "Compare regions"),
     "wall": (RATES + "wall", "Mur des échéances", "Maturity wall"),
     "housing": (CANADA + "transmission", "Taux et économie", "Rates and economy"),
+    "insolvency": (CANADA + "transmission", "Taux et insolvabilités", "Rates and insolvencies"),
+    "territories": (CANADA + "index&region=YT", "Indice territorial", "Territorial index"),
+    "registry": (RATES + "registry", "Registre obligataire", "Bond register"),
+    "funds": (RATES + "funds", "FNB obligataires", "Bond ETFs"),
     "risk": (RATES + "risk", "Risque et DV01", "Risk and DV01"),
     "mortgage": (CANADA + "renewal", "Renouvellement hypothécaire", "Mortgage renewal"),
     "curve": (RATES + "curve", "Courbe historique", "Historical curve"),
@@ -42,6 +46,19 @@ def _plain(question: str) -> str:
 
 def finance_topic(question: str) -> str | None:
     text = _plain(question)
+    if re.search(r"business insolvenc|insolvabilites? (?:des )?(?:entreprises|commerciales?)", text) and re.search(
+            r"\b(taux|rates?|correlation)\b", text):
+        return "insolvency"
+    if re.search(r"indice territorial|territorial (?:health )?index|(?:indice|index).*territor", text):
+        return "territories"
+    if re.search(r"yukon|nunavut|territor|whitehorse|yellowknife|iqaluit", text) and re.search(
+            r"panier|market basket|cout de la vie|cost of living|inflation|pib (?:reel )?par habitant|gdp per capita", text):
+        return "finance"
+    if re.search(r"\b(?:isin|cusip)\b", text) and re.search(r"\b(?:obligation|bond|coupon|echeance|maturity)\b", text):
+        return "registry"
+    if re.search(r"\b(?:xbb|zag|vab|xsb|xlb|zfl|zcs|xcb|xgb|vsb)(?:\.to)?\b", text) and re.search(
+            r"rendement a (?:l.)?echeance|yield to maturity|\bytm\b|duration|duree (?:modifiee|effective)", text):
+        return "funds"
     if re.search(r"housing starts|mises? en chantier", text) and re.search(r"\b(taux|rates?|correlation)\b", text):
         return "housing"
     if re.search(r"\b(mortgage|hypothe[cq])\w*", text) and re.search(
@@ -108,10 +125,17 @@ class Brief:
                 url=url, timestamp=stamp,
             ))
 
-    def fact(self, label, value, source, stamp=None):
+    def fact(self, label, value, source, stamp=None, *, inline=True):
         self.bundle.facts.append(EvidenceFact(label=label, value=value, source=source,
             timestamp=stamp, freshness="internal" if source == "Anatole" else self.bundle.freshness))
-        self.lines.append(f"- {label} · {value}")
+        if inline:
+            self.lines.append(f"- {label} · {value}")
+
+    def table(self, headings, rows):
+        # Both clients render escaped Markdown tables. No links or markup from a provider.
+        def line(cells):
+            return "| " + " | ".join(str(c).replace("|", "·").replace("\n", " ") for c in cells) + " |"
+        self.lines.extend(["", line(headings), line(["---"] * len(headings)), *map(line, rows), ""])
 
     def limit(self, fr, en):
         self.bundle.limitations.append(self.bi(fr, en))
@@ -134,6 +158,9 @@ def _targets(question, region):
     # Reuse the bilingual Canada 360 jurisdiction aliases without importing its service at startup.
     from app.services.canada_360_assistant import _named_provinces
     codes = _named_provinces(question.replace("’", " "))
+    for code, city in CAPITALS.items():
+        if city.casefold() in question.casefold() and code not in codes:
+            codes.append(code)
     for code in re.findall(r"\b[A-Z]{2}\b", question):
         if code in REGIONS and code not in codes:
             codes.append(code)
@@ -153,39 +180,77 @@ async def _regional(b, question, region):
 
     def cite(s):
         for url in s.source_urls:
-            b.source(name(s.region) if s.phase == "schedule" else STAT, url, s.published_at,
+            b.source(name(s.region) if s.phase == "schedule" else STAT, url, s.published_at or s.as_of,
                      s.stale or (data.stale and s.phase != "schedule"))
+
+    if b.topic == "territories":
+        year = int(requested[1]) if requested else max((r.year for r in data.territorial_index), default=None)
+        rows = sorted((r for r in data.territorial_index if r.year == year), key=lambda r: -r.score)
+        if len(rows) != 3:
+            return
+        b.lines.append(b.bi("Indice territorial relatif", "Relative territorial index") + f" · {year} · −1 … +1")
+        for row in rows:
+            sources = [index[row.region, k] for k in ("real_gdp_growth", "unemployment", "net_debt_gdp",
+                                                       "balance_gdp", "population_growth", "investment")]
+            for s in sources:
+                cite(s)
+            b.fact(name(row.region), b.fmt(row.score, 3), "Anatole", max(s.published_at for s in sources), inline=False)
+        b.table([b.bi("Territoire", "Territory"), b.bi("Indice", "Index")],
+                [[name(r.region), b.fmt(r.score, 3)] for r in rows])
+        b.limit("Six indicateurs comparés entre trois territoires. L’IPC des capitales est exclu. Aucune comparaison avec le score provincial sur 100.",
+                "Six indicators across three territories. Capital city CPI is excluded. The provincial 100-point scale is not comparable.")
+        return
 
     if b.topic == "wall":
         current = datetime.now(UTC).year
-        start = int(requested[1]) if requested else current + 1
         horizon = re.search(r"\b([1-9]|[12]\d|30)\s*(?:prochaines? )?(?:ans?|annees?|years?)\b", text)
-        end = start + (int(horizon[1]) if horizon else 1 if requested else 5) - 1
         for code in targets:
+            start = int(requested[1]) if requested else current + 1
             s = index.get((code, "maturities"))
+            if not s:
+                s = index.get((code, "maturity_plan"))
+                if s and not requested:
+                    # An exercise in progress cannot describe the amount still outstanding.
+                    start = current + (2 if datetime.now(UTC).month >= 4 else 1)
+            end = start + (int(horizon[1]) if horizon else 1 if requested else 5) - 1
             rows = [(year, value) for year, value in s.observations if start <= year <= end] if s else []
             if not rows:
                 b.lines.append(name(code) + b.bi(" · pas d’encours CAD vérifié sur cette période.",
                                                 " · no verified CAD principal for this period."))
                 continue
             cite(s)
-            total = b.fmt(sum(v for _, v in rows), 0)
-            b.lines.append(f"{name(code)} · {start}–{end} · {total} CAD " +
+            if s.key == "maturity_plan":
+                b.lines.append(b.bi(s.label_fr, s.label_en) + " · " + str(s.as_of))
+                b.limit("Tableau officiel distinct du registre, années de clôture en mars. Les années regroupées sont exclues.",
+                        "Official schedule separate from the register, fiscal years ending March. Multi-year buckets are excluded.")
+            total = sum(v for _, v in rows)
+            b.lines.append(f"{name(code)} · {start}–{end} · {b.fmt(total, 0)} CAD " +
                            b.bi("de capital recensé à échéance.", "in tracked maturing principal."))
             for year, value in rows:
-                b.fact(str(year), b.fmt(value, 0) + " CAD", name(code), s.published_at)
+                b.fact(str(year), b.fmt(value, 0) + " CAD", name(code), s.published_at or s.as_of, inline=False)
+            b.table([b.bi("Année", "Year"), "CAD", b.bi("Part", "Share")],
+                    [[y, b.fmt(v, 0), _bar(v, total)] for y, v in rows])
             if s.published_at:
                 b.lines.append(b.bi("Encours observé le ", "Principal observed on ") + str(s.published_at))
         b.limit("Couverture partielle en CAD. Les emprunts futurs dépendront aussi du solde, de la trésorerie et des rachats.",
                 "Partial CAD coverage. Future borrowing also depends on fiscal balances, cash and buybacks.")
         return
 
-    ranking = "provinc" in text and any(k in text for k in (
+    ranking = ("provinc" in text or ("territor" in text and not any(r in CAPITALS for r in targets))) and any(k in text for k in (
         "quelle", "plus ", "moins ", "rank", "classe", "which", "highest", "lowest", "fastest", "largest"))
     if ranking:
-        targets = list(REGIONS[1:14 if "territor" in text else 11])
+        targets = list(REGIONS[1:14 if "territor" in text else 11]) if "provinc" in text else list(CAPITALS)
     if b.topic == "growth":
         keys = ["real_gdp_growth"]
+    elif re.search(r"panier|basket|cout de la vie|cost of living|inflation|pib (?:reel )?par habitant|gdp per capita", text):
+        keys = ["capital_inflation" if "inflation" in text else "real_gdp_per_capita"
+                if "habitant" in text or "per capita" in text else "capital_basket"]
+        if targets == ["CA"] and "territor" in text:
+            targets = list(CAPITALS)
+        if any(r not in CAPITALS for r in targets) and keys[0].startswith("capital"):
+            b.limit("Seules les trois capitales territoriales ont des observations compatibles ici.",
+                    "Only the three territorial capitals have compatible observations here.")
+            return
     elif "transfert" in text or "transfer" in text:
         keys = ["transfers_per_capita" if "habitant" in text or "per capita" in text else "transfers"]
     elif "dette" in text or "debt" in text:
@@ -211,28 +276,42 @@ async def _regional(b, question, region):
     if ranking:
         highest = not re.search("lowest|moins |faible|slowest", text)
         targets.sort(key=lambda c: values[c, keys[0]], reverse=highest)
-        leaders = [name(c) for c in targets if values[c, keys[0]] == values[targets[0], keys[0]]]
+        leaders = [CAPITALS[c] if first.scope == "capital" else name(c) for c in targets
+                   if values[c, keys[0]] == values[targets[0], keys[0]]]
         b.lines.append(", ".join(leaders) + b.bi(" en tête du classement", " leads the ranking")
                        + f" · {len(targets)} " + b.bi("régions comparées.", "regions compared."))
     labels = [b.bi(series[targets[0], k].label_fr, series[targets[0], k].label_en) for k in keys]
-    unit = {"CAD/person": b.bi("CAD/hab.", "CAD/person"), "CAD": "CAD", "%": "%"}
+    unit = {"CAD/person": b.bi("CAD/hab.", "CAD/person"), "CAD": "CAD", "%": "%",
+            "CAD/family": b.bi("CAD/famille", "CAD/family"), "CAD2017/person": b.bi("CAD 2017/hab.", "2017 CAD/person")}
     b.lines.append(" · ".join([period, *labels]))
+    comparison = []
     for c in targets:
         row = []
         for k in keys:
             s = series[c, k]
             cite(s)
-            row.append(b.fmt(values[c, k], 0 if s.unit == "CAD" else 2) + " " + unit[s.unit])
-        b.fact(name(c), " · ".join(row), STAT, max(series[c, k].published_at for k in keys))
+            row.append(b.fmt(values[c, k], 0 if s.unit in {"CAD", "CAD/family"} else 2) + " " + unit[s.unit])
+        place = CAPITALS[c] if first.scope == "capital" else name(c)
+        b.fact(place, " · ".join(row), STAT, max(series[c, k].published_at for k in keys), inline=len(targets) == 1)
+        comparison.append([place, *row])
+    if len(targets) > 1:
+        b.table([b.bi("Région", "Region"), *labels], comparison)
     if len(targets) == 2 and len(keys) > 1:
         diff = values[targets[0], keys[0]] - values[targets[1], keys[0]]
         b.lines.append(f"{labels[0]} · {name(targets[0])} − {name(targets[1])} = {b.fmt(diff)} " +
                        b.bi("points de pourcentage.", "percentage points."))
-    if first.basis == "fiscal":
+    if first.scope == "capital":
+        b.limit("Capitale seulement. Le seuil de la MPC concerne une famille de référence. Il ne mesure pas un budget moyen.",
+                "Capital city only. The MBM threshold is for a reference family. It does not measure an average budget.")
+    elif first.basis == "fiscal":
         b.limit("Estimations non consolidées. L’exercice commence en avril. Les ratios utilisent le PIB civil ou la population de juillet du même millésime.",
                 "Unconsolidated estimates. Fiscal years begin in April. Ratios use calendar GDP or July population of the same vintage.")
     else:
         b.limit("Estimations annuelles en année civile, révisables.", "Calendar-year estimates are subject to revision.")
+
+
+def _bar(value, total):
+    return f"{value / total:.0%} " + "▰" * round(8 * value / total) if total > 0 else "—"
 
 
 def _shock(text):
@@ -316,19 +395,31 @@ async def _curve(b):
             "These two yields cannot identify the cause or predict a recession.")
 
 
-async def _housing(b, text):
+async def _relation(b, text):
     loan = "hypothe" in text or "mortgage" in text
+    insolvency = b.topic == "insolvency"
     macro, rates = await asyncio.gather(economic_lab.business_cycle(), rates_series.canadian(lending=loan))
-    homes = macro["series"].get("Housing")
+    indicator = macro["series"].get("Insolvencies" if insolvency else "Housing")
     rate = rates.get("Mortgage5Y" if loan else "Policy")
-    if not homes or not rate:
+    if not indicator or not rate:
         return
+    lag_match = re.search(r"\b(\d+)\s*(?:mois|months?)", text)
+    lag = int(lag_match[1]) if lag_match and re.search("decalage|avance|lead|lag", text) else 0
+    if lag not in (0, 3, 6, 12, 24):
+        b.limit("Décalages pris en charge de 0, 3, 6, 12 ou 24 mois.", "Supported leads are 0, 3, 6, 12 or 24 months.")
+        return
+    def period(day):
+        return int(day[:4]) * 12 + int(day[5:7]) - 1
+
     monthly = {}
-    for day, v in rate["history"]:
-        monthly.setdefault(day[:7], []).append(v)
-    pairs = [(day[:7], statistics.fmean(monthly[day[:7]]), v) for day, v in homes["history"]
-             if day[:7] in monthly and day[:7] < datetime.now(UTC).strftime("%Y-%m")][-120:]
-    for row in (homes, rate):
+    for day, v in dict(rate["history"]).items():
+        monthly.setdefault(period(day), []).append(v)
+    now = period(datetime.now(UTC).date().isoformat())
+    pairs = [(day[:7], statistics.fmean(monthly[period(day) - lag]), v)
+             for day, v in sorted(indicator["history"]) if period(day) - lag in monthly and period(day) < now]
+    if pairs:
+        pairs = [row for row in pairs if period(row[0]) > period(pairs[-1][0]) - 120]
+    for row in (indicator, rate):
         b.source(row["source"], row["url"], row["date"], row["freshness"] == "stale")
     if len(pairs) < 24:
         return
@@ -337,11 +428,61 @@ async def _housing(b, text):
         return
     coefficient = statistics.correlation(rates, units)
     title = b.bi("Taux hypothécaire affiché à cinq ans", "Posted five-year mortgage rate") if loan else b.bi("Taux directeur", "Policy rate")
-    b.lines.append(title + b.bi(" et mises en chantier au Canada", " and Canadian housing starts"))
+    b.lines.append(title + (b.bi(" et insolvabilités commerciales au Canada", " and Canadian business insolvencies")
+                            if insolvency else b.bi(" et mises en chantier au Canada", " and Canadian housing starts")))
     b.fact("Pearson", f"{b.fmt(coefficient, 3)} · {pairs[0][0]} – {pairs[-1][0]} · n={len(pairs)}",
            "Anatole", pairs[-1][0] + "-01")
-    b.limit("Niveaux mensuels contemporains, taux moyens observés. Tendances, décalages et autres facteurs peuvent modifier cette corrélation. Aucun lien causal établi.",
-            "Contemporaneous monthly levels, using average observed rates. Trends, lags and other factors can affect the correlation. Causality is not established.")
+    b.table([b.bi("Mois", "Month"), b.bi("Taux %", "Rate %"), b.bi("Dossiers" if insolvency else "Logements",
+                                                                    "Cases" if insolvency else "Units")],
+            [[d, b.fmt(r), b.fmt(n, 0)] for d, r, n in pairs[-4:]])
+    b.limit(f"Niveaux mensuels, avance du taux moyen de {lag} mois. Les mois sans paire sont exclus. Tendances communes possibles. Aucun lien causal établi.",
+            f"Monthly levels, average rate leads by {lag} months. Unpaired months excluded. Common trends are possible. Causality is not established.")
+
+
+async def _instrument(b, text):
+    if b.topic == "funds":
+        from app.services.bond_fund_data import verified_data
+        funds = (await verified_data())["funds"]
+        for symbol, fund in funds.items():
+            if not re.search(rf"\b{re.escape(symbol.lower())}\b", text):
+                continue
+            b.source(fund["manager"], fund["source_url"])
+            b.lines.append(symbol + " · " + fund["manager"])
+            for key, label in (
+                ("ytm", b.bi("Rendement à échéance", "Yield to maturity")),
+                ("duration", b.bi("Durée modifiée", "Modified duration")),
+                ("effective_duration", b.bi("Durée effective", "Effective duration")),
+            ):
+                metric = fund["metrics"].get(key)
+                if not metric or metric["status"] != "available" or not metric["as_of"] or metric["value"] is None:
+                    b.lines.append("- " + label + b.bi(" · diffusion non confirmée ou donnée indisponible",
+                                                      " · redistribution unconfirmed or data unavailable"))
+                    continue
+                b.source(fund["manager"], metric["source_url"], metric["as_of"])
+                b.fact(label, f"{metric['as_of']} · {b.fmt(metric['value'])} {metric['unit']}",
+                       fund["manager"], metric["as_of"])
+        b.limit("Le rendement à échéance ne garantit pas le rendement du FNB.",
+                "Yield to maturity does not guarantee the return of an ETF.")
+        return
+    identifiers = {x.upper() for x in re.findall(r"\b[a-z0-9]{9}(?:[a-z0-9]{3})?\b", text)}
+    registry = await bond_registry.get_registry()
+    issues = [row for row in registry["issues"] if identifiers.intersection((row.get("isin"), row.get("cusip")))]
+    if not issues:
+        b.limit("Identifiant absent du registre actif couvert.", "Identifier absent from the covered active register.")
+        return
+    for row in issues[:3]:
+        stamp = row.get("observed_at") or row.get("checked_at") or registry["as_of"]
+        issuer = row["issuer"]
+        b.source(issuer, row["official_url"], stamp, row.get("stale"))
+        b.lines.append(f"{issuer} · {row.get('isin') or row['cusip']} · {stamp}")
+        if row.get("coupon_percent") is not None:
+            b.fact("Coupon", b.fmt(row["coupon_percent"], 3) + " %", issuer, stamp)
+        if row.get("maturity_year"):
+            b.fact(b.bi("Échéance", "Maturity"), str(row.get("maturity_date") or row["maturity_year"]), issuer, stamp)
+        if row.get("outstanding_amount") is not None and row.get("currency"):
+            b.fact(b.bi("Encours", "Outstanding"), b.fmt(row["outstanding_amount"], 0) + " " + row["currency"], issuer, stamp)
+    b.limit("Registre partiel. Le coupon ne mesure pas le rendement de marché.",
+            "Partial register. The coupon does not measure the market yield.")
 
 
 async def _market(b, text):
@@ -416,12 +557,14 @@ async def structured_brief(question, lang, jurisdiction):
         async with asyncio.timeout(9):
             if topic in {"mortgage", "risk"}:
                 _simulation(b, text)
-            elif topic in {"finance", "growth", "wall"}:
+            elif topic in {"finance", "growth", "wall", "territories"}:
                 await _regional(b, question, jurisdiction)
             elif topic == "curve":
                 await _curve(b)
-            elif topic == "housing":
-                await _housing(b, text)
+            elif topic in {"housing", "insolvency"}:
+                await _relation(b, text)
+            elif topic in {"registry", "funds"}:
+                await _instrument(b, text)
             else:
                 await _market(b, text)
     except (httpx.HTTPError, TimeoutError, OSError, ValueError, TypeError, KeyError, RuntimeError):

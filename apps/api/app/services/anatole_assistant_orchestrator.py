@@ -689,7 +689,9 @@ class AnatoleAssistantOrchestrator:
             return self._response(base, context=context, conversation_id=conversation_id,
                                   bundles=[bundle], actions=[])
         etf_query = history_query(request.message, context, state.etf_query if state.skill in ETF_HISTORY_SKILLS else None)
-        if etf_query is not None and skill not in {"guardrail", "options_education"}:
+        # A published bond ETF yield to maturity is not a historic ETF return.
+        if (etf_query is not None and skill not in {"guardrail", "options_education"}
+                and not (skill == "fixed_income" and finance_topic(request.message) == "funds")):
             skill, mixed_macro = etf_query.skill, False
             symbols = list(etf_query.symbols)
         logger.info("assistant_skill_selected skill=%s", skill)

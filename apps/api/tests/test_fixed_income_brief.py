@@ -146,3 +146,69 @@ def test_skill_boundaries():
     assert brief.finance_topic("La dette de RY augmente-t-elle ?") is None
     assert brief.finance_topic("Quelle est la dette nette de RY ?") is None
     assert brief.finance_topic("Quel est le cours de l'action RY ?") is None
+
+
+async def test_territorial_scope_tables_and_comparable_index():
+    result = await both("Compare l’indice territorial du Yukon et du Nunavut en 2025.")
+    assert "−1 … +1" in result.answer and "100" in result.answer and "| --- |" in result.answer
+    assert result.actions[0].href.endswith("view=index&region=YT")
+    assert {f.label for f in result.evidence[0].facts} == {"Yukon", "Territoires du Nord-Ouest", "Nunavut"}
+    prices = await both("What was the cost of living in Iqaluit in 2025?", "en")
+    assert "117,179 CAD/family" in prices.answer and "Capital city only" in prices.answer
+    assert "Iqaluit" in prices.answer
+    cpi = await both("Quelle est l’inflation au Nunavut en 2025 ?")
+    assert "Iqaluit" in cpi.answer and "0,83 %" in cpi.answer
+    gdp = await both("PIB réel par habitant au Yukon en 2025")
+    assert "CAD 2017/hab." in gdp.answer
+
+
+async def test_separate_official_schedule_survives_registry_failure(monkeypatch):
+    async def failed():
+        raise TimeoutError
+
+    monkeypatch.setattr(brief.bond_registry, "get_registry", failed)
+    result = await both("Combien le Manitoba devra-t-il refinancer en 2029 ?")
+    assert "4\u202f122\u202f000\u202f000 CAD" in result.answer and "2026-03-31" in result.answer
+    assert "mars" in result.answer and "▰" in result.answer
+    assert result.evidence[0].sources[0].url.endswith("#page=133")
+
+
+async def test_business_insolvencies_lag_calendar_months(monkeypatch):
+    dates = [f"{2020 + i // 12}-{i % 12 + 1:02d}-01" for i in range(36)]
+    source = {"date": dates[-1], "freshness": "delayed", "source": "OSB", "url": "https://open.canada.ca/"}
+
+    async def rates(**kwargs):
+        return {"Policy": dict(source, history=[[d, i] for i, d in enumerate(dates) if i != 4])}
+
+    async def macro():
+        return {"series": {"Insolvencies": dict(source, history=[[d, i] for i, d in enumerate(dates)])}}
+
+    monkeypatch.setattr(brief.rates_series, "canadian", rates)
+    monkeypatch.setattr(brief.economic_lab, "business_cycle", macro)
+    result = await both("Taux et insolvabilités des entreprises avec un décalage de 3 mois")
+    assert "n=32" in result.answer and "2020-04" in result.answer and "3 mois" in result.answer
+    assert "2022-12 | 32,00 | 35" in result.answer
+
+
+async def test_registry_exact_match_and_fund_rights(monkeypatch):
+    from app.services import bond_fund_data
+
+    async def register():
+        return {"as_of": "2026-05-03", "issues": [
+            dict(issuer="Canada", official_url="https://www.canada.ca/", cusip="135087N67", coupon_percent=2.0,
+                 maturity_year=2030, currency="CAD", outstanding_amount=5500)]}
+
+    async def funds():
+        return {"funds": {"XBB": {"manager": "iShares", "source_url": "https://www.blackrock.com/",
+                                  "metrics": {"ytm": {"status": "rights_required", "value": 9.9},
+                                              "duration": {"status": "available", "value": 4.25, "unit": "yr",
+                                                           "source_url": "https://www.blackrock.com/", "as_of": "2026-05-03"}}}}}
+
+    monkeypatch.setattr(brief.bond_registry, "get_registry", register)
+    monkeypatch.setattr(bond_fund_data, "verified_data", funds)
+    answer = await both("What is the bond coupon for CUSIP 135087N67?", "en")
+    assert "5,500 CAD" in answer.answer and "2.000 %" in answer.answer and "market yield" in answer.answer
+    assert not (await both("What is the bond coupon for CUSIP 135087N6?", "en")).evidence[0].facts
+    result = await both("Quelle est la durée modifiée et le rendement à échéance de XBB ?")
+    assert "9,9" not in result.answer and "4,25" in result.answer and "non confirmée" in result.answer
+    assert result.actions[0].href.endswith("view=funds")

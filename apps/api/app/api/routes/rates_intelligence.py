@@ -1,5 +1,5 @@
 """Dated rate intelligence, additive to the original Canadian curve endpoints."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from app.services import rates_intelligence as analysis
@@ -20,8 +20,12 @@ async def rates(history: bool = True, zero_coupon: bool = False):
 
 
 @router.get("/references")
-async def references(history: bool = True):
-    return _response(await analysis.references(), history=history)
+async def references(history: bool = True, window: int | None = Query(None, ge=1, le=366)):
+    data = await analysis.references()
+    if window and history:
+        data = {"series": {key: {**row, "history": row["history"][-window:]}
+                           for key, row in data["series"].items()}}
+    return _response(data, history=history)
 
 
 @router.get("/rates/zero-coupon")
@@ -34,6 +38,12 @@ async def zero_coupon(history: bool = True):
 @router.get("/international")
 async def international():
     return _response(await analysis.international())
+
+
+@router.get("/sovereign")
+async def sovereign():
+    from app.services.sovereign import foreign_curves
+    return _response({"countries": await foreign_curves()})
 
 
 @router.get("/spreads")

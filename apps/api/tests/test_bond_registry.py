@@ -174,7 +174,11 @@ def test_registry_and_calendar_endpoints_isolate_failed_sources(monkeypatch):
         result = client.get("/api/v1/fixed-income/registry")
         assert result.status_code == 200
         data = result.json()
-        assert data["total"] == len(data["issues"]) == 26
+        assert data["total"] == len(data["issues"])
+        assert data["coverage"]["unique_count"] == 26 + 70 + 4 + len(registry.published_terms())
+        assert data["total"] + data["coverage"]["history_count"] == data["coverage"]["unique_count"]
+        assert all(r["stale"] for r in data["issues"] if r["issuer"] in ("Province of Alberta", "City of Ottawa"))
+        assert sum(r.get("issuer_level") == "federal" for r in data["issues"]) == 2
         assert all(row["stale"] for row in data["issues"] if row.get("jurisdiction") == "QC")
         assert any(row["status"] == "unavailable" for row in data["sources"])
         assert {row["bond_type"] for row in data["issues"]} >= {"linked", "sustainable", "bill", "benchmark"}

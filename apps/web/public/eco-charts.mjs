@@ -8,25 +8,38 @@ function names(t){
  return {Policy:t('Taux directeur','Policy rate'),CPI:t('Inflation annuelle','Annual CPI'),Unemployment:t('Chômage','Unemployment'),Employment:t('Emploi','Employment'),Housing:t('Mises en chantier · rythme annualisé','Housing starts · annual rate'),Prices:t('Indice des prix des logements neufs','New housing price index'),Insolvencies:t('Insolvabilités commerciales','Business insolvencies'),Consumption:t('Consommation réelle','Real consumption'),Growth:t('PIB réel · variation trimestrielle','Real GDP · quarterly change'),Investment:t('Investissement privé réel','Real private investment'),Retail:t('Ventes au détail réelles','Real retail sales'),Business:t('Crédit aux entreprises','Business lending'),Mortgage:t('Hypothèques non assurées','Uninsured mortgages'),Mortgage5Y:t('Fixe affiché 5 ans','Posted fixed 5Y'),'2Y':'Canada 2Y','5Y':'Canada 5Y','10Y':'Canada 10Y','CA-US-10Y':'CA − US 10Y',CADUSD:'CAD/USD','10Y-2Y':'10Y − 2Y',RealGDP:t('PIB réel','Real GDP'),Prime:t('Préférentiel','Prime')}
 }
 const periods={daily:1,weekly:1,monthly:1,quarterly:3,annual:12};
+function ordered(s){
+ const days=new Map();
+ for(const [d,n] of s?.history||[]){
+  if(!finite(n)||typeof d!=='string'||!/^\d{4}-(0[1-9]|1[0-2])(-\d{2})?$/.test(d))continue;
+  const date=d.length===7?d+'-01':d;
+  if(!finite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)continue;
+  days.set(date,days.has(date)&&days.get(date)!==n?null:n)
+ }
+ return [...days].filter(([,n])=>finite(n)).sort(([a],[b])=>a<b?-1:1)
+}
 export function aggregate(s,step=1,close=false){
  const buckets=new Map();
- for(const [d,n] of s?.history||[]){
-  if(!finite(n))continue;
+ const cadence=periods[s?.frequency];
+ if(!cadence||step%cadence)return buckets;
+ for(const [d,n] of ordered(s)){
   const m=month(d),k=m-m%step;
   if(!buckets.has(k))buckets.set(k,new Map());
   const b=buckets.get(k);
-  if(!b.has(m))b.set(m,[]);
-  b.get(m).push(n)
+  const p=m-m%cadence;
+  if(!b.has(p))b.set(p,[]);
+  b.get(p).push(n)
  }
  const map=new Map();
  for(const [k,g] of buckets){
-  if(g.size*periods[s.frequency]<step)continue;
+  if(g.size*cadence!==step||(!['daily','weekly'].includes(s.frequency)&&[...g.values()].some(v=>v.length>1)))continue;
   const a=[...g.values()].flat();
   map.set(k,close?a.at(-1):avg(a))
  }
  return map
 }
 export function align(a,b,lag=0,step=Math.max(periods[a?.frequency]||1,periods[b?.frequency]||1),includeGaps=false){
+ if(!Number.isInteger(lag)||![1,3,12].includes(step)||lag%step)return [];
  const x=aggregate(a,step),y=aggregate(b,step),out=[];
  if(!x.size||!y.size)return out;
  const end=Math.min(Math.max(...x.keys())+lag,Math.max(...y.keys()));
@@ -36,7 +49,7 @@ export function align(a,b,lag=0,step=Math.max(periods[a?.frequency]||1,periods[b
  return out
 }
 export function growth(series){
- const g=series?.history||[];
+ const g=ordered(series);
  const history=g.flatMap(([d,v],i)=>i&&month(d)-month(g[i-1][0])===3&&g[i-1][1]>0?[[d,change(v,g[i-1][1])]]:[]);
  return {...series,frequency:'quarterly',history,unit:'%',latest:history.at(-1)?.[1],date:history.at(-1)?.[0]}
 }
@@ -50,6 +63,9 @@ export function returns(a,b,fx=false){
  return points
 }
 const valid=p=>p.filter(r=>r.slice(1).every(finite)).map(r=>r.slice(1));
+export function rolling(rows,n){
+ return rows.map(([d],i)=>[d,i<n-1?null:corr(valid(rows.slice(i-n+1,i+1)),n)])
+}
 function provenance(s,n,t){
  return source(s?.url,n)+' · '+e(s?.source||'—')+' · '+e(s?.date||s?.history?.at(-1)?.[0]||'—')+' · '+(s?.freshness==='stale'?t('archive','stale'):t('dernière observation','last observation'))
 }
@@ -64,16 +80,17 @@ function transmission(root,ctx,data,events){
  function show(){
   const a=data[v.a],b=data[v.b],rows=align(a,b,+v.lag,undefined,true);
   if(!rows.length){out.innerHTML=t('Aucune période commune disponible.','No common period available.')+' '+provenance(a,L[v.a],t)+' · '+provenance(b,L[v.b],t);return}
-  const step=[a,b].some(s=>s.frequency==='quarterly')?3:1;
+  const step=Math.max(periods[a.frequency],periods[b.frequency]);
   const m=Math.max(0,rows.length-1-offset),count=12*Number(v.years)/step;
   const clip=rows.slice(Math.max(0,m-count+1),m+1),n=+v.window,matched=valid(clip);
-  const windowed=rows.map(([d],i)=>[d,i<n-1?null:corr(valid(rows.slice(i-n+1,i+1)),n)]).slice(Math.max(0,m-count+1),m+1);
+  const windowed=rolling(rows.slice(Math.max(0,m-count-n+2),m+1),n).slice(-clip.length);
   const base=v.mode==='base',points=base?base100(clip):clip;
   const notes=events.map(({date})=>iso(month(date)-month(date)%step));
   out.innerHTML=`<div class="controls"><button data-back ${m<count?'disabled':''}>← ${t('Plus tôt','Earlier')}</button><button data-next ${offset===0?'disabled':''}>${t('Plus tard','Later')} →</button><strong>${clip[0][0]} — ${clip.at(-1)[0]}</strong></div><div class="viz"></div>
   <p class="muted">${step===3?t('Trimestres · premier mois','Quarters · first month'):t('Mois','Months')} · ${t('Moyenne des observations disponibles à la fréquence la plus lente. Dernière période parfois partielle. A précède B de','Mean of available observations at the slower frequency. Latest period may be partial. A leads B by')} ${v.lag} ${t('mois.','months.')} ${base?t('Base à la première paire strictement positive.','Base at first strictly positive pair.'):''}</p>
   <p>${t('Pointillés · décisions BdC connues. Zones grisées · récessions canadiennes de 2008 et 2020.','Dashed · known BoC decisions. Shading · Canadian recessions in 2008 and 2020.')} ${source('https://cdhowe.org/council/business-cycle-council/','C.D. Howe')}</p>
-  <div class="stats">${stat(t('Corrélation des niveaux','Level correlation'),fmt(corr(matched),3),matched.length+' '+t('paires · min. 6','pairs · min. 6'))}${stat(t('Mobile','Rolling'),fmt(windowed.at(-1)?.[1],3),n+' obs.')}</div>
+  <div class="stats">${stat(t('Corrélation des niveaux','Level correlation'),fmt(corr(matched),3),matched.length+'/'+clip.length+' '+t('paires · min. 6','pairs · min. 6'))}${stat(t('Mobile','Rolling'),fmt(windowed.at(-1)?.[1],3),n+' '+t('périodes consécutives','consecutive periods'))}</div>
+  ${matched.length<clip.length?`<small>${t('Les lacunes ne sont pas comblées. Le calcul mobile reprend après une fenêtre complète.','No gaps are filled. Rolling calculations resume after a complete window.')}</small>`:''}
   <div class="viz"></div><p class="notice">${t('Pearson sur les valeurs d’origine. Tendances communes et révisions possibles. Une corrélation ne démontre aucune causalité.','Pearson on original values. Common trends and revisions are possible. Correlation does not establish causality.')}</p>
   <p>${provenance(a,L[v.a],t)}</p><p>${provenance(b,L[v.b],t)}</p>`;
   const [chart,rolling]=out.querySelectorAll('.viz');

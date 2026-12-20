@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {priceBond,solveYield,mortgage,ladder,due,shock,scenarios} from '../public/eco-math.mjs';
-import {align,pairs,signals,growth,reactions,returns} from '../public/eco-charts.mjs';
+import {aggregate,align,pairs,rolling,signals,growth,reactions,returns} from '../public/eco-charts.mjs';
 import {base100,corr,slope} from '../public/eco-plot.mjs';
-import {matrix,scores,perPerson} from '../public/eco-finance.mjs';
+import {matrix,scores,perPerson,mount as finance} from '../public/eco-finance.mjs';
 import {premium,evaluate,configureAlertFields} from '../public/eco-markets.mjs';
 import {configureRiskFields,sensitivitySample} from '../public/eco-sim.mjs';
 const close=(x,y,tol=1e-7)=>assert.ok(Math.abs(x-y)<tol,x+' vs '+y);
@@ -66,6 +66,37 @@ test('relative index does not rank partial peers, annual population matching',()
  const a=scores(g,2024);assert.equal(a.length,6);assert.ok(a.every(x=>x.total>=0&&x.total<=100));
  assert.equal(scores(g,2023).length,0);
  assert.equal(perPerson(()=>null,{unit:'CAD',region:'QC',observations:[[2024,1]]},2024),null)
+});
+test('irregular business insolvency observations retain the gaps throughout a rolling window',()=>{
+ const rows=Array.from({length:13},(_,i)=>[new Date(Date.UTC(2024,i,1)).toISOString().slice(0,10),i]);
+ const data=s(rows.filter(([,n])=>n!==6).reverse().concat([rows[0],['bad date',80],['2024-02-30',99]]));
+ const matches=align(s(rows),data,0,1,true);
+ assert.equal(matches.length,13);
+ assert.deepEqual(matches[6],['2024-07',6,null]);
+ assert.deepEqual(rolling(matches,6).slice(5).map(r=>r[1]),[1,null,null,null,null,null,null,1]);
+ assert.equal(align(s(rows),data,3).some(([d])=>d==='2024-07'),false);
+ assert.equal(aggregate(s([['2025-01-03',8],['2025-01-01',1]],'daily'),1,true).values().next().value,8);
+ assert.equal(aggregate(s([['2025-01-01',1],['2025-01-01',3]])).size,0);
+ assert.equal(align(s(rows),s(rows,'quarterly'),1).length,0);
+});
+test('territorial capital observations never enter a provincial percentile',()=>{
+ const keys=['real_gdp_growth','unemployment','net_debt_gdp','balance_gdp','population_growth','investment','inflation'];
+ const g=matrix(['QC','ON','AB','BC','MB','NB','NT','NU','YT'].flatMap((region,i)=>keys.map(key=>({key,region,observations:[[2023,1],[2024,i+1]]}))));
+ assert.equal(scores(g,2024).length,6);
+ assert.equal(perPerson(g,{unit:'CAD/family',region:'YT',observations:[[2024,50000]]},2024),50000)
+});
+test('territorial index is separate, bilingual and uses all three peer rows',async()=>{
+ const data={series:[{region:'NT',key:'net_debt_gdp',observations:[[2025,1]]}],
+  territorial_index:['NT','YT','NU'].map((region,i)=>({region,year:2025,components:Array(6).fill(i-1),score:i-1}))};
+ for(const lang of ['fr','en']){
+  const root={};
+  await finance(root,{lang,t:(fr,en)=>lang==='fr'?fr:en,fmt:String,view:'index',params:new URLSearchParams('region=YT'),api:async()=>data});
+  assert.ok(root.innerHTML.includes(lang==='fr'?'Indice territorial':'Territorial index'));
+  assert.match(root.innerHTML,/2025 · 3\/3/);
+  assert.match(root.innerHTML,/Yukon/);
+  assert.match(root.innerHTML,/Nunavut/);
+  assert.doesNotMatch(root.innerHTML,/Anatole \/100/);
+ }
 });
 test('offer spread rejects incompatible term or missing timely observation',()=>{
  const o={term_months:60,nominal_rate:4.75,status:'current',rate_type:'fixed',fetched_at:'2025-05-03'};

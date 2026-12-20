@@ -1,6 +1,61 @@
 # Obligations canadiennes et calendrier des publications
 
-## Périmètre et mesures
+## Version 3.1 — registre et calendrier
+
+Mesure locale du 20 décembre 2026 à partir des sources publiques et des replis datés. Un appel par service, puis relecture en mémoire, sans transfert HTTP vers le navigateur. Les temps dépendent de la disponibilité des sites. Ce relevé ne mesure pas le déploiement.
+
+| Mesure | 3.0 | 3.1 |
+| --- | ---: | ---: |
+| Titres documentés, archives comprises | 306 | 1 866 |
+| Émetteurs distincts, archives comprises | 9 | 78 |
+| Titres à échéance passée identifiée | — | 1 406 |
+| Autres fiches | 306 | 460, dont 4 échéances de 2026 sans jour connu |
+| Émetteurs de ce dernier ensemble | 9 | 32 |
+| Encours nominaux publiés, dates hétérogènes | 301 | 384 pour 10 émetteurs |
+| ISIN distincts, toutes périodes | — | 1 432 |
+| Adjudications, fenêtre courante | 447 | 447 |
+| Calendrier complet avec archives | — | 3 896 lignes |
+| Registre à froid puis en cache | 1,45 s / 1,78 ms | 4,77 s / 74 ms |
+
+Les nouvelles sources et l’assemblage des archives augmentent le coût de la première lecture. Le calendrier et les fiches partagent les mêmes CSV. La plus grande entrée brute du cache représente environ 1,27 Mo. La réponse courante du registre utilise environ 325 ko avant compression et les fiches échues sont chargées à la demande. Un essai sous forte charge locale avait privé le premier chargement de l’Alberta et d’Ottawa. Le repli [vérifié et versionné](../apps/api/app/data/bond_register_archive.json) conserve désormais leurs données datées. Les mesures d’encours incluent des archives, pas nécessairement les montants actuels. Il n’existe aucun dénominateur de marché démontré.
+
+Quatre échéances sont connues seulement à l’année en 2026. Il s’agit de la référence québécoise 2016–2026 à 2,50 % et des codes BO8, BP8 et CA10 de Moncton. Le libellé « Registre courant » évite de les présenter comme non échues. Ces quatre fiches portent l’indication « Date à confirmer ».
+
+### Utilisation et intégrité
+
+- `GET /api/v1/fixed-income/registry` retourne les fiches dont l’échéance n’est pas confirmée comme passée. `coverage` distingue titres, émetteurs, archives, encours, réouvertures et maturités incertaines. `?history=true&offset=0&limit=100` pagine les titres échus, du plus récent au plus ancien. Les filtres et le CSV se trouvent dans `/taux-obligations/marches?view=registry`.
+- `GET /api/v1/fixed-income/auctions?history=true` étend le calendrier à 1998. `GET /api/v1/fixed-income/security?isin=CA135087U857&maturity_date=2059-06-01` fournit les résultats réglés pour une souche fédérale. L’ISIN et l’échéance sont obligatoires ensemble, car les bons du Trésor peuvent partager un ISIN à des années de distance. Les adjudications d’un même titre ne créent pas de fiches supplémentaires. Une nouvelle souche n’est pas supposée à la première observation si l’encours initial reste inconnu.
+- Lors du relevé, 3 878 résultats étaient rattachés à une souche. Le compteur de 2 557 réouvertures et tranches observées inclut les réouvertures d’Ottawa. Les avis prévisionnels et les opérations de la Banque sur le marché secondaire ne sont pas comptabilisés comme adjudications réglées. Les conditions d’émission, soldes après adjudication, achats secondaires et encours les plus récents restent distincts.
+- `fixed-income-register-v2` conserve des lots par source. Les identités associent identifiant, échéance et devise. À défaut d’identifiant, les conditions documentées sont rapprochées, sans inventer de CUSIP. Chaque lot expose la dernière variation d’encours vérifiée, si disponible, avec valeur antérieure, variation et date de détection. Une détection n’est pas nécessairement une émission. Un solde manquant ne vaut jamais zéro. Les lots vides, plus anciens ou tronqués de plus de 35 % à partir de 20 titres sont rejetés.
+- Les sept références fédérales sont identifiées par échéance, coupon et caractère réel ou nominal, selon la [liste de la Banque du Canada](https://www.bankofcanada.ca/rates/interest-rates/canadian-bonds/). La [fiche de Finances Canada](https://www.canada.ca/en/department-finance/programs/financial-sector-policy/securities/securities-technical-guide/market-debt-instruments.html) documente les modalités. Pas de diffusion de cotations tierces CanDeal ou de notations sans autorisation. Les fiches indiquent N/D si ces données sont indisponibles.
+- Les données de la Banque du Canada sont disponibles gratuitement à la source. Anatole les regroupe par souche et normalise dates et unités. Les [conditions de la Banque](https://www.bankofcanada.ca/terms/) excluent les données de tiers sans permission spécifique. Les chiffres associés aux entreprises sont des faits datés et référencés dans les publications originales. Aucun flux commercial, texte d’analyse tiers ou classement de notation n’est intégré.
+
+### Étendue et limites des sources
+
+| Ensemble | Données et réserves |
+| --- | --- |
+| Fédéral | 1 332 titres, historiques compris. [Résultats nominaux](https://www.bankofcanada.ca/valet/observations/group/AUC_BOND/csv), [bons](https://www.bankofcanada.ca/valet/observations/group/AUC_TBILL/csv), bons de gestion, rendement réel, très long terme et obligations vertes. Seuls les [encours quotidiens](https://www.banqueducanada.ca/marches/adjudications-de-titres-du-gouvernement/encours-bons-tresor-obligations-gouvernement/) permettent d’attribuer un solde fédéral au mur. |
+| Provinces | 372 titres. Les dix provinces figurent dans les [achats historiques PBPP](https://www.bankofcanada.ca/valet/observations/group/PBPP_TRANSACTION_DATA/csv). Un achat ne permet pas de reconstituer la dette en circulation. Les registres QC, ON, NB et la fiche NL sont complétés par les [encours albertains](https://www.alberta.ca/system/files/custom_downloaded_images/investor-relations-alberta-term-debt-outstanding.pdf). Les 70 lignes au 16 septembre 2026 concordent avec les sept totaux de devise, dont 69 351 827 000 CAD. Les encours par titre de BC, SK, MB, NS et PE restent partiels ou absents. |
+| Territoires et agences | [Yukon Development Corporation](https://open.yukon.ca/information/c5a31769-93f5-4b0a-9bff-d57551764a56/resource/ac789373-d2fb-3fc5-acf9-24b3a5310fd8/download/fin_spring_2025.pdf#page=44) est distincte du gouvernement. Le [bilan des T.N.-O.](https://www.fin.gov.nt.ca/sites/fin/files/2025-2026_public_accounts_section_i_-_consolidated_financial_statements.pdf#page=45) indique une valeur comptable, pas un nominal remboursable. Le Nunavut est couvert par son échéancier agrégé uniquement. Neuf titres d’organismes provinciaux et deux d’organismes territoriaux sont identifiés séparément. |
+| Municipalités | 69 fiches. [Ottawa](https://ottawa.ca/en/investor-relations/green-bonds-city-ottawa/city-ottawa-green-debenture-treasurers-information-report-2024/green-and-sustainable-debenture-issuance) documente quatre souches et trois réouvertures totalisant 1,472 G CAD émis. [Moncton](https://www5.moncton.ca/docs/budget/consolidated-financial-statements-2025.pdf#page=18) documente 21 codes totalisant 142 551 000 CAD au 31 décembre 2025. Leurs soldes échelonnés restent exclus du mur. [Winnipeg](https://dmis.winnipeg.ca/DownloadMeetingDocument/777293/FIN_Annual-Financial-Report-2024_FINAL.pdf#page=55) donne le montant émis, Toronto et Vancouver conservent leur périmètre antérieur. |
+| Émetteurs regroupés | [Mississauga](https://www.mississauga.ca/wp-content/uploads/2026/05/13210652/City-Consolidated_2025.pdf#page=31) emprunte via la région de Peel. Le registre ne compte que sa part. Les [16 émissions de la MFA de Colombie-Britannique](https://mfa.bc.ca/investor-relations/bonds/) ne sont attribuées à aucune ville sans ventilation. Douze soldes du [bilan 2025](https://mfa.bc.ca/sites/default/files/Investors/Annual%20Report/2025_mfa_financial_statements.pdf#page=32) concordent avec l’identifiant, le coupon, la date et le montant de l’émission actuelle. Les soldes sont explicitement archivés. Le PBPP répertorie aussi l’Alberta Capital Finance Authority. |
+| Entreprises | 81 titres, dont 70 identifiés via le [CBPP](https://www.bankofcanada.ca/valet/observations/group/CBPP_TRANSACTION_DATA/csv). Les fiches de RBC, TD, BMO, Scotia, CIBC, Banque Nationale, Desjardins, Manuvie, Sun Life, iA et TELUS renvoient aux dépôts, bilans ou déclarations d’émetteur. Le coupon initial d’un titre révisable ne décrit pas son taux courant. Les montants des placements ou acquisitions ne remplacent jamais le capital restant. |
+
+Les autres municipalités ciblées ne sont pas assimilées à leur province ou à un organisme de financement commun. Montréal, Québec, Laval, Gatineau, Longueuil, Sherbrooke, Hamilton, London, Brampton, Surrey, Victoria, Calgary, Edmonton, Saskatoon, Regina, Halifax, Fredericton et St. John’s restent hors du décompte individuel. Un emprunt autorisé par règlement n’établit pas à lui seul une émission réglée. Les dossiers non publiés, prêts bancaires et programmes sans ventilation ne donnent lieu à aucun titre artificiel.
+
+Le registre d’entreprises couvre partiellement le TSX. Il ne prétend ni recenser le TSX 60 ni fournir toutes les émissions d’une société. Par exemple, le titre de Bell Canada ne constitue pas une émission de sa société mère BCE. Les titres historiques de TransCanada PipeLines et du Canadien Pacifique conservent aussi le nom juridique publié. Intact, Rogers, Québecor, Fortis, Suncor, Canadian Natural Resources, Air Canada, Canadian Tire, Metro et Alimentation Couche-Tard ne disposent pas de série de titres intégrée et vérifiée dans cette livraison.
+
+### Mur, calendrier et décryptage
+
+Le mur couvre les horizons de 1, 3, 5, 10, 20 et 30 ans, ou l’ensemble disponible. Il compare les émetteurs, territoires et secteurs par devise. Les ventilations multidevises restent séparées. Les 384 encours ne sont pas tous admissibles. Une échéance de l’année courante sans jour connu est exclue. Une date au seul millésime est incluse pour les années futures de l’horizon. La durée résiduelle pondérée utilise uniquement les échéances précises et l’encours daté correspondant. Les huit échéanciers budgétaires agrégés BC, MB, SK, NS, PE, NT, NU et YT sont présentés séparément en exercices clos fin mars. Ils ne sont jamais ajoutés aux titres.
+
+Les dix scénarios entre −200 et +300 pb et le scénario libre appliquent le choc au seul capital comparable de l’année sélectionnée. L’écart annuel vaut le capital admissible multiplié par le nombre de points de base divisé par 10 000. Le taux cible demeure disponible. L’indication budgétaire suppose toutes les autres composantes inchangées. Le ratio aux revenus historiques n’est présenté qu’en CAD, pour un gouvernement unique et avec une série de référence explicite. Il s’agit d’un ordre de grandeur, sans prévision des revenus futurs.
+
+Le [Hansard du Nunavut du 25 mai 2026](https://www.assembly.nu.ca/sites/default/files/2026-05/20260525_Blues_English_0.pdf#page=7) complète les budgets des treize administrations et du fédéral. Le relevé dénombre 14 budgets, 14 mises à jour, 23 dates Fed et 19 annonces SCHL, en plus des autres sources du calendrier. Les synthèses présentent aussi les rendements moyens des dernières adjudications nominales par terme, la comparaison précédente et les secteurs potentiellement concernés. Les dates budgétaires archivées nécessitent un nouvel avis pour les futurs exercices. Les attentes du marché restent indisponibles sans source vérifiée.
+
+Les tests locaux comprennent 22 cas API, 12 cas Node et un contrôle Playwright sur données de test de six vues en français et en anglais, chacune à neuf largeurs de 320 à 1 920 px. Le scénario couvre les archives, les détails d’adjudications et le changement d’hypothèse, sans débordement horizontal détecté. Il ne s’agit pas d’un essai sur appareils physiques.
+
+## Repères historiques de la version 3.0
 
 Les mesures du 20 décembre 2026 proviennent de deux appels de service locaux consécutifs aux sources réelles. Elles excluent le transport jusqu’au navigateur et la sérialisation de la réponse HTTP.
 

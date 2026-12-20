@@ -16,6 +16,13 @@ const series = (id: string, latest: number, monthly = false) => ({
 const ca = Object.fromEntries(terms.map((key,i) => [key, series(key, 2 + i / 10)]));
 const us = Object.fromEntries(terms.map((key,i) => [key, series(key, 3 + i / 10)]));
 const payloads: Record<string,unknown> = {
+  "bond-funds": { status: "available", funds: { XBB: { metrics: {
+    quality: {status:"available", as_of:"2025-02-10", value:{AAA:77}, unit:"%"},
+    distributions: {status:"available", as_of:"2025-02-11", unit:"CAD/unit", value:{
+      basis:"cash_per_split_adjusted_unit", complete_from:"2023-01-01",
+      payments:[{ex_date:"2025-01-10",pay_date:"2025-01-20",cash:.12,reinvest_price:24}],
+    }},
+  }}}},
   rates: {series: {...ca, Policy: series("Policy", 2.5), "Real Long": series("RRB", 1),
     CPI: series("CPI", 2, true), InflationSpread: series("gap", 1.9, true)}, crossings: []},
   "zero-coupon": {series: {"30Y": series("ZC3000YR",3.6)}},
@@ -95,6 +102,8 @@ test("policy decisions and spread distribution",async ({page})=>{
 test("bond ETFs, matching closes and labelled duration simulation",async ({page})=>{
   const panel=await open(page,"funds");
   await expect(panel.locator('[data-price]')).toContainText("XBB");
+  await expect(panel.locator('[data-results]')).toContainText("AAA 77 %");
+  await expect(panel.locator('[data-analysis]')).toContainText("50 CAD");
   await expect(panel.locator('input[name="ticker"]')).toHaveCount(10);
   const card=panel.locator('[data-symbol="XBB"]');
   await card.locator("summary").click();

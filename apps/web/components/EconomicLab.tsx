@@ -14,6 +14,7 @@ const views = {
   calendar: ["Calendrier élargi", "Expanded calendar"],
   news: ["Décryptage", "Release analysis"],
   alerts: ["Alertes macro", "Macro alerts"],
+  quality: ["Qualité des données", "Data quality"],
   focus: ["Focus macro", "Macro Focus"],
   portfolio: ["Sensibilité macroéconomique", "Macro sensitivity"],
   renewal: ["Renouvellement hypothécaire", "Mortgage renewal"],
@@ -64,12 +65,12 @@ export async function EconomicLab({searchParams,bond=false}:{searchParams:Promis
       <h1>{text(views[view][0], views[view][1])}</h1>
       <nav aria-label="Outils / Tools">{group.map(k=>item(k,view))}</nav>
     </header>
-    <LabPanel key={view}>
+    <LabPanel key={view} alerts={view==="alerts"}>
       <div className="panel" role="status">{text("Chargement des observations…","Loading observations…")}</div>
     </LabPanel>
     <footer>
       <h2>{text("Explorer aussi","Explore more")}</h2>
-      <div className="eco-access">{[...other,...(group===tools?Canada:tools)].map(k=>item(k,view))}<a href="/canada#assistant">{text("Assistant Canada","Canada Assistant")}</a></div>
+      <div className="eco-access">{[...other,...(group===tools?Canada:tools)].map(k=>item(k,view))}{item("quality",view)}<a href="/canada#assistant">{text("Assistant Canada","Canada Assistant")}</a></div>
     </footer>
     <script type="module" async src="/eco-lab.mjs"/>
   </div>;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {alignPrices, bondFunds, priceRisk, prices, shockPrice} from '../public/eco-funds.mjs';
+import {alignPrices, bondFunds, cashSimulation, priceRisk, prices, shockPrice} from '../public/eco-funds.mjs';
 
 test('Ten distinct Canadian bond ETFs link to a specific issuer disclosure',()=>{
   assert.deepEqual(Object.keys(bondFunds),['XBB','ZAG','VAB','XSB','XLB','ZFL','ZCS','XCB','XGB','VSB']);
@@ -38,4 +38,36 @@ test('Price sensitivity is historical regression against percentage point change
   assert.ok(Math.abs(sensitivity+5)<1e-8);assert.ok(Math.abs(correlation+1)<1e-8);assert.ok(volatility>0);
   assert.equal(shockPrice(10000,5,100),-500);assert.equal(shockPrice(10000,5,-100),500);
   assert.equal(shockPrice(10000,null,100),null);
+});
+
+const snapshot=(payments=[])=>({status:'available',as_of:'2024-12-31',value:{
+  basis:'cash_per_split_adjusted_unit',complete_from:'2023-01-01',payments,
+}});
+const testInvestment=m=>cashSimulation(1000,['2024-01-01',10],['2024-12-31',11],m);
+const coupon={ex_date:'2024-03-10',pay_date:'2024-03-20',cash:.5,reinvest_price:10};
+const next={...coupon,ex_date:'2024-09-10',pay_date:'2024-09-19'};
+test('cash uses ex-date entitlement, fractional units and no second MER deduction',()=>{
+  const historical=testInvestment(snapshot([{...coupon,ex_date:'2023-10-31',pay_date:'2023-11-11'},coupon,next]));
+  assert.equal(historical.price,1100);
+  assert.equal(historical.cash,100);
+  assert.equal(historical.reinvested,110.25*11);
+  assert.equal(historical.annual,1000/11);
+  const overlap={...next,ex_date:'2024-03-19'};
+  assert.equal(testInvestment(snapshot([coupon,overlap])).reinvested,110*11);
+});
+test('unlicensed, stale, incomplete or inconsistent distribution history cannot imply income',()=>{
+  const old=snapshot([coupon]);
+  for(const m of [null,{...old,status:'stale'},{...old,status:'rights_required'},{...old,as_of:'2024-11-30'},
+    snapshot([coupon,coupon]),snapshot([{...coupon,pay_date:'2025-01-04'}]),
+    {...old,value:{...old.value,complete_from:'2024-06-01'}}])
+    assert.deepEqual(testInvestment(m),{price:1100,cash:null,annual:null,reinvested:null});
+  const missing=testInvestment(snapshot([{...coupon,reinvest_price:null}]));
+  assert.equal(missing.cash,50);assert.equal(missing.reinvested,null);
+  assert.equal(testInvestment(snapshot([])).cash,0);
+});
+test('price alone is comparable when benchmark observations are missing',()=>{
+  const series=Array.from({length:35},(_,n)=>[new Date(Date.UTC(2024,0,n+1)).toISOString().slice(0,10),100+n]);
+  const result=priceRisk(alignPrices([series],[]),0);
+  assert.ok(Math.abs(result.move-34)<1e-8);assert.ok(result.volatility>0);
+  assert.equal(result.sensitivity,null);assert.equal(result.correlation,null);
 });

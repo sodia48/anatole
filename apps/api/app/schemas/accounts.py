@@ -426,5 +426,6 @@ class AccountExport(BaseModel):
     workspace: WorkspaceSnapshot
     notification_preferences: NotificationPreferences | None = None
     notifications: list[NotificationItem] = Field(default_factory=list)
+    macro_alerts: dict[str, Any] = Field(default_factory=dict)
     option_expiry_reminders: list[OptionExpiryReminder] = Field(default_factory=list)
     option_positions: AccountOptionPositions = Field(default_factory=lambda: AccountOptionPositions(revision=0))

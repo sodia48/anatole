@@ -22,6 +22,10 @@ from app.core.resilience import shared_http_client
 from app.core.telemetry import performance_monitor, reliability_monitor
 from app.core.version import ANATOLE_VERSION
 from app.services.accounts import account_service
+from app.core.public_snapshots import install
+from app.core.data_hub import shared_data_hub
+from app.services.economic_refresh import refresh_economy
+from app.services.macro_alerts import macro_alert_service
 from app.services.calendar import calendar_service
 from app.services.canada_360 import canada_360_service
 from app.services.cockpit import cockpit_service
@@ -249,6 +253,8 @@ async def _maintain_public_hotset() -> None:
 async def lifespan(_: FastAPI):
     await shared_http_client.start()
     await account_service.start()
+    if settings.app_env == "production":
+        await install(account_service.engine, shared_data_hub)
     institution_bootstrap_task = await _prepare_institutions_on_startup()
     await company_network_service.start()
     notification_service.account_service = account_service
@@ -265,6 +271,11 @@ async def lifespan(_: FastAPI):
         name="anatole-production-baseline",
     )
     reminder_task = asyncio.create_task(notification_service.run_option_reminder_worker(), name="anatole-option-reminders")
+    alerts_task = asyncio.create_task(macro_alert_service.run_forever(), name="anatole-macro-alerts")
+    economy_task = (
+        asyncio.create_task(refresh_economy(), name="anatole-economic-data")
+        if settings.app_env == "production" else None
+    )
     institution_discovery_task = (
         asyncio.create_task(
             maintain_recent_13f(institution_service._store),
@@ -283,6 +294,7 @@ async def lifespan(_: FastAPI):
     finally:
         tasks_to_stop = (
             warm_task, baseline_task, reminder_task,
+            alerts_task, economy_task,
             institution_bootstrap_task, institution_discovery_task,
         )
         for task in tasks_to_stop:

@@ -36,5 +36,9 @@ async def test_public_budget_notices_remain_when_external_sources_fail(monkeypat
     result = await calendar.publication_calendar()
     assert result["sources"] == {"Fed": "unavailable", "CMHC": "unavailable"}
     budgets = [e for e in result["events"] if e["kind"] == "budget"]
-    assert len({e["region"] for e in budgets}) == 13
+    assert len({e["region"] for e in budgets}) == 14
+    assert [e["day"] for e in budgets if e["region"] == "NU"] == ["2026-05-25"]
+    updates = [e for e in result["events"] if e["kind"] == "update"]
+    assert len({e["region"] for e in updates}) == 13
+    assert ("2026-11-23", "NL") in {(e["day"], e["region"]) for e in updates}
     assert all(e["url"].startswith("https://") and e["day"].startswith("2026-") for e in budgets)

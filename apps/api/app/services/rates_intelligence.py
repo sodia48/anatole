@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
 from bisect import bisect_right
 from calendar import monthrange
 from datetime import date, datetime, timedelta
@@ -120,7 +123,18 @@ async def spreads() -> dict:
     ca, us = await asyncio.gather(canadian(), treasury())
     items = {f"{a}-{b}": differential(ca[a], ca[b], f"{a}-{b}") for a, b in CANADA_PAIRS}
     items.update({f"CA-US-{k}": differential(ca[k], us[k], f"CA-US-{k}") for k in ("2Y", "5Y", "10Y")})
-    return {"series": items}
+    # Explicit primary-market quotes, grouped by *both* Ontario issue and
+    # Government of Canada benchmark. No substitution for secondary quotes.
+    pricing = [
+        ("2023-02-28", "2032-02-02", "2031-12-01", 65.5, "Mar2_23_DMTN257"),
+        ("2023-12-04", "2032-02-02", "2031-12-01", 58, "Dec4_23_DMTN257"),
+        ("2024-02-29", "2033-03-04", "2033-06-01", 63.5, "Feb29_24_DMTN263"),
+        ("2024-06-17", "2033-03-04", "2033-06-01", 61.5, "Jun17_24_DMTN263"),
+    ]
+    return {"series": items, "provincial_primary": [
+        {"priced": d, "maturity": m, "benchmark": b, "bps": v, "currency": "CAD",
+         "source": f"https://www.ofina.on.ca/pdf/{key}_en.pdf"} for d, m, b, v, key in pricing
+    ]}
 
 
 def _cells(fragment: str) -> list[str]:
@@ -195,11 +209,30 @@ async def _calendar() -> dict:
             "freshness": "delayed" if fresh else "stale" if data["decisions"] else "unavailable"}
 
 
+@lru_cache(maxsize=1)
+def archived_decisions():
+    return json.loads((Path(__file__).parents[1] / "data/boc_decision_archive.json").read_text(encoding="utf8"))
+
+
+def merge_announcements(recent: list, today: str) -> list:
+    # Never insert a later event into a response anchored to an earlier release.
+    end = max((i["date"] for i in recent), default=today)
+    rows = {i["date"]: {**i, "report_url": None} for i in archived_decisions() if i["date"] <= min(end, today)}
+    for item in recent:
+        old = rows.get(item["date"])
+        if old and item["url"] == POLICY_PAGE:
+            item = {**item, "url": old["url"]}
+        rows[item["date"]] = item
+    return [rows[d] for d in sorted(rows, reverse=True)]
+
+
 async def decisions() -> dict:
     policy, ca = await asyncio.gather(_calendar(), canadian())
     histories = {key: ca[key]["history"] for key in ("2Y", "5Y", "10Y")}
     rows = []
-    for item in policy["decisions"]:
+    if not policy["decisions"]:
+        policy["freshness"] = "stale"
+    for item in merge_announcements(policy["decisions"], datetime.now(TORONTO).date().isoformat()):
         changes, previous = {}, {}
         stamp = item["date"]
         for key, values in histories.items():

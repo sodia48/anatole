@@ -12,15 +12,16 @@ from time import monotonic
 
 from app.core.data_hub import shared_data_hub
 from app.core.resilience import shared_http_client
-from app.schemas.public_finance import FinanceSeries, PublicFinance
+from app.schemas.public_finance import FinanceSeries, PublicFinance, TerritorialIndex
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 VECTORS = json.loads((DATA / "public_finance_vectors.json").read_text(encoding="utf-8"))
 SNAPSHOT = DATA / "public_finance.json"
 WDS = "https://www150.statcan.gc.ca/t1/wds/rest/getDataFromVectorsAndLatestNPeriods"
 REGIONS = ("CA", "NL", "PE", "NS", "NB", "QC", "ON", "MB", "SK", "AB", "BC", "YT", "NT", "NU")
+CAPITALS = {"YT": "Whitehorse", "NT": "Yellowknife", "NU": "Iqaluit"}
 DAY = 86_400
-CACHE = shared_data_hub.cache("public-finance-annual-v1", max_entries=1)
+CACHE = shared_data_hub.cache("public-finance-annual-v2", max_entries=1)
 log = logging.getLogger(__name__)
 
 # Source dimensions are fixed by the WDS vector IDs. Never conflate current and
@@ -64,6 +65,9 @@ ANNUAL = {
     "net_emigration": (17100008, "persons", "Émigration nette", "Net emigration"),
     "net_temporary": (17100008, "persons", "Solde des résidents non permanents", "Net non-permanent residents"),
     "cpi": (18100005, "index", "IPC moyen, 2002 = 100", "Annual average CPI, 2002 = 100"),
+    "capital_cpi": (18100005, "index", "IPC de la capitale", "Capital city CPI"),
+    "capital_basket": (11100066, "CAD/family", "Capitale · seuil de la MPC, base 2023",
+                       "Capital city · MBM threshold, 2023 base"),
 }
 GOVERNMENT = set(FISCAL) | {"current_transfers", "capital_transfers", "financing_needs", "infrastructure"}
 BUDGETS = {
@@ -162,6 +166,51 @@ async def _load(previous: dict) -> dict:
     return {"checked_at": now.isoformat(timespec="seconds"), "vectors": fresh}
 
 
+def _territorial_index(series: list[FinanceSeries]) -> list[TerritorialIndex]:
+    # Three peers, never mixed with the provincial percentile scale. Each input
+    # contributes the mean of its pairwise signs (+1, 0 tie, -1) against peers.
+    keys = ("real_gdp_growth", "unemployment", "net_debt_gdp", "balance_gdp", "population_growth", "investment")
+    weights = (20, 20, 20, 15, 10, 10)
+    values = {(s.region, s.key): dict(s.observations)
+              for s in series if s.region in CAPITALS and s.key in keys and s.phase == "estimate"}
+    if len(values) != len(CAPITALS) * len(keys):
+        return []
+    rows = []
+    for year in sorted(set.intersection(*(set(samples) for samples in values.values()))):
+        raw = {}
+        for region in CAPITALS:
+            prev = values[region, "investment"].get(year - 1)
+            if not prev or prev <= 0:
+                break
+            gdp, jobless, debt, balance, growth, investment = (values[region, k][year] for k in keys)
+            raw[region] = (gdp, -jobless, -debt, balance, growth, round(100 * (investment / prev - 1), 4))
+        if len(raw) != len(CAPITALS):
+            continue
+        for region, metrics in raw.items():
+            components = [sum((x > v[i]) - (x < v[i]) for v in raw.values()) / 2
+                          for i, x in enumerate(metrics)]
+            score = sum(w * c for w, c in zip(weights, components)) / sum(weights)
+            rows.append(TerritorialIndex(region=region, year=year, components=components, score=round(score, 6)))
+    return rows
+
+
+def _fiscal_schedules(today: date) -> list[FinanceSeries]:
+    plans = json.loads((DATA / "public_finance_maturities.json").read_text(encoding="utf-8"))
+    result = []
+    for region, plan in plans.items():
+        # A fiscal expiry year is the closing March. Never pro-rate a year
+        # already in progress or allocate a lump-sum "thereafter" across years.
+        as_of = date.fromisoformat(plan["as_of"])
+        if as_of > today:
+            continue
+        result.append(FinanceSeries(
+            region=region, key="maturity_plan", basis="maturity", scope="provincial", phase="schedule",
+            unit="CAD", published_at=None, stale=(today - as_of).days > 366,
+            source_urls=[plan["source_url"]], **plan,
+        ))
+    return result
+
+
 def _profiles(snapshot: dict) -> PublicFinance:
     profiles = []
     for region in REGIONS:
@@ -184,7 +233,8 @@ def _profiles(snapshot: dict) -> PublicFinance:
                      "demographic" if _product(main, region) == 17100008 else "calendar")
             profiles.append(FinanceSeries(
                 key=key, region=region, label_fr=fr, label_en=en, unit=unit, basis=basis,
-                scope=government if main in GOVERNMENT else "economy", source_url=urls[0], source_urls=urls,
+                scope=government if main in GOVERNMENT else "capital" if main in ("capital_cpi", "capital_basket")
+                else "economy", source_url=urls[0], source_urls=urls,
                 vectors=[VECTORS[k][region] for k in keys], published_at=max(published[k] for k in keys),
                 observations=sorted(points.items()),
             ))
@@ -192,7 +242,7 @@ def _profiles(snapshot: dict) -> PublicFinance:
         for key, points in values.items():
             if key in FISCAL:
                 add(key, *FISCAL[key], "CAD", [key], points)
-            elif key != "cpi":
+            elif key not in ("cpi", "capital_cpi"):
                 _, unit, fr, en = ANNUAL[key]
                 add(key, fr, en, unit, [key], points)
 
@@ -211,6 +261,9 @@ def _profiles(snapshot: dict) -> PublicFinance:
 
         combine("net_debt_per_capita", "Dette nette par habitant", "Net debt per capita",
                 "CAD/person", ["net_debt", "population"], lambda n, d: n / d if d > 0 else None)
+        combine("real_gdp_per_capita", "PIB réel par habitant, dollars enchaînés de 2017",
+                "Real GDP per capita in chained 2017 dollars", "CAD2017/person",
+                ["real_gdp", "population"], lambda n, d: n / d if d > 0 else None)
         combine("net_debt_gdp", "Dette nette / PIB", "Net debt / GDP",
                 "%", ["net_debt", "nominal_gdp"], percent)
         combine("balance_gdp", "Solde net de gestion / PIB", "Net operating balance / GDP",
@@ -231,14 +284,17 @@ def _profiles(snapshot: dict) -> PublicFinance:
             ("real_gdp_growth", "real_gdp", "Croissance du PIB réel", "Real GDP growth"),
             ("population_growth", "population", "Croissance de la population", "Population growth"),
             ("inflation", "cpi", "Inflation moyenne annuelle", "Annual average inflation"),
+            ("capital_inflation", "capital_cpi", "Capitale · inflation moyenne annuelle",
+             "Capital city · annual average inflation"),
         ):
             data = values.get(source, {})
             add(key, fr, en, "%", [source], {
                 year: round(100 * (value / data[year - 1] - 1), 4)
                 for year, value in data.items() if data.get(year - 1, 0) > 0
             })
-    return PublicFinance(checked_at=snapshot["checked_at"], stale=False,
-                         series=profiles, budget_urls=BUDGETS)
+    return PublicFinance(checked_at=snapshot["checked_at"], stale=False, budget_urls=BUDGETS,
+                         territorial_index=_territorial_index(profiles),
+                         series=profiles + _fiscal_schedules(datetime.now(UTC).date()))
 
 
 def _maturities(registry: dict) -> list[FinanceSeries]:

@@ -232,8 +232,8 @@ class NavigationAction(BaseModel):
     @classmethod
     def internal_href(cls, value: str) -> str:
         if re.fullmatch(
-            r"/(?:canada/observatoire\?view=(?:finance|compare|transmission|renewal|monitor)"
-            r"|taux-obligations/marches\?view=(?:curve|wall|risk|decisions|auctions|international|real))",
+            r"/(?:canada/observatoire\?view=(?:finance|compare|transmission|renewal|monitor|index&region=(?:YT|NT|NU))"
+            r"|taux-obligations/marches\?view=(?:curve|wall|risk|decisions|auctions|international|real|registry|funds))",
             value,
         ):
             return value
