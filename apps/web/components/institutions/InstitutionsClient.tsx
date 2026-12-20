@@ -1,5 +1,6 @@
 "use client";
 
+import {useCopy} from "./Copy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
@@ -31,7 +32,6 @@ import { localeFor, pick } from "@/lib/i18n";
 import type {
   InstitutionDetail,
   InstitutionFlow,
-  InstitutionHolding,
   InstitutionHoldingStatus,
   InstitutionSecuritySearch,
   InstitutionSourceStatus,
@@ -60,34 +60,7 @@ const STATUS_ORDER: InstitutionHoldingStatus[] = [
   "unchanged",
 ];
 
-function formatMoney(value: number, locale: string): string {
-  if (!Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-    notation: "compact",
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatNumber(value: number, locale: string): string {
-  return new Intl.NumberFormat(locale, {
-    notation: Math.abs(value) >= 1_000_000 ? "compact" : "standard",
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
-function formatPercent(value: number | null, locale: string): string {
-  if (value === null || !Number.isFinite(value)) return "—";
-  return `${value > 0 ? "+" : ""}${new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 2,
-  }).format(value)} %`;
-}
-
-function formatSigned(value: number | null, locale: string): string {
-  if (value === null || !Number.isFinite(value)) return "—";
-  return `${value > 0 ? "+" : ""}${formatNumber(value, locale)}`;
-}
+import {formatMoney,formatNumber,formatSigned,formatPercent} from "./Amount";
 
 function formatDate(value: string | null, locale: string): string {
   if (!value) return "—";
@@ -159,28 +132,21 @@ function StatusBadge({
 }
 
 function Disclosure({ language }: { language: "fr" | "en" }) {
+  const tr=useCopy(language);
   return (
     <aside className={styles.disclosure}>
       <Info aria-hidden="true" size={17} />
       <div>
         <strong>
-          {pick(language, "Lire les variations", "Reading changes")}
+          {tr.readingchanges}
         </strong>
         <p>
-          {pick(
-            language,
-            "Variations de quantités entre deux 13F, pas des transactions. Dépôt possible 45 jours après le trimestre.",
-            "Share changes compare two 13F filings, not trades. Filing may follow quarter-end by 45 days.",
-          )}
+          {tr.sharechangescomparetwo}
         </p>
         <details>
-          <summary>{pick(language, "Formulaire 13F", "13F filing")}</summary>
+          <summary>{tr.text13Ffiling}</summary>
           <p>
-            {pick(
-              language,
-              "Le 13F déclare certains titres en fin de trimestre, pas tout le portefeuille.",
-              "A 13F reports certain quarter-end holdings, not the full portfolio.",
-            )}
+            {tr.a13Freportscertain}
           </p>
         </details>
       </div>
@@ -201,17 +167,18 @@ function SourcePanel({
   validatedAt?: string | null;
   language: "fr" | "en";
 }) {
+  const tr=useCopy(language);
   const locale = localeFor(language);
   return (
-    <section className={styles.sources} aria-label={pick(language, "Sources", "Sources")}>
+    <section className={styles.sources} aria-label={"Sources"}>
       <div>
-        <span className={styles.eyebrow}>{pick(language, "SOURCES OFFICIELLES", "OFFICIAL SOURCES")}</span>
+        <span className={styles.eyebrow}>{tr.oFFICIALSOURCES}</span>
         <h2>SEC EDGAR — Form 13F-HR</h2>
         <p>
-          {pick(language, "Généré le", "Generated on")} {formatDate(generatedAt, locale)}
+          {tr.generatedon} {formatDate(generatedAt, locale)}
         </p>
-        {extractedAt && <p>{pick(language, "Données extraites le", "Data extracted on")} {formatDate(extractedAt, locale)}</p>}
-        {validatedAt && <p>{pick(language, "Validé le", "Validated on")} {formatDate(validatedAt, locale)}</p>}
+        {extractedAt && <p>{tr.dataextractedon} {formatDate(extractedAt, locale)}</p>}
+        {validatedAt && <p>{tr.validatedon} {formatDate(validatedAt, locale)}</p>}
       </div>
       <div className={styles.sourceList}>
         {sources.map((source) => (
@@ -237,28 +204,29 @@ function InstitutionRows({
   locale: string;
   language: "fr" | "en";
 }) {
+  const tr=useCopy(language);
   return (
     <>
       <div className={styles.desktopTable}>
         <table>
           <thead>
             <tr>
-              <th>{pick(language, "Institution", "Institution")}</th>
-              <th>{pick(language, "Valeur 13F", "13F value")}</th>
-              <th>{pick(language, "Variation valeur", "Value change")}</th>
-              <th>{pick(language, "Positions", "Holdings")}</th>
-              <th>{pick(language, "Nouvelles", "New")}</th>
-              <th>{pick(language, "Augmentées", "Increased")}</th>
-              <th>{pick(language, "Réduites", "Reduced")}</th>
-              <th>{pick(language, "Fermées", "Closed")}</th>
-              <th>{pick(language, "Période", "Period")}</th>
-              <th>{pick(language, "Déposé le", "Filed on")}</th>
+              <th>{"Institution"}</th>
+              <th>{tr.text13Fvalue}</th>
+              <th>{tr.valuechange}</th>
+              <th>{tr.holdings}</th>
+              <th>{tr.new}</th>
+              <th>{tr.increased}</th>
+              <th>{tr.reduced}</th>
+              <th>{tr.closed}</th>
+              <th>{tr.period}</th>
+              <th>{tr.filedon}</th>
             </tr>
           </thead>
           <tbody>
             {institutions.map((institution) => (
               <tr key={institution.cik}>
-                <td>
+                <td data-label={"Institution"}>
                   <Link className={styles.institutionLink} href={`/institutions/${institution.cik}`}>
                     <Building2 aria-hidden="true" size={16} />
                     <span>
@@ -267,43 +235,19 @@ function InstitutionRows({
                     </span>
                   </Link>
                 </td>
-                <td><strong>{formatMoney(institution.total_13f_value, locale)}</strong></td>
-                <td>{institution.comparison_available && institution.previous_total_13f_value != null ? formatPercent(institution.previous_total_13f_value === 0 ? null : (institution.total_13f_value / institution.previous_total_13f_value - 1) * 100, locale) : "—"}</td>
-                <td>{formatNumber(institution.holdings_count, locale)}</td>
-                <td className={styles.positive}>{formatNumber(institution.new_positions_count, locale)}</td>
-                <td className={styles.positive}>{formatNumber(institution.increased_positions_count, locale)}</td>
-                <td className={styles.negative}>{formatNumber(institution.reduced_positions_count, locale)}</td>
-                <td className={styles.negative}>{formatNumber(institution.closed_positions_count, locale)}</td>
-                <td>{formatDate(institution.report_period, locale)}</td>
-                <td>{formatDate(institution.filed_at, locale)}</td>
+                <td data-label={tr.text13Fvalue}><strong>{formatMoney(institution.total_13f_value, locale)}</strong></td>
+                <td data-label={tr.valuechange}>{institution.comparison_available && institution.previous_total_13f_value != null ? formatPercent(institution.previous_total_13f_value === 0 ? null : (institution.total_13f_value / institution.previous_total_13f_value - 1) * 100, locale) : "—"}</td>
+                <td data-label={tr.holdings}>{formatNumber(institution.holdings_count, locale)}</td>
+                <td data-label={tr.new} className={styles.positive}>{formatNumber(institution.new_positions_count, locale)}</td>
+                <td data-label={tr.increased} className={styles.positive}>{formatNumber(institution.increased_positions_count, locale)}</td>
+                <td data-label={tr.reduced} className={styles.negative}>{formatNumber(institution.reduced_positions_count, locale)}</td>
+                <td data-label={tr.closed} className={styles.negative}>{formatNumber(institution.closed_positions_count, locale)}</td>
+                <td data-label={tr.period}>{formatDate(institution.report_period, locale)}</td>
+                <td data-label={tr.filedon}>{formatDate(institution.filed_at, locale)}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <div className={styles.mobileCards}>
-        {institutions.map((institution) => (
-          <Link className={styles.institutionCard} href={`/institutions/${institution.cik}`} key={institution.cik}>
-            <div className={styles.cardHeading}>
-              <div>
-                <strong>{institution.name}</strong>
-                <span>CIK {institution.cik} · {countryLabel(institution.country, language)}</span>
-              </div>
-              <ArrowUpRight aria-hidden="true" size={18} />
-            </div>
-            <div className={styles.cardValue}>
-              <span>{pick(language, "Valeur 13F", "13F value")}</span>
-              <strong>{formatMoney(institution.total_13f_value, locale)}</strong>
-            </div>
-            <span>{pick(language, "Déposé le", "Filed on")} {formatDate(institution.filed_at, locale)} · {quarterLabel(institution.report_period, language)}</span>
-            <dl className={styles.cardStats}>
-              <div><dt>{pick(language, "Positions", "Holdings")}</dt><dd>{formatNumber(institution.holdings_count, locale)}</dd></div>
-              <div><dt>{pick(language, "Nouvelles", "New")}</dt><dd>{formatNumber(institution.new_positions_count, locale)}</dd></div>
-              <div><dt>{pick(language, "Augmentées", "Increased")}</dt><dd>{formatNumber(institution.increased_positions_count, locale)}</dd></div>
-              <div><dt>{pick(language, "Réduites", "Reduced")}</dt><dd>{formatNumber(institution.reduced_positions_count, locale)}</dd></div>
-            </dl>
-          </Link>
-        ))}
       </div>
     </>
   );
@@ -320,6 +264,7 @@ function Radar({
   locale: string;
   onInspect: (flow: InstitutionFlow) => void;
 }) {
+  const tr=useCopy(language);
   const [tab, setTab] = useState<RadarTab>("increased");
   const flows: Record<RadarTab, InstitutionFlow[]> = {
     increased: snapshot.top_increased,
@@ -336,10 +281,10 @@ function Radar({
 
   return (
     <aside className={styles.radar}>
-      <span className={styles.eyebrow}>{pick(language, "RADAR GLOBAL", "GLOBAL RADAR")}</span>
-      <h2>{pick(language, "Mouvements déclarés", "Reported changes")}</h2>
-      <p className={styles.radarContext}>{quarterLabel(snapshot.report_period, language)} · {pick(language, "comparé à", "compared with")} {quarterLabel(snapshot.previous_report_period, language)} · {snapshot.institutions_comparable ?? 0}/{snapshot.institutions_reporting ?? snapshot.institutions.length} {pick(language, "gestionnaires comparables", "comparable managers")}</p>
-      <div className={styles.tabList} role="tablist" aria-label={pick(language, "Catégorie du radar", "Radar category")}>
+      <span className={styles.eyebrow}>{tr.gLOBALRADAR}</span>
+      <h2>{tr.reportedchanges}</h2>
+      <p className={styles.radarContext}>{quarterLabel(snapshot.report_period, language)} · {tr.comparedwith} {quarterLabel(snapshot.previous_report_period, language)} · {snapshot.institutions_comparable ?? 0}/{snapshot.institutions_reporting ?? snapshot.institutions.length} {tr.comparablemanagers}</p>
+      <div className={styles.tabList} role="tablist" aria-label={tr.radarcategory}>
         {(Object.keys(tabLabels) as RadarTab[]).map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
             {pick(language, ...tabLabels[key])}
@@ -356,12 +301,12 @@ function Radar({
             </div>
             <div className={styles.flowNumbers}>
               <strong>{tab === "new" ? flow.institutions_new : tab === "reduced" ? flow.institutions_reduced : tab === "closed" ? flow.institutions_closed : flow.institutions_increased}</strong>
-              <span>{pick(language, "institutions", "institutions")}</span>
+              <span>{"institutions"}</span>
               {flow.aggregate_share_change !== null && (
-                <small>{formatSigned(flow.aggregate_share_change, locale)} {pick(language, "actions déclarées", "reported shares")}</small>
+                <small>{formatSigned(flow.aggregate_share_change, locale)} {tr.reportedshares}</small>
               )}
-              <small>{formatMoney(flow.current_reported_value, locale)} · {flow.institutions_holding} {pick(language, "détiennent", "hold")}</small>
-              <button type="button" onClick={() => onInspect(flow)}>{pick(language, "Voir les déclarants", "View filers")}</button>
+              <small>{formatMoney(flow.current_reported_value, locale)} · {flow.institutions_holding} {tr.hold}</small>
+              <button type="button" onClick={() => onInspect(flow)}>{tr.viewfilers}</button>
             </div>
           </li>
         ))}
@@ -370,7 +315,8 @@ function Radar({
   );
 }
 
-function ActivitySearch({ language, locale, initialQuery = "" }: { language: "fr" | "en"; locale: string; initialQuery?: string }) {
+function ActivitySearch({ language, locale, managers, initialQuery = "" }: { language: "fr" | "en"; locale: string; initialQuery?: string; managers: InstitutionSummary[] }) {
+  const tr=useCopy(language);
   const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<InstitutionFlow | null>(null);
   const [searchedQuery, setSearchedQuery] = useState("");
@@ -382,6 +328,8 @@ function ActivitySearch({ language, locale, initialQuery = "" }: { language: "fr
   const search = useCallback(async (value: string, signal?: AbortSignal) => {
     if (!value.trim()) return;
     setLoading(true);
+    setSearchedQuery(value.trim());
+    setResult(null);
     setError(null);
     setPositions(null);
     try {
@@ -389,12 +337,12 @@ function ActivitySearch({ language, locale, initialQuery = "" }: { language: "fr
       setSearchedQuery(value.trim());
     } catch (caught) {
       if (signal?.aborted) return;
-      setError(caught instanceof Error ? caught.message : pick(language, "Recherche indisponible.", "Search unavailable."));
+      setError(caught instanceof Error ? caught.message : tr.searchunavailable);
       setResult(null);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [language]);
+  }, [tr]);
 
   useEffect(() => {
     if (!initialQuery) return;
@@ -414,73 +362,75 @@ function ActivitySearch({ language, locale, initialQuery = "" }: { language: "fr
     try {
       setPositions(await getInstitutionSecurityHoldings(searchedQuery, 20, offset));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : pick(language, "Positions indisponibles.", "Holdings unavailable."));
+      setError(caught instanceof Error ? caught.message : tr.holdingsunavailable);
     } finally {
       setPositionsLoading(false);
     }
   }
 
   return (
-    <section className={styles.activity}>
+    <><section className={styles.activity}>
       <div>
-        <span className={styles.eyebrow}>{pick(language, "RECHERCHE 13F", "13F SEARCH")}</span>
-        <h2>{pick(language, "Déclarants d’un titre", "Security filers")}</h2>
-        <p>{pick(language, "Ticker vérifié ou CUSIP officiel.", "Verified ticker or official CUSIP.")}</p>
+        <span className={styles.eyebrow}>{tr.text13FSEARCH}</span>
+        <h2>{tr.securityfilers}</h2>
+        <p>{tr.nametickerCUSIPor}</p>
       </div>
       <form onSubmit={submit}>
-        <label htmlFor="institution-security-search">{pick(language, "Ticker ou CUSIP", "Ticker or CUSIP")}</label>
+        <label htmlFor="institution-security-search">{tr.tickerorCUSIP}</label>
         <div>
           <Search aria-hidden="true" size={17} />
-          <input id="institution-security-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="NVDA, AAPL, 67066G104…" />
-          <button type="submit" disabled={loading || !query.trim()}>{loading ? pick(language, "Analyse…", "Analyzing…") : pick(language, "Rechercher", "Search")}</button>
+          <input id="institution-security-search" value={query} maxLength={80} onChange={(event) => setQuery(event.target.value)} placeholder="5N+, RY.TO, ISIN…" />
+          <button type="submit" disabled={loading || !query.trim()}>{loading ? tr.analyzing : tr.search}</button>
         </div>
       </form>
-      {error && <p className={styles.inlineError}>{error}</p>}
-      {result && (
+      {error && searchedQuery === query.trim() && <p className={styles.inlineError}>{error}</p>}
+      {result && searchedQuery === query.trim() && (
         result.institution_names.length === 0 ? (
-          <p className={styles.emptyInline}>{pick(language, "Aucune position dans l’univers suivi.", "No holding in the tracked universe.")}</p>
+          <p className={styles.emptyInline}>{tr.noholdinginthe}</p>
         ) : (
           <div className={styles.activityResult}>
             <div className={styles.activityTitle}>
               <div><strong>{result.ticker ?? result.issuer}</strong><span>{result.issuer || `CUSIP ${result.cusip}`}</span></div>
-              {result.ticker && <Link href={`/focus/${encodeURIComponent(result.ticker)}`}>{pick(language, "Ouvrir Focus", "Open Focus")} <ArrowUpRight aria-hidden="true" size={14} /></Link>}
+              {result.ticker && <Link href={`/focus/${encodeURIComponent(result.ticker)}`}>{tr.openFocus} <ArrowUpRight aria-hidden="true" size={14} /></Link>}
             </div>
             <dl>
-              <div><dt>{pick(language, "Détenteurs", "Holders")}</dt><dd>{result.institutions_holding}</dd></div>
-              <div><dt>{pick(language, "Ayant augmenté", "Increased")}</dt><dd>{result.institutions_increased}</dd></div>
-              <div><dt>{pick(language, "Ayant réduit", "Reduced")}</dt><dd>{result.institutions_reduced}</dd></div>
-              <div><dt>{pick(language, "Nouvelles positions", "New positions")}</dt><dd>{result.institutions_new}</dd></div>
-              <div><dt>{pick(language, "Positions fermées", "Closed positions")}</dt><dd>{result.institutions_closed}</dd></div>
-              <div><dt>{pick(language, "Valeur déclarée", "Reported value")}</dt><dd>{formatMoney(result.current_reported_value, locale)}</dd></div>
+              <div><dt>{tr.holders}</dt><dd>{result.institutions_holding}</dd></div>
+              <div><dt>{tr.increasedMore}</dt><dd>{result.institutions_increased}</dd></div>
+              <div><dt>{tr.reducedMore}</dt><dd>{result.institutions_reduced}</dd></div>
+              <div><dt>{tr.newpositions}</dt><dd>{result.institutions_new}</dd></div>
+              <div><dt>{tr.closedpositions}</dt><dd>{result.institutions_closed}</dd></div>
+              <div><dt>{tr.reportedvalue}</dt><dd>{formatMoney(result.current_reported_value, locale)}</dd></div>
             </dl>
-            <p><strong>{pick(language, "Principaux déclarants :", "Top filers:")}</strong> {result.institution_names.join(" · ")}</p>
-            <Link href={`/institutions/security/history?q=${encodeURIComponent(searchedQuery)}`}>{pick(language, "Historique de la position", "Position history")} →</Link>
+            <p><strong>{tr.topfilers}</strong> {result.institution_names.join(" · ")}</p>
+            <Link href={`/institutions/security/history?q=${encodeURIComponent(searchedQuery)}`}>{tr.positionhistory} →</Link>
             <button type="button" onClick={() => void loadPositions()} disabled={positionsLoading}>
-              {pick(language, "Consulter les déclarants", "View reporting managers")}
+              {tr.viewreportingmanagers}
             </button>
             {positions && <div className={styles.positionResults}>
-              <p>{pick(language, "Positions déclarées", "Reported holdings")} · {positions.total} · {quarterLabel(positions.report_period, language)}</p>
+              <p>{tr.reportedholdings} · {positions.total} · {quarterLabel(positions.report_period, language)}</p>
               <ul>{positions.results.map((position) => <li key={`${position.cik}-${position.cusip}-${position.security_class}-${position.put_call ?? ""}`}>
                 <Link href={`/institutions/${position.cik}`}>{position.institution_name}</Link>
                 <span>{statusLabel(position.status, language)} · {formatNumber(position.shares, locale)} · {formatMoney(position.value, locale)}</span>
                 <a href={position.filing_url} target="_blank" rel="noreferrer">SEC <ExternalLink aria-hidden="true" size={12} /></a>
               </li>)}</ul>
               <div className={styles.pager}>
-                <button type="button" onClick={() => void loadPositions(Math.max(0, positions.offset - positions.limit))} disabled={positionsLoading || positions.offset === 0}>{pick(language, "Précédent", "Previous")}</button>
+                <button type="button" onClick={() => void loadPositions(Math.max(0, positions.offset - positions.limit))} disabled={positionsLoading || positions.offset === 0}>{tr.previous}</button>
                 <span>{positions.offset + 1}–{Math.min(positions.offset + positions.results.length, positions.total)} / {positions.total}</span>
-                <button type="button" onClick={() => void loadPositions(positions.offset + positions.limit)} disabled={positionsLoading || positions.offset + positions.limit >= positions.total}>{pick(language, "Suivant", "Next")}</button>
+                <button type="button" onClick={() => void loadPositions(positions.offset + positions.limit)} disabled={positionsLoading || positions.offset + positions.limit >= positions.total}>{tr.next}</button>
               </div>
             </div>}
           </div>
         )
       )}
     </section>
+    <Markets language={language} managers={managers} query={query.trim()} choose={value=>{setQuery(value);if(value) void search(value)}} /></>
   );
 }
 
 export function InstitutionsClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const tr=useCopy(language);
   const locale = localeFor(language);
   const [snapshot, setSnapshot] = useState<InstitutionsSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -501,12 +451,12 @@ export function InstitutionsClient() {
       setSnapshot(next);
       setError(null);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : pick(language, "Données 13F indisponibles.", "13F data unavailable."));
+      setError(caught instanceof Error ? caught.message : tr.text13Fdataunavailable);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [language]);
+  }, [tr]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -544,49 +494,50 @@ export function InstitutionsClient() {
   const totalNew = snapshot?.institutions.reduce((sum, institution) => sum + institution.new_positions_count, 0) ?? 0;
 
   if (loading && snapshot === null) {
-    return <main className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{pick(language, "Chargement des institutions…", "Loading institutions…")}</h1><p>SEC EDGAR — Form 13F</p></div></section></main>;
+    return <main className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loadinginstitutions}</h1><p>SEC EDGAR — Form 13F</p></div></section></main>;
   }
 
   if (snapshot === null) {
-    return <main className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{pick(language, "Données indisponibles", "Data unavailable")}</h1><p>{error ?? pick(language, "Données 13F indisponibles.", "13F data unavailable.")}</p><button type="button" onClick={() => void load()}>{pick(language, "Réessayer", "Try again")}</button></section></main>;
+    return <main className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error ?? tr.text13Fdataunavailable}</p><button type="button" onClick={() => void load()}>{tr.tryagain}</button></section></main>;
   }
 
   return (
     <main className={styles.page}>
-      {(snapshot.stale || error) && <div className={styles.staleBanner}><strong>STALE</strong><span>{snapshot.message ?? error ?? pick(language, "Dernier instantané fiable affiché.", "Last reliable snapshot shown.")}</span></div>}
+      {(snapshot.stale || error) && <div className={styles.staleBanner}><strong>STALE</strong><span>{snapshot.message ?? error ?? tr.lastreliablesnapshotsh}</span></div>}
       <section className={`${styles.hero} ${styles.overviewHero}`}>
         <div>
           <span className={styles.eyebrow}>INSTITUTIONS · SEC EDGAR</span>
-          <h1>{pick(language, "Intelligence institutionnelle", "Institutional intelligence")}</h1>
-          <p>{snapshot.period_status === "published_edgar" ? pick(language, "Dernier trimestre validé", "Latest validated quarter") : pick(language, "Dernier trimestre complet", "Latest complete quarter")} : <strong>{quarterLabel(snapshot.report_period, language)}</strong> · {snapshot.period_status === "published_dataset" ? pick(language, "jeu trimestriel SEC publié", "published SEC quarterly dataset") : snapshot.period_status === "published_edgar" ? pick(language, "dépôts EDGAR vérifiés", "verified EDGAR filings") : pick(language, "couverture à vérifier", "coverage to verify")}</p>
-          {snapshot.period_status === "published_edgar" && snapshot.institutions_expected && <p>{snapshot.institutions_reporting ?? snapshot.institutions.length}/{snapshot.institutions_expected} {pick(language, "gestionnaires vérifiés", "verified managers")} · {Math.max(0, snapshot.institutions_expected - (snapshot.institutions_reporting ?? snapshot.institutions.length))} {pick(language, "sans positions vérifiées", "without verified holdings")}</p>}
+          <h1>{tr.institutionalintellige}</h1>
+          <p>{snapshot.period_status === "published_edgar" ? tr.latestvalidatedquarter : tr.latestcompletequarter} : <strong>{quarterLabel(snapshot.report_period, language)}</strong> · {snapshot.period_status === "published_dataset" ? tr.publishedSECquarterlyd : snapshot.period_status === "published_edgar" ? tr.verifiedEDGARfilings : tr.coveragetoverify}</p>
+          {snapshot.period_status === "published_edgar" && snapshot.institutions_expected && <p>{snapshot.institutions_reporting ?? snapshot.institutions.length}/{snapshot.institutions_expected} {tr.verifiedmanagers} · {Math.max(0, snapshot.institutions_expected - (snapshot.institutions_reporting ?? snapshot.institutions.length))} {tr.withoutverifiedholding}</p>}
           {!!snapshot.reporting_exceptions?.length && <details>
-            <summary>{pick(language,"Détail de la couverture","Coverage details")}</summary>
+            <summary>{tr.coveragedetails}</summary>
             {snapshot.reporting_exceptions.map(item => <p key={item.cik}>
               {item.name} · {({
-                third_party: pick(language,"Déclaration par un tiers","Reported by another manager"),
-                notice: pick(language,"Avis sans positions","Notice without positions"),
-                missing: pick(language,"Aucun dépôt trouvé","No filing found"),
-                pending: pick(language,"Validation en attente","Pending validation"),
-                unverified: pick(language,"Vérification impossible","Verification unavailable"),
+                third_party: tr.reportedbyanothermanag,
+                notice: tr.noticewithoutpositions,
+                missing: tr.nofilingfound,
+                pending: tr.pendingvalidation,
+                unverified: tr.verificationunavailabl,
               })[item.status]} {item.reporters.map(r => r.name).join(", ")}
               {item.source && <a href={item.source} target="_blank" rel="noreferrer"> · {item.form} · {item.filed_at} ↗</a>}
             </p>)}
           </details>}
-          {snapshot.partial_report_period && <p>{pick(language, "Trimestre en cours de collecte", "Quarter being collected")} : {quarterLabel(snapshot.partial_report_period, language)} · {snapshot.partial_institutions_reporting ?? 0} {snapshot.partial_institutions_reporting === 1 ? pick(language, "gestionnaire a publié, autres en attente", "manager reported, others pending") : pick(language, "gestionnaires ont publié, autres en attente", "managers reported, others pending")}</p>}
-          {snapshot.last_sync_at && <p>{pick(language, "Dernière synchronisation réussie", "Last successful sync")} : {formatDate(snapshot.last_sync_at, locale)}</p>}
-          {snapshot.next_check_at && <p>{pick(language, "Prochain contrôle", "Next check")} : {formatDate(snapshot.next_check_at, locale)}</p>}
+          {snapshot.partial_report_period && <p>{tr.quarterbeingcollected} : {quarterLabel(snapshot.partial_report_period, language)} · {snapshot.partial_institutions_reporting ?? 0} {snapshot.partial_institutions_reporting === 1 ? tr.managerreportedothersp : tr.managersreportedothers}</p>}
+          {snapshot.last_sync_at && <p>{tr.lastsuccessfulsync} : {formatDate(snapshot.last_sync_at, locale)}</p>}
+          {snapshot.next_check_at && <p>{tr.nextcheck} : {formatDate(snapshot.next_check_at, locale)}</p>}
           {snapshot.collection_error && <p role="status">{snapshot.collection_error}</p>}
         </div>
-        <button className={styles.refreshButton} type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw aria-hidden="true" size={15} className={refreshing ? styles.spinning : undefined} />{pick(language, "Actualiser", "Refresh")}</button>
+        <button className={styles.refreshButton} type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw aria-hidden="true" size={15} className={refreshing ? styles.spinning : undefined} />{tr.refresh}</button>
       </section>
-      <section className={styles.metrics} aria-label={pick(language, "Indicateurs", "Metrics")}>
-        <div><span>{pick(language, "Institutions suivies", "Tracked institutions")}</span><strong>{snapshot.institutions_reporting ?? snapshot.institutions.length}</strong><small>{snapshot.institutions_comparable ?? 0} {pick(language, "comparables", "comparable")}</small></div>
-        <div><span>{pick(language, "Valeur 13F déclarée", "Reported 13F value")}</span><strong>{formatMoney(totalValue, locale)}</strong><small>{pick(language, "Somme non dédoublonnée", "Sum includes overlaps")}</small></div>
-        <div><span>{pick(language, "Nouvelles positions", "New positions")}</span><strong>{formatNumber(totalNew, locale)}</strong></div>
-        <div><span>{pick(language, "Dernières déclarations", "Latest filings")}</span><strong>{latestFilings.length}</strong></div>
+      <small>k = 10³ · M = 10⁶ · G / B = 10⁹ · T = 10¹²</small>
+      <section className={styles.metrics} aria-label={tr.metrics}>
+        <div><span>{tr.trackedinstitutions}</span><strong>{snapshot.institutions_reporting ?? snapshot.institutions.length}</strong><small>{snapshot.institutions_comparable ?? 0} {tr.comparable}</small></div>
+        <div><span>{tr.reported13Fvalue}</span><strong>{formatMoney(totalValue, locale)}</strong><small>{tr.sumincludesoverlaps}</small></div>
+        <div><span>{tr.newpositions}</span><strong>{formatNumber(totalNew, locale)}</strong></div>
+        <div><span>{tr.latestfilings}</span><strong>{latestFilings.length}</strong></div>
       </section>
-      <nav className={styles.viewTabs} aria-label={pick(language, "Vues Institutions", "Institution views")}>
+      <nav className={styles.viewTabs} aria-label={tr.institutionviews}>
         {([
           ["overview", "Vue d’ensemble", "Overview"],
           ["managers", "Gestionnaires", "Managers"],
@@ -595,23 +546,21 @@ export function InstitutionsClient() {
         ] as const).map(([key, fr, en]) => <button key={key} type="button" aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>{pick(language, fr, en)}</button>)}
       </nav>
       {view === "overview" && <section className={styles.directory}>
-          <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{pick(language, "DERNIERS DÉPÔTS", "LATEST FILINGS")}</span><h2>{pick(language, "Déclarations vérifiées", "Verified filings")}</h2></div><button className={styles.textButton} type="button" onClick={() => setView("managers")}>{pick(language, "Tous les gestionnaires", "All managers")} <ArrowUpRight aria-hidden="true" size={14} /></button></div>
+          <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{tr.lATESTFILINGS}</span><h2>{tr.verifiedfilings}</h2></div><button className={styles.textButton} type="button" onClick={() => setView("managers")}>{tr.allmanagers} <ArrowUpRight aria-hidden="true" size={14} /></button></div>
           <ul className={styles.latestList}>{latestFilings.map((institution) => <li key={institution.cik}><Link href={`/institutions/${institution.cik}`}><strong>{institution.name}</strong><span>{quarterLabel(institution.report_period, language)} · {formatMoney(institution.total_13f_value, locale)}</span></Link><time dateTime={institution.filed_at ?? undefined}>{formatDate(institution.filed_at, locale)}</time></li>)}</ul>
       </section>}
       {view === "managers" && <section className={styles.directory}>
-          <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{pick(language, "CLASSEMENT", "RANKING")}</span><h2>{pick(language, "Gestionnaires 13F", "13F managers")}</h2><p>{institutions.length} {pick(language, "résultats", "results")} · {quarterLabel(snapshot.report_period, language)}</p></div></div>
+          <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{tr.rANKING}</span><h2>{tr.text13Fmanagers}</h2><p>{institutions.length} {tr.results} · {quarterLabel(snapshot.report_period, language)}</p></div></div>
           <div className={styles.filters}>
-            <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{pick(language, "Rechercher une institution", "Search an institution")}</span><input aria-label={pick(language, "Rechercher une institution", "Search an institution")} value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder={pick(language, "Nom ou CIK", "Name or CIK")} /></label>
-            <label><span>{pick(language, "Pays", "Country")}</span><select value={country} onChange={(event) => { setCountry(event.target.value as CountryFilter); setPage(0); }}><option value="all">{pick(language, "Toutes", "All")}</option><option value="canada">Canada</option><option value="usa">{pick(language, "États-Unis", "United States")}</option><option value="other">{pick(language, "Autres", "Other")}</option></select></label>
-            <label><span>{pick(language, "Trier par", "Sort by")}</span><select aria-label={pick(language, "Trier les institutions", "Sort institutions")} value={sort} onChange={(event) => { setSort(event.target.value as InstitutionSort); setPage(0); }}><option value="value">{pick(language, "Valeur", "Value")}</option><option value="new">{pick(language, "Nouvelles", "New")}</option><option value="increased">{pick(language, "Augmentées", "Increased")}</option><option value="reduced">{pick(language, "Réduites", "Reduced")}</option></select></label>
+            <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{tr.searchaninstitution}</span><input aria-label={tr.searchaninstitution} value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder={tr.nameorCIK} /></label>
+            <label><span>{tr.country}</span><select value={country} onChange={(event) => { setCountry(event.target.value as CountryFilter); setPage(0); }}><option value="all">{tr.all}</option><option value="canada">Canada</option><option value="usa">{tr.unitedStates}</option><option value="other">{tr.other}</option></select></label>
+            <label><span>{tr.sortby}</span><select aria-label={tr.sortinstitutions} value={sort} onChange={(event) => { setSort(event.target.value as InstitutionSort); setPage(0); }}><option value="value">{tr.value}</option><option value="new">{tr.new}</option><option value="increased">{tr.increased}</option><option value="reduced">{tr.reduced}</option></select></label>
           </div>
-          {institutions.length > 0 ? <InstitutionRows institutions={visibleInstitutions} locale={locale} language={language} /> : <p className={styles.emptyInline}>{pick(language, "Aucune institution ne correspond à ces filtres.", "No institution matches these filters.")}</p>}
-          {institutions.length > MANAGERS_PER_PAGE && <div className={styles.pager}><button type="button" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>{pick(language, "Précédent", "Previous")}</button><span>{page + 1} / {pageCount}</span><button type="button" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>{pick(language, "Suivant", "Next")}</button></div>}
+          {institutions.length > 0 ? <InstitutionRows institutions={visibleInstitutions} locale={locale} language={language} /> : <p className={styles.emptyInline}>{tr.noinstitutionmatchesth}</p>}
+          {institutions.length > MANAGERS_PER_PAGE && <div className={styles.pager}><button type="button" disabled={page === 0} onClick={() => setPage((current) => current - 1)}>{tr.previous}</button><span>{page + 1} / {pageCount}</span><button type="button" disabled={page + 1 >= pageCount} onClick={() => setPage((current) => current + 1)}>{tr.next}</button></div>}
       </section>}
       {view === "securities" && <>
-        {!selectedSecurity && <Markets language={language} managers={snapshot.institutions} />}
-        <ActivitySearch key={selectedSecurity} language={language} locale={locale} initialQuery={selectedSecurity} />
-        {selectedSecurity && <Markets language={language} managers={snapshot.institutions} />}
+        <ActivitySearch key={selectedSecurity} language={language} locale={locale} managers={snapshot.institutions} initialQuery={selectedSecurity} />
       </>}
       {view === "radar" && <Radar snapshot={snapshot} language={language} locale={locale} onInspect={(flow) => { setSelectedSecurity(flow.cusip); setView("securities"); }} />}
       <Disclosure language={language} />
@@ -620,15 +569,12 @@ export function InstitutionsClient() {
   );
 }
 
-function HoldingCards({ holdings, language, locale }: { holdings: InstitutionHolding[]; language: "fr" | "en"; locale: string }) {
-  return <div className={styles.holdingCards}>{holdings.map((holding) => <article key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><div className={styles.cardHeading}><div><strong>{holding.ticker ?? holding.issuer}</strong><span>{holding.ticker ? holding.issuer : `CUSIP ${holding.cusip}`}</span></div><StatusBadge status={holding.status} language={language} /></div>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<dl className={styles.cardStats}><div><dt>{pick(language, "Actions déclarées", "Reported shares")}</dt><dd>{formatNumber(holding.shares, locale)}</dd></div><div><dt>{pick(language, "Variation actions", "Share change")}</dt><dd>{formatSigned(holding.share_change, locale)}</dd></div><div><dt>{pick(language, "Valeur déclarée", "Reported value")}</dt><dd>{formatMoney(holding.value, locale)}</dd></div><div><dt>{pick(language, "Poids", "Weight")}</dt><dd>{formatPercent(holding.portfolio_weight_percent, locale)}</dd></div></dl></article>)}</div>;
-}
-
 export function InstitutionDetailClient() {
   const params = useParams<{ cik: string }>();
   const cik = decodeURIComponent(params.cik ?? "");
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const tr=useCopy(language);
   const locale = localeFor(language);
   const [detail, setDetail] = useState<InstitutionDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -651,14 +597,14 @@ export function InstitutionDetailClient() {
       setDetail(nextDetail);
       setError(null);
     } catch (caught) {
-      if (!signal?.aborted) setError(caught instanceof Error ? caught.message : pick(language, "Données 13F indisponibles.", "13F data unavailable."));
+      if (!signal?.aborted) setError(caught instanceof Error ? caught.message : tr.text13Fdataunavailable);
     } finally {
       if (!signal?.aborted) {
         setLoading(false);
         setRefreshing(false);
       }
     }
-  }, [cik, language, offset, query, filter, sort]);
+  }, [cik, tr, offset, query, filter, sort]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -686,42 +632,42 @@ export function InstitutionDetailClient() {
   }, [detail?.holdings, detail?.holdings_total, filter, query, sort]);
   const holdingsTotal = typeof detail?.holdings_total === "number" ? detail.holdings_total : holdings.length;
 
-  if (loading && detail === null) return <main className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{pick(language, "Chargement des positions 13F…", "Loading 13F holdings…")}</h1><p>SEC EDGAR</p></div></section></main>;
-  if (detail === null) return <main className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{pick(language, "Données indisponibles", "Data unavailable")}</h1><p>{error}</p><Link href="/institutions">{pick(language, "Retour aux institutions", "Back to institutions")}</Link></section></main>;
+  if (loading && detail === null) return <main className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loading13Fholdings}</h1><p>SEC EDGAR</p></div></section></main>;
+  if (detail === null) return <main className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error}</p><Link href="/institutions">{tr.backtoinstitutions}</Link></section></main>;
 
   const institution = detail.institution;
-  const metrics: Array<[string, string]> = [
-    [pick(language, "Valeur des positions 13F", "13F holdings value"), formatMoney(institution.total_13f_value, locale)],
-    [pick(language, "Nombre de positions", "Number of holdings"), formatNumber(institution.holdings_count, locale)],
-    [pick(language, "Concentration Top 10", "Top 10 concentration"), formatPercent(institution.top10_concentration_percent, locale)],
-    [pick(language, "Nouvelles positions", "New positions"), formatNumber(institution.new_positions_count, locale)],
-    [pick(language, "Positions augmentées", "Increased positions"), formatNumber(institution.increased_positions_count, locale)],
-    [pick(language, "Positions réduites", "Reduced positions"), formatNumber(institution.reduced_positions_count, locale)],
-    [pick(language, "Positions fermées", "Closed positions"), formatNumber(institution.closed_positions_count, locale)],
+  const metrics: Array<[string, React.ReactNode]> = [
+    [tr.text13Fholdingsvalue, formatMoney(institution.total_13f_value, locale)],
+    [tr.numberofholdings, formatNumber(institution.holdings_count, locale)],
+    [tr.top10concentration, formatPercent(institution.top10_concentration_percent, locale)],
+    [tr.newpositions, formatNumber(institution.new_positions_count, locale)],
+    [tr.increasedpositions, formatNumber(institution.increased_positions_count, locale)],
+    [tr.reducedpositions, formatNumber(institution.reduced_positions_count, locale)],
+    [tr.closedpositions, formatNumber(institution.closed_positions_count, locale)],
   ];
 
   return (
     <main className={styles.page}>
-      {(detail.stale || detail.message || error) && <div className={styles.staleBanner}><strong>{detail.stale ? "STALE" : pick(language, "COLLECTE", "COLLECTING")}</strong><span>{detail.message ?? error ?? pick(language, "Dernier instantané fiable affiché.", "Last reliable snapshot shown.")}</span></div>}
-      <Link className={styles.backLink} href="/institutions"><ArrowLeft aria-hidden="true" size={16} />{pick(language, "Toutes les institutions", "All institutions")}</Link>
+      {(detail.stale || detail.message || error) && <div className={styles.staleBanner}><strong>{detail.stale ? "STALE" : tr.cOLLECTING}</strong><span>{detail.message ?? error ?? tr.lastreliablesnapshotsh}</span></div>}
+      <Link className={styles.backLink} href="/institutions"><ArrowLeft aria-hidden="true" size={16} />{tr.allinstitutions}</Link>
       <section className={`${styles.hero} ${styles.detailHero}`}>
-        <div><span className={styles.eyebrow}>{countryLabel(institution.country, language)} · FORM 13F</span><h1>{institution.name}</h1><p>CIK {institution.cik} · {pick(language, "Rapport", "Report")}: {formatDate(institution.report_period, locale)} · {pick(language, "Déposé", "Filed")}: {formatDate(institution.filed_at, locale)}</p><a className={styles.secLink} href={institution.filing_url} target="_blank" rel="noreferrer">SEC EDGAR — Form 13F-HR <ExternalLink aria-hidden="true" size={14} /></a></div>
-        <button className={styles.refreshButton} type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw aria-hidden="true" size={15} className={refreshing ? styles.spinning : undefined} />{pick(language, "Actualiser", "Refresh")}</button>
+        <div><span className={styles.eyebrow}>{countryLabel(institution.country, language)} · FORM 13F</span><h1>{institution.name}</h1><p>CIK {institution.cik} · {tr.report}: {formatDate(institution.report_period, locale)} · {tr.filed}: {formatDate(institution.filed_at, locale)}</p><a className={styles.secLink} href={institution.filing_url} target="_blank" rel="noreferrer">SEC EDGAR — Form 13F-HR <ExternalLink aria-hidden="true" size={14} /></a></div>
+        <button className={styles.refreshButton} type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw aria-hidden="true" size={15} className={refreshing ? styles.spinning : undefined} />{tr.refresh}</button>
       </section>
       <section className={`${styles.metrics} ${styles.detailMetrics}`}>{metrics.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</section>
-      <Link className={styles.backLink} href={`/institutions/${encodeURIComponent(cik)}/history`}>{pick(language, "Historique trimestriel", "Quarterly history")} →</Link>
-      {!institution.comparison_available && <div className={styles.staleBanner}><strong>{pick(language, "COMPARAISON INDISPONIBLE", "COMPARISON UNAVAILABLE")}</strong><span>{pick(language, "Trimestre précédent officiel absent : aucune variation calculée.", "No official prior quarter: no change calculated.")}</span></div>}
-      {normalizedCountry(institution.country) === "canada" && <aside className={styles.canadaNote}>{pick(language, "Le 13F américain ne couvre pas nécessairement tout le portefeuille canadien ou mondial.", "U.S. 13F filings may omit parts of a Canadian or global portfolio.")}</aside>}
+      <Link className={styles.backLink} href={`/institutions/${encodeURIComponent(cik)}/history`}>{tr.quarterlyhistory} →</Link>
+      {!institution.comparison_available && <div className={styles.staleBanner}><strong>{tr.cOMPARISONUNAVAILABLE}</strong><span>{tr.noofficialpriorquarter}</span></div>}
+      {normalizedCountry(institution.country) === "canada" && <aside className={styles.canadaNote}>{tr.uS13Ffilingsmay}</aside>}
       <Disclosure language={language} />
       <section className={styles.holdingsPanel} aria-busy={loading}>
-        <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{pick(language, "POSITIONS DÉCLARÉES", "REPORTED HOLDINGS")}</span><h2>{pick(language, "Comparaison trimestrielle", "Quarterly comparison")}</h2><p>{formatDate(detail.previous_report_period, locale)} → {formatDate(institution.report_period, locale)}</p></div><strong>{formatNumber(holdingsTotal, locale)}</strong></div>
-        <div className={styles.holdingTabs} role="tablist" aria-label={pick(language, "Statut des positions", "Holding status")}>{(["all", ...STATUS_ORDER.slice(0, 4)] as HoldingFilter[]).map((status) => <button key={status} type="button" role="tab" aria-selected={filter === status} onClick={() => { setOffset(0); setFilter(status); }}>{status === "all" ? pick(language, "Toutes", "All") : statusLabel(status, language)}</button>)}</div>
+        <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{tr.rEPORTEDHOLDINGS}</span><h2>{tr.quarterlycomparison}</h2><p>{formatDate(detail.previous_report_period, locale)} → {formatDate(institution.report_period, locale)}</p></div><strong>{formatNumber(holdingsTotal, locale)}</strong></div>
+        <div className={styles.holdingTabs} role="tablist" aria-label={tr.holdingstatus}>{(["all", ...STATUS_ORDER.slice(0, 4)] as HoldingFilter[]).map((status) => <button key={status} type="button" role="tab" aria-selected={filter === status} onClick={() => { setOffset(0); setFilter(status); }}>{status === "all" ? tr.all : statusLabel(status, language)}</button>)}</div>
         <div className={styles.filters}>
-          <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{pick(language, "Rechercher une position", "Search a holding")}</span><input aria-label={pick(language, "Rechercher une position", "Search a holding")} value={query} maxLength={80} onChange={(event) => { setOffset(0); setQuery(event.target.value); }} placeholder={pick(language, "Ticker, émetteur ou CUSIP", "Ticker, issuer or CUSIP")} /></label>
-          <label><span>{pick(language, "Trier par", "Sort by")}</span><select value={sort} onChange={(event) => { setOffset(0); setSort(event.target.value as HoldingSort); }}><option value="weight">{pick(language, "Poids", "Weight")}</option><option value="value">{pick(language, "Valeur", "Value")}</option><option value="shares">∆ {pick(language, "actions", "shares")}</option><option value="percent">∆ %</option></select></label>
+          <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{tr.searchaholding}</span><input aria-label={tr.searchaholding} value={query} maxLength={80} onChange={(event) => { setOffset(0); setQuery(event.target.value); }} placeholder={tr.tickerissuerorCUSIP} /></label>
+          <label><span>{tr.sortby}</span><select value={sort} onChange={(event) => { setOffset(0); setSort(event.target.value as HoldingSort); }}><option value="weight">{tr.weight}</option><option value="value">{tr.value}</option><option value="shares">∆ {tr.shares}</option><option value="percent">∆ %</option></select></label>
         </div>
-        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr><th>Ticker</th><th>{pick(language, "Émetteur", "Issuer")}</th><th>{pick(language, "Actions déclarées", "Reported shares")}</th><th>{pick(language, "Variation actions", "Share change")}</th><th>{pick(language, "Variation %", "Change %")}</th><th>{pick(language, "Valeur déclarée", "Reported value")}</th><th>{pick(language, "Poids portefeuille", "Portfolio weight")}</th><th>{pick(language, "Statut", "Status")}</th></tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td>{holding.issuer}<small>{holding.security_class}</small></td><td>{formatNumber(holding.shares, locale)}</td><td className={holding.share_change >= 0 ? styles.positive : styles.negative}>{formatSigned(holding.share_change, locale)}</td><td className={(holding.share_change_percent ?? 0) >= 0 ? styles.positive : styles.negative}>{formatPercent(holding.share_change_percent, locale)}</td><td>{formatMoney(holding.value, locale)}</td><td>{formatPercent(holding.portfolio_weight_percent, locale)}</td><td><StatusBadge status={holding.status} language={language} /></td></tr>)}</tbody></table></div><HoldingCards holdings={holdings} language={language} locale={locale} /></> : <p className={styles.emptyInline}>{pick(language, "Aucune position ne correspond à ces filtres.", "No holding matches these filters.")}</p>}
-        {typeof detail.holdings_total === "number" && (holdingsTotal > HOLDINGS_PER_PAGE || offset > 0) && <div className={styles.pager}><button type="button" disabled={loading || offset === 0} onClick={() => setOffset((current) => Math.max(0, current - HOLDINGS_PER_PAGE))}>{pick(language, "Précédent", "Previous")}</button><span>{formatNumber(holdingsTotal ? offset + 1 : 0, locale)}–{formatNumber(Math.min(offset + HOLDINGS_PER_PAGE, holdingsTotal), locale)} / {formatNumber(holdingsTotal, locale)}</span><button type="button" disabled={loading || offset + HOLDINGS_PER_PAGE >= holdingsTotal} onClick={() => setOffset((current) => current + HOLDINGS_PER_PAGE)}>{pick(language, "Suivant", "Next")}</button></div>}
+        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr><th>Ticker</th><th>{tr.issuer}</th><th>{tr.quantity}</th><th>{tr.sharechange}</th><th>{tr.change}</th><th>{tr.reportedvalue}</th><th>{tr.portfolioweight}</th><th>{tr.status}</th></tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td data-label="Ticker"><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td data-label={tr.issuer}>{holding.issuer}<small>{holding.security_class==='COM'?tr.commonshares:holding.security_class}</small></td><td data-label={tr.quantity}>{formatNumber(holding.shares, locale)} {holding.amount_type==="SH"?tr.shares:holding.amount_type==="PRN"?tr.principal:""}</td><td data-label={tr.sharechange} className={holding.share_change >= 0 ? styles.positive : styles.negative}>{formatSigned(holding.share_change, locale)}</td><td data-label={tr.change} className={(holding.share_change_percent ?? 0) >= 0 ? styles.positive : styles.negative}>{formatPercent(holding.share_change_percent, locale)}</td><td data-label={tr.reportedvalue}>{formatMoney(holding.value, locale)}</td><td data-label={tr.portfolioweight}>{formatPercent(holding.portfolio_weight_percent, locale)}</td><td data-label={tr.status}><StatusBadge status={holding.status} language={language} /></td></tr>)}</tbody></table></div></> : <p className={styles.emptyInline}>{tr.noholdingmatchesthese}</p>}
+        {typeof detail.holdings_total === "number" && (holdingsTotal > HOLDINGS_PER_PAGE || offset > 0) && <div className={styles.pager}><button type="button" disabled={loading || offset === 0} onClick={() => setOffset((current) => Math.max(0, current - HOLDINGS_PER_PAGE))}>{tr.previous}</button><span>{formatNumber(holdingsTotal ? offset + 1 : 0, locale)}–{formatNumber(Math.min(offset + HOLDINGS_PER_PAGE, holdingsTotal), locale)} / {formatNumber(holdingsTotal, locale)}</span><button type="button" disabled={loading || offset + HOLDINGS_PER_PAGE >= holdingsTotal} onClick={() => setOffset((current) => current + HOLDINGS_PER_PAGE)}>{tr.next}</button></div>}
       </section>
       <SourcePanel sources={detail.source_statuses} generatedAt={detail.generated_at} language={language} />
     </main>

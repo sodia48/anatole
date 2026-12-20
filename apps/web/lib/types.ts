@@ -580,6 +580,7 @@ export type InstitutionSummary = {
 };
 
 export type InstitutionHolding = {
+  amount_type?: "SH" | "PRN" | "UNKNOWN" | null;
   cusip: string;
   ticker: string | null;
   issuer: string;

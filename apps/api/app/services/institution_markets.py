@@ -1,9 +1,13 @@
 """Read-only security master. Never infer domicile from a 13F or an issuer name."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 from sqlalchemy import or_, select
+
+from app.services.institution_directory import BASE, identities, search, normal
+from app.services.institution_funds import current, read
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CANADA = json.loads((DATA / "institution_canada.json").read_text(encoding="utf-8"))
@@ -12,6 +16,7 @@ US = {
     "AAPL": ("Apple", "technology"), "TSLA": ("Tesla", "consumer"),
     "AMZN": ("Amazon", "consumer"),
 }
+CANADA = list({x["cusip"]: x for x in [*identities(), *CANADA]}.values())
 SECURITIES = {row["cusip"]: row for row in CANADA}
 LOCAL_TICKERS = {
     row["cusip"]: row["ticker"] + (".V" if "TSXV" in row["exchanges"] else ".TO")
@@ -24,6 +29,10 @@ for entry in json.loads((DATA / "institution_symbol_map.json").read_text(encodin
             issuer=name, sector=sector, country="US", exchanges=["NASDAQ"],
             ticker=entry["ticker"], cusip=entry["cusip"], source=entry["source_url"],
         )
+
+SECURITIES["02079K305"] = dict(ticker="GOOGL", issuer="Alphabet Inc. Class A", sector="technology",
+    cusip="02079K305", isin="US02079K3059", country="US", exchanges=["NASDAQ"],
+    source="https://www.sec.gov/Archives/edgar/data/867297/000094040026048265/primary_doc.xml")
 
 # Dated excerpts from issuer publications. Not an estimate of the current fund
 # portfolio, not a 13F, and never combined with EDGAR positions or their totals.
@@ -38,6 +47,29 @@ DISCLOSURES = [
 ]
 
 
+# Dated, manually checked excerpts. A rank is not a weight. CPP publishes
+# market exposure (including derivatives), not a count of directly owned shares.
+for _name, _date, _url, _positions in [
+    ("BMO ZCN", "2026-10-31", "https://df.bmogam.com/assets/static/etf-profiles-pdfs/BMO%20S%26PTSX%20Capped%20Composite%20Index%20ETF_Factsheet_EN_ZCN.pdf#page=2",
+     {"RY": {"weight": 7.77}, "TD": {"weight": 5.64}, "SHOP": {"weight": 5.25}}),
+    ("Vanguard VCN", "2026-11-30", "https://www.vanguard.ca/en/product/etf/equity/9561/vanguard-ftse-canada-all-cap-index-etf",
+     {"RY": {"weight": 7.64519, "shares": 5157264}, "TD": {"weight": 5.54536, "shares": 6066955},
+      "SHOP": {"weight": 4.88337, "shares": 4516296}}),
+    ("Global X HBNK", "2026-09-30", "https://www.globalx.ca/wp-content/uploads/2026/11/HBNK-SOI-Summary-2026_Q3.pdf#page=1",
+     {"RY": {"weight": 16.44}, "TD": {"weight": 17.02}}),
+    ("Fidelity FCCL", "2026-09-30", "https://www.fidelity.ca/content/dam/fidelity/en/documents/etf/fact-sheet-fccl-en.pdf#page=1",
+     {"RY": {"rank": 1}, "TD": {"rank": 2}, "DOL": {"rank": 3}, "H": {"rank": 10}}),
+    ("CPP Investments", "2025-03-31", "https://www.cppinvestments.com/wp-content/uploads/2025/05/Canadian-Public-Disclosure_ibfs-Q4F25.html",
+     {"RY": {"cad_millions": 1027}, "TD": {"cad_millions": 791}, "SHOP": {"cad_millions": 779},
+      "AEM": {"cad_millions": 366}, "DOL": {"cad_millions": 202}, "H": {"cad_millions": 72}}),
+]:
+    for _security in CANADA:
+        if _security["ticker"] in _positions:
+            DISCLOSURES.append(dict(kind="pension" if _name == "CPP Investments" else "fund",
+                                    manager=_name, observed=_date, source=_url, cusip=_security["cusip"],
+                                    **_positions[_security["ticker"]]))
+
+
 def aliases(item):
     ticker = item["ticker"]
     keys = {item["cusip"], item.get("isin"), ticker}
@@ -50,7 +82,12 @@ def aliases(item):
 
 def canadian_id(query):
     # MGM alone can also identify MGM Resorts. Require .V or the identifier.
-    return next((s["cusip"] for s in CANADA if query in aliases(s)), None)
+    if query in {"MGM", "T", "H", "K", "L", "X", "SAP", "IAG"}:
+        return None
+    query = {"BANQUEROYALE":"RY", "BANQUEROYALEDUCANADA":"RY","BANQUETD":"TD"}.get(normal(query), query)
+    matches = [s["cusip"] for s in SECURITIES.values() if query in aliases(s) or
+               normal(query).removesuffix("INC") == normal(s["issuer"]).removesuffix("INC")]
+    return matches[0] if len(matches) == 1 else None
 
 
 def market_positions(store, *, period, market, country, exchange, sector, manager,
@@ -72,8 +109,18 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
                 )))
 
     mapped = {k for k, s in SECURITIES.items() if included(s)}
-    exact = {k for k, s in SECURITIES.items() if needle in aliases(s)}
-    matching = exact or {k for k, s in SECURITIES.items() if needle in s["issuer"].upper()}
+    suggestions, exact, matching = search(SECURITIES, needle, included)
+    reports = current([*BASE, *filter(bool, read(store).values())]) if needle else BASE
+    funds = []
+    if needle and not (offset or manager or status or filed_at):
+        for doc in reports:
+            for x in doc["rows"]:
+                if x["cusip"] in exact or (
+                    not (manager or market or exchange or country or sector)
+                    and (needle in (x["cusip"], x["isin"]) or normal(needle) == normal(x["issuer"]))
+                ):
+                    funds.append({**{k: v for k, v in doc.items() if k != "rows"}, **x})
+        funds.sort(key=lambda r: r["observed"], reverse=True)
     h = store.holdings.c
     with store.engine.connect() as conn:
         # One MVCC snapshot for manager provenance and holdings during a cutover.
@@ -90,7 +137,7 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
         if any((market, country, exchange, sector)):
             query = query.where(h.cusip.in_(mapped))
         if needle:
-            if exact:
+            if exact or suggestions and not matching:
                 query = query.where(h.cusip.in_(matching))
             else:
                 query = query.where(or_(h.cusip.in_(matching), h.cusip == needle,
@@ -111,7 +158,10 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
     disclosures = [
         dict(**record, security=SECURITIES[record["cusip"]]) for record in DISCLOSURES
         if not (manager or status or filed_at or offset) and record["cusip"] in mapped
-        and (record["cusip"] in matching or needle == "XIC" and record["kind"] == "fund")
+        and (record["cusip"] in matching or needle == record["manager"].split()[-1].upper() and record["kind"] == "fund")
     ]
-    return dict(period=period, periods=periods, results=results, more=len(rows) > limit,
-                disclosures=disclosures)
+    newest = max((date.fromisoformat(r["observed"]) for r in funds), default=None)
+    return dict(stale=newest is not None and (date.today() - newest).days > 180,
+                period=period, periods=periods, results=results, more=len(rows) > limit,
+                disclosures=disclosures, funds=funds, suggestions=suggestions,
+                series=len({d["series"] for d in reports}), reports=len(reports))

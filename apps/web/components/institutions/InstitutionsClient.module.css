@@ -976,3 +976,23 @@
   .spinner,
   .spinning { animation: none; }
 }
+
+.page {padding-bottom:160px; min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.amount {cursor:help;font:inherit!important;color:inherit!important;display:inline!important;text-decoration:underline dotted;text-underline-offset:.2em}
+.amount:is(:hover,:focus)::after {content:attr(data-full);position:fixed;inset:16% auto auto 50%;transform:translateX(-50%);background:#062541;color:white;padding:14px 18px;font:bold 16px/1.45 system-ui;box-shadow:0 6px 24px #0004;border-radius:12px;z-index:5000;width:max-content;max-width:85vw;white-space:normal;pointer-events:none}
+.page :is(input,button,select){min-height:42px}
+.page .metrics strong{font-size:clamp(20px,2vw,29px);overflow-wrap:anywhere}
+.page .desktopTable :is(td,th){font-size:14px;font-variant-numeric:tabular-nums}
+.page .desktopTable th {position:sticky;top:0;background:var(--panel-gradient-end);z-index:1}
+.page .desktopTable{max-height:78vh}
+@media(max-width:960px){
+.page .desktopTable,.page .desktopTable table,.page .desktopTable tbody {display:block;width:100%;min-width:0;overflow:visible;max-height:none}
+.page .desktopTable thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.page .desktopTable tr{display:block;border:1px solid var(--border);border-radius:14px;margin-block:14px;padding:12px;background:var(--panel-gradient-start)}
+.page .desktopTable td{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center;white-space:normal;padding:9px 0;text-align:right;overflow-wrap:anywhere;max-width:100%}
+.page .desktopTable td::before{content:attr(data-label);margin-right:auto;font-weight:500;color:var(--muted);font-size:13px}
+.page .desktopTable td:first-child::before{display:none}
+.page .desktopTable td:first-child{justify-content:flex-start;font-size:17px;text-align:left}
+.page .activity form div{flex-wrap:wrap;min-width:0}
+.page .activity input{min-width:0}
+}
