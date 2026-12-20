@@ -17,6 +17,9 @@ function load(file, overrides) {
 }
 
 const modules = {
+  "@/components/EconomicLab": load("../../components/EconomicLab.tsx", {
+    "./eco.css": {}, "./LabPanel": load("../../components/LabPanel.tsx", {}),
+  }),
   "./research": load("research.ts", { "server-only": {} }),
   "./Tools": { Workspace: "main" },
   "./EtfMap": { default: "div" },
