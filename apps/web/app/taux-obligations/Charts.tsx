@@ -1,12 +1,38 @@
 import type { CanadaCurve, CurveHistory } from "@/lib/fixed-income";
+import type { CSSProperties } from "react";
 import styles from "@/components/fixed-income/FixedIncomeClient.module.css";
 
 export const tenors = ["2Y", "3Y", "5Y", "7Y", "10Y", "Long"];
 type Row = CurveHistory["observations"][number];
 type Value = number | null | undefined;
 const valid = (v: Value): v is number => v != null && Number.isFinite(v);
+const dates = (locale: string, clock: boolean) => new Intl.DateTimeFormat(locale, {
+  timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
+  ...(clock && { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" }),
+});
+const dateFormats = [false, true].map(clock => [dates("fr-CA", clock), dates("en-CA", clock)]);
+export function observation(raw?: string | null, clock = false) {
+  if (!raw) return null;
+  // Observation dates are calendar dates. Only the generation timestamp is an instant.
+  const date = new Date(clock ? raw : raw.slice(0, 10));
+  if (!Number.isFinite(date.valueOf())) return raw;
+  const [fr,en] = dateFormats[Number(clock)];
+  return <time dateTime={raw}>
+    <span className={styles.fr}>{fr.format(date).replace(/^1 /, "1ᵉʳ ")}</span>
+    <span className={styles.en}>{en.format(date)}</span>
+  </time>;
+}
+const formats = ["fr-CA","en-CA"].map(locale => new Intl.NumberFormat(locale, {
+  minimumFractionDigits: 2, maximumFractionDigits: 6,
+}));
+export function pct(n: Value) {
+  if (!valid(n)) return <><span className={styles.fr}>N/D</span><span className={styles.en}>N/A</span></>;
+  return <><span className={styles.fr}>{formats[0].format(n || 0)} %</span><span className={styles.en}>{formats[1].format(n || 0)} %</span></>;
+}
 export function term(key: string) {
-  return <><span className={styles.fr}>{key.replace("Y", " ans")}</span><span className={styles.en}>{key}</span></>;
+  const interval = key.replace("-", "–").replace(">", "> ");
+  return <><span className={styles.fr}>{key === "Long" ? "Long terme" : interval.replace("Y", " ans")}</span>
+    <span className={styles.en}>{key === "Long" ? "Long term" : interval.replace("Y", " years")}</span></>;
 }
 
 export function periodRows(rows: Row[], period: string) {
@@ -36,40 +62,60 @@ function Plot({ values, reference, dates, title, period, day, referenceDay }: {
     <span className={styles.en}>Two observations are needed to draw the curve.</span>
   </p>;
   const low = Math.min(...numbers), high = Math.max(...numbers);
-  const step = Math.max(1, Math.ceil((high - low) * 100 / 4)) / 100;
-  const top = (high + low) / 2 + 2 * step;
+  const span = high - low;
+  // Use five labelled grid lines. Pad both ends to leave room for point markers.
+  const unit = span > 0 && span < 0.04 ? 0.001 : 0.01;
+  const center = Math.round((high + low) / (2 * unit)) * unit;
+  const radius = Math.max(high - center, center - low);
+  const step = Math.max(unit, Math.ceil(radius / (1.8 * unit)) * unit);
+  const top = center + 2 * step;
   const y = (v: number) => (top - v) / (step * 4) * 100;
   const times = dates?.map(d => Date.parse(d));
-  const x = (i: number) => times ? (times[i] - times[0]) / (times[times.length - 1] - times[0]) * 100 : i * 100 / (values.length - 1);
+  const latest = values.findLastIndex(valid);
+  const x = (i: number) => times && times[0] !== times[times.length - 1]
+    ? (times[i] - times[0]) / (times[times.length - 1] - times[0]) * 100 : i * 100 / (values.length - 1);
   function path(series: Value[]) {
     return series.map((v, i) => valid(v) ?
       (valid(series[i - 1]) && (!times || times[i] - times[i - 1] <= 5 * 86400000) ? "L" : "M") + (10 * x(i)).toFixed(1) + " " + (2 * y(v)).toFixed(1) : "").join("");
   }
-  return <div className={styles.graph} data-timeplot={dates ? true : undefined} role={dates ? "img" : "group"} aria-label={title}>
+  return <div className={styles.graph} data-timeplot={dates ? true : undefined} data-benchmark={!dates || undefined} role={dates ? "img" : "group"} aria-label={title}>
     {[0,1,2,3,4].map(i => {
-      const tick = (top - i * step).toFixed(2);
+      const tick = Number((top - i * step).toFixed(unit === 0.001 ? 3 : 2));
       return <div className={styles.tick} style={{top: i * 25 + "%"}} key={i}>
-        <span><span className={styles.fr}>{tick.replace(".", ",")}</span><span className={styles.en}>{tick}</span> %</span>
+        <span>{pct(tick)}</span>
       </div>;
     })}
+    {y(0) >= 0 && y(0) <= 100 && <div className={styles.zero} style={{top: y(0) + "%"}}/>}
     <svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
-      {reference && <path d={path(reference)} stroke="var(--accent-text)" strokeDasharray="6 5" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-      <path d={path(values)} stroke="var(--positive-text)" strokeWidth="2.75" vectorEffect="non-scaling-stroke" />
+      {reference && <path d={path(reference)} stroke="var(--fi-reference)" strokeDasharray="7 6" strokeWidth="2.25" vectorEffect="non-scaling-stroke" />}
+      <path d={path(values)} stroke="var(--fi-blue)" strokeWidth="3.25" vectorEffect="non-scaling-stroke" />
     </svg>
     {values.map((v, i) => valid(v) && (!dates || i === 0 || i === values.length - 1 || !valid(values[i - 1]) || !valid(values[i + 1])) &&
-      <span key={i} className={styles.dot} style={{left:x(i)+"%", top:y(v)+"%"}} />)}
-    {!dates && reference?.map((v, i) => valid(v) && <span key={i} className={styles.refDot} style={{left:x(i)+"%", top:y(v)+"%"}} />)}
+      <span key={i} className={styles.dot} data-latest={i === latest || undefined} style={{left:x(i)+"%", top:y(v)+"%"}} />)}
+    {reference?.map((v, i) => valid(v) && (!dates || i === 0 || i === reference.length - 1 || !valid(reference[i-1]) || !valid(reference[i+1])) &&
+      <span key={i} className={styles.refDot} style={{left:x(i)+"%", top:y(v)+"%"}} />)}
     {!dates && values.map((v, i) => valid(v) && <a className={styles.probe} key={tenors[i]}
       href={"/taux-obligations?tab=canada&period=" + period + "&tenor=" + tenors[i] + "&p=1#historique"}
-      style={{left: x(i) + "%", top: y(v) + "%"}} aria-label={tenors[i] + " · " + day + " · " + v.toFixed(2) + " %" +
-        (valid(reference?.[i]) ? " · " + referenceDay + " · " + reference[i].toFixed(2) + " %" : "")}>
-      <span><b>{term(tenors[i])}</b><br/>{day} · <span className={styles.fr}>{v.toFixed(2).replace(".",",")}</span><span className={styles.en}>{v.toFixed(2)}</span> %
-        {valid(reference?.[i]) && <><br/>{referenceDay} · <span className={styles.fr}>{reference[i].toFixed(2).replace(".",",")}</span><span className={styles.en}>{reference[i].toFixed(2)}</span> %</>}
+      style={{left: x(i) + "%", top: y(v) + "%", "--ratio":x(i)/100, "--level":y(v)/100} as CSSProperties}
+      data-below={y(v) < 48 || undefined}
+      aria-label={tenors[i] + " · " + day + " · " + formats[1].format(v) + " %" +
+        (valid(reference?.[i]) ? " · " + referenceDay + " · " + formats[1].format(reference[i]) + " %" : "")}>
+      <span className={styles.tip}>
+        <b>Canada · {term(tenors[i])}</b>
+        <span><time dateTime={day}>{day}</time><strong>{pct(v)}</strong></span>
+        {reference && <span><time dateTime={referenceDay}>{referenceDay}</time><strong>{pct(reference[i])}</strong></span>}
+        <small><span className={styles.fr}>Banque du Canada</span><span className={styles.en}>Bank of Canada</span></small>
       </span>
     </a>)}
+    {dates && <span className={styles.touchHint}><span className={styles.fr}>Touchez la courbe ou déplacez le curseur pour lire les rendements.</span><span className={styles.en}>Touch the chart or drag the slider to read the yields.</span></span>}
     {dates && <div className={styles.cursor} hidden data-cursor><div><span data-fr className={styles.fr}/><span data-en className={styles.en}/></div></div>}
-    {dates ? <div className={styles.dateAxis}><span>{dates[0]}</span><span>{dates[dates.length-1]}</span></div> :
-      tenors.map((key, i) => <div key={key} className={styles.term} style={{left:x(i)+"%"}}>{term(key)}</div>)}
+    {dates ? <div className={styles.dateAxis}>
+      {observation(dates[0])}
+      {dates.length > 4 && x(Math.floor(dates.length/2)) > 32 && x(Math.floor(dates.length/2)) < 68 &&
+        <span style={{left:x(Math.floor(dates.length/2))+"%"}}>{observation(dates[Math.floor(dates.length/2)])}</span>}
+      {observation(dates[dates.length-1])}
+    </div> :
+      tenors.map((key, i) => <div key={key} className={styles.term} data-odd={i%2 || undefined} style={{left:x(i)+"%"}}>{term(key)}</div>)}
   </div>;
 }
 
@@ -81,9 +127,14 @@ export function BenchmarkChart({ curve, first, period }: {curve: CanadaCurve; fi
   const ref = first && first.observed_at < day && tenors.some(k => valid(first.yields_percent[k])) ? first : null;
   return <>
     <div className={styles.legend}>
-      <span>{day}</span>{ref && <span>{ref.observed_at}</span>}
+      <span><span className={styles.fr}>Actuelle</span><span className={styles.en}>Current</span> · {observation(day)}</span>
+      {ref && <span><span className={styles.fr}>Référence</span><span className={styles.en}>Reference</span> · {observation(ref.observed_at)}</span>}
     </div>
     <Plot period={period} day={day} referenceDay={ref?.observed_at} title="Canada · 2Y – Long" values={values} reference={ref ? tenors.map(key => ref.yields_percent[key]) : undefined} />
+    <small className={styles.axisNote}>
+      <span className={styles.fr}>Les échéances sont espacées uniformément. La série à long terme n’a pas d’échéance fixe de 30 ans.</span>
+      <span className={styles.en}>Terms are evenly spaced. The long-term series has no fixed 30-year maturity.</span>
+    </small>
   </>;
 }
 

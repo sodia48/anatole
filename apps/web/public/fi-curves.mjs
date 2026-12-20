@@ -1,5 +1,5 @@
 // Financial calendars use publication dates, never the user's local midnight.
-import { escape as esc, finite, formatter, stat, table, source, select, chip, palette, download, save, read } from './eco-utils.mjs';
+import { escape as esc, finite, formatter, stat, table, source, select, period as dateLabel, download, save, read } from './eco-utils.mjs';
 
 const bills = ['1M','3M','6M','1Y'];
 const bonds = ['2Y','3Y','5Y','7Y','10Y','Long'];
@@ -11,15 +11,15 @@ const data = r => r?.history ?? [];
 const values = r => new Map(data(r));
 const usable = r => finite(r?.latest);
 const options = (names,label) => Object.fromEntries(names.map(k=>[k,label(k)]));
-const signed = (v, fmt) => finite(v) ? (v>0?'+':'')+fmt(v) : '—';
-const legend = items => `<div class="legend">${items.map((s,i)=>chip(s,i)).join('')}</div>`;
+const signed = (v, fmt) => finite(v) ? (v>0?'+':'')+fmt(v,4) : '—';
+const when=(day,t)=>dateLabel(day,t,false,'short');
 const empty = t => `<p class="notice" role="status">${t('Aucune observation vérifiable pour cette sélection. Essayez une autre période.','No verifiable observations for this selection. Try another period.')}</p>`;
 const missing = (t, labels) => labels.length ? `<p class="muted">${t('Données indisponibles','Unavailable')}: ${esc(labels.join(', '))}.</p>` : '';
 const single = (root,name) => root.querySelector(`[name="${name}"]`);
 const slot = (root,name) => root.querySelector(`[data-fi="${name}"]`);
 const fresh = (s,t) => s?.freshness==='stale' ? ' · '+t('Données périmées','Stale data') : '';
 const short = (s,t) => s?.freshness==='stale' ? ' ⚠ '+t('Périmé','Stale') : '';
-const asOf = (s,t) => s.date ? (s.frequency==='monthly' ? s.date.slice(0,7) : s.date)+fresh(s,t) : '—';
+const asOf = (s,t) => s?.date ? (s.frequency==='monthly' ? s.date.slice(0,7) : s.date)+fresh(s,t) : '—';
 const csv = '<button type="button" data-export>CSV ↓</button>';
 const prefs = 'anatole.fi.v3.';
 const preference = (name,allowed,fallback) => {
@@ -35,7 +35,7 @@ function labels({lang,t,fmt}) {
   const names = {
     ...Object.fromEntries(tenors.map(k=>[k,k.replace('Y',' '+t('ans','yr')).replace('M',' '+t('mois','mo'))])),
     '1Y':t('1 an','1 yr'), Long:t('Long terme','Long term'), Policy:t('Taux directeur','Policy rate'),
-    'Real Long':t('Obligation indexée','Real return bond'), '30Y':t('30 ans · zéro-coupon','30 yr · zero coupon'),
+    'Real Long':t('Obligation indexée','Real return bond'), '20Y':t('20 ans','20 yr'), '30Y':t('30 ans','30 yr'),
     CPI:t('IPC sur 12 mois','CPI year over year'), InflationSpread:t('Écart nominal–réel','Nominal–real spread'),
     CA:t('Canada','Canada'),US:t('États-Unis','United States'),GB:t('Royaume-Uni','United Kingdom'),DE:t('Allemagne','Germany'),
     CH:t('Suisse','Switzerland'),FR:'France',AU:t('Australie','Australia'),JP:t('Japon','Japan'),
@@ -79,69 +79,94 @@ export function windowRows(points,period) {
   return points.filter(([day])=>day>=start);
 }
 
-function trace(root,ctx,{axis,lines,title,unit='%',indexed=false}) {
+let sizes;
+function trace(root,ctx,{axis,lines,title,unit='%',indexed=false,domain,breaks=[]}) {
   const {fmt,t}=ctx;
-  const nums=lines.flatMap(l=>l.points.filter(finite));
+  const nums=domain||lines.flatMap(l=>l.points.filter(finite));
   if(!nums.length||!axis.length){root.innerHTML=empty(t);return;}
-  const hi=Math.max(...nums), lo=Math.min(...nums);
-  const pad=Math.max((hi-lo)*.14,unit==='%'?.025:1);
-  const width=Math.max(244,Math.min(root.clientWidth||800,1240)), height=width<500?244:298;
-  const left=51, right=width-14, top=18, bottom=height-34, w=right-left;
+  const hi=Math.max(...nums),lo=Math.min(...nums),pad=Math.max((hi-lo)*.14,unit==='%'?.025:1);
   const offsets=axis.map((day,i)=>indexed?i:Date.parse(day));
-  const x=i=>axis.length<2 ? left+w/2 : left+w*(offsets[i]-offsets[0])/(offsets.at(-1)-offsets[0]);
-  const y=n=>top+(bottom-top)*(hi+pad-n)/(hi-lo+2*pad);
-  const coord=n=>Math.round(n*10)/10;
-  const ticks=Array.from({length:5},(_,i)=>{
-    const val=hi+pad-(hi-lo+2*pad)*i/4, c=coord(y(val));
-    return `<line x1="${left}" x2="${right}" y1="${c}" y2="${c}" stroke="var(--border)"/><text x="${left-7}" y="${c+4}" text-anchor="end">${esc(fmt(val))}</text>`;
-  }).join('');
-  const count=width<450?2:width<670?4:6;
-  const stride=indexed?Math.max(1,Math.ceil(axis.length/(width<500?5:11))):Math.ceil(axis.length/(count-1));
-  const labels=axis.map((s,i)=> {
-    const last=i===axis.length-1;
-    if(!last&&(i%stride || (i>0 && i>axis.length-1-stride*.64)))return '';
-    return `<text x="${coord(x(i))}" y="${height-9}" text-anchor="${i===0?'start':last?'end':'middle'}">${esc(s)}</text>`;
-  }).join('');
-  function draw(l,k) {
-    let path='',dots='',previous=false;
-    l.points.forEach((n,i)=>{
-      if (!finite(n)){previous=false;return;}
-      const gap=!indexed&&i>0&&(offsets[i]-offsets[i-1])>86400000*(l.monthly?42:7);
-      const X=coord(x(i)),Y=coord(y(n));
-      path+=(previous&&!gap?'L':'M')+X+' '+Y;
-      previous=true;
-      if (indexed||axis.length<20||gap||!finite(l.points[i-1]))dots+=`<circle cx="${X}" cy="${Y}" r="3.6" fill="${palette[k]}"/>`;
-    });
-    return `<path stroke="${palette[k]}" d="${path}" fill="none" stroke-width="${indexed?2.8:1.9}" stroke-linejoin="round" ${indexed&&k===1?'stroke-dasharray="6 4"':''}/>${dots}`;
+  const last=axis.length-1;
+  const id=(l,i)=>`data-ink="${esc(l.id||i)}"`;
+  const amount=(l,n)=>finite(n)?fmt(n,6)+' '+(l.unit||unit):'—';
+  let svg=root.querySelector('svg');
+  if(!svg){
+    root.innerHTML=`<div class="viz fi-viz">
+      <div class="fi-head"><div class="legend"></div><button type="button" data-expand>${t('Plein écran','Full screen')} ⛶</button></div>
+      <svg class="chart" role="slider" tabindex="0" aria-valuemin="1"></svg>
+      <output aria-live="off"></output></div>`;
+    svg=root.querySelector('svg');
+    sizes??=new ResizeObserver(entries=>entries.forEach(({target})=>target.isConnected?target.redraw():sizes.unobserve(target)));
+    sizes.observe(svg);
   }
-  const zero=lo<=0&&hi>=0?`<line x1="${left}" x2="${right}" y1="${y(0)}" y2="${y(0)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`:'';
-  root.innerHTML=`<div class="viz fi-viz">
-    <div class="fi-head">${legend(lines.map(l=>l.label))}<button type="button" data-expand>${t('Plein écran','Full screen')} ⛶</button></div>
-    <svg class="chart" viewBox="0 0 ${width} ${height}" role="slider" tabindex="0" aria-label="${esc(title+' · '+unit)}" aria-valuemin="1" aria-valuemax="${axis.length}">
-    ${ticks}${labels}${zero}${lines.map(draw).join('')}<g class="fi-hair"></g></svg>
-    <output aria-live="off"></output></div>`;
-  const svg=root.querySelector('svg'), cursor=svg.querySelector('.fi-hair'),out=root.querySelector('output');
-  let selected=axis.length-1;
+  const out=root.querySelector('output');
+  const set=(k,v)=>svg.setAttribute('aria-'+k,v);
+  set('label',title+' · '+unit);
+  set('valuemax',axis.length);
+  root.querySelector('.legend').innerHTML=lines.map((l,i)=>`<span ${id(l,i)}>${esc(l.label)}</span>`).join('');
+  let selected=indexed?Math.min(last,(+svg.getAttribute('aria-valuenow')||axis.length)-1):last,x,y,cursor,bottom,left;
   function show(i) {
-    selected=Math.min(axis.length-1,Math.max(0,i));
-    const X=coord(x(selected));
-    cursor.innerHTML=`<line x1="${X}" x2="${X}" y1="${top}" y2="${bottom}" stroke="var(--muted)" stroke-dasharray="2 3"/>`+
-      lines.map((l,k)=>finite(l.points[selected])?`<circle cx="${X}" cy="${coord(y(l.points[selected]))}" r="5" fill="${palette[k]}" stroke="var(--panel)" stroke-width="1.5"/>`:'').join('');
-    out.textContent=[axis[selected],...lines.map(l=>l.label+'  '+(finite(l.points[selected])?fmt(l.points[selected],3)+' '+unit:'—'))].join('  ·  ');
-    svg.setAttribute('aria-valuenow',String(selected+1));
-    svg.setAttribute('aria-valuetext',out.textContent);
+    selected=Math.min(last,Math.max(0,i));
+    const X=x(selected),n=lines[0].points[selected];
+    cursor.innerHTML=`<path d="M${X} 12V${bottom}${finite(n)?'M'+left+' '+y(n)+'H'+X:''}"/>`+
+      lines.map((l,k)=>finite(l.points[selected])?`<circle ${id(l,k)} cx="${X}" cy="${y(l.points[selected])}" r="6"/>`:'').reverse().join('');
+    out.innerHTML='<strong>'+esc(indexed?axis[selected]:dateLabel(axis[selected],t))+'</strong> '+
+      lines.map((l,k)=>`<span ${id(l,k)}>${esc(l.label)} <b>${amount(l,l.points[selected])}</b></span>`).join(' ');
+    set('valuenow',selected+1);
+    set('valuetext',out.textContent);
   }
-  show(selected);
+  let w,h;
+  svg.redraw=()=>{
+    const width=svg.clientWidth,height=svg.clientHeight;
+    if(w===width&&h===height)return;
+    w=width;h=height;
+    const tilt=indexed&&width<axis.length*88+20;
+    left=unit==='%'?59:75;
+    const right=width-(indexed&&!tilt?42:12),top=18;
+    bottom=height-(tilt?94:36);
+    const round=n=>Math.round(n*10)/10;
+    x=i=>round(left+(right-left)*(last?(offsets[i]-offsets[0])/(offsets[last]-offsets[0]):.5));
+    y=n=>round(top+(bottom-top)*(hi+pad-n)/(hi-lo+2*pad));
+    let html='',prev=-Infinity;
+    for(let i=0;i<=5;i++){
+      const n=hi+pad-(hi-lo+2*pad)*i/5;
+      html+=`<path d="M${left} ${y(n)}H${right}"/><text x="${left-7}" y="${y(n)+4}" text-anchor="end">${fmt(n)}${unit==='%'?'%':''}</text>`;
+    }
+    axis.forEach((s,i)=>{
+      const X=x(i);
+      if(!indexed&&i&&i!==last&&(X-prev<124||right-X<124))return;
+      prev=X;
+      const anchor=indexed?tilt?'end':'middle':!i?'start':i===last?'end':'middle';
+      html+=`<text transform="translate(${X} ${bottom+20}) rotate(${tilt?-64:0})" text-anchor="${anchor}">${esc(indexed||width<420?s:when(s,t))}</text>`;
+    });
+    if(lo<=0&&hi>=0)html+=`<path class="fi-zero" d="M${left} ${y(0)}H${right}"/>`;
+    function draw(l,k) {
+      let path='',dots='',previous=false;
+      l.points.forEach((n,i)=>{
+        if(!finite(n)){previous=false;return;}
+        const gap=breaks[i]||!indexed&&(offsets[i]-offsets[i-1])>86400000*(l.monthly?42:7);
+        const X=x(i),Y=y(n);
+        path+=(previous&&!gap?'L':'M')+X+' '+Y;
+        if(indexed||i===last||last<19||gap||!previous)dots+=`<circle cx="${X}" cy="${Y}" r="4"/>`;
+        if(indexed&&!k&&!tilt&&amount(l,n).length<11)dots+=`<text x="${X}" y="${Y+(n<lines[1]?.points[i]?24:-14)}" text-anchor="middle">${amount(l,n)}</text>`;
+        previous=true;
+      });
+      return `<g ${id(l,k)}><path d="${path}"/>${dots}</g>`;
+    }
+    svg.innerHTML=`<g class="fi-grid">${html}</g>${lines.map(draw).reverse().join('')}<g class="fi-hair"></g>`;
+    cursor=svg.lastElementChild;
+    show(selected);
+  };
+  svg.redraw();
   svg.onkeydown=e=>{
-    const targets={ArrowLeft:selected-1,ArrowRight:selected+1,ArrowDown:selected-1,ArrowUp:selected+1,Home:0,End:axis.length-1};
+    const targets={ArrowLeft:selected-1,ArrowRight:selected+1,ArrowDown:selected-1,ArrowUp:selected+1,Home:0,End:last};
     if(Object.hasOwn(targets,e.key)){e.preventDefault();show(targets[e.key]);}
   };
   svg.onpointermove=svg.onpointerdown=e=>{
-    const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
-    const px=pt.matrixTransform(svg.getScreenCTM().inverse()).x;
-    let a=0,b=axis.length-1;
+    const px=e.clientX-svg.getBoundingClientRect().left;
+    let a=0,b=last;
     while(a<b){const mid=(a+b)>>1;if ((x(mid)+x(mid+1))/2<px) a=mid+1;else b=mid;}
-    show(a);
+    if(a!==selected)show(a);
   };
 }
 
@@ -163,6 +188,10 @@ function curve(root,ctx,model) {
   const commonDays=commonDates(ordered.map(k=>S[k]));
   const days=commonDays.length?commonDays:[...new Set(ordered.flatMap(k=>dates(S[k])))].sort();
   const marks=Object.fromEntries(ordered.map(k=>[k,values(S[k])]));
+  if(!days.length){root.innerHTML=noData(t);return;}
+  const breaks=ordered.map((k,i)=>i&&tenors.indexOf(k)!==tenors.indexOf(ordered[i-1])+1);
+  const bounds=ordered.flatMap(k=>[...marks[k].values()].filter(finite));
+  const domain=bounds.length&&[Math.min(...bounds),Math.max(...bounds)];
   const last=days.length-1;
   let index=last,timer=null;
   const initial=Math.max(0,last-21);
@@ -174,13 +203,13 @@ function curve(root,ctx,model) {
     if(!finite(a)||!finite(b))return '';
     const diff=Math.round(1e5*(b-a))/1e3;
     const kind=diff < -5?t('Inversée','Inverted'):diff>5?t('Normale','Normal'):t('Plate','Flat');
-    return kind+' · '+label('10Y')+' − '+label('2Y')+'  '+delta(diff);
+    return `<b>${kind}</b> ${label('10Y')} − ${label('2Y')} <b>${delta(diff)}</b>`;
   };
   const events=(model.crossings??[]).filter(e=>days.includes(e.date)).reverse();
   const eventLabel=e=>e.date+' · '+(e.kind==='inversion'?t('Inversion','Inversion'):t('Normalisation','Normalization'))+' '+delta(e.bps);
   const fav=preference('speed',Object.keys(speedOptions),'600');
   root.innerHTML=`<div class="stats">${['Policy','2Y','5Y','10Y','Long'].filter(k=>usable(S[k])).map(k=>rate(S[k],k)).join('')}</div>
-    <section class="panel"><div class="fi-head"><h2>${title}</h2><strong data-fi="shape"></strong></div>
+    <section class="panel fi-main"><div class="fi-head"><h2>${title}</h2><strong data-fi="shape"></strong></div>
     <div class="controls">
       ${dateField('close',t('Observation','Observation'),last)}${dateField('reference',t('Référence','Reference'),initial)}
       ${select('speed',t('Vitesse','Speed'),speedOptions,fav)}
@@ -188,7 +217,7 @@ function curve(root,ctx,model) {
     </div>
     <div data-fi="plot"></div>
     <label>${t('Séance de bourse','Trading session')}<input type="range" name="scrub" min="0" max="${last}" step="1" value="${last}"></label>
-    <div class="fi-head muted"><span>${days[0]}</span><span data-fi="progress"></span><span>${days[last]}</span></div>
+    <div class="fi-head muted"><span>${when(days[0],t)}</span><span data-fi="progress"></span><span>${when(days[last],t)}</span></div>
     ${events.length?select('cross',t('Passages du 10 ans − 2 ans par zéro','10Y − 2Y zero crossings'),{'':t('Choisir un changement de signe','Choose a sign change'),...Object.fromEntries(events.map(e=>[e.date,eventLabel(e)]))},''):''}
     <p class="muted">${t('Échéances en ordre croissant, à intervalles graphiques égaux. Plate entre −5 et +5 pb. Les changements de signe sont datés de la première clôture de signe opposé.','Maturities in ascending order at equal chart intervals. Flat between −5 and +5 bp. Crossings use the first close with the opposite sign.')}</p>
     <p data-fi="selected" class="muted"></p>
@@ -214,12 +243,12 @@ function curve(root,ctx,model) {
     index=Math.max(0,Math.min(last,n));
     const d=days[index],r=ref.value;
     day.value=d;scrub.value=String(index);scrub.setAttribute('aria-valuetext',d);
-    slot(root,'progress').textContent=d+' · '+(index+1)+' / '+days.length;
-    slot(root,'shape').textContent=shape(d);
+    slot(root,'progress').textContent=when(d,t)+' · '+(index+1)+' / '+days.length;
+    slot(root,'shape').innerHTML=shape(d);
     if(cross)cross.value=events.some(e=>e.date===d)?d:'';
-    const lines=[...new Set([d,r])].map(key=>({label:key,points:ordered.map(k=>marks[k].get(key))}));
-    trace(slot(root,'plot'),ctx,{axis:ordered.map(k=>k==='Long'?t('Long','Long'):period(k)),lines,title,indexed:true});
-    root.querySelector('[data-export]').onclick=()=>download([[t('Durée','Term'),...lines.map(l=>l.label+' (%)')],...ordered.map((k,i)=>[label(k),...lines.map(l=>l.points[i])])],'Anatole-CA-'+d);
+    const lines=[d,r].map((date,i)=>({date,label:(i?t('Référence','Reference'):t('Observation','Observation'))+' · '+when(date,t),points:ordered.map(k=>marks[k].get(date))}));
+    trace(slot(root,'plot'),ctx,{axis:ordered.map(label),lines,title,indexed:true,breaks,domain:timer&&domain});
+    root.querySelector('[data-export]').onclick=()=>{const exported=d===r?lines.slice(0,1):lines;download([[t('Durée','Term'),...exported.map(l=>l.date+' (%)')],...ordered.map((k,i)=>[label(k),...exported.map(l=>l.points[i])])],'Anatole-CA-'+d);};
   }
   function choose(input) {
     pause();
@@ -233,13 +262,13 @@ function curve(root,ctx,model) {
   scrub.oninput=()=>{pause();update(Number(scrub.value));};
   function start(){
     pause();
-    if(index===last)update(0);
     play.textContent='Ⅱ Pause';
     play.setAttribute('aria-pressed','true');
     timer=setInterval(()=>{
       if(!root.isConnected||document.hidden||index===last){pause();return;}
       update(index+1);if(index===last)pause();
     },Number(single(root,'speed').value));
+    update(index===last?0:index);
   }
   watch(root,'speed',()=>{if(timer)start();});
   play.onclick=()=>timer?pause():start();play.disabled=last===0;
@@ -248,15 +277,16 @@ function curve(root,ctx,model) {
 }
 
 async function moreZero(root,ctx,heat) {
-  const box=slot(root,'zero'),{t,api}=ctx,{label,period,delta,pct}=labels(ctx);
+  const box=slot(root,'zero'),{t,api}=ctx,{period,delta,pct}=labels(ctx);
   box.innerHTML=`<p class="muted" role="status">${t('Chargement du zéro-coupon à 30 ans…','Loading the 30-year zero coupon…')}</p>`;
   const response=await api('/fixed-income/rates/zero-coupon?history=false'), s=response?.series?.['30Y'];
+  const term=t('30 ans · zéro-coupon','30 yr · zero coupon');
   if(!box.isConnected)return;
   if(!usable(s)){
-    box.innerHTML=missing(t,[label('30Y')]);
+    box.innerHTML=missing(t,[term]);
     return;
   }
-  box.innerHTML=`<h3>${source(s.url,label('30Y'))} · ${pct(s.latest)} · ${esc(asOf(s,t))}</h3>
+  box.innerHTML=`<h3>${source(s.url,term)} · ${pct(s.latest)} · ${esc(asOf(s,t))}</h3>
     <p class="muted">${t('Estimation distincte de la Banque du Canada. Publication hebdomadaire décalée d’environ deux semaines. Hors courbe des obligations de référence.','Separate Bank of Canada estimate, published weekly with an approximately two-week lag. Excluded from the benchmark curve.')}</p>
     <div class="legend">${(heat?periods:['1D','1W','1M','1Y']).map(k=>`<span>${period(k)} <strong>${delta(s.changes[k]?.bps)}</strong></span>`).join('')}</div>`;
 }
@@ -285,7 +315,7 @@ function heatmap(root,ctx,model) {
     const peaks=Object.fromEntries(order.map(k=>[k,Math.max(1,...keys.map(id=>Math.abs(S[id].changes[k]?.bps||0)))]));
     const describe=(s,k,col)=>{
       const c=s.changes[col];
-      return [label(k),period(col),c?c.from+' · '+pct(c.value):'—',asOf(s,t)+' · '+pct(s.latest),delta(c?.bps)].join('   |   ');
+      return [label(k)+' · '+period(col),c?c.from+' · '+pct(c.value):'—',asOf(s,t)+' · '+pct(s.latest),delta(c?.bps)].join('   |   ');
     };
     const heads=[t('Durée','Term'),...order.map(period),t('Taux','Yield'),'Date'];
     container.innerHTML=table(heads,rows.map(k=>{
@@ -295,12 +325,15 @@ function heatmap(root,ctx,model) {
         if(!finite(movement))return '—';
         const color=movement>0?'fi-hot':movement<0?'fi-cold':'';
         const note=esc(describe(s,k,col));
-        return `<button type="button" class="fi-cell ${color}" aria-label="${note}" title="${note}" style="--heat:${Math.round(8+38*Math.abs(movement)/peaks[col])}%">${signed(movement,fmt)}</button>`;
+        return `<button type="button" class="fi-cell ${color}" aria-label="${note}" style="--heat:${Math.round(8+38*Math.abs(movement)/peaks[col])}%">${signed(movement,fmt)}</button>`;
       }),pct(s.latest),esc(s.date)];
     }));
-    const tip=slot(root,'tip');tip.textContent=describe(S[rows[0]],rows[0],p);
-    const highlight=e=>{const cell=e.target.closest('.fi-cell');if(cell)tip.textContent=cell.title;};
-    container.onfocusin=container.onpointerover=container.onclick=highlight;
+    const tip=slot(root,'tip');
+    const show=note=>tip.innerHTML=note.split('   |   ').map(s=>'<span>'+esc(s)+'</span>').join(' ');
+    show(describe(S[rows[0]],rows[0],p));
+    const highlight=e=>{const cell=e.target.closest('.fi-cell');if(cell)show(cell.getAttribute('aria-label'));};
+    container.onpointerover=container.onclick=highlight;
+    container.querySelector('table').addEventListener('focusin',highlight);
     root.querySelector('[data-export]').onclick=()=>download([['Date',heads[0],'%',...order.flatMap(k=>[period(k)+' · '+bp,period(k)+' · '+t('Base','Base date')])],
       ...rows.map(k=>[S[k].date,label(k),S[k].latest,...order.flatMap(col=>[S[k].changes[col]?.bps,S[k].changes[col]?.from])])],'Anatole-heatmap');
   }
@@ -322,7 +355,7 @@ function timeline(root,ctx,title,lines,{unit='%',windowKey='window',start='1Y',s
   const draw=()=>{
     const span=single(root,windowKey).value, selected=windowRows(datesAll,span).map(([d])=>d);
     const axis=monthly?selected.map(d=>d.slice(0,7)):selected;
-    const rows=lines.map((l,i)=>({label:l.label,monthly,points:selected.map(d=>maps[i].get(d))}));
+    const rows=lines.map((l,i)=>({...l,points:selected.map(d=>maps[i].get(d))}));
     trace(slot(root,'history'),ctx,{axis,lines:rows,title,unit});
     if(stats){
       const s=statistics(selected.map(d=>[d,maps[0].get(d)]));
@@ -392,7 +425,7 @@ function international(root,ctx,model) {
     <p class="notice">${t('Obligations canadiennes de référence et bons du Trésor en CAD, courbe au pair américaine en USD. Méthodes et heures de clôture différentes. Ces écarts de taux ne représentent pas des profits après conversion.','Canadian benchmark bonds and Treasury bills in CAD versus the US par curve in USD. Calculation methods and closing times differ. Yield gaps do not represent returns after currency conversion.')}</p>
     ${table([t('Durée','Term'),'CA · CAD','Date','US · USD','Date',t('Écart','Spread'),t('Date commune','Common date')],common.filter(k=>usable(canada[k])||usable(us[k])).map(k=>{
       const last=termRows.find(r=>r.key===k)?.points.at(-1);
-      return [label(k),pct(canada[k].latest),esc(asOf(canada[k],t)),pct(us[k].latest),esc(asOf(us[k],t)),delta(last?.[1]),last?.[0]||'—'];
+      return [label(k),pct(canada[k]?.latest),esc(asOf(canada[k],t)),pct(us[k]?.latest),esc(asOf(us[k],t)),delta(last?.[1]),last?.[0]||'—'];
     }))}
     ${sourceList([['Canada',canada['10Y']],['US',us['10Y']]],ctx)}</section>
     <section class="panel"><h2>${t('Taux souverains à 10 ans · mensuels','10-year sovereign yields · monthly')}</h2>
@@ -405,9 +438,9 @@ function international(root,ctx,model) {
     </section>`;
   if(commonCloses.length){
     const date=commonCloses.at(-1);
-    trace(slot(root,'curves'),ctx,{axis:daily.map(labels(ctx).period),title,indexed:true,
-      lines:[{label:'Canada · CAD · '+date,points:daily.map(k=>values(canada[k]).get(date))},
-             {label:'US · USD · '+date,points:daily.map(k=>values(us[k]).get(date))}]});
+    trace(slot(root,'curves'),ctx,{axis:daily.map(label),title,indexed:true,
+      lines:[{id:'CA',label:'Canada · CAD · '+date,points:daily.map(k=>values(canada[k]).get(date))},
+             {id:'US',label:'US · USD · '+date,points:daily.map(k=>values(us[k]).get(date))}]});
   }
   function renderDaily(key) {
     timeline(slot(root,'dif'),ctx,title,[{label:label(key),history:termRows.find(r=>r.key===key).points}],{unit:bp,windowKey:'dailyWindow',stats:true});
@@ -422,7 +455,7 @@ function international(root,ctx,model) {
     }
     const L=model.monthly[left], R=model.monthly[right];
     timeline(slot(root,'oecd'),ctx,t('Rendements publiés','Published yields'),
-      [{history:L.history,label:optionMap[left],monthly:true},{history:R.history,label:optionMap[right],monthly:true}],{windowKey:'countryWindow',start:'5Y'});
+      [{id:left,history:L.history,label:optionMap[left],monthly:true},{id:right,history:R.history,label:optionMap[right],monthly:true}],{windowKey:'countryWindow',start:'5Y'});
     const name=label(left)+' − '+label(right);
     timeline(slot(root,'diff'),ctx,name,[{label:name,history:matchedDifference(L,R),monthly:true}],
       {unit:bp,windowKey:'compareWindow',start:'5Y',stats:true});
@@ -450,7 +483,7 @@ function real(root,ctx,model) {
     <div data-fi="imp"></div>
     <p class="muted">${t('Formule de Fisher : (1 + taux nominal) / (1 + inflation) − 1. On applique la dernière inflation annuelle connue à un taux annualisé. Illustration uniquement, sans prévision ni rendement réalisé.','Fisher formula: (1 + nominal yield) / (1 + inflation) − 1. Compares latest year-over-year inflation to an annualised yield. For illustration only, without forecasting realised returns.')}</p>
     </section>`;
-  const lines=(keys,monthly)=>keys.filter(k=>usable(S[k])).map(k=>({label:label(k),history:S[k].history,monthly}));
+  const lines=(keys,monthly)=>keys.filter(k=>usable(S[k])).map(k=>({id:k.replace(' ',''),unit:k==='InflationSpread'?'pp':'%',label:label(k),history:S[k].history,monthly}));
   timeline(slot(root,'actual'),ctx,t('Références à long terme','Long-term benchmarks'),lines(['Long','Real Long'],false),{windowKey:'realWindow'});
   timeline(slot(root,'monthly'),ctx,t('Séries mensuelles','Monthly series'),lines(['CPI','InflationSpread'],true),
     {windowKey:'inflationWindow',start:'5Y',unit:'% · pp'});
@@ -524,7 +557,7 @@ export async function mount(root,ctx) {
 }
 
 async function extraCurves(root,ctx,model){
-  const {t,fmt}=ctx,{label}=labels(ctx);
+  const {t,fmt}=ctx,{label,pct}=labels(ctx);
   const block=document.createElement('section');block.className='panel';root.append(block);
   block.innerHTML='<p role="status">'+t('Lecture des autres courbes…','Loading more curves…')+'</p>';
   const extras=(await ctx.api('/fixed-income/sovereign'))?.countries||{};
@@ -545,10 +578,10 @@ async function extraCurves(root,ctx,model){
     const day=dates.at(-1);
     if(pair[0]===pair[1]||points.length<2||!day){out.innerHTML=empty(t);return}
     const names=groups.map((x,i)=>label(pair[i])+' · '+x.currency+short(x.series[points[0]],t));
-    const rows=points.map(m=>{const [a,b]=groups.map(x=>values(x.series[m]).get(day));return [m,a,b,Math.round((a-b)*10000)/100]});
+    const rows=points.map(m=>{const [a,b]=groups.map(x=>values(x.series[m]).get(day));return [m,a,b,finite(a)&&finite(b)?Math.round((a-b)*10000)/100:null]});
     const head=[day,...names,t('A − B (pb)','A − B (bp)')];
-    out.innerHTML='<div data-chart></div>'+table(head,rows.map(([m,a,b,v])=>[label(m),fmt(a,3)+' %',fmt(b,3)+' %',fmt(v)]))+'<button>CSV ↓</button>';
-    trace(out.querySelector('[data-chart]'),ctx,{axis:points.map(label),title:day,indexed:true,lines:names.map((name,i)=>({label:name,points:rows.map(r=>r[i+1])}))});
+    out.innerHTML='<div data-chart></div>'+table(head,rows.map(([m,a,b,v])=>[label(m),pct(a),pct(b),fmt(v,4)]))+'<button>CSV ↓</button>';
+    trace(out.querySelector('[data-chart]'),ctx,{axis:points.map(label),title:day,indexed:true,lines:names.map((name,i)=>({id:pair[i],label:name+' · '+day,points:rows.map(r=>r[i+1])}))});
     out.lastElementChild.onclick=()=>download([head,...rows],'Anatole-'+pair.join('-'));
   }
   block.onchange=draw;draw();

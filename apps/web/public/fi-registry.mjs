@@ -1,4 +1,4 @@
-import {chip, download, escape as esc, palette, read, save, select, source, stat, table} from "./eco-utils.mjs";
+import {chip, download, escape as esc, palette, period, read, save, select, source, stat, table} from "./eco-utils.mjs";
 
 const DAY = 86400000;
 const PAGE = 18;
@@ -63,14 +63,18 @@ function project({t}, key) {
     telus:t("Objectif de réduction de 46 % des émissions directes et liées à l’énergie achetée entre 2019 et 2030. Coupon initial susceptible de majoration. Le produit sert au refinancement.", "Target of a 46% cut in Scope 1 and 2 emissions from 2019 to 2030. Initial coupon subject to a step-up. Proceeds used for refinancing.")
   })[key] ?? "";
 }
+const date = (v,t) => period(v,t,false,"short");
+const amount = ({lang},n,max,min=2) => (n===0?0:n).toLocaleString(lang+"-CA",
+  n && Math.abs(n)<.5*10**-max ? {maximumSignificantDigits:2} :
+  {minimumFractionDigits:min,maximumFractionDigits:max}).replace(/^-/, "−");
 function cash(ctx, n, currency, precise = false) {
   if (!finite(n)) return "—";
-  const {t,fmt} = ctx;
+  const {t} = ctx;
   const unit = currency || t("$ · devise non précisée", "$ · currency unspecified");
-  if (precise || Math.abs(n) < 1e6) return `${fmt(n,2)} ${unit}`;
-  return Math.abs(n) >= 1e9 ? `${fmt(n/1e9,3)} ${t("G","B")} ${unit}` : `${fmt(n/1e6,3)} M ${unit}`;
+  if (precise || Math.abs(n) < 1e6) return amount(ctx,n,2,Number.isInteger(n)?0:2)+" "+unit;
+  return (Math.abs(n)>=1e9 ? amount(ctx,n/1e9,3)+" "+t("G","B") : amount(ctx,n/1e6,3)+" M")+"\u00a0"+unit;
 }
-const pct = (ctx,n) => finite(n) ? ctx.fmt(n,4) + " %" : "—";
+const pct = (ctx,n) => finite(n) ? amount(ctx,n,4)+ctx.t("\u00a0%","%") : "—";
 function input(name,label,value,type = "text",hint = "",min = 0) {
   return `<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" placeholder="${esc(hint)}" ${type==="number" ? `step="any" min="${min}"` : 'maxlength="100"'}></label>`;
 }
@@ -94,8 +98,8 @@ function sourcePanel(data, ctx) {
   return `<details class="br-sources"><summary>${esc(intro)} · ${sources.length} ${t("sources","sources")}</summary>
     <p>${t("Données de la Banque du Canada regroupées par Anatole. Les originaux sont accessibles gratuitement auprès de la Banque.","Bank of Canada data grouped by Anatole. The original data are available free from the Bank.")}</p>
     <ul>${sources.map(r=>`<li>${link(r.key,r.official_url)} · ${esc(names[r.status])} · ${esc(r.count)} ${t("fiches","records")}
-      ${r.observed_at ? ` · ${t("dernière observation","last observation")} ${esc(r.observed_at)}` : ""}
-      ${r.checked_at ? ` · ${t("consulté le","checked on")} ${esc(r.checked_at.slice(0,16).replace("T"," "))} UTC` : r.checked_on ? " · "+esc(r.checked_on) : ""}</li>`).join("")}</ul></details>`;
+      ${r.observed_at ? ` · ${t("dernière observation","last observation")} ${esc(date(r.observed_at,t))}` : ""}
+      ${r.checked_at ? ` · ${t("consulté le","checked on")} ${esc(date(r.checked_at.slice(0,10),t))} ${esc(r.checked_at.slice(11,16))} UTC` : r.checked_on ? " · "+esc(date(r.checked_on,t)) : ""}</li>`).join("")}</ul></details>`;
 }
 function pager(total, page, t) {
   const pages = Math.ceil(total / PAGE);
@@ -105,11 +109,12 @@ function pager(total, page, t) {
 }
 function when(r, ctx) {
   if (!labelDate(r)) return "";
-  return (r.observed_at ? ctx.t("Au ","As of ") : ctx.t("Consulté le ","Checked on ")) + labelDate(r);
+  return (r.observed_at ? ctx.t("Au ","As of ") : ctx.t("Consulté le ","Checked on ")) + date(labelDate(r),ctx.t);
 }
-function details(items) {
-  return `<dl class="br-details">${items.filter(([,v])=>v!=null && v!=="" && v!=="—").map(([k,v])=>
-    `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
+function details(items,title) {
+  const cells=items.filter(([,v])=>v!=null && v!=="" && v!=="—").map(([k,v])=>
+    `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  return cells ? `${title?`<h4>${title}</h4>`:""}<dl class="br-details">${cells}</dl>` : "";
 }
 function badge(ctx, row) {
   return row.stale ? `<small class="br-flag">${ctx.t("Archives · à revérifier","Archived · recheck")}</small>` : "";
@@ -190,6 +195,9 @@ function registryControls(ctx, rows, f) {
       </div><p class="muted">${t("Une durée résiduelle exige une date exacte. Choisir une devise pour comparer les montants. Les notes de crédit exigent un droit de diffusion.","Remaining term requires exact dates. Select a currency to compare amounts. Credit ratings require distribution rights.")}</p></details>`}
     </section>`;
 }
+const coupon = (ctx,r) => r.coupon_kind==="range"?pct(ctx,r.coupon_min)+" – "+pct(ctx,r.coupon_max):pct(ctx,r.coupon_percent);
+const couponLabel = (t,r) => ["fixed_float","reset","step_up"].includes(r.coupon_kind)?t("Coupon initial","Initial coupon"):"Coupon";
+const maturity = (t,r) => date(r.maturity_date || r.maturity_month || r.maturity_year,t);
 function cardDetails(ctx,r,day) {
   const {t,fmt} = ctx;
   const days = daysLeft(r,day);
@@ -199,42 +207,53 @@ function cardDetails(ctx,r,day) {
   if(r.balance_url)links.push(link(t("Encours au bilan","Balance sheet amount"),r.balance_url));
   if(r.benchmark_url)links.push(link(t("Références de la Banque du Canada","Bank of Canada benchmarks"),r.benchmark_url));
   if(r.yield_source && r.yield_source!==r.official_url)links.push(link(t("Résultats d’adjudication","Auction results"),r.yield_source));
-  if(r.purchase_url)links.push(link(t("Achat historique","Historical purchase")+" · "+r.purchase_date,r.purchase_url));
+  if(r.purchase_url)links.push(link(t("Achat historique","Historical purchase")+" · "+date(r.purchase_date,t),r.purchase_url));
   if (r.program_url) links.push(link(t("Programme","Programme"),r.program_url));
   if (r.report_url && r.report_url!==r.official_url) links.push(link(r.project==="telus"?t("Cadre et objectifs","Framework and targets"):t("Affectation des fonds","Allocation report"),r.report_url));
   const explanation = r.project ? project(ctx,r.project) : "";
   const unknown=t("N/D","N/A");
+  const full=n=>cash(ctx,n,r.currency,true);
   return `<section class="br-pane">
     ${explanation?`<p>${esc(explanation)}</p>`:""}
     ${r.evidence==="CBPP" || r.evidence==="PBPP"?`<p>${t("Achat historique de la Banque du Canada. Le montant acheté ne donne pas l’encours actuel.","Historical Bank of Canada purchase. The amount bought does not establish today's balance.")}</p>`:""}
     ${r.pooled?`<p>${r.borrower?t("Seule la part de l’emprunteur est présentée.","Only the borrower’s share is shown."):t("Émission regroupée. Aucune ventilation par ville n’est déduite.","Pooled issue. No city allocation is inferred.")}</p>`:""}
     ${details([
       [t("Émetteur juridique","Legal issuer"),r.issuer],[t("Emprunteur final","Final borrower"),r.borrower || (r.pooled?unknown:null)],
-      [t("Prêteur","Lender"),r.lender],[t("Valeur comptable","Carrying amount"),cash(ctx,r.carrying_value,r.currency,true)],
-      [t("Fourchette publiée","Reported range"),r.coupon_kind==="range"?pct(ctx,r.coupon_min)+" – "+pct(ctx,r.coupon_max):null],
+      [t("Prêteur","Lender"),r.lender],
       [t("Catégorie","Category"),l[r.issuer_level]],[t("Territoire","Jurisdiction"),r.jurisdiction],[t("Secteur","Sector"),l[r.sector]],
-      [t("Référence","Benchmark"),r.benchmark && r.benchmark+" · "+r.benchmark_date+(r.benchmark_stale?t(" · à revérifier"," · recheck"):"")],
-      [t("Taux","Rate type"),l[r.coupon_kind]],[t("Révision","Reset"),r.reset_date],
+      ["ISIN",r.isin],["CUSIP",r.cusip],[t("Série","Series"),r.series],
+    ],t("Émetteur et titre","Issuer and security"))}
+    ${details([
+      [t("Émission","Issue"),date(r.issue_date,t) || r.issue_year],
+      [t("Dernier règlement observé","Last settlement observed"),date(r.settlement_date,t)],
+      [t("Échéance","Maturity"),maturity(t,r)],
+      [t("Durée résiduelle","Remaining term"),days==null || days<=0 ? null : fmt(days/365.2425,2)+t(" ans"," years")],
+      [t("Référence","Benchmark"),r.benchmark && r.benchmark+" · "+date(r.benchmark_date,t)+(r.benchmark_stale?t(" · à revérifier"," · recheck"):"")],
+      [t("Type de taux","Rate type"),l[r.coupon_kind]],[t("Révision","Reset"),date(r.reset_date,t)],
       [t("Paiements par an","Payments per year"),r.frequency ? String(r.frequency)+(r.later_frequency?" → "+r.later_frequency:""):unknown],
       [t("Rang","Seniority"),l[r.seniority] || unknown],[t("Remboursement","Repayment"),l[r.repayment]],
-      [t("Rappel possible dès","Callable from"),r.call_from],
+      [t("Rappel possible dès","Callable from"),date(r.call_from,t)],
       [t("Conditions de rappel","Call terms"),r.call_type==="whole"?t("En totalité aux dates prévues","In whole on scheduled dates"):r.call_type==="regulatory"?t("Sous approbation réglementaire","Subject to regulatory approval"):r.call_type==="noncallable"?t("Non rachetable","Non-callable"):null],
-      [t("Première détection","First detected"),r.first_seen_at],
-      [t("Dernière variation de l’encours","Latest change in balance"),r.balance_change?cash(ctx,r.balance_change.delta,r.currency,true)+" · "+r.balance_change.date:null],
-      [t("Encours précédent","Prior balance"),r.balance_change?cash(ctx,r.balance_change.before,r.currency,true)+" · "+r.balance_change.prior_date:null],
-      ["ISIN",r.isin],["CUSIP",r.cusip],[t("Série","Series"),r.series],
-      [t("Émission","Issue"),r.issue_date || r.issue_year],[t("Dernier règlement observé","Last settlement observed"),r.settlement_date],
-      [t("Durée résiduelle","Remaining term"),days==null || days<=0 ? null : fmt(days/365.2425,2)+t(" ans"," years")],
-      [t("Montant publié","Reported amount"),cash(ctx,r.reported_amount,r.currency,true)],
-      [t("Émissions cumulées","Cumulative issuance"),cash(ctx,r.issued_total,r.currency,true)],
-      [r.settlement_date?t("Montant de la tranche","Tranche amount"):t("Montant émis","Amount issued"),cash(ctx,r.issue_amount,r.currency,true)],
-      [t("Encours déclaré","Reported outstanding"),cash(ctx,r.outstanding_amount,r.currency,true)],
-      [t("Réouvertures observées","Observed reopenings"),r.reopenings],
+    ],t("Dates et modalités","Dates and terms"))}
+    ${details([
+      [r.coupon_kind==="range"?t("Fourchette publiée","Reported range"):couponLabel(t,r),coupon(ctx,r)],
       [t("Rendement à l’émission","Issue yield"),finite(r.yield_percent)?pct(ctx,r.yield_percent):unknown],
       [t("Rendement de marché","Market yield"),finite(r.market_yield)?pct(ctx,r.market_yield):unknown],
-      [t("Notation à l’émission","Rating at issuance"),r.rating?r.rating+" · "+r.rating_date:unknown],
-    ])}
-    ${r.taps?.map(x=>`<span>${t("Réouverture","Reopening")} · ${esc(x.year)} · ${esc(cash(ctx,x.amount,r.currency,true))}</span>`).join("")||""}
+      [t("Notation à l’émission","Rating at issuance"),r.rating?r.rating+" · "+date(r.rating_date,t):unknown],
+    ],t("Coupon et rendements","Coupon and yields"))}
+    ${details([
+      [t("Devise","Currency"),r.currency],
+      [t("Montant publié","Reported amount"),full(r.reported_amount)],
+      [t("Émissions cumulées","Cumulative issuance"),full(r.issued_total)],
+      [r.settlement_date?t("Montant de la tranche","Tranche amount"):t("Montant émis","Amount issued"),full(r.issue_amount)],
+      [t("Encours déclaré","Reported outstanding"),full(r.outstanding_amount)],
+      [t("Valeur comptable","Carrying amount"),full(r.carrying_value)],
+      [t("Réouvertures observées","Observed reopenings"),r.reopenings],
+      [t("Première détection","First detected"),date(r.first_seen_at,t)],
+      [t("Dernière variation de l’encours","Latest change in balance"),r.balance_change?full(r.balance_change.delta)+" · "+date(r.balance_change.date,t):null],
+      [t("Encours précédent","Prior balance"),r.balance_change?full(r.balance_change.before)+" · "+date(r.balance_change.prior_date,t):null],
+    ],t("Émissions et encours","Issuance and balances"))}
+    ${r.taps?.map(x=>`<span>${t("Réouverture","Reopening")} · ${esc(x.year)} · ${esc(full(x.amount))}</span>`).join("")||""}
     ${r.auction_count?`<div><button type="button" data-sales="${esc(r.isin)}" data-due="${esc(r.maturity_date)}">${t("Voir les adjudications","Show auctions")} (${esc(r.auction_count)})</button><div aria-live="polite"></div></div>`:""}
     ${r.coupon_conflict || r.balance_conflict ? `<p class="notice">${r.coupon_conflict ?
       t("Coupons contradictoires sur les tranches. Coupon écarté.","Inconsistent tranche coupons. Coupon excluded.") :
@@ -261,9 +280,9 @@ function registryList(ctx,rows,f,day,page,total) {
   const cards = rows.slice(first,first+PAGE).map(r=>`<details class="br-security">
       <summary><span><b>${esc(issuer(r,ctx.lang))}</b><small>${esc(idOf(r))}</small></span>
       <span><span class="br-chip">${esc(l[r.bond_type])}</span><small>${esc(r.currency || t("Devise non publiée","Currency not stated"))}</small></span>
-      <span><small>${["fixed_float","reset","step_up"].includes(r.coupon_kind)?t("Coupon initial","Initial coupon"):"Coupon"}</small>${esc(r.coupon_kind==="range"?pct(ctx,r.coupon_min)+" – "+pct(ctx,r.coupon_max):pct(ctx,r.coupon_percent))}</span>
-      <span><small>${matured(r,day)?t("Échu","Matured"):r.uncertain_maturity?t("Date à confirmer","Exact date unknown"):t("Échéance","Maturity")}</small>${esc(r.maturity_date || r.maturity_month || r.maturity_year)}</span>
-      <span><small>${finite(r.outstanding_amount)?t("Encours","Outstanding"):finite(r.reported_amount)?t("Montant publié","Reported amount"):t("Montant émis","Issued")}</small>${esc(cash(ctx,r.outstanding_amount ?? r.issue_amount ?? r.reported_amount,r.currency))}</span>
+      <span><small>${couponLabel(t,r)}</small>${esc(coupon(ctx,r))}</span>
+      <span><small>${matured(r,day)?t("Échu","Matured"):r.uncertain_maturity?t("Date à confirmer","Exact date unknown"):t("Échéance","Maturity")}</small>${esc(maturity(t,r))}</span>
+      <span><small>${finite(r.outstanding_amount)?t("Encours","Outstanding"):finite(r.issue_amount)?t("Montant émis","Issued"):t("Montant publié","Reported amount")}</small>${esc(cash(ctx,r.outstanding_amount ?? r.issue_amount ?? r.reported_amount,r.currency))}</span>
       <span><small>${esc(when(r,ctx))}</small>${badge(ctx,r)}</span>
       </summary>${cardDetails(ctx,r,day)}
     </details>`).join("");
@@ -324,7 +343,7 @@ function scenarios(t) {
   const names=[t("Forte baisse","Sharp decline"),t("Baisse importante","Large decline"),t("Baisse modérée","Moderate decline"),
     t("Baisse limitée","Small decline"),t("Stabilité","Unchanged"),t("Hausse limitée","Small rise"),t("Hausse modérée","Moderate rise"),
     t("Hausse importante","Large rise"),t("Forte hausse","Sharp rise"),t("Choc majeur","Major shock")];
-  return {...Object.fromEntries(shocks.map((x,i)=>["bp"+x,names[i]+" · "+(x>0?"+":"")+x+t(" pb"," bp")])),
+  return {...Object.fromEntries(shocks.map((x,i)=>["bp"+x,names[i]+" · "+(x>0?"+":"")+String(x).replace("-","−")+t(" pb"," bp")])),
     custom:t("Variation libre (pb)","Custom shift (bp)"),rate:t("Taux cible (%)","Target rate (%)")};
 }
 
@@ -410,7 +429,7 @@ function fiscalPlans(ctx,series,f,day){
       <h3>${t("Échéanciers budgétaires agrégés","Aggregate fiscal schedules")}</h3>
       <p class="muted">${t("Exercices clos en mars, en CAD. Chaque périmètre reste distinct et ne s’ajoute pas au mur des titres. Les coupons individuels ne sont pas publiés ici.","March fiscal year-ends in CAD. The schedules have different scopes and are not added to the securities wall. Individual coupons are not available here.")}</p>
       <div class="controls">${select("plan",t("Administration","Government"),Object.fromEntries(plans.map(p=>[p.region,p.region])),plan.region)}</div>
-      <p>${link(plan["label_"+ctx.lang],plan.source_url)} · ${t("Solde au","Balance at")} ${esc(plan.as_of)} ${badge(ctx,plan)}</p>
+      <p>${link(plan["label_"+ctx.lang],plan.source_url)} · ${t("Solde au","Balance at")} ${esc(date(plan.as_of,t))} ${badge(ctx,plan)}</p>
       <p class="muted">${t("Une partie de l’exercice en cours peut déjà avoir été remboursée.","Current-year amounts may already be partially repaid.")}</p>
       ${data.map(([year,n])=>`<div class="br-fiscal"><span>${esc(year)}</span><meter min="0" max="${top}" value="${Math.abs(n)}"></meter><b>${esc(cash(ctx,n,"CAD"))}</b></div>`).join("") || noRows(t)}
       ${data.length?`<button type="button" data-plan="${esc(plan.region)}">${t("Exporter cet échéancier","Export this schedule")} CSV</button>`:""}
@@ -431,7 +450,6 @@ function wallView(ctx,rows,f,day,all,series) {
   const selected = groups.find(g=>g.year===f.year) || peak;
   const base=budgetBase(selected,f.currency,series);
   const model=simulateRollover(selected,bp,rate,base?.value);
-  const current = t("Coupons annuels connus","Known annual coupons");
   const note = t("Nominal hors inflation. Sans date précise, l’année courante est exclue et la dernière année est retenue en entier. Les encours absents ou contradictoires sont exclus.",
     "Nominal values before inflation. Where only a year is known the current year is excluded and the last year included in full. Missing or conflicting balances are excluded.");
   return `<div class="stats">
@@ -452,9 +470,13 @@ function wallView(ctx,rows,f,day,all,series) {
           [t("Capital à échéance","Maturing principal"),show(selected.principal)],
           [t("Part du capital retenu","Share of selected principal"),pct(ctx,selected.concentration)],
           [t("Durée résiduelle pondérée (dates précises)","Weighted term (exact dates)"),selected.dated?fmt(selected.term,2)+t(" ans"," years")+" · "+show(selected.dated):null],
+        ],t("Capital à refinancer","Principal to refinance"))}
+        ${details([
           [t("Capital à coupon comparable","Principal with comparable coupon"),show(selected.known)],
           [t("Coupon moyen pondéré","Weighted coupon"),pct(ctx,selected.weighted)],
-          [current,show(model?.current)],
+          [t("Coupons annuels connus","Known annual coupons"),show(model?.current)],
+        ],t("Coupons fixes","Fixed coupons"))}
+        ${details([
           [t("Taux moyen simulé","Simulated average rate"),pct(ctx,model?.rate)],
           [t("Nouvelle charge annuelle comparable","Comparable annual cost after renewal"),show(model?.replacement)],
           [t("Coût supplémentaire","Additional cost"),show(model?.extra)],
@@ -462,7 +484,7 @@ function wallView(ctx,rows,f,day,all,series) {
           [t("Intérêts après renouvellement intégral au taux cible","Interest if fully rolled at target rate"),bp==null?show(selected.annual):null],
           [t("Incidence indicative sur le solde public","Indicative fiscal balance impact"),base?show(model?.balance):null],
           [t("Écart / revenus de référence","Change / reference revenue"),pct(ctx,model?.revenue_share)]
-        ])}
+        ],t("Simulation annuelle","Annual simulation"))}
         ${model&&base?`<p>${link(t("Revenus","Revenue")+" · "+base.year+" · "+show(base.value),base.url)}. ${t("Référence historique, toutes choses égales par ailleurs.","Historical reference, all else held constant.")}</p>`:""}
         ${model&&model.rate<0?`<p class="notice">${t("Cette hypothèse conduit à un taux moyen négatif.","The assumed rate is negative.")}</p>`:""}
         <p class="muted">${t("Sur une année pleine après refinancement des échéances sélectionnées. Écart sur coupons fixes connus, hors bons à escompte, taux variables et titres indexés. Une variation de 100 pb vaut un point de pourcentage.",
@@ -523,7 +545,7 @@ function calendar(ctx,items,month,selected) {
   const cells = Array.from({length:days},(_,i)=>{
     const d = month+"-"+String(i+1).padStart(2,"0");
     const n = byDay.get(d);
-    const text = `${d} · ${n} ${t("titres","securities")}`;
+    const text = n && `${date(d,t)} · ${n} ${t("titres","securities")}`;
     return n ? `<button data-day="${esc(d)}" title="${esc(text)}" aria-label="${esc(text)}" aria-pressed="${selected===d}">${i+1}<small>${n}</small></button>` : `<span>${i+1}</span>`;
   });
   return `<div class="br-cal">
@@ -537,7 +559,7 @@ function auctionControls(ctx, rows, f) {
   const {t}=ctx;
   const l=labels(ctx);
   const all=t("Tous","All");
-  return `<section class="panel">
+  return `<section class="panel br-controls">
     ${titleLine(t("Adjudications du Canada","Canada auctions"),resetButton(t))}
     <div class="controls">
     ${select("scope",t("Périmètre","Scope"),{active:t("Récentes et prévues","Recent and scheduled"),all:t("Archives depuis 1998","Archives since 1998")},f.scope)}
@@ -557,15 +579,15 @@ function auctionView(ctx,filtered,rows,f,page,next,month) {
     const term = r.term ? " · "+esc(r.term) : "";
     const rate = r.average_yield ?? r.allotment_yield;
     return `<details class="br-security"><summary>
-      <span><b>${esc(r.auction_date)}</b><small>${r.auction_time?esc(r.auction_time)+" ET":""}</small></span>
+      <span><b>${esc(date(r.auction_date,t))}</b><small>${r.auction_time?esc(r.auction_time)+" ET":""}</small></span>
       <span>${esc(l[r.security_type])}${term}<small>${esc(r.isin)}</small></span>
-      <span><small>${t("Échéance","Maturity")}</small>${esc(r.maturity_date)}</span>
-      <span><small>${r.awarded_amount?t("Adjugé","Awarded"):t("Proposé","Offered")}</small>${esc(cash(ctx,r.awarded_amount??r.offered_amount,"CAD"))}</span>
-      <span><small>${finite(r.allotment_yield)?t("Taux d’adjudication","Allotment yield"):t("Rendement moyen","Mean yield")}</small>${esc(pct(ctx,rate))}</span>
+      <span><small>${t("Échéance","Maturity")}</small>${esc(maturity(t,r))}</span>
+      <span><small>${finite(r.awarded_amount)?t("Adjugé","Awarded"):t("Proposé","Offered")}</small>${esc(cash(ctx,r.awarded_amount??r.offered_amount,"CAD"))}</span>
+      <span><small>${finite(r.average_yield)?t("Rendement moyen","Mean yield"):t("Taux d’adjudication","Allotment yield")}</small>${esc(pct(ctx,rate))}</span>
       <span><span class="br-chip">${esc(l[r.status])}</span>${badge(ctx,r)}</span></summary>
       <section class="br-pane">${details([
-         [t("Annonce prévue des conditions","Scheduled details release"),r.announcement_date],
-         [t("Règlement","Settlement"),r.settlement_date],
+         [t("Annonce prévue des conditions","Scheduled details release"),date(r.announcement_date,t)],
+         [t("Règlement","Settlement"),date(r.settlement_date,t)],
          ["Coupon",pct(ctx,r.coupon_percent)],
          [t("Proposé","Offered"),cash(ctx,r.offered_amount,"CAD",true)],
          [t("Adjugé","Awarded"),cash(ctx,r.awarded_amount,"CAD",true)],
@@ -577,16 +599,16 @@ function auctionView(ctx,filtered,rows,f,page,next,month) {
   return `<div class="grid br-auction">
     ${calendar(ctx,filtered,month,f.day)}
     <div class="br-pane"><small>${t("Prochaine adjudication de la sélection","Next auction in selection")}</small>
-      <h3>${next ? esc(next.auction_date+" · "+l[next.security_type]) : "—"}</h3>
+      <h3>${next ? esc(date(next.auction_date,t)+" · "+l[next.security_type]) : "—"}</h3>
       <strong class="br-clock" role="timer">${esc(countdown(ctx,next,Date.now()))}</strong>
       <p class="muted">${next ? esc(l[next.status]+" · "+(next.auction_time?next.auction_time+" ET":t("horaire non publié","time not published"))) : ""}</p>
       ${next?`<button data-day="${esc(next.auction_date)}" class="primary">${t("Voir cette date","View this date")}</button>`:""}
-      ${last?`<small>${t("Dernier résultat disponible","Latest result available")} · ${esc(last.auction_date)}</small>
+      ${last?`<small>${t("Dernier résultat disponible","Latest result available")} · ${esc(date(last.auction_date,t))}</small>
       <b>${esc(l[last.security_type])} · ${esc(cash(ctx,last.awarded_amount,"CAD"))}</b>`:""}
       <p class="muted">${t("Heures limites de soumission de Toronto. Dates provisoires susceptibles de changer. La source ne fournit pas systématiquement les deux montants.","Toronto bid deadlines. Tentative dates may change. The source does not always publish both amounts.")}</p>
     </div></div>
     ${titleLine(`<span role="status">${rows.length} ${t("titres","securities")}</span>`,
-        (f.day?`<button data-day="">${esc(f.day)} ×</button>`:"")+select("order",t("Ordre","Order"),{
+        (f.day?`<button data-day="">${esc(date(f.day,t))} ×</button>`:"")+select("order",t("Ordre","Order"),{
           next:t("Prochaines, puis résultats","Upcoming, then results"),"-auction_date":t("Plus récentes","Latest"),auction_date:t("Plus anciennes","Oldest"),
           "-average_yield":t("Rendement moyen","Average yield"),"-coverage_ratio":t("Couverture","Coverage")
         },f.order)+ downloadButton(t,rows.length))}
@@ -628,7 +650,7 @@ async function showSales(ctx,button){
   button.setAttribute("aria-expanded","true");
   container.innerHTML=table([t("Adjudication","Auction"),t("Règlement","Settlement"),t("Adjugé","Awarded"),
     t("Encours avant","Before"),t("Encours après","After"),t("Rendement moyen","Average yield"),t("Rendement d’adjudication","Allotment yield")],
-    result.auctions.map(r=>[link(r.auction_date,r.official_url),esc(r.settlement_date),
+    result.auctions.map(r=>[link(date(r.auction_date,t),r.official_url),esc(date(r.settlement_date,t)),
       ...[r.awarded_amount,r.prior_amount,r.after_amount].map(n=>esc(cash(ctx,n,r.currency))),
       esc(pct(ctx,r.average_yield)),esc(pct(ctx,r.allotment_yield))]));
 }

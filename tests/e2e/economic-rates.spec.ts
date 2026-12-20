@@ -59,6 +59,34 @@ async function open(page: Page, view: string) {
   return panel;
 }
 
+test("la sensibilité relie les 25 chocs et conserve les unités au clavier",async ({page})=>{
+  const panel=await open(page,"risk");
+  const price=panel.locator(".viz svg path[stroke-linejoin]");
+  await expect(price).toHaveAttribute("d",/^M[^M]+$/);
+  expect((await price.getAttribute("d"))?.match(/L/g)).toHaveLength(24);
+  const slider=panel.locator(".viz input[type=range]");
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext",/-300 pb.*CAD/);
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext",/-275 pb.*CAD/);
+});
+
+test("la zone de lecture reste visible sous la courbe",async ({page})=>{
+  const panel=await open(page,"curve");
+  const plot=panel.locator('[data-fi="plot"]');
+  const chart=plot.locator("svg[role=slider]");
+  await chart.press("End");
+  const geometry=await plot.evaluate(el=>{
+    const svg=el.querySelector("svg")!.getBoundingClientRect();
+    const tip=el.querySelector("output")!.getBoundingClientRect();
+    return {height:svg.height,clearance:tip.top-svg.bottom,width:tip.right-document.documentElement.clientWidth};
+  });
+  expect(geometry.height).toBeGreaterThanOrEqual(320);
+  expect(geometry.clearance).toBeGreaterThanOrEqual(0);
+  expect(geometry.width).toBeLessThanOrEqual(1);
+  await expect(plot.locator("output")).toContainText("Long terme");
+});
+
 test("dated curves, keyboard, CSV and heatmap",async ({page})=>{
   const panel=await open(page,"curve");
   await expect(panel.locator('[data-fi="zero"]')).toContainText("30");

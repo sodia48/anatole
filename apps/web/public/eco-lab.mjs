@@ -33,9 +33,6 @@ async function openLab(container) {
   panel.replaceChildren(root);
   const ctx={view,lang,t,api,escape,fmt:formatter(lang),download,select,read,save,account:panel.dataset.account,params:new URLSearchParams(location.search)};
   try{
-    if(name.startsWith('fi-')&&!document.querySelector('link[data-lab-css="'+name+'"]')){
-      const css=document.createElement('link');css.rel='stylesheet';css.href='/'+name+'.css';css.dataset.labCss=name;document.head.append(css);
-    }
     const mod=await import('./'+name+'.mjs');
     await mod.mount(root,ctx);
   }catch{

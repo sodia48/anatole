@@ -36,6 +36,7 @@ export function plot(box,rows,names,ctx,options={}){
  const valid=rows.filter(r=>r.slice(1).some(finite));
  if(valid.length<2){box.textContent=t('Deux observations sont nécessaires au tracé.','Two observations are needed for a chart.');return}
  const canada=['province','finance','index','compare','map','monitor','transmission'].includes(ctx.view);
+ const rates=['ladder','income','risk','funds'].includes(ctx.view);
  const values=rows.flatMap(r=>r.slice(1)).filter(finite);
  const scales=names.map((_,k)=>{
    const list=dual?rows.map(r=>r[k+1]).filter(finite):values;
@@ -77,9 +78,9 @@ export function plot(box,rows,names,ctx,options={}){
    const w=svg.clientWidth;
    if(!w||previousWidth===w)return;
    previousWidth=w;
-   const h=canada?(w<550?336:w<850?380:446):Math.min(420,Math.max(245,w*.36));
+   const h=canada?(w<550?336:w<850?380:446):rates?(w<550?326:360):Math.min(420,Math.max(245,w*.36));
    const bottom=h-34,top=18;
-   const margin=w<400?54:76;
+   const margin=w<400?(rates?66:54):76;
    const right=w-(dual?margin:codes.length&&w>560?55:12);
    const span=right-margin;
    spacing=span/(rows.length-(bars?0:1));
@@ -124,7 +125,7 @@ export function plot(box,rows,names,ctx,options={}){
          add(`<rect x="${cx-spacing*.34}" width="${spacing*.68}" y="${Math.min(zero,cy)}" height="${Math.abs(zero-cy)}" fill="${color}" opacity=".88"/>`);
          return;
        }
-       const gap=i>0&&(typeof row[0]==='number'?row[0]-rows[i-1][0]>1:step&&((Date.parse(row[0])-Date.parse(rows[i-1][0]))/86400000>step*32));
+       const gap=i>0&&(typeof row[0]==='number'?row[0]-rows[i-1][0]>(options.interval??1):step&&((Date.parse(row[0])-Date.parse(rows[i-1][0]))/86400000>step*32));
        d+=(continuous&&!gap?'L':'M')+cx.toFixed(2)+','+cy.toFixed(2);
        continuous=true;
        if(i===last||rows.length<18||gap||!finite(rows[i-1]?.[k+1]))add(`<circle cx="${cx}" cy="${cy}" r="${i===last?4.5:3}" fill="${color}" stroke="var(--panel)"/>`);
@@ -146,7 +147,7 @@ export function plot(box,rows,names,ctx,options={}){
    const px=point.matrixTransform(svg.getScreenCTM().inverse()).x;
    show(Math.max(0,Math.min(rows.length-1,Math.round((px-left)/spacing))));
  };
- find('[data-download]').onclick=()=>download([['Date',...exportNames],...valid],label);
+ find('[data-download]').onclick=()=>download([[options.xLabel??'Date',...exportNames],...valid],label);
  observer??=new ResizeObserver(entries=>entries.forEach(({target})=>{
    if(target.isConnected)layouts.get(target)?.();
    else observer.unobserve(target);

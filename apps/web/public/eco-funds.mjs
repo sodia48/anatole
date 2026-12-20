@@ -161,12 +161,12 @@ export async function mount(root,ctx){
   const attributes=terms(t), draft={}, proposed=ctx.params?.get('ticker')?.toUpperCase();
   const selected=tickers.includes(proposed)?[proposed,...selection.filter(k=>k!==proposed)].slice(0,5):selection.length?selection:defaultSet;
   const tenors={'2Y':t('2 ans','2 years'),'5Y':t('5 ans','5 years'),'10Y':t('10 ans','10 years'),Long:t('Long terme','Long term')};
-  const pct=v=>finite(v)?fmt(v)+' %':'—';
+  const pct=v=>finite(v)?fmt(v,4)+' %':'—';
   const money=v=>finite(v)?fmt(v)+' CAD':'—';
   root.innerHTML=`<section class="panel">
     <h2>${t('FNB obligataires canadiens','Canadian bond ETFs')}</h2>
     <p class="muted">${t('Choisissez jusqu’à cinq FNB de Toronto. La composition du mandat ne garantit pas les pondérations actuelles.','Select up to five Toronto-listed ETFs. Fund mandates do not specify current holding weights.')}</p>
-    <div class="grid">${tickers.map(k=>{const [manager,fr,en]=bondFunds[k];return `<label><input type="checkbox" name="ticker" value="${k}" ${selected.includes(k)?'checked':''}>${k} · ${manager} · ${t(fr,en)}</label>`;}).join('')}</div>
+    <div class="grid">${tickers.map(k=>{const [manager,fr,en]=bondFunds[k];return `<label><input type="checkbox" name="ticker" value="${k}" ${selected.includes(k)?'checked':''}><b>${k}</b><span>${manager} · ${t(fr,en)}</span></label>`;}).join('')}</div>
     <div class="controls">${select('term',t('Obligation fédérale de référence','Federal benchmark bond'),tenors,'5Y')}
       ${select('span',t('Période','Period'),{'3mo':t('3 mois','3 months'),'6mo':t('6 mois','6 months'),'1y':t('1 an','1 year'),'3y':t('3 ans','3 years')},'1y')}
       <button type="button" class="primary" data-compare>${t('Comparer','Compare')}</button></div>
@@ -284,7 +284,7 @@ export async function mount(root,ctx){
     if(selectedKey(root,'capital').checkValidity()&&selectedKey(root,'shift').checkValidity()&&
       ![...documents.querySelectorAll('input')].some(i=>i.value))simulate();
     const metrics=valid.map((f,i)=>priceRisk(aligned,i));
-    const headers=[t('FNB','ETF'),t('Cours CAD','Price CAD'),t('Variation','Change'),t('Volatilité','Volatility'),t('Repli max.','Max drawdown'),t('Sensibilité','Sensitivity'),t('Corrélation','Correlation'),t('Échantillon','Sample')];
+    const headers=[t('FNB','ETF'),t('Cours CAD','Price CAD'),t('Variation du cours','Price change'),t('Volatilité','Volatility'),t('Repli max.','Max drawdown'),t('Sensibilité','Sensitivity'),t('Corrélation','Correlation'),t('Échantillon','Sample')];
     const rows=metrics.map((r,i)=>[names[i],money(last[i+2]),pct(r.move),pct(r.volatility),pct(r.dd),fmt(r.sensitivity),fmt(r.correlation),r.count]);
     panel.innerHTML=`<p>${aligned[0][0]} → ${last[0]} · ${aligned.length} ${t('clôtures communes','matching closes')} · ${finite(last[1])?tenors[tenor]+' '+pct(last[1]):t('Taux communs indisponibles','No matching yields')}</p>${table(headers,rows)}<button type="button" data-risk>CSV ↓</button>`;
     panel.querySelector('[data-risk]').onclick=()=>download([headers,...rows],'Anatole-FNB');
