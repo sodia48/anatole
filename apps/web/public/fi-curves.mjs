@@ -4,6 +4,8 @@ import { escape as esc, finite, formatter, stat, table, source, select, period a
 const bills = ['1M','3M','6M','1Y'];
 const bonds = ['2Y','3Y','5Y','7Y','10Y','Long'];
 const tenors = [...bills,...bonds];
+// Keep a visual discontinuity when an intermediate published term is absent.
+const gaps = (keys,all)=>keys.map((k,i)=>i>0&&all.indexOf(k)!==all.indexOf(keys[i-1])+1);
 const common = tenors.filter(k => k !== 'Long');
 const periods = ['1D','1W','1M','3M','6M','YTD','1Y','3Y','5Y','10Y'];
 const dates = r => r.history.map(([date])=>date);
@@ -43,7 +45,7 @@ function labels({lang,t,fmt}) {
   const label = k=>names[k] ?? k;
   const period = k=>lang==='fr' ? k.replace('YTD','Début année').replace(/(\d)D/,'$1J').replace(/(\d)W/,'$1S').replace(/(\d)Y/,'$1A') : k;
   const bp=t('pb','bp');
-  const pct = n => finite(n)?fmt(n,3)+' %':'—';
+  const pct = n => finite(n)?fmt(n,6)+' %':'—';
   const delta = n => finite(n)?signed(n,fmt)+' '+bp:'—';
   const rate = (s,k)=>stat(label(k),pct(s.latest),asOf(s,t));
   return {label,period,bp,pct,delta,rate};
@@ -148,7 +150,12 @@ function trace(root,ctx,{axis,lines,title,unit='%',indexed=false,domain,breaks=[
         const X=x(i),Y=y(n);
         path+=(previous&&!gap?'L':'M')+X+' '+Y;
         if(indexed||i===last||last<19||gap||!previous)dots+=`<circle cx="${X}" cy="${Y}" r="4"/>`;
-        if(indexed&&!k&&!tilt&&amount(l,n).length<11)dots+=`<text x="${X}" y="${Y+(n<lines[1]?.points[i]?24:-14)}" text-anchor="middle">${amount(l,n)}</text>`;
+        if(indexed&&!k&&!tilt&&amount(l,n).length<11){
+          // Keep the first value on the plot side of the vertical axis.
+          const anchor=i===0?'start':i===last?'end':'middle';
+          const below=finite(lines[1]?.points[i])&&n<lines[1].points[i];
+          dots+=`<text x="${X}" y="${Y+(below?23:-14)}" text-anchor="${anchor}">${amount(l,n)}</text>`;
+        }
         previous=true;
       });
       return `<g ${id(l,k)}><path d="${path}"/>${dots}</g>`;
@@ -189,7 +196,7 @@ function curve(root,ctx,model) {
   const days=commonDays.length?commonDays:[...new Set(ordered.flatMap(k=>dates(S[k])))].sort();
   const marks=Object.fromEntries(ordered.map(k=>[k,values(S[k])]));
   if(!days.length){root.innerHTML=noData(t);return;}
-  const breaks=ordered.map((k,i)=>i&&tenors.indexOf(k)!==tenors.indexOf(ordered[i-1])+1);
+  const breaks=gaps(ordered,tenors);
   const bounds=ordered.flatMap(k=>[...marks[k].values()].filter(finite));
   const domain=bounds.length&&[Math.min(...bounds),Math.max(...bounds)];
   const last=days.length-1;
@@ -438,7 +445,7 @@ function international(root,ctx,model) {
     </section>`;
   if(commonCloses.length){
     const date=commonCloses.at(-1);
-    trace(slot(root,'curves'),ctx,{axis:daily.map(label),title,indexed:true,
+    trace(slot(root,'curves'),ctx,{axis:daily.map(label),title,indexed:true,breaks:gaps(daily,common),
       lines:[{id:'CA',label:'Canada · CAD · '+date,points:daily.map(k=>values(canada[k]).get(date))},
              {id:'US',label:'US · USD · '+date,points:daily.map(k=>values(us[k]).get(date))}]});
   }
@@ -581,7 +588,7 @@ async function extraCurves(root,ctx,model){
     const rows=points.map(m=>{const [a,b]=groups.map(x=>values(x.series[m]).get(day));return [m,a,b,finite(a)&&finite(b)?Math.round((a-b)*10000)/100:null]});
     const head=[day,...names,t('A − B (pb)','A − B (bp)')];
     out.innerHTML='<div data-chart></div>'+table(head,rows.map(([m,a,b,v])=>[label(m),pct(a),pct(b),fmt(v,4)]))+'<button>CSV ↓</button>';
-    trace(out.querySelector('[data-chart]'),ctx,{axis:points.map(label),title:day,indexed:true,lines:names.map((name,i)=>({id:pair[i],label:name+' · '+day,points:rows.map(r=>r[i+1])}))});
+    trace(out.querySelector('[data-chart]'),ctx,{axis:points.map(label),title:day,indexed:true,breaks:gaps(points,terms),lines:names.map((name,i)=>({id:pair[i],label:name+' · '+day,points:rows.map(r=>r[i+1])}))});
     out.lastElementChild.onclick=()=>download([head,...rows],'Anatole-'+pair.join('-'));
   }
   block.onchange=draw;draw();

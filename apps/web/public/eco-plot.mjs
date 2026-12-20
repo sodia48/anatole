@@ -105,7 +105,9 @@ export function plot(box,rows,names,ctx,options={}){
        add(`<text x="${k?right+5:margin-5}" y="${cy+4}" text-anchor="${k?'start':'end'}">${e(short.format(Math.abs(val)<1e-12?0:val))}</text>`);
      });
    }
-   const count=Math.min(rows.length-1,Math.max(1,Math.floor(span/115)));
+   let count=Math.min(rows.length-1,Math.max(1,Math.floor(span/115)));
+   // Rounding tick indices can squeeze two dates into a single observation gap.
+   while(rates&&count>1&&Math.floor((rows.length-1)/count)*spacing<136)count--;
    for(let i=0;i<=count;i++){
      const index=Math.round(i*(rows.length-1)/count);
      add(`<text x="${i===0?3:i===count?w-3:x(index)}" y="${h-8}" text-anchor="${i===0?'start':i===count?'end':'middle'}">${e(date(rows[index][0]))}</text>`);

@@ -56,6 +56,8 @@ test('Missing tenors break the path, narrow layouts preserve all observations an
   // 1 month to 2 years skips unavailable terms. The 3-year observation is null.
   assert.equal(path.match(/M/g).length,3);
   assert.match(target.innerHTML,/class="fi-zero"/);
+  assert.match(target.innerHTML,/text-anchor="start">-0\.125 %/);
+  assert.match(target.innerHTML,/text-anchor="end">2\.974 %/);
   target.clientWidth=228;
   target.clientHeight=350;
   target.redraw();
