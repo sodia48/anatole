@@ -16,6 +16,7 @@ from xml.etree import ElementTree
 import httpx
 
 from app.schemas.ipo_insiders import (
+    IpoInstrumentType,
     IpoItem,
     IpoSnapshot,
     IpoSourceStatus,
@@ -25,6 +26,10 @@ from app.schemas.ipo_insiders import (
 
 TMX_URL = "https://www.tsx.com/en/news/new-company-listings"
 SEC_CURRENT_URL = "https://www.sec.gov/cgi-bin/browse-edgar"
+SEC_FORM_PREFIX = re.compile(
+    r"^\s*(S-1MEF|S-1/A|S-1|F-1MEF|F-1/A|F-1|424B4)\s*[-:]\s*",
+    re.IGNORECASE,
+)
 CACHE_SECONDS = 1800
 REQUEST_TIMEOUT_SECONDS = 22
 PRICE_ENRICHMENT_LIMIT = int(os.getenv("IPO_PRICE_ENRICHMENT_LIMIT", "90"))
@@ -48,6 +53,7 @@ class PriceData:
     currency: str = ""
     label: str = "Prix non publié"
     source_url: str | None = None
+    instrument_type: IpoInstrumentType | None = None
 
     @property
     def published(self) -> bool:
@@ -252,7 +258,35 @@ def parse_tmx_listings(html_text: str) -> list[IpoItem]:
     return output
 
 
-def parse_tmx_issue_price(html_text: str, source_url: str = "") -> PriceData:
+def _tmx_security(html_text: str, symbol: str) -> tuple[str, str | None]:
+    """Match the symbol in either layout. None permits the single-issue parser."""
+    table = TableParser()
+    table.feed(html_text)
+    columns: list[str] = []
+    fields: dict[str, str] = {}
+    for row in table.rows:
+        cells = [cell["text"].strip().lower() for cell in row]
+        if {"security", "symbol"} <= set(cells):
+            columns = cells
+        elif columns and len(cells) == len(columns):
+            issue = dict(zip(columns, cells))
+            if issue["symbol"] == symbol.lower():
+                return issue["security"], issue.get("issue price", "")
+        elif len(cells) == 2:
+            fields[cells[0].rstrip(":")] = cells[1]
+    # Never borrow a neighbouring security's price from a multi-issue notice.
+    if columns:
+        return "", ""
+    if fields.get("symbol") == symbol.lower():
+        return fields.get("security", ""), None
+    if "symbol" in fields:
+        return "", ""
+    return "", None
+
+
+def parse_tmx_issue_price(
+    html_text: str, source_url: str = "", *, symbol: str = ""
+) -> PriceData:
     text = html_to_text(html_text)
     trading_currency_match = re.search(
         r"Trading currency\s*:?\s*(CDN\$|CAD\$?|C\$|USD\$?|US\$)",
@@ -263,14 +297,28 @@ def parse_tmx_issue_price(html_text: str, source_url: str = "") -> PriceData:
         trading_currency_match.group(1) if trading_currency_match else "CAD",
         "CAD",
     )
-    match = re.search(
-        r"Issue price per security\s*:?\s*"
-        r"(?P<currency>CDN\$|CAD\$?|C\$|USD\$?|US\$|\$)?\s*"
-        r"(?P<price>[0-9][0-9,]*(?:\.[0-9]+)?)",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if match is None:
+    security, raw = _tmx_security(html_text, symbol) if symbol else ("", None)
+    instrument: IpoInstrumentType | None = None
+    if re.search(r"\betf\b", security):
+        instrument = "etf"
+    elif re.search(r"\b(?:preferred|preference)\b", security):
+        instrument = "other"
+    if raw is not None:
+        match = re.fullmatch(
+            r"(?P<currency>CDN\$|CAD\$?|C\$|USD\$?|US\$|\$)\s*"
+            r"(?P<price>[0-9][0-9,]*(?:\.[0-9]+)?)",
+            raw,
+            flags=re.IGNORECASE,
+        )
+    else:
+        match = re.search(
+            r"Issue price per security\s*:?\s*"
+            r"(?P<currency>CDN\$|CAD\$?|C\$|USD\$?|US\$|\$)?\s*"
+            r"(?P<price>[0-9][0-9,]*(?:\.[0-9]+)?)",
+            text,
+            flags=re.IGNORECASE,
+        )
+    if raw is None and match is None:
         match = re.search(
             r"(?:Initial public offering|Offering) price(?: per security)?\s*:?\s*"
             r"(?P<currency>CDN\$|CAD\$?|C\$|USD\$?|US\$|\$)?\s*"
@@ -279,17 +327,17 @@ def parse_tmx_issue_price(html_text: str, source_url: str = "") -> PriceData:
             flags=re.IGNORECASE,
         )
     if match is None:
-        return PriceData(source_url=source_url or None)
-    price = parse_number(match.group("price"))
-    if price is None:
-        return PriceData(source_url=source_url or None)
-    currency = normalize_currency(match.group("currency") or "", default_currency)
+        return PriceData(source_url=source_url or None, instrument_type=instrument)
+    currency, price = _currency_and_number(match, default_currency)
+    if price is None or price <= 0:
+        return PriceData(source_url=source_url or None, instrument_type=instrument)
     return PriceData(
         status="final",
         price=price,
         currency=currency,
         label=price_label("final", price=price, currency=currency),
         source_url=source_url or None,
+        instrument_type=instrument,
     )
 
 
@@ -300,13 +348,7 @@ def find_node(entry: ElementTree.Element, name: str) -> ElementTree.Element | No
 
 
 def sec_company_from_title(title: str, form: str) -> tuple[str, str]:
-    text = clean_text(title)
-    text = re.sub(
-        r"^\s*(?:S-1MEF|S-1/A|S-1|F-1/A|F-1|424B4)\s*[-:]\s*",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
+    text = SEC_FORM_PREFIX.sub("", clean_text(title))
     text = re.sub(
         r"\s*\(\d{7,12}\)\s*\(Filer\)\s*$",
         "",
@@ -339,9 +381,10 @@ def parse_sec_atom(xml_text: str, form: str) -> list[IpoItem]:
         title_node = find_node(entry, "title")
         updated_node = find_node(entry, "updated")
         link_node = find_node(entry, "link")
-        company, symbol = sec_company_from_title(
-            title_node.text if title_node is not None else "", form
-        )
+        title = clean_text(title_node.text if title_node is not None else "")
+        prefix = SEC_FORM_PREFIX.match(title)
+        filing_form = prefix.group(1).upper() if prefix else form
+        company, symbol = sec_company_from_title(title, filing_form)
         if not company:
             continue
         source_url = (
@@ -351,7 +394,7 @@ def parse_sec_atom(xml_text: str, form: str) -> list[IpoItem]:
         )
         output.append(
             IpoItem(
-                id=item_id("sec", form, company, source_url),
+                id=item_id("sec", filing_form, company, source_url),
                 event_date=parse_datetime(
                     updated_node.text if updated_node is not None else ""
                 ),
@@ -360,11 +403,11 @@ def parse_sec_atom(xml_text: str, form: str) -> list[IpoItem]:
                 symbols=[symbol] if symbol else [],
                 exchange="NYSE / Nasdaq à confirmer",
                 country="États-Unis",
-                event_type=f"Dépôt réglementaire {form}",
+                event_type=f"Dépôt réglementaire {filing_form}",
                 status="Dossier déposé",
                 instrument_type="company",
                 instrument_label="Société",
-                source_name=f"SEC EDGAR — formulaire {form}",
+                source_name=f"SEC EDGAR — formulaire {filing_form}",
                 source_url=source_url,
                 official=True,
                 confidence_score=85,
@@ -503,6 +546,12 @@ def parse_sec_offer_price(html_text: str, source_url: str = "") -> PriceData:
 
 
 def apply_price(item: IpoItem, price: PriceData) -> IpoItem:
+    if price.instrument_type:
+        item = item.model_copy(update={
+            "instrument_type": price.instrument_type,
+            "instrument_label": INSTRUMENT_LABELS[price.instrument_type],
+            "focus_available": False,
+        })
     if not price.published:
         return item
     confidence = item.confidence_score
@@ -528,22 +577,18 @@ def apply_price(item: IpoItem, price: PriceData) -> IpoItem:
 
 def deduplicate_ipo_items(items: list[IpoItem]) -> list[IpoItem]:
     output: list[IpoItem] = []
-    seen: set[tuple[str, str, str, str]] = set()
+    seen: set[str] = set()
     for item in sorted(
         items,
         key=lambda current: current.event_date
         or datetime.min.replace(tzinfo=UTC),
         reverse=True,
     ):
-        key = (
-            item.country,
-            item.symbol,
-            re.sub(r"[^a-z0-9]+", "", item.company.lower()),
-            item.event_type.split()[-1],
-        )
-        if key in seen:
+        # Event IDs include the TMX listing date or the SEC filing URL.
+        # A second filing by the same issuer must survive pagination.
+        if item.id in seen:
             continue
-        seen.add(key)
+        seen.add(item.id)
         output.append(item)
     return output
 
@@ -593,7 +638,8 @@ class IpoService:
         client: httpx.AsyncClient,
         item: IpoItem,
     ) -> PriceData:
-        cached = await self.cached_price(item.source_url)
+        cache_key = f"{item.source_url}#{item.symbol}"
+        cached = await self.cached_price(cache_key)
         if cached is not None:
             return cached
         if not item.source_url or item.source_url.rstrip("/") == TMX_URL.rstrip("/"):
@@ -601,10 +647,10 @@ class IpoService:
         try:
             response = await client.get(item.source_url, headers=self.headers())
             response.raise_for_status()
-            price = parse_tmx_issue_price(response.text, item.source_url)
+            price = parse_tmx_issue_price(response.text, item.source_url, symbol=item.symbol)
         except Exception:
             price = PriceData(source_url=item.source_url)
-        self._price_cache[item.source_url] = (monotonic(), price)
+        self._price_cache[cache_key] = (monotonic(), price)
         return price
 
     async def sec_price(
@@ -687,7 +733,11 @@ class IpoService:
                 source="TMX",
                 status="unavailable",
                 count=0,
-                detail=type(exc).__name__,
+                detail=(
+                    f"HTTP {exc.response.status_code}"
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else type(exc).__name__
+                ),
                 url=TMX_URL,
             )
 
@@ -724,7 +774,11 @@ class IpoService:
                 source=f"SEC {form}",
                 status="unavailable",
                 count=0,
-                detail=type(exc).__name__,
+                detail=(
+                    f"HTTP {exc.response.status_code}"
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else type(exc).__name__
+                ),
                 url="https://www.sec.gov/search-filings",
             )
 

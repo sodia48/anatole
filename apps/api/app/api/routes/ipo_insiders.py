@@ -26,6 +26,7 @@ async def ipo_directory(
         "all", "company", "etf", "cdr", "fund", "other",
     ] = Query(default="all"),
     limit: int = Query(default=180, ge=1, le=300),
+    offset: int = Query(default=0, ge=0),
     refresh: bool = Query(default=False),
 ) -> IpoSnapshot:
     snapshot = await ipo_service.snapshot(force_refresh=refresh)
@@ -39,10 +40,12 @@ async def ipo_directory(
             item for item in items
             if item.instrument_type == instrument
         ]
-    items = items[:limit]
+    total = len(items)
+    items = items[offset:offset + limit]
     return snapshot.model_copy(
         update={
             "items": items,
+            "total_available": total,
             "summary": summarize_ipo(items),
         }
     )

@@ -45,6 +45,7 @@ export type IpoItem = {
 
 export type IpoSnapshot = {
   items: IpoItem[];
+  total_available?: number | null;
   summary: {
     total: number;
     canada: number;
@@ -118,9 +119,9 @@ export type InsiderSnapshot = {
     buys: number;
     sells: number;
     grants_and_exercises: number;
-    buy_value: number;
-    sell_value: number;
-    net_value: number;
+    buy_value: number | null;
+    sell_value: number | null;
+    net_value: number | null;
     buy_value_currency?: string | null;
     sell_value_currency?: string | null;
     net_value_currency?: string | null;
@@ -167,6 +168,8 @@ async function apiGet<T>(
       method: "GET",
       headers: { Accept: "application/json" },
       cache: "no-store",
+      // The UI handles stale snapshots per query and marks them explicitly.
+      allowStale: false,
       signal,
       retries: 1,
       timeoutMs,
@@ -191,7 +194,7 @@ async function apiGet<T>(
   return (await response.json()) as T;
 }
 
-export function getIpoSnapshot(
+export async function getIpoSnapshot(
   signal?: AbortSignal,
   forceRefresh = false,
 ): Promise<IpoSnapshot> {
@@ -205,11 +208,43 @@ export function getIpoSnapshot(
     query.set("refresh", "true");
   }
 
-  return apiGet<IpoSnapshot>(
-    `/api/v1/discovery/ipo?${query.toString()}`,
-    signal,
-    60_000,
+  const page = () => apiGet<IpoSnapshot>(
+    `/api/v1/discovery/ipo?${query.toString()}`, signal, 60_000,
   );
+  const first = await page();
+  query.delete("refresh");
+  // Finish the same snapshot before applying the local country/type/search filters.
+  const byId = new Map(first.items.map(item => [item.id, item]));
+  const total = first.total_available ?? first.items.length;
+  let offset = first.items.length;
+  while (offset > 0 && offset < total) {
+    query.set("offset", String(offset));
+    let next: IpoSnapshot;
+    try {
+      next = await page();
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      break;
+    }
+    if (next.generated_at !== first.generated_at ||
+        (next.total_available ?? total) !== total || !next.items.length) break;
+    const before = byId.size;
+    for (const item of next.items) byId.set(item.id, item);
+    if (byId.size === before) break;
+    offset += next.items.length;
+  }
+  const items = Array.from(byId.values());
+  return {
+    ...first, items,
+    summary: {
+      total: items.length,
+      canada: items.filter(i => i.country === "Canada").length,
+      united_states: items.filter(i => i.country === "États-Unis").length,
+      companies: items.filter(i => i.instrument_type === "company").length,
+      newly_listed: items.filter(i => i.status === "Cotée").length,
+      regulatory_filings: items.filter(i => i.status === "Dossier déposé").length,
+    },
+  };
 }
 
 export function getInsiderSnapshot(
@@ -244,7 +279,7 @@ export function getInsiderSnapshot(
     `/api/v1/discovery/insiders?${query.toString()}`,
     signal,
     (options.scanLimit ?? 16) <= 10
-      ? 20_000
+      ? 42_000
       : 70_000,
   );
 }
