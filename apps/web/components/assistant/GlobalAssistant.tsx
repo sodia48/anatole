@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PRIVATE_MARKET_LINK } from "@/lib/private-markets-link";
 import { Bot, Send, X } from "@/components/layout/AppIcons";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { askUnifiedAssistant } from "@/lib/api";
@@ -188,7 +189,7 @@ export function GlobalAssistant() {
         }}>
           {turns.length === 0 && <p className={styles.intro}>Posez une question sur cette page, un titre, un ETF, votre portefeuille ou Canada 360.</p>}
           {turns.map((turn, index) => <article key={index} className={turn.role === "user" ? styles.userTurn : styles.assistantTurn}>
-            {turn.result && <span className={styles.skillChip}>{SKILL_LABELS[turn.result.intent] ?? turn.result.intent}</span>}
+            {turn.result && <span className={styles.skillChip}>{turn.result.intent === "private_markets" && context.language === "en" ? "Private Markets" : SKILL_LABELS[turn.result.intent] ?? turn.result.intent}</span>}
             {turn.role === "assistant" ? <AssistantText onReady={keepReadingPosition} text={turn.text} collapseSources={Boolean(turn.result?.evidence.some((row) => row.sources.length > 0))} /> : <p>{turn.text}</p>}
             {turn.result?.intent === "portfolio_analysis" && <PortfolioPositionSummary evidence={turn.result.evidence} />}
             {turn.result?.evidence.some((row) => row.sources.length > 0) && <details><summary>{turn.result.intent === "canada360"
@@ -200,7 +201,7 @@ export function GlobalAssistant() {
                   : source.label} · {source.freshness}{source.timestamp ? ` · ${new Date(source.timestamp).toLocaleDateString("fr-CA")}` : ""}</p>)}
               {turn.result.evidence.flatMap((row) => row.missing_data).map((missing, i) => <p key={`missing-${i}`} className={styles.source}>Donnée manquante · {missing}</p>)}
             </details>}
-            {turn.result?.actions.filter((action) => SAFE_HREF.test(action.href)).map((action) => <Link className={styles.action} key={action.href} href={action.href} onClick={() => setOpen(false)}>{action.label} →</Link>)}
+            {turn.result?.actions.filter((action) => SAFE_HREF.test(action.href) || PRIVATE_MARKET_LINK.test(action.href)).map((action) => <Link className={styles.action} key={action.href} href={action.href} onClick={() => setOpen(false)}>{action.label} →</Link>)}
           </article>)}
           {loading && <p className={styles.pending}>Anatole analyse les données…</p>}
           {pendingPermission && <div className={styles.permission}>

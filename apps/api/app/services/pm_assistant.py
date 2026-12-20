@@ -182,10 +182,10 @@ class _Answer:
         base, args = self.base()
         base += " AND e.funding=1"
         if self.compare:
-            base += " AND c.province IN (" + ",".join("?" * len(self.regions)) + ")"
+            base += " AND "+ self.market.at_event("province") +" IN (" + ",".join("?" * len(self.regions)) + ")"
             args.extend(self.regions)
-        key = "c.province" if self.compare else "c.id"
-        label = "c.province" if self.compare else "c.name"
+        key = self.market.at_event("province") if self.compare else "c.id"
+        label = self.market.at_event("province") if self.compare else "c.name"
         rows = self.market.all(
             f"SELECT {key} id,{label} name, SUM(e.cad) total,COUNT(e.cad) priced,COUNT(*) n" + base
             + f" GROUP BY {key} ORDER BY total DESC,name,id LIMIT ?", [*args, len(self.regions) if self.compare else _TOP])

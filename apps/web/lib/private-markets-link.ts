@@ -1,0 +1,2 @@
+// Same closed grammar as NavigationAction.internal_href. No arbitrary return URLs.
+export const PRIVATE_MARKET_LINK = /^\/marches-prives(?:\?view=(?:overview|deals|investors|support|radar)&lang=(?:fr|en)(?:&province=(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT))?(?:&city=[a-z]{1,30})?(?:&since=\d{4}-\d{2}-\d{2})?(?:&sector=(?:Intelligence\+artificielle|Artificial\+intelligence))?(?:&kind=(?:acquisition|merger))?(?:&status=(?:announced|paid))?)?$/;

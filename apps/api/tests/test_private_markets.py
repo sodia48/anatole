@@ -97,6 +97,25 @@ def _get(api, route, **params):
     return response.json()
 
 
+def test_historical_scope_is_identical_across_results_and_rankings(api):
+    with closing(sqlite3.connect(api.index)) as db:
+        db.execute("""UPDATE events SET info=json_set(info,'$.province','SK','$.city','Regina',
+                   '$.sector','Métaux','$.sector_en','Metals') WHERE id='sold'""")
+        db.commit()
+    recap = _get(api, "overview", province="SK", sector="Metals", lang="en")
+    assert recap["regions"]==[{"name":"SK","amount":2_000_000,"count":1}]
+    assert recap["sectors"][0]["name"]=="Metals"
+    assert recap["top"][0]["province"]=="SK"
+    assert [row["name"] for row in recap["investors"]]==["Capital C"]
+    assert _get(api,"deals",city="Regina")["items"][0]["id"]=="sold"
+    area=next(x for x in _get(api,"map")["regions"] if x["name"]=="SK")
+    assert area["municipalities"][0]["name"]=="Regina"
+    assert _get(api,"companies/sec-456")["company"]["province"]=="ON"
+    assert [row["name"] for row in _get(api,"overview",q="Atelier",stage="A")["investors"]]==["Capital A","Capital B"]
+    grants=_get(api,"support")
+    assert grants["meta"]["start"]==grants["items"][0]["date"]
+
+
 def test_public_alias_join_quality_and_no_double_counting(api):
     company = _get(api, "companies/sec-123", lang="en")
     assert company["company"]["id"] == "ca-ai" == _get(api, "companies/cc-123")["company"]["id"]

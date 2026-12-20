@@ -127,6 +127,17 @@ class Markets:
     def read(self, row):
         return fields(row, self.lang, self.sources)
 
+    def at_event(self, name):
+        """Historical location and classification, falling back to the current filing."""
+        assert name in ("province", "city", "sector", "region")
+        if name == "sector" and self.lang == "en":
+            return (
+                "COALESCE(json_extract(e.info,'$.sector_en'),json_extract(e.info,'$.sector'),"
+                + self.sector
+                + ")"
+            )
+        return f"COALESCE(NULLIF(json_extract(e.info,'$.{name}'),''),c.{name})"
+
     def corporate(self, events=False, support=False, entity=True):
         f = self.f
         where, params = [], []
@@ -139,6 +150,8 @@ class Markets:
             v = getattr(f, k)
             if v:
                 label = self.sector if k == "sector" else "c." + k
+                if events and k != "subsector":
+                    label = self.at_event(k)
                 if k == "subsector":
                     label = "json_extract(c.info,'$.subsector" + ("_en" if self.lang == "en" else "") + "')"
                 if k in ("city", "region", "subsector"):
@@ -150,7 +163,10 @@ class Markets:
                     add("fold(" + label + ") LIKE ?", norm(v) + "%")
                 elif k == "sector":
                     if norm(v) in ("ai", "ia", "artificial intelligence", "intelligence artificielle"):
-                        add("c.sector=?", "Intelligence artificielle")
+                        add(
+                            (self.at_event("sector") if events else self.sector) + "=?",
+                            "Artificial intelligence" if self.lang == "en" else "Intelligence artificielle",
+                        )
                     else:
                         add(label + "=?", v)
                 else:
@@ -158,7 +174,10 @@ class Markets:
         if f.q:
             words = norm(f.q).split()[:9]
             if len(words) == 1 and words[0] in ("ia", "ai"):
-                add("c.sector=?", "Intelligence artificielle")
+                add(
+                    (self.at_event("sector") if events else self.sector) + "=?",
+                    "Artificial intelligence" if self.lang == "en" else "Intelligence artificielle",
+                )
             elif words:
                 add(
                     "c.rowid IN (SELECT rowid FROM lookup WHERE lookup MATCH ?)",
@@ -369,25 +388,29 @@ class Markets:
         )
         return dict(meta=self.meta, investor=investor, events=events, companies=holdings, partners=partners)
 
-    def investors(self, limit=None):
+    def investors(self, limit=None, scope=None):
         where = "e.date BETWEEN ? AND ?"
         args = [self.low, self.end]
         if self.f.q:
             where += " AND fold(i.name) LIKE ?"
             args.append("%" + norm(self.f.q) + "%")
         if self.f.province:
-            where += " AND c.province=?"
+            where += " AND " + self.at_event("province") + "=?"
             args.append(self.f.province)
         if self.f.city:
-            where += " AND fold(c.city) LIKE ?"
+            where += " AND fold(" + self.at_event("city") + ") LIKE ?"
             args.append(norm(self.f.city) + "%")
         if self.f.sector:
-            where += " AND " + self.sector + "=?"
+            where += " AND " + self.at_event("sector") + "=?"
             args.append(self.f.sector)
+        if scope:
+            where, args = scope
         rows = self.all(
             "SELECT i.*,COUNT(DISTINCT p.event_id) count,SUM(p.cad) amount, GROUP_CONCAT(DISTINCT "
-            + self.sector
-            + ") sectors, GROUP_CONCAT(DISTINCT c.province) regions FROM investors i "
+            + self.at_event("sector")
+            + ") sectors, GROUP_CONCAT(DISTINCT "
+            + self.at_event("province")
+            + ") regions FROM investors i "
             "JOIN participants p ON p.investor_id=i.id JOIN events e ON e.id=p.event_id JOIN c ON c.id=e.company_id "
             "WHERE "
             + where
@@ -424,6 +447,8 @@ class Markets:
 
     def projection(self, view):
         aid = view == "support"
+        if aid and self.low == "0001-01-01":
+            self.meta["start"] = self.count("SELECT MIN(date) FROM support")
         guard, args = self.corporate(events=True, support=aid)
         base = "FROM " + ("support" if aid else "events") + " e JOIN c ON c.id=e.company_id WHERE " + guard
         flow = base + " AND e.funding=1"
@@ -446,9 +471,9 @@ class Markets:
                 median=median(amounts) if amounts else None,
                 average=sum(amounts) / len(amounts) if amounts else None,
                 top=self.enrich([self.read(x) for x in top]),
-                investors=self.investors(10)["items"],
-                sectors=self.rollup(flow, args, self.sector),
-                regions=self.rollup(flow, args, "c.province"),
+                investors=self.investors(10, scope=(guard + " AND e.funding=1", args))["items"],
+                sectors=self.rollup(flow, args, self.at_event("sector")),
+                regions=self.rollup(flow, args, self.at_event("province")),
                 history=self.time_series(flow, args),
             )
         if view == "network":
@@ -479,19 +504,30 @@ class Markets:
                     [self.low, self.end, self.low, self.end],
                 )
             }
-            portions = {row["name"]: row for row in self.rollup(flow, args, "c.province")}
+            portions = {row["name"]: row for row in self.rollup(flow, args, self.at_event("province"))}
             regions = []
             from app.services.pm_index import REGIONS
 
             for code in sorted(REGIONS):
                 rec = portions.get(code, {"name": code, "count": 0, "amount": None})
-                local = flow.replace("events e JOIN c", "events e CROSS JOIN c") + " AND c.province=?"
+                local = (
+                    flow.replace("events e JOIN c", "events e CROSS JOIN c")
+                    + " AND "
+                    + self.at_event("province")
+                    + "=?"
+                )
                 rec.update(registered.get(code, {}))
-                rec["sectors"] = self.rollup(local, args + [code], self.sector)
+                rec["sectors"] = self.rollup(local, args + [code], self.at_event("sector"))
                 rec["municipalities"] = self.all(
-                    "SELECT c.city name,c.region,COUNT(*) count,SUM(e.cad) amount "
+                    "SELECT "
+                    + self.at_event("city")
+                    + " name,"
+                    + self.at_event("region")
+                    + " region,COUNT(*) count,SUM(e.cad) amount "
                     + local
-                    + " AND c.city IS NOT NULL GROUP BY c.city,c.region ORDER BY amount DESC LIMIT 50",
+                    + " AND "
+                    + self.at_event("city")
+                    + " IS NOT NULL GROUP BY 1,2 ORDER BY amount DESC LIMIT 50",
                     args + [code],
                 )
                 regions.append(rec)
@@ -517,7 +553,7 @@ class Markets:
         ):
             # Page only the awards. Resolve company names after limiting the rows,
             # keeping six-digit award sets out of random-access company joins.
-            guard = guard.replace("c.province", "json_extract(e.info,'$.province')")
+            guard = guard.replace(self.at_event("province"), "json_extract(e.info,'$.province')")
             subset = "FROM support e WHERE " + guard
             by_size = "FROM support e INDEXED BY su3 WHERE " + guard
             full = guard == "e.date BETWEEN ? AND ?" and self.low == "0001-01-01"
@@ -589,7 +625,7 @@ class Markets:
             for period, days in (("day", 1), ("week", 7), ("month", 30)):
                 extra = flow + " AND e.date>=?"
                 par = args + [(self.now - timedelta(days=days - 1)).isoformat()]
-                sectors = self.rollup(extra, par, self.sector)
+                sectors = self.rollup(extra, par, self.at_event("sector"))
                 agg = self.all("SELECT COUNT(*) count, SUM(e.cad) amount " + extra, par)[0]
                 out["digest"].append(
                     {"period": period, "sector": sectors[0]["name"] if sectors else None, **agg}

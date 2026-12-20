@@ -153,6 +153,23 @@ test('Public support uses the full index and explains commitment status',async({
   await expect(main).toContainText('versements');
 });
 
+test('Private markets answers link back to a scoped search and cite supporting evidence', async ({page}) => {
+  await open(page, '?view=investors');
+  await page.locator('button[aria-label="Ouvrir Anatole Assistant"]').click();
+  const dialog=page.getByRole('dialog',{name:'Anatole Assistant'});
+  await dialog.locator('#global-assistant-question').fill('Qui investit dans l’intelligence artificielle au Canada ?');
+  await dialog.locator('button[type=submit]').click();
+  const log=dialog.getByRole('log');
+  const action=log.locator('a[href^="/marches-prives?view=investors"]');
+  await expect(action).toBeVisible();
+  await expect(action).toHaveAttribute('href',/sector=Intelligence\+artificielle/);
+  await log.locator('details summary').first().click();
+  await expect(log.locator('details[open] a[href^="https://"]').first()).toBeVisible();
+  await action.click();
+  await expect(page).toHaveURL(/view=investors&lang=fr&sector=Intelligence\+artificielle/);
+  await ready(page);
+});
+
 test('Local account saves an isolated favorite, alert and search across visits',async({context,page,baseURL},info)=>{
   test.skip(!baseURL||!['localhost','127.0.0.1'].includes(new URL(baseURL).hostname),'Requires local test accounts');
   const registration=await context.request.post('/api/account/register',{data:{
