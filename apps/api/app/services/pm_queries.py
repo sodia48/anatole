@@ -17,6 +17,7 @@ class Filters(BaseModel):
     period: str = Field("MAX", pattern=r"^(1M|3M|6M|YTD|1Y|3Y|5Y|MAX)$")
     q: str = ""
     province: str = ""
+    project_region: str = Field("", pattern=r"^(?:[A-Z]{2})?$")
     region: str = ""
     city: str = ""
     sector: str = ""
@@ -339,7 +340,10 @@ class Markets:
         )
         if not record:
             return None
+        from app.services.pm_intelligence import detail
+
         item = self.read(record[0])
+        industry = detail(self, item, record[0].get("sector_en"))
         key = item["id"]
         similar = []
         if record[0].get("sector") not in (None, "Autre", "Other"):
@@ -354,6 +358,7 @@ class Markets:
         return dict(
             meta=self.meta,
             company=item,
+            industry=industry,
             events=self.events_for(key),
             support=self.events_for(key, aid=True),
             investors=self.partners(key),
@@ -531,7 +536,9 @@ class Markets:
                     args + [code],
                 )
                 regions.append(rec)
-            return dict(meta=self.meta, regions=regions)
+            from app.services.pm_intelligence import inventory
+            return dict(meta=self.meta, regions=regions,
+                        inventory=inventory(self.lang, self.f.project_region or self.f.province or 'Multi'))
         if view == "deals":
             base += " AND e.kind IN ('equity','debt','merger','acquisition','growth','pe')"
         order = "e.cad DESC,e.id" if self.f.sort == "amount" else "e.date DESC,e.id"

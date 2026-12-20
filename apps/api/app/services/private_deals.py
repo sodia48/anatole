@@ -298,6 +298,12 @@ def iter_companies(path: Path = BUNDLE) -> Iterator[Row]:
     """Stream the latest corporate identity per SEC CIK, never infer private status."""
     for cik, rows, listing, _ in _groups(path):
         last = max(rows, key=lambda r: (r["published"], r["accession"]))
+        last = dict(last)
+        codes = {r["sic"] for r in rows if r.get("sic")}
+        if not last.get("sic") and len(codes) == 1 and last["sector"] == "Other":
+            prior = max((r for r in rows if r.get("sic")), key=lambda r: r["published"])
+            last["sic"] = prior["sic"]
+            last["sic_source"] = _source(cik, prior)["source_url"]
         name = last["name"]
         aliases = sorted({r["name"] for r in rows if r["name"].casefold() != name.casefold()})
         yield {
@@ -305,6 +311,7 @@ def iter_companies(path: Path = BUNDLE) -> Iterator[Row]:
             "name": name, "aliases": aliases, "status": "unknown",
             "kind": "listed" if listing and listing["exchange"] != "OTC" else "unknown",
             **_location(last), **_source(cik, last), **listing,
+            **({"sic_source": last["sic_source"]} if last.get("sic_source") else {}),
         }
 
 
