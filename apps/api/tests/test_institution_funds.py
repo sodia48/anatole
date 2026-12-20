@@ -55,6 +55,16 @@ def test_verified_venture_and_classes(tmp_path):
     assert canadian_id("TOI.TO") is None
 
 
+def test_partial_name_preserves_fund_scope(tmp_path):
+    from app.services.institution_markets import market_positions
+    store = prepared_store(tmp_path)
+    params = dict(q="5N", period=None, market=None, country=None, exchange=None,
+                  sector=None, manager=None, filed_at=None, offset=0, limit=20)
+    cards = market_positions(store, status=None, **params)["funds"]
+    assert len(cards) == 3 and {row["cusip"] for row in cards} == {"33833X101"}
+    assert not market_positions(store, status="new", **params)["funds"]
+
+
 def test_cross_listings_and_missing():
     assert canadian_id("BBD-B.TO") != canadian_id("BBD-A.TO")
     assert canadian_id("MGM") is None

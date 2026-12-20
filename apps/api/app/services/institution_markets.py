@@ -116,9 +116,12 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
     reports = current([*BASE, *filter(bool, read(store).values())]) if show_funds else BASE
     funds = []
     if show_funds:
+        # A unique suggestion can surface its named fund cards, but never
+        # attribute ambiguous partial results to a single issuer.
+        fund_ids = matching if len(suggestions) == 1 else exact
         for doc in reports:
             for x in doc["rows"]:
-                if x["cusip"] in exact or (
+                if x["cusip"] in fund_ids or (
                     not (manager or market or exchange or country or sector)
                     and (needle in (x["cusip"], x["isin"]) or normal(needle) == normal(x["issuer"]))
                 ):
@@ -140,7 +143,7 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
         if any((market, country, exchange, sector)):
             query = query.where(h.cusip.in_(mapped))
         if needle:
-            if exact or suggestions and not matching:
+            if exact or (suggestions and not matching):
                 query = query.where(h.cusip.in_(matching))
             else:
                 query = query.where(or_(h.cusip.in_(matching), h.cusip == needle,

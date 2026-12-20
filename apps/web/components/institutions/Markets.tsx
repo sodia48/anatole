@@ -102,7 +102,7 @@ export default function Markets({ language, managers, query, choose }: Props) {
       {query && <aside className={styles.coverage}>
         <strong>{tr.breakdown}</strong>
         <div className={styles.tabs}>
-          <span>13F · {new Set(result.results.map(row => row.cik)).size}{result.more ? "+" : ""}</span>
+          <span>13F · {new Set(result.results.map(row => row.cik)).size}</span>
           {!offset && !filters.manager && !filters.status && !filters.filed_at && <>
             <span>N-PORT · {new Set(result.funds?.map(row => row.series)).size} / {result.series ?? "—"}</span>
             {Object.entries({fund:tr.funds, pension:tr.pensions, ownership:tr.ownership}).map(([kind,title]) =>
@@ -129,7 +129,7 @@ export default function Markets({ language, managers, query, choose }: Props) {
           {d.stale && <small>{tr.archived}</small>}
           {d.weight!=null&&<span>{d.kind === "fund" ? tr.fundweight : tr.undilutedstake} · {n(d.weight,"%")}</span>}
           {d.rank!=null&&<span>{tr.rank} · {d.rank}</span>}
-          {d.cad_millions!=null&&<span>{tr.exposure} · {n(d.cad_millions)}</span>}
+          {d.cad_millions!=null&&<span>{tr.exposure} · {d.cad_millions.toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}</span>}
           {d.shares != null && <span>{n(d.shares)} {shares} {d.change!=null&&n(d.change,"",true)}</span>}
           <a href={d.source} target="_blank" rel="noreferrer">{tr.disclosure} · {d.observed} ↗</a>
         </article>)}</div>
