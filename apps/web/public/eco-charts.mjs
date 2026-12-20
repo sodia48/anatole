@@ -93,9 +93,9 @@ function transmission(root,ctx,data,events){
   ${matched.length<clip.length?`<small>${t('Les lacunes ne sont pas comblées. Le calcul mobile reprend après une fenêtre complète.','No gaps are filled. Rolling calculations resume after a complete window.')}</small>`:''}
   <div class="viz"></div><p class="notice">${t('Pearson sur les valeurs d’origine. Tendances communes et révisions possibles. Une corrélation ne démontre aucune causalité.','Pearson on original values. Common trends and revisions are possible. Correlation does not establish causality.')}</p>
   <p>${provenance(a,L[v.a],t)}</p><p>${provenance(b,L[v.b],t)}</p>`;
-  const [chart,rolling]=out.querySelectorAll('.viz');
+  const [chart,seriesPlot]=out.querySelectorAll('.viz');
   plot(chart,points,[v.a,v.b].map(k=>L[k]+(base?'':' · '+data[k].unit)),ctx,{dual:!base,annotations:notes,recessions:[['2008-10','2009-05'],['2020-02','2020-04']]});
-  plot(rolling,windowed,[t('Corrélation mobile','Rolling correlation')],ctx);
+  plot(seriesPlot,windowed,[t('Corrélation mobile','Rolling correlation')],ctx);
   out.querySelector('[data-back]').onclick=()=>{offset+=Math.min(m-count+1,Math.ceil(count/2));show()};
   out.querySelector('[data-next]').onclick=()=>{offset=Math.max(0,offset-Math.ceil(count/2));show()}
  }

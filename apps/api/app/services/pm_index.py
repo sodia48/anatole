@@ -1,0 +1,477 @@
+"""Read-only public market index. Built off the request path and atomically published."""
+
+from __future__ import annotations
+
+import bisect
+import hashlib
+import json
+import math
+import os
+import re
+import sqlite3
+import tempfile
+import threading
+import unicodedata
+from datetime import date, datetime, timedelta, UTC
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+DATA = Path(__file__).resolve().parents[1] / "data"
+TORONTO = ZoneInfo("America/Toronto")
+_files = tempfile.TemporaryDirectory(prefix="anatole-public-pm-", ignore_cleanup_errors=True)
+ROOT = Path(_files.name)
+INDEX = ROOT / "markets.sqlite"
+BUILD = threading.Lock()
+FINANCING = {"equity", "debt", "pe", "growth"}
+DEALS = FINANCING | {"merger", "acquisition"}
+REGIONS = set("AB BC MB NB NL NS NT NU ON PE QC SK YT".split())
+SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,149}")
+STOP = re.compile(r"[^a-z0-9]+")
+_ASCII = str.maketrans({ord(a): b for a, b in zip("éèêëçàâäîïôöùûüÿ", "eeeecaaaiioouuuy")})
+
+
+_ASCII.update(str.maketrans("’‐‑–—", "     "))
+
+
+def norm(text):
+    x = str(text or "").lower()
+    if not x.isascii():
+        x = unicodedata.normalize("NFKD", x.translate(_ASCII)).encode("ascii", "ignore").decode()
+    return STOP.sub(" ", x).strip()
+
+
+def slug(name):
+    return "inv-" + norm(name).replace(" ", "-")[:92] + "-" + hashlib.sha256(name.encode()).hexdigest()[:6]
+
+
+def iso_now():
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def today():
+    return datetime.now(TORONTO).date()
+
+
+def valid_day(value):
+    if not value:
+        return None
+    return date.fromisoformat(value).isoformat()
+
+
+def money(n):
+    if n is None:
+        return None
+    if isinstance(n, bool) or not isinstance(n, (int, float)) or not math.isfinite(n) or not 0 < n < 1e15:
+        raise ValueError("Invalid reported amount")
+    return n
+
+
+class FX:
+    def __init__(self, rates):
+        self.rates = rates
+        self.days = sorted(rates)
+
+    def cad(self, value, currency, stamp):
+        if value is None or currency == "CAD":
+            return value, None, None
+        i = bisect.bisect_right(self.days, stamp) - 1
+        if i < 0 or currency != "USD":
+            return None, None, None
+        key = self.days[i]
+        if (date.fromisoformat(stamp) - date.fromisoformat(key)).days > 5:
+            return None, None, None
+        rate = self.rates[key]
+        if not 0.1 < rate < 10:
+            raise ValueError("Invalid FX")
+        return (
+            float(
+                (Decimal(str(value)) * Decimal(str(rate))).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+            ),
+            key,
+            rate,
+        )
+
+
+SCHEMA = """
+CREATE TABLE c (
+ id TEXT PRIMARY KEY, name TEXT, province TEXT, city TEXT, region TEXT, sector TEXT, sector_en TEXT,
+ kind TEXT, status TEXT, incorporated TEXT, incorporation_year INT, status_date TEXT, sort_name TEXT,
+ search TEXT, info TEXT, amount REAL, aid REAL, valuation_cad REAL, investor_count INT DEFAULT 0,
+ last_activity TEXT, radar TEXT, enriched INTEGER DEFAULT 0
+);
+CREATE TABLE alias (external_id TEXT PRIMARY KEY, id TEXT);
+CREATE TABLE events(
+ id TEXT PRIMARY KEY, company_id TEXT, date TEXT, kind TEXT, stage TEXT, status TEXT, amount REAL,
+ currency TEXT, cad REAL, funding INTEGER, deal INTEGER, info TEXT);
+CREATE TABLE support (
+ id TEXT PRIMARY KEY, company_id TEXT, date TEXT, kind TEXT, status TEXT, amount REAL, currency TEXT, cad REAL, info TEXT);
+CREATE TABLE investors(id TEXT PRIMARY KEY,name TEXT,info TEXT);
+CREATE TABLE participants(event_id TEXT, company_id TEXT, investor_id TEXT, amount REAL,currency TEXT,cad REAL,
+ PRIMARY KEY (event_id,investor_id));
+CREATE TABLE meta (value TEXT);
+"""
+INDEXES = """
+CREATE INDEX ci ON c(sort_name);
+CREATE INDEX cp ON c(province);
+
+CREATE INDEX cst ON c(sector);
+CREATE INDEX ck ON c(kind);
+CREATE INDEX cd ON c(incorporation_year DESC,incorporated DESC);
+CREATE INDEX ca ON c(last_activity DESC,sort_name);
+CREATE INDEX cr ON c(radar) WHERE radar IS NOT NULL;
+CREATE INDEX cf ON c(amount DESC) WHERE amount IS NOT NULL;
+CREATE INDEX ev1 ON events(company_id,date);
+CREATE INDEX ev2 ON events(date,kind);
+CREATE INDEX su1 ON support(company_id,date);
+CREATE INDEX su2 ON support(date DESC,id);
+CREATE INDEX su3 ON support(cad DESC,id);
+CREATE INDEX sr1 ON support(json_extract(info,'$.province'),date DESC,id,cad,company_id);
+CREATE TABLE regions AS SELECT province, count(*) companies FROM c WHERE province IS NOT NULL GROUP BY province;
+CREATE TABLE transitions AS SELECT province,incorporated date,0 closed,COUNT(*) n FROM c
+ WHERE incorporation_year IS NOT NULL AND incorporated IS NOT NULL GROUP BY province,incorporated
+ UNION ALL SELECT province,status_date,1,COUNT(*) FROM c
+ WHERE status='dissolved' AND status_date IS NOT NULL GROUP BY province,status_date;
+CREATE INDEX pinv ON participants(investor_id,company_id);
+CREATE INDEX pc ON participants(company_id);
+CREATE VIRTUAL TABLE lookup USING fts5(search,content='c',content_rowid='rowid',tokenize='unicode61 remove_diacritics 2');
+INSERT INTO lookup(lookup) VALUES('rebuild');
+"""
+
+
+def encode(v):
+    return json.dumps(v, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def origin(row):
+    if not (
+        SLUG.fullmatch(row["id"])
+        and row.get("source_name")
+        and row.get("source_license")
+        and row.get("source_url", "").startswith("https://")
+        and row.get("retrieved_at")
+    ):
+        raise ValueError("Missing source or invalid identifier")
+    if row.get("published_at"):
+        valid_day(row["published_at"][:10])
+
+
+def compact(row):
+    if row.get("source_key"):
+        for key in (
+            "source_name",
+            "source_url",
+            "source_license",
+            "retrieved_at",
+            "published_at",
+            "license_url",
+            "effective_date",
+        ):
+            row.pop(key, None)
+        for key in list(row):
+            if row[key] in (None, "", []):
+                row.pop(key)
+
+
+def company_values(item, fx):
+    r = dict(item)
+    origin(r)
+    if r.get("kind", "unknown") not in ("unknown", "cooperative", "nonprofit", "private", "listed"):
+        raise ValueError("Invalid company type")
+    if not r["name"].strip() or r.get("province") and r["province"] not in REGIONS:
+        raise ValueError("Invalid jurisdiction")
+    day = valid_day(r.get("incorporated"))
+    year = r.get("incorporation_year") or (
+        int(day[:4]) if day and r.get("date_basis") != "anniversary" else None
+    )
+    val = money(r.get("valuation"))
+    value = fx.cad(val, r.get("valuation_currency"), valid_day(r.get("valuation_date")))[0] if val else None
+    terms = [
+        r["name"],
+        *(r.get("aliases") or []),
+        r.get("city"),
+        r.get("province"),
+        r.get("region"),
+        r.get("sector"),
+        r.get("sector_en"),
+        r.get("subsector"),
+        r.get("subsector_en"),
+        r.get("registry_number"),
+        r.get("symbol"),
+        r.get("ticker"),
+    ]
+    basic = [
+        r.pop(k, None)
+        for k in ("id", "name", "province", "city", "region", "sector", "sector_en", "kind", "status")
+    ]
+    r.pop("incorporated", None)
+    r.pop("incorporation_year", None)
+    compact(r)
+    return (
+        *basic,
+        day,
+        year,
+        valid_day(r.pop("status_date", None)),
+        norm(basic[1]),
+        " ".join(str(x) for x in terms if x),
+        encode(r),
+        value,
+    )
+
+
+def add_events(conn, rows, fx, references):
+    canonical = {}
+
+    def lookup(external):
+        if external not in canonical:
+            match = conn.execute("SELECT id FROM alias WHERE external_id=?", (external,)).fetchone()
+            canonical[external] = match[0] if match else external
+        return canonical[external]
+
+    seen, curated = set(), {}
+    for item in rows:
+        r = dict(item)
+        origin(r)
+        cid = lookup(r["company_id"])
+        day = valid_day(r["date"])
+        if not day or not conn.execute("SELECT 1 FROM c WHERE id=?", (cid,)).fetchone():
+            raise ValueError("Missing company or event date")
+        price, currency, kind = money(r.get("amount")), r.get("currency"), r["kind"]
+        if price and not re.fullmatch("[A-Z]{3}", currency or ""):
+            raise ValueError("Missing currency")
+        status = r["status"]
+        if status not in ("announced", "closed", "sold", "cancelled", "unconfirmed"):
+            raise ValueError("Bad transaction status")
+        cad, fx_day, rate = fx.cad(price, currency, day)
+        # A primary source may have more than one notice. Never double count a
+        # notice, amendment or regulatory sale with a matching issuer round.
+        fingerprint = (cid, kind, day, currency, price, r.get("stage"), r.get("target"))
+        if (price and fingerprint in seen) or r["id"] in seen:
+            continue
+        seen.update([fingerprint, r["id"]])
+        if kind in FINANCING:
+            if r.get("source_license") == "sec-edgar":
+                if any(
+                    abs((date.fromisoformat(day) - d).days) <= 120 and k == kind
+                    for d, k in curated.get(cid, ())
+                ):
+                    continue
+            else:
+                curated.setdefault(cid, []).append((date.fromisoformat(day), kind))
+        if fx_day:
+            r.update(fx_date=fx_day, fx_rate=rate)
+        participants = r.pop("participants", [])
+        ok = status not in ("cancelled", "unconfirmed")
+        keys = ("id", "company_id", "date", "kind", "stage", "status", "amount", "currency")
+        r["company_id"] = cid
+        conn.execute(
+            "INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                *(r.pop(k, None) for k in keys),
+                cad,
+                int(ok and kind in FINANCING),
+                int(ok and kind in DEALS),
+                encode(r),
+            ),
+        )
+        if not ok:
+            continue
+        for x in participants:
+            name = x["name"] if isinstance(x, dict) else x
+            specific = money(x.get("amount")) if isinstance(x, dict) else None
+            denom = x.get("currency") if specific else None
+            if not name or (specific and not denom):
+                raise ValueError("Incomplete participant")
+            info = {
+                k: item.get(k)
+                for k in ("source_name", "source_url", "source_license", "retrieved_at", "published_at")
+            }
+            conn.execute("INSERT OR IGNORE INTO investors VALUES(?,?,?)", (slug(name), name, encode(info)))
+            conn.execute(
+                "INSERT OR IGNORE INTO participants VALUES(?,?,?,?,?,?)",
+                (item["id"], cid, slug(name), specific, denom, fx.cad(specific, denom, day)[0]),
+            )
+
+
+def load_index(conn, companies, events, support, rates, sources):
+    fx = FX(rates)
+    conn.executescript(SCHEMA)
+    # Only join approved, unique (legal name or confirmed alias, jurisdiction)
+    # keys. A collision within a registry retains its own legal identifier.
+    keys = {}
+
+    def rows():
+        for item in companies:
+            codes = {
+                (item.get("province"), norm(x)) for x in [item["name"], *(item.get("aliases") or [])] if x
+            }
+            priority = item.get("editorial") or item["id"].startswith("sec-")
+            matches = {keys[k] for k in codes if keys.get(k)}
+            if len(matches) == 1:
+                existing, lic = next(iter(matches))
+                if lic != item["source_license"] and (priority or item.get("province")):
+                    conn.execute("INSERT OR IGNORE INTO alias VALUES(?,?)", (item["id"], existing))
+                    continue
+            if priority:
+                for k in codes:
+                    keys[k] = (item["id"], item["source_license"]) if k not in keys else None
+            yield company_values(item, fx)
+
+    conn.executemany(
+        "INSERT INTO c(id,name,province,city,region,sector,sector_en,kind,status,incorporated,"
+        "incorporation_year,status_date,sort_name,search,info,valuation_cad) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        rows(),
+    )
+    add_events(conn, events, fx, sources)
+
+    def subsidies():
+        for item in support:
+            r = dict(item)
+            origin(r)
+            day = valid_day(r.get("date"))
+            price = money(r.get("amount"))
+            if not day or not price or r.get("currency") != "CAD":
+                raise ValueError("Invalid contribution")
+            compact(r)
+            yield (
+                *(
+                    r.pop(k, None)
+                    for k in ("id", "company_id", "date", "kind", "status", "amount", "currency")
+                ),
+                price,
+                encode(r),
+            )
+
+    conn.executemany(
+        "INSERT INTO support VALUES(?1,COALESCE((SELECT id FROM alias WHERE external_id=?2),?2),?3,?4,?5,?6,?7,?8,?9)",
+        subsidies(),
+    )
+    conn.executescript(INDEXES)
+    if conn.execute(
+        "SELECT 1 FROM support s LEFT JOIN c ON c.id=s.company_id WHERE c.id IS NULL LIMIT 1"
+    ).fetchone():
+        raise ValueError("Beneficiary missing")
+    conn.execute("""UPDATE c SET enriched=1,aid=a.total,last_activity=a.latest FROM
+      (SELECT company_id, SUM(cad) total, MAX(date) latest FROM support GROUP BY company_id) a
+      WHERE c.id=a.company_id""")
+    conn.execute(
+        """UPDATE c SET enriched=1,amount=e.raised,last_activity=MAX(COALESCE(c.last_activity,''),e.latest),
+        investor_count=(SELECT COUNT(DISTINCT investor_id) FROM participants p WHERE p.company_id=c.id),
+        radar=CASE WHEN e.completed=1 THEN 'completed' WHEN c.kind IN ('listed','cooperative','nonprofit')
+          OR json_extract(c.info,'$.exchange')='OTC' THEN NULL
+          WHEN e.confirmed=1 THEN 'confirmed' WHEN e.filed=1 THEN 'filed'
+          WHEN e.preparation=1 THEN 'preparation' WHEN c.kind='private' AND e.big=1 AND e.latest>=? THEN 'signals'
+          WHEN c.kind='private' THEN 'watch' END
+      FROM (SELECT company_id,SUM(CASE WHEN funding=1 THEN cad END) raised, MAX(date) latest,
+      MAX(kind='ipo_completed') completed,MAX(kind='ipo_confirmed') confirmed,MAX(kind='ipo_filing') filed,
+      MAX(kind='ipo_statement') preparation,MAX(funding=1 AND cad>=10000000 AND date>=?) big
+      FROM events WHERE status NOT IN ('cancelled','unconfirmed') GROUP BY company_id) e
+      WHERE c.id=e.company_id""",
+        ((today() - timedelta(days=730)).isoformat(),) * 2,
+    )
+    conn.execute("CREATE INDEX c_support ON c(aid DESC) WHERE aid IS NOT NULL")
+    conn.execute("CREATE INDEX c_enrich ON c(enriched DESC,last_activity DESC,sort_name)")
+    counts = {
+        k: conn.execute("SELECT count(*) FROM " + v).fetchone()[0]
+        for k, v in {
+            "companies": "c",
+            "private": "c WHERE kind='private'",
+            "enriched": "c WHERE enriched=1",
+            "investors": "investors",
+            "deals": "events WHERE deal=1",
+            "support": "support",
+            "radar": "c WHERE radar IS NOT NULL AND radar!='completed'",
+        }.items()
+    }
+    counts["earliest"] = conn.execute("SELECT MIN(date) FROM events WHERE deal=1").fetchone()[0]
+    counts["regions"] = [
+        r[0] for r in conn.execute("SELECT DISTINCT province FROM c WHERE province IS NOT NULL ORDER BY 1")
+    ]
+    counts["stages"] = [
+        r[0] for r in conn.execute("SELECT DISTINCT stage FROM events WHERE stage IS NOT NULL ORDER BY 1")
+    ]
+    counts["updated_at"] = iso_now()
+    counts["initializing"] = not bool(sources)
+    for key in ("sector", "sector_en"):
+        counts[key] = [
+            x[0]
+            for x in conn.execute(
+                "SELECT DISTINCT " + key + " FROM c WHERE " + key + " IS NOT NULL ORDER BY 1"
+            )
+        ]
+
+    counts["sources"] = {
+        k: {
+            key: x[key]
+            for key in (
+                "source_name",
+                "source_url",
+                "source_license",
+                "license_url",
+                "retrieved_at",
+                "published_at",
+                "rows",
+            )
+            if key in x
+        }
+        for k, x in sources.items()
+    }
+    conn.execute("INSERT INTO meta VALUES(?)", (encode(counts),))
+    conn.commit()
+    return counts
+
+
+def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None):
+    from app.services import private_deals as deals
+    from itertools import chain
+
+    doc = json.loads((DATA / "pm_editorial.json").read_text(encoding="utf-8"))
+    source = deals_path or deals.BUNDLE
+    fx = json.loads((fx_path or DATA / "pm_fx.json").read_text(encoding="utf-8"))
+    dest = path.with_suffix(".part")
+    if not BUILD.acquire(blocking=False):
+        return None
+    conn = None
+    try:
+        dest.unlink(missing_ok=True)
+        conn = sqlite3.connect(dest)
+        conn.executescript(
+            "PRAGMA cache_size=-8192; PRAGMA temp_store=FILE; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;"
+        )
+        counts = load_index(
+            conn,
+            chain(
+                doc["companies"],
+                deals.iter_companies(source),
+                directory.iter_companies() if directory else [],
+            ),
+            chain(doc["events"], deals.iter_events(source)),
+            directory.iter_support() if directory else [],
+            fx["rates"],
+            directory.manifest()["sources"] if directory else {},
+        )
+        if not counts["deals"] or (directory and not counts["support"]):
+            raise ValueError("Incomplete private market inputs")
+        if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+            raise ValueError("Invalid private index")
+        conn.close()
+        conn = None
+        os.replace(dest, path)
+        return counts
+    finally:
+        if conn:
+            conn.close()
+        dest.unlink(missing_ok=True)
+        BUILD.release()
+
+
+def connect(path=None):
+    path = path or INDEX
+    if not path.is_file():
+        raise FileNotFoundError
+    conn = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only=ON")
+    conn.execute("PRAGMA cache_size=-2048")
+    conn.execute("PRAGMA mmap_size=8388608")
+    return conn

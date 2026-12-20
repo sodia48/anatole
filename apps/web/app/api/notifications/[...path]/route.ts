@@ -14,6 +14,7 @@ const API_URL = (
 const COOKIE_NAME = "anatole_session";
 const ROOTS = new Set([
   "macro",
+  "private-markets",
   "preferences",
   "feed",
   "refresh",
@@ -83,14 +84,15 @@ async function proxy(
   });
   const requestId = request.headers.get("X-Request-ID");
   if (requestId) headers.set("X-Request-ID", requestId);
-  if (segments[0] === "macro" || (segments[0] === "option-reminders" && request.method === "DELETE")) {
+  const ownerScoped = segments[0] === "macro" || segments[0] === "private-markets";
+  if (ownerScoped || (segments[0] === "option-reminders" && request.method === "DELETE")) {
     // Next's internal listener can have a different port behind a TLS proxy.
     // Compare to the browser-facing Host, never to an arbitrary forwarded host.
     const host = request.headers.get("host");
     const origin = request.headers.get("origin");
     const local = host && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
     const trusted = host && (origin === "https://" + host || (local && origin === "http://" + host));
-    if (segments[0] === "macro" && (request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+    if (ownerScoped && (request.headers.get("Sec-Fetch-Site") === "cross-site" ||
         (!trusted && (origin !== null || request.method !== "GET")))) {
       return NextResponse.json({ detail: "Origin" }, { status: 403, headers: noStoreHeaders() });
     }

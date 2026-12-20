@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PRIVATE_MARKET_LINK } from "@/lib/private-markets-link";
 import { Bot, Send, X } from "@/components/layout/AppIcons";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { askUnifiedAssistant } from "@/lib/api";
@@ -12,7 +13,7 @@ type Turn = { role: "user" | "assistant"; text: string; result?: UnifiedAssistan
 const PORTFOLIO_CUE = /portefeuille|positions|allocation|concentration|diversification|sous.perform|underperform|chevauch|overlap|doublonn|cluster|contribu|watchtower|(?:mon|mes|my).{0,30}risqu|my portfolio|my positions|my risk/i;
 const EXPLICIT_SWITCH = /\b(?:ETF|FNB)\b|gouvernement|province|canada 360|qu[eé]bec|ontario|alberta|passeport|statistique|march[eé]|market|terminal|actualit[eé]|news|\b(?:SHOP|XIC|LSPD)\b|\bcompare\b/i;
 const EXPLICIT_INSTRUMENT = /\b(?:analyse|cours|prix)\s+(?:de|du|pour)\s+[A-Z][A-Z0-9.^-]{0,9}\b/;
-const SKILL_LABELS: Record<string, string> = { canada360: "Canada 360", fixed_income: "Taux & Obligations", portfolio_analysis: "Portefeuille", stock_analysis: "Focus", etf_analysis: "ETF", fund_analysis: "Fonds / Funds", etf_performance: "Performance ETF", etf_ranking: "Classement ETF", etf_comparison: "Comparaison ETF", compare: "Comparateur", market_analysis: "Marché", news_context: "Actualités", data_quality: "Qualité des données", options_education: "Options" };
+const SKILL_LABELS: Record<string, string> = { private_markets: "Marchés privés", canada360: "Canada 360", fixed_income: "Taux & Obligations", portfolio_analysis: "Portefeuille", stock_analysis: "Focus", etf_analysis: "ETF", fund_analysis: "Fonds / Funds", etf_performance: "Performance ETF", etf_ranking: "Classement ETF", etf_comparison: "Comparaison ETF", compare: "Comparateur", market_analysis: "Marché", news_context: "Actualités", data_quality: "Qualité des données", options_education: "Options" };
 const SAFE_HREF = /^\/(?:focus\/[A-Z0-9.^-]{1,15}(?:\?view=(?:diagnostic|peers|scenarios|documents))?|etf(?:\/[A-Z0-9.^-]{1,15})?|portefeuille|comparateur(?:\?symbols=[A-Z0-9.^,-]{1,80})?|actualites|canada(?:\/observatoire\?view=(?:finance|compare|transmission|renewal|monitor|index&region=(?:YT|NT|NU)))?|taux-obligations(?:\/marches\?view=(?:curve|wall|risk|decisions|auctions|international|real|registry|funds))?|terminal|screener|assistant|qualite)$/;
 
 function AssistantText({ text, collapseSources = false, onReady }: { text: string; collapseSources?: boolean; onReady: () => void }) {
@@ -188,7 +189,7 @@ export function GlobalAssistant() {
         }}>
           {turns.length === 0 && <p className={styles.intro}>Posez une question sur cette page, un titre, un ETF, votre portefeuille ou Canada 360.</p>}
           {turns.map((turn, index) => <article key={index} className={turn.role === "user" ? styles.userTurn : styles.assistantTurn}>
-            {turn.result && <span className={styles.skillChip}>{SKILL_LABELS[turn.result.intent] ?? turn.result.intent}</span>}
+            {turn.result && <span className={styles.skillChip}>{turn.result.intent === "private_markets" && context.language === "en" ? "Private Markets" : SKILL_LABELS[turn.result.intent] ?? turn.result.intent}</span>}
             {turn.role === "assistant" ? <AssistantText onReady={keepReadingPosition} text={turn.text} collapseSources={Boolean(turn.result?.evidence.some((row) => row.sources.length > 0))} /> : <p>{turn.text}</p>}
             {turn.result?.intent === "portfolio_analysis" && <PortfolioPositionSummary evidence={turn.result.evidence} />}
             {turn.result?.evidence.some((row) => row.sources.length > 0) && <details><summary>{turn.result.intent === "canada360"
@@ -200,7 +201,7 @@ export function GlobalAssistant() {
                   : source.label} · {source.freshness}{source.timestamp ? ` · ${new Date(source.timestamp).toLocaleDateString("fr-CA")}` : ""}</p>)}
               {turn.result.evidence.flatMap((row) => row.missing_data).map((missing, i) => <p key={`missing-${i}`} className={styles.source}>Donnée manquante · {missing}</p>)}
             </details>}
-            {turn.result?.actions.filter((action) => SAFE_HREF.test(action.href)).map((action) => <Link className={styles.action} key={action.href} href={action.href} onClick={() => setOpen(false)}>{action.label} →</Link>)}
+            {turn.result?.actions.filter((action) => SAFE_HREF.test(action.href) || PRIVATE_MARKET_LINK.test(action.href)).map((action) => <Link className={styles.action} key={action.href} href={action.href} onClick={() => setOpen(false)}>{action.label} →</Link>)}
           </article>)}
           {loading && <p className={styles.pending}>Anatole analyse les données…</p>}
           {pendingPermission && <div className={styles.permission}>

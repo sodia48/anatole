@@ -22,6 +22,7 @@ from app.core.resilience import shared_http_client
 from app.core.telemetry import performance_monitor, reliability_monitor
 from app.core.version import ANATOLE_VERSION
 from app.services.accounts import account_service
+from app.services.pm_runtime import launch as launch_markets
 from app.core.public_snapshots import install
 from app.core.data_hub import shared_data_hub
 from app.services.economic_refresh import refresh_economy
@@ -271,6 +272,7 @@ async def lifespan(_: FastAPI):
         name="anatole-production-baseline",
     )
     reminder_task = asyncio.create_task(notification_service.run_option_reminder_worker(), name="anatole-option-reminders")
+    markets_task = launch_markets(account_service.engine, settings.app_env == "production")
     alerts_task = asyncio.create_task(macro_alert_service.run_forever(), name="anatole-macro-alerts")
     economy_task = (
         asyncio.create_task(refresh_economy(), name="anatole-economic-data")
@@ -294,7 +296,7 @@ async def lifespan(_: FastAPI):
     finally:
         tasks_to_stop = (
             warm_task, baseline_task, reminder_task,
-            alerts_task, economy_task,
+            alerts_task, economy_task, markets_task,
             institution_bootstrap_task, institution_discovery_task,
         )
         for task in tasks_to_stop:
