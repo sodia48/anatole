@@ -248,8 +248,9 @@ for (const theme of ["blue", "dark"] as const) {
       await page.screenshot({ path: testInfo.outputPath(`${tab}-${theme}.png`), fullPage: true });
       if (tab === "issues") {
         await page.goto("/taux-obligations?tab=issues&query=no-matching-issue-contrast-test");
-        await expect(page.getByText("émissions correspondant aux filtres", { exact: true })).toBeVisible();
-        await expect(page.locator('main[class*="FixedIncomeClient"] tbody tr')).toHaveCount(0);
+        await expect(hub).toHaveCount(1);
+        await expect(hub.getByText("émissions correspondant aux filtres", { exact: true })).toBeVisible();
+        await expect(hub.locator("tbody tr")).toHaveCount(0);
         const emptyContrast = await new AxeBuilder({ page })
           .include('main[class*="FixedIncomeClient"]').withRules(["color-contrast"]).analyze();
         expect(emptyContrast.violations).toEqual([]);
