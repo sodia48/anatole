@@ -13,7 +13,7 @@ Freshness = Literal["delayed", "stale", "unavailable"]
 
 
 class FixedIncomeDataQuality(BaseModel):
-    scope: Literal["federal_curve", "province_profiles", "province_issues", "municipal_profiles", "municipal_issues", "secondary_market_yields"]
+    scope: Literal["federal_curve", "province_profiles", "province_issues", "municipal_profiles", "municipal_issues", "official_issues", "secondary_market_yields"]
     status: Coverage
     source: str | None = None
     observed_at: datetime | None = None
@@ -27,6 +27,7 @@ class FixedIncomeCurvePoint(BaseModel):
     tenor: str
     latest: float | None = None
     previous: float | None = None
+    previous_observed_at: datetime | None = None
     bp_change: float | None = None
     observed_at: datetime | None = None
     source_url: str
@@ -96,6 +97,7 @@ class GovernmentBondIssue(BaseModel):
 
 class FixedIncomeIssuesResponse(BaseModel):
     issues: list[GovernmentBondIssue] = Field(default_factory=list)
+    total: int = Field(ge=0, description="Number of matching issues before pagination")
     quality: FixedIncomeDataQuality
 
 
