@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 
+import { amount, delta } from "./canada360-format";
 import styles from "./Canada360Client.module.css";
 import {
   AnnualGdpContext,
@@ -104,104 +105,18 @@ function canada360Url(language: "fr" | "en"): string {
   return `/api/anatole/api/v1/canada/overview?lang=${language}`;
 }
 
-function compactNumber(
-  value: number,
-  language: "fr" | "en",
-): string {
-  return new Intl.NumberFormat(
-    language === "fr" ? "fr-CA" : "en-CA",
-    {
-      notation: "compact",
-      maximumFractionDigits: 2,
-    },
-  ).format(value);
+function metricValue(metric: Metric, language: "fr" | "en") {
+  return amount(metric.value, metric.unit, language);
 }
 
-function metricValue(
-  metric: Metric,
-  language: "fr" | "en",
-): string {
-  if (
-    metric.value === null ||
-    !Number.isFinite(metric.value)
-  ) {
-    return "N/D";
-  }
-
-  const locale =
-    language === "fr" ? "fr-CA" : "en-CA";
-  const value = metric.value;
-
-  if (metric.unit === "percent") {
-    return `${new Intl.NumberFormat(locale, {
-      maximumFractionDigits: 2,
-    }).format(value)} %`;
-  }
-
-  if (metric.unit === "persons") {
-    return compactNumber(value, language);
-  }
-
-  if (metric.unit === "currency") {
-    return `${compactNumber(value, language)} CAD`;
-  }
-
-  if (metric.unit === "units") {
-    return compactNumber(value, language);
-  }
-
-  if (metric.unit === "cad_per_usd") {
-    return `${value.toLocaleString(locale, {
-      minimumFractionDigits: 3,
-      maximumFractionDigits: 4,
-    })} CAD`;
-  }
-
-  if (metric.unit === "cad_per_barrel") {
-    return `${value.toLocaleString(locale, {
-      maximumFractionDigits: 2,
-    })} CAD/b`;
-  }
-
-  if (metric.unit === "cad_per_ounce") {
-    return `${value.toLocaleString(locale, {
-      maximumFractionDigits: 2,
-    })} CAD/oz`;
-  }
-
-  return value.toLocaleString(locale, {
-    maximumFractionDigits: 2,
-  });
+function metricChange(metric: Metric, language: "fr" | "en") {
+  return Number.isFinite(metric.change) ? delta(metric.change, metric.change_kind, language, metric.unit) : null;
 }
 
-function metricChange(
-  metric: Metric,
-  language: "fr" | "en",
-): string | null {
-  if (
-    metric.change === null ||
-    !Number.isFinite(metric.change)
-  ) {
-    return null;
-  }
-
-  const locale =
-    language === "fr" ? "fr-CA" : "en-CA";
-  const sign = metric.change > 0 ? "+" : "";
-  const formatted = metric.change.toLocaleString(
-    locale,
-    { maximumFractionDigits: 2 },
-  );
-
-  if (metric.change_kind === "percent") {
-    return `${sign}${formatted} %`;
-  }
-
-  if (metric.change_kind === "points") {
-    return `${sign}${formatted} pt`;
-  }
-
-  return `${sign}${formatted}`;
+function changeTone({ key, change }: Metric) {
+  if (!change) return;
+  const direction = key === "unemployment_rate" ? -1 : ["real_gdp", "employment"].includes(key) ? 1 : 0;
+  if (direction) return direction * change > 0 ? styles.positive : styles.negative;
 }
 
 function sourceStatusLabel(
@@ -434,6 +349,7 @@ function MiniSparkline({
     ...values.map((point) => point.value),
   );
   const span = max - min || 1;
+  const cadence = metric.key === "real_gdp" ? 12 : metric.key === "population" ? 3 : 1;
   const coords = values
     .map((point, index) => {
       const x =
@@ -441,7 +357,9 @@ function MiniSparkline({
       const y =
         height -
         ((point.value - min) / span) * height;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
+      const previous = values[index - 1];
+      const gap = !previous || Date.parse(point.period) - Date.parse(previous.period) > cadence * 32 * 86400000;
+      return `${gap ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(" ");
 
@@ -453,8 +371,8 @@ function MiniSparkline({
       role="img"
       aria-label={label}
     >
-      <polyline
-        points={coords}
+      <path
+        d={coords}
         fill="none"
         vectorEffect="non-scaling-stroke"
       />
@@ -470,10 +388,6 @@ function MetricCard({
   language: "fr" | "en";
 }) {
   const change = metricChange(metric, language);
-  const positive =
-    metric.change !== null && metric.change > 0;
-  const negative =
-    metric.change !== null && metric.change < 0;
 
   return (
     <article className={styles.metricCard}>
@@ -495,20 +409,14 @@ function MetricCard({
 
       <h3>{metric.label}</h3>
 
-      <div className={styles.metricValue}>
+      <div className={styles.metricValue} title={amount(metric.value, metric.unit, language, true)}>
         {metricValue(metric, language)}
       </div>
 
       <div className={styles.metricMeta}>
         {change ? (
           <strong
-            className={
-              positive
-                ? styles.positive
-                : negative
-                  ? styles.negative
-                  : undefined
-            }
+            className={changeTone(metric)}
           >
             {change}
           </strong>
@@ -553,7 +461,7 @@ function MetricCard({
 
       {metric.observed_at ? (
         <small className={styles.publicationDate}>
-          {pick(language, "Publie", "Published")}{" "}
+          {pick(language, "Publié", "Published")}{" "}
           {new Date(metric.observed_at).toLocaleDateString(
             language === "fr" ? "fr-CA" : "en-CA",
             {
@@ -1120,7 +1028,7 @@ export function Canada360Client() {
           {nationalSignals.length ? (
             nationalSignals.map((metric) => (
               <article
-                className={styles.pulseCard}
+                className={styles.pulseCard} title={amount(metric.value, metric.unit, language, true)}
                 key={metric.key}
               >
                 <small>{metric.label}</small>
@@ -1128,15 +1036,7 @@ export function Canada360Client() {
                   {metricValue(metric, language)}
                 </strong>
                 <span
-                  className={
-                    metric.change !== null &&
-                    metric.change > 0
-                      ? styles.positive
-                      : metric.change !== null &&
-                          metric.change < 0
-                        ? styles.negative
-                        : undefined
-                  }
+                  className={changeTone(metric)}
                 >
                   {signalDirection(
                     metric,
@@ -1215,7 +1115,7 @@ export function Canada360Client() {
           </div>
           <Activity size={20} />
         </div>
-        <div className={styles.metricGrid}>
+        <div className={styles.indicatorGrid}>
           {snapshot.macro.length ? (
             snapshot.macro.map((item) => (
               <MetricCard
@@ -1257,7 +1157,7 @@ export function Canada360Client() {
             </div>
             <Landmark size={20} />
           </div>
-          <div className={styles.metricGridCompact}>
+          <div className={styles.indicatorGridCompact}>
             {[
               ...snapshot.rates,
               ...(usdCad ? [usdCad] : []),
@@ -1291,7 +1191,7 @@ export function Canada360Client() {
             </div>
             <TrendingUp size={20} />
           </div>
-          <div className={styles.metricGridCompact}>
+          <div className={styles.indicatorGridCompact}>
             {marketCore.map((item) => (
               <MetricCard
                 key={item.key}
@@ -1451,6 +1351,11 @@ export function Canada360Client() {
             visible={comparisonMetricKey === "real_gdp"}
           />
 
+          {new Set(provinceComparison.map(({ metric }) => metric.reference_period)).size > 1 && (
+            <p className={styles.warning}>{pick(language,
+              "Les périodes de référence diffèrent. Consultez la date de chaque région avant de comparer.",
+              "Reference periods differ. Check each region’s date before comparing.")}</p>
+          )}
           <div className={styles.comparatorRows}>
             {provinceComparison.length ? (
               provinceComparison.map(
@@ -1466,6 +1371,7 @@ export function Canada360Client() {
                   <button
                     type="button"
                     className={styles.comparatorRow}
+                    style={{ borderInlineStart: `4px solid var(--region-${province.code}, var(--blue))` }}
                     data-testid={`province-comparator-${province.code}`}
                     key={`${comparisonMetricKey}-${province.code}`}
                     onClick={() =>

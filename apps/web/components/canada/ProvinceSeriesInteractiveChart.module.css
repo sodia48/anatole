@@ -1,4 +1,5 @@
 .shell {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 10px;
   border: 1px solid var(--border);
@@ -21,12 +22,12 @@
 }
 
 .toolbar strong {
-  font-size: 12px;
+  font-size: 18px;
 }
 
 .toolbar span {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .windows {
@@ -37,14 +38,15 @@
 }
 
 .windows button {
-  min-height: 30px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 9px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -64,7 +66,7 @@
   flex-wrap: wrap;
   gap: 14px;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .legend span {
@@ -88,7 +90,7 @@
 .chartStage {
   position: relative;
   min-width: 0;
-  height: 340px;
+  height: clamp(360px, 40vw, 460px);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -103,22 +105,24 @@
   top: 0;
   left: 0;
   z-index: 5;
-  max-width: 220px;
+  max-width: min(325px, 100% - 12px);
   padding: 6px 8px;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--panel);
   color: var(--text);
-  font-size: 9px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 650;
   pointer-events: none;
-  white-space: nowrap;
+  white-space: pre-line;
+  line-height: 1.45;
+  box-shadow: 0 4px 18px #0002;
 }
 
 .hint {
   margin: 0;
   color: var(--muted);
-  font-size: 8px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -133,6 +137,21 @@
   }
 
   .chartStage {
-    height: 290px;
+    height: 335px;
   }
+}
+
+/* Lightweight Charts lays out the canvases with a table. The application
+   otherwise applies its mobile data-table padding and column widths. */
+.shell .chartStage .chart table {
+  table-layout:auto !important;
+  border-spacing:0 !important;
+  width:auto !important;
+  min-width:0 !important;
+}
+.shell .chartStage .chart table td {
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  position:static !important;
 }

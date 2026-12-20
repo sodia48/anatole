@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 
+import { amount } from "./canada360-format";
 import styles from "./ProvinceSeriesInteractiveChart.module.css";
 import { pick } from "@/lib/i18n";
 
@@ -40,6 +41,7 @@ type Series = {
   cadence: "monthly" | "quarterly" | "annual";
   history: Point[];
   forecasts: Forecast[];
+  source_name: string;
 };
 
 type WindowKey = "1y" | "3y" | "5y" | "all";
@@ -101,30 +103,6 @@ function addYears(
   return Math.floor(
     date.getTime() / 1000,
   ) as UTCTimestamp;
-}
-
-function formatValue(
-  value: number,
-  unit: string,
-  language: Lang,
-): string {
-  const locale =
-    language === "fr" ? "fr-CA" : "en-CA";
-
-  if (unit === "percent") {
-    return `${value.toLocaleString(locale, {
-      maximumFractionDigits: 2,
-    })} %`;
-  }
-
-  const compact = new Intl.NumberFormat(locale, {
-    notation: "compact",
-    maximumFractionDigits: 2,
-  }).format(value);
-
-  return unit === "currency"
-    ? `${compact} CAD`
-    : compact;
 }
 
 function formatTime(
@@ -295,7 +273,7 @@ export function ProvinceSeriesInteractiveChart({
     const chart = createChart(container, {
       width: Math.max(
         Math.floor(container.clientWidth),
-        320,
+        1,
       ),
       height: Math.max(
         Math.floor(container.clientHeight),
@@ -309,7 +287,7 @@ export function ProvinceSeriesInteractiveChart({
         textColor,
         fontFamily:
           "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
-        fontSize: 11,
+        fontSize: 13,
       },
       grid: {
         vertLines: {
@@ -355,7 +333,8 @@ export function ProvinceSeriesInteractiveChart({
         secondsVisible: false,
         rightOffset: 4,
         barSpacing: 24,
-        minBarSpacing: 4,
+        minBarSpacing: 0.4,
+        tickMarkFormatter: (time: Time) => formatTime(time, series.cadence, language),
         fixLeftEdge: false,
         fixRightEdge: false,
       },
@@ -375,8 +354,9 @@ export function ProvinceSeriesInteractiveChart({
           language === "fr"
             ? "fr-CA"
             : "en-CA",
+        timeFormatter: (time: Time) => formatTime(time, series.cadence, language),
         priceFormatter: (price: number) =>
-          formatValue(
+          amount(
             price,
             series.unit,
             language,
@@ -390,16 +370,12 @@ export function ProvinceSeriesInteractiveChart({
       LineSeries,
       {
         color: historyColor,
-        lineWidth: 2,
+        lineWidth: 3,
         priceLineVisible: false,
         lastValueVisible: true,
         crosshairMarkerVisible: true,
         crosshairMarkerRadius: 4,
-        title: pick(
-          language,
-          "Historique",
-          "History",
-        ),
+        title: "",
       },
     );
 
@@ -413,15 +389,21 @@ export function ProvinceSeriesInteractiveChart({
         lastValueVisible: false,
         crosshairMarkerVisible: true,
         crosshairMarkerRadius: 4,
-        title: pick(
-          language,
-          "Projection",
-          "Projection",
-        ),
+        title: "",
       },
     );
 
-    historical.setData(historyData);
+    // Start a new stroke after a missing observation.
+    const step = { annual: 12, quarterly: 3, monthly: 1 }[series.cadence];
+    const month = (time: number) => {
+      const date = new Date(time * 1000);
+      return date.getUTCFullYear() * 12 + date.getUTCMonth();
+    };
+    historical.setData(historyData.map((point, i) => {
+      const next = historyData[i + 1];
+      return next && month(next.time) - month(point.time) > step
+        ? { ...point, color: "transparent" } : point;
+    }));
     forecast.setData(forecastData);
 
     chart.timeScale().fitContent();
@@ -435,7 +417,7 @@ export function ProvinceSeriesInteractiveChart({
 
       if (
         !tooltip ||
-        !param.time ||
+        param.time === undefined ||
         !param.point ||
         param.point.x < 0 ||
         param.point.y < 0
@@ -462,34 +444,18 @@ export function ProvinceSeriesInteractiveChart({
       }
 
       tooltip.hidden = false;
-      tooltip.textContent = `${formatTime(
-        param.time,
-        series.cadence,
-        language,
-      )} · ${formatValue(
-        value,
-        series.unit,
-        language,
-      )}`;
-
-      const tooltipWidth =
-        tooltip.offsetWidth || 180;
-      const x = Math.min(
-        Math.max(param.point.x + 14, 8),
-        Math.max(
-          container.clientWidth -
-            tooltipWidth -
-            8,
-          8,
-        ),
-      );
-      const y = Math.max(
-        Math.min(
-          param.point.y - 42,
-          container.clientHeight - 40,
-        ),
-        8,
-      );
+      const phase = historicalValue === null ? "Projection" : pick(language, "Historique", "History");
+      tooltip.textContent = [
+        series.province_name + " · " + series.metric_label,
+        phase + " · " + formatTime(param.time, series.cadence, language),
+        amount(value, series.unit, language, true),
+        series.source_name,
+      ].join("\n");
+      const w = container.clientWidth;
+      const x = w < 500 ? 6 : param.point.x + tooltip.offsetWidth + 20 > w
+        ? Math.max(6, param.point.x - tooltip.offsetWidth - 14) : param.point.x + 14;
+      const y = param.point.y < container.clientHeight / 2
+        ? container.clientHeight - tooltip.offsetHeight - 36 : 8;
 
       tooltip.style.transform =
         `translate(${x}px, ${y}px)`;
@@ -509,7 +475,7 @@ export function ProvinceSeriesInteractiveChart({
             Math.floor(
               entry.contentRect.width,
             ),
-            320,
+            1,
           ),
           Math.max(
             Math.floor(
@@ -536,6 +502,7 @@ export function ProvinceSeriesInteractiveChart({
     historyData,
     language,
     series.cadence,
+    series.source_name,
     series.metric_label,
     series.province_name,
     series.unit,
@@ -635,7 +602,7 @@ export function ProvinceSeriesInteractiveChart({
                 setVisibleWindow(key)
               }
             >
-              {label}
+              {language === "en" ? label.replace(/A$/, "Y") : label}
             </button>
           ))}
         </div>

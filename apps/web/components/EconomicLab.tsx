@@ -59,7 +59,7 @@ export async function EconomicLab({searchParams,bond=false}:{searchParams:Promis
   const isRates=bonds.includes(view);
   const group=isRates?bonds:tools.includes(view)?tools:Canada;
   const other=isRates?["finance","map","transmission","calendar","alerts"] as View[]:["curve","registry","wall","auctions"] as View[];
-  return <div className="eco-lab" data-economic={view}>
+  return <div className="eco-lab" data-canada={!bond && !isRates ? "" : undefined} data-economic={view}>
     <header>
       <div className="eco-trail"><a href="/canada">Canada 360</a> / <a href="/taux-obligations">{text("Taux & Obligations","Rates & Bonds")}</a></div>
       <h1>{text(views[view][0], views[view][1])}</h1>

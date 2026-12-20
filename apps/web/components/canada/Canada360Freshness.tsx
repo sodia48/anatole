@@ -1,3 +1,4 @@
+import { amount, delta } from "./canada360-format";
 import { Activity, Info } from "@/components/layout/AppIcons";
 
 import styles from "./Canada360Freshness.module.css";
@@ -33,21 +34,7 @@ function valueLabel(
   language: Canada360Language,
 ): string {
   if (metric.value === null || !Number.isFinite(metric.value)) return "N/D";
-  const locale = language === "fr" ? "fr-CA" : "en-CA";
-
-  if (metric.unit === "percent") {
-    return `${metric.value.toLocaleString(locale, { maximumFractionDigits: 2 })} %`;
-  }
-  if (metric.unit === "currency") {
-    return `${new Intl.NumberFormat(locale, {
-      notation: "compact",
-      maximumFractionDigits: 2,
-    }).format(metric.value)} CAD`;
-  }
-  return new Intl.NumberFormat(locale, {
-    notation: "compact",
-    maximumFractionDigits: 2,
-  }).format(metric.value);
+  return amount(metric.value, metric.unit, language);
 }
 
 function changeLabel(
@@ -57,12 +44,7 @@ function changeLabel(
   if (metric.change === null || !Number.isFinite(metric.change)) {
     return language === "fr" ? "Variation N/D" : "Change N/A";
   }
-  const locale = language === "fr" ? "fr-CA" : "en-CA";
-  const sign = metric.change > 0 ? "+" : "";
-  const value = metric.change.toLocaleString(locale, { maximumFractionDigits: 2 });
-  if (metric.change_kind === "points") return `${sign}${value} pt`;
-  if (metric.change_kind === "percent") return `${sign}${value} %`;
-  return `${sign}${value}`;
+  return delta(metric.change, metric.change_kind, language, metric.unit);
 }
 
 export function RecentEconomicPulse({
