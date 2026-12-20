@@ -191,6 +191,11 @@ class InstitutionStore:
             Column("verified_at", String(40), nullable=False),
         )
         Index("ix_institution_symbol_map_ticker", self.symbols.c.ticker)
+        self.nport = Table(
+            "institution_fund_reports", self.metadata,
+            Column("accession", String(20), primary_key=True),
+            Column("payload", Text, nullable=False),
+        )
         self.leases = Table(
             "institution_ingestion_leases", self.metadata,
             Column("name", String(40), primary_key=True),
