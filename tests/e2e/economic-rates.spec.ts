@@ -71,7 +71,7 @@ test("la sensibilité relie les 25 chocs et conserve les unités au clavier",asy
   await expect(slider).toHaveAttribute("aria-valuetext",/-275 pb.*CAD/);
 });
 
-test("la zone de lecture reste visible sous la courbe",async ({page})=>{
+test("la zone de lecture reste visible sous la courbe",async ({page,browserName,hasTouch})=>{
   const panel=await open(page,"curve");
   const plot=panel.locator('[data-fi="plot"]');
   const chart=plot.locator("svg[role=slider]");
@@ -85,6 +85,26 @@ test("la zone de lecture reste visible sous la courbe",async ({page})=>{
   expect(geometry.clearance).toBeGreaterThanOrEqual(0);
   expect(geometry.width).toBeLessThanOrEqual(1);
   await expect(plot.locator("output")).toContainText("Long terme");
+
+  // A tap or a programmatic scroll would miss a trapped vertical touch gesture.
+  if (browserName === "chromium" && hasTouch) {
+    await chart.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    const box=await chart.boundingBox();
+    if (!box) throw new Error("Missing curve");
+    const session=await page.context().newCDPSession(page);
+    try {
+      const start=await page.evaluate(()=>scrollY);
+      const x=box.x+box.width/2,y=box.y+box.height/2;
+      await session.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+      for(let step=1;step<=8;step++){
+        await session.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x,y:y-step*16}]});
+      }
+      await session.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(start+40);
+    } finally {
+      await session.detach();
+    }
+  }
 });
 
 test("dated curves, keyboard, CSV and heatmap",async ({page})=>{
