@@ -72,3 +72,8 @@
 .richText th:first-child { width: 10%; }
 .richText th:nth-child(2) { width: 22%; }
 .richText th:nth-child(3) { width: 28%; }
+
+/* Keep the assistant available after long filing tables without covering cells. */
+body:has([data-institutions]) .launcher {
+  position:relative; inset:auto; margin:16px 20px calc(120px + env(safe-area-inset-bottom)) auto;
+}

@@ -57,3 +57,9 @@
 .grid [data-sign]{font-weight:650;line-height:1.5}
 .grid [data-sign="-1"]{color:#ff95a7}
 .grid article{scroll-margin:100px 0 155px}
+
+.coverage { display:grid; gap:10px; padding:16px; border-inline-start:3px solid var(--accent-text); background:var(--panel-gradient-end); overflow-wrap:anywhere; }
+.coverage span { padding:6px 10px; border:1px solid var(--border); border-radius:8px; font-variant-numeric:tabular-nums; }
+.coverage a { color:var(--text); text-decoration:underline; text-underline-offset:3px; }
+.panel :focus-visible { outline:2px solid var(--text); outline-offset:3px; }
+.panel small { font-size:14px; line-height:1.5; }

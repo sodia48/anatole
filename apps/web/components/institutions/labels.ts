@@ -168,5 +168,14 @@ export const labels = {
   "aged": "Publication historique|Historical filing",
   "noID": "Titre reconnu, sans correspondance 13F vérifiée.|Security recognised, no verified 13F link.",
   "unknown": "Aucun titre reconnu par ces filtres. Essayez le CUSIP ou le symbole avec sa bourse.|No security recognised for these filters. Try the CUSIP or an exchange suffix.",
+  "manual": "SEDAR+ · Guide de recherche manuelle des rapports d’alerte|SEDAR+ · Manual search guide for early warning reports",
+  "manualHelp": "Recherchez le profil de l’émetteur puis le type de document. Aucun résultat SEDAR+ n’est importé.|Select the issuer profile and document type. No SEDAR+ results are imported.",
+  "breakdown": "Sources de cette page · déclarants distincts par groupe, sans addition|Sources on this page · distinct reporters by group, not additive",
+  "pensions": "Caisses|Pensions",
+  "ownership": "Participations publiées|Ownership disclosures",
+  "separate": "Le trimestre filtre uniquement les positions 13F. Les autres sources conservent leurs propres dates.|The quarter applies only to 13F positions. Other sources retain their own dates.",
+  "only13": "Ce filtre ne s’applique qu’aux déclarations 13F. Les autres sources sont masquées.|This filter only applies to 13F filings. Other sources are hidden.",
+  "all13": "Synthèse 13F du dernier trimestre publié, avant filtres de marché|Latest published 13F quarter, before market filters",
+  "archived": "Plus de 180 jours|Over 180 days",
   "quarter13F": "Trimestre 13F|13F quarter"
 };

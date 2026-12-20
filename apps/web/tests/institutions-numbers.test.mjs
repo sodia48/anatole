@@ -15,3 +15,18 @@ test("Institutions · fr-CA et en-CA",()=>{
  assert.equal(display(null,"fr"),null);
  assert.equal(display("4840206.700000","en","USD")[1],"US$4,840,206.7");
 });
+
+import {withGaps} from "../app/institutions/quarters.ts";
+
+test("Institutions · précision des lignes N-PORT",()=>{
+ assert.equal(display("9007199254740993.020000", "en","USD")[1],"US$9,007,199,254,740,993.02");
+ assert.equal(display("0.0000000000000123456789","fr")[1],"0,0000000000000123456789");
+ assert.equal(display(1000000000000,"fr","CAD")[0],"1 T$ CA");
+});
+
+test("Institutions · la lacune n’est pas une observation à zéro",()=>{
+ const a={report_period:"2025-09-30",value:0}, b={report_period:"2025-12-31",value:1}, c={report_period:"2026-09-30",value:3};
+ assert.deepEqual(withGaps([a,b,c]),[a,b,2,c]);
+ assert.deepEqual(withGaps([c,b,a]),[c,2,b,a]);
+ assert.deepEqual(withGaps([]),[]);
+});

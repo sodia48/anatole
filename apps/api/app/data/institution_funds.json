@@ -3768,5 +3768,64 @@
         "usd": "41403486.94000000"
       }
     ]
+  },
+  {
+    "cik": 811030,
+    "series": "S000098509",
+    "manager": "Pabrai Wagons ETF",
+    "observed": "2026-09-30",
+    "filed": "2026-11-24",
+    "accession": "0001193125-26-474257",
+    "source": "https://www.sec.gov/Archives/edgar/data/811030/000119312526474257/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "55027C106",
+        "isin": "CA55027C1068",
+        "issuer": "Lumine Group Inc",
+        "ticker": "LMN",
+        "shares": "746611.000000000000",
+        "usd": "10702220.000000000000"
+      },
+      {
+        "cusip": "48581R205",
+        "isin": "US48581R2058",
+        "issuer": "Kaspi.KZ JSC",
+        "ticker": "KSPI",
+        "shares": "135178.000000000000",
+        "usd": "12714842.680000000000"
+      },
+      {
+        "cusip": "020764106",
+        "isin": "US0207641061",
+        "issuer": "Alpha Metallurgical Resources",
+        "ticker": "AMR",
+        "shares": "61541.000000000000",
+        "usd": "10352427.020000000000"
+      },
+      {
+        "cusip": "93627C101",
+        "isin": "US93627C1018",
+        "issuer": "Warrior Met Coal Inc",
+        "ticker": "HCC",
+        "shares": "254389.000000000000",
+        "usd": "22404039.230000000000"
+      },
+      {
+        "cusip": "21037X100",
+        "isin": "CA21037X1006",
+        "issuer": "Constellation Software Inc/Can",
+        "ticker": "CSU",
+        "shares": "5735.000000000000",
+        "usd": "11665162.880000000000"
+      },
+      {
+        "cusip": "89072T102",
+        "isin": "CA89072T1021",
+        "issuer": "Topicus.com Inc",
+        "ticker": "TOI",
+        "shares": "171736.000000000000",
+        "usd": "10423747.100000000000"
+      }
+    ]
   }
 ]

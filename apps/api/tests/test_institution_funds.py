@@ -1,4 +1,4 @@
-"""Test the six live SEC archive extracts without reaching EDGAR from CI."""
+"""Test the live SEC archive extracts without reaching EDGAR from CI."""
 from decimal import Decimal
 
 import pytest
@@ -40,10 +40,25 @@ def test_identities(ticker):
     assert rows[0]["ticker"] == ticker.removesuffix(".TO")
 
 
+def test_verified_venture_and_classes(tmp_path):
+    from app.services.institution_markets import market_positions
+    store = prepared_store(tmp_path)
+    for query in ["TOI", "TOI.V", "TOPICUS", "TOPICUS.COM INC", "CA89072T1021", "89072T102"]:
+        assert canadian_id(query) == "89072T102"
+        result = market_positions(store, q=query, period=None, market="CA", country=None,
+                                  exchange="TSXV", sector=None, manager=None, status=None,
+                                  filed_at=None, offset=0, limit=20)
+        assert len(result["funds"]) == 1
+        fund = result["funds"][0]
+        assert Decimal(fund["shares"]) == 171736 and fund["observed"] == "2026-09-30"
+    assert canadian_id("HPS.A.TO") == canadian_id("HPS-A.TO") == "408549103"
+    assert canadian_id("TOI.TO") is None
+
+
 def test_cross_listings_and_missing():
     assert canadian_id("BBD-B.TO") != canadian_id("BBD-A.TO")
     assert canadian_id("MGM") is None
-    for ticker in ("TOI.V", "ARTG.V"):
+    for ticker in ("ARTG.V",):
         rows, exact, _ = search(SECURITIES, ticker, lambda _: True)
         assert not exact and rows[0]["exchanges"] == ["TSXV"]
     assert not search(SECURITIES, "VNP.TO", lambda r: "NASDAQ" in r["exchanges"])[0]
@@ -61,7 +76,8 @@ async def test_safe_refresh(tmp_path, monkeypatch):
         raise TimeoutError
 
     monkeypatch.setattr(f, "fetch", fail)
-    await refresh(store)
+    summary = await refresh(store)
+    assert summary["failed"] == len(BASE) and not summary["accepted"]
     assert current([doc, doc, *read(store).values()]) == [copy]
     with pytest.raises(ValueError):
         parse(b"<!DOCTYPE test>", 1234, "invalid", "2026-11-11", "2026-09-30")
@@ -85,3 +101,19 @@ def test_disclosures_with_different_measures():
     assert ry["Global X HBNK"]["weight"] == 16.44
     assert ry["Fidelity FCCL"]["rank"] == 1 and "weight" not in ry["Fidelity FCCL"]
     assert "shares" not in ry["CPP Investments"]
+
+
+@pytest.mark.asyncio
+async def test_stop_at_sec_rate_limit(tmp_path, monkeypatch):
+    import httpx
+    from app.services import institution_funds as f
+    store = prepared_store(tmp_path)
+
+    async def limited(client, address):
+        return httpx.Response(429, request=httpx.Request("GET", address)).raise_for_status()
+
+    monkeypatch.setattr(f, "fetch", limited)
+    report = await refresh(store)
+    assert report["limited"] and report["failed"] == 1
+    assert report["pending"] == len(BASE)-1
+    assert not read(store)

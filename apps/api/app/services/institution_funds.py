@@ -17,6 +17,7 @@ LOG = logging.getLogger(__name__)
 BUNDLE = Path(__file__).parents[1] / "data/institution_funds.json"
 # SEC public filing locators, not portfolio observations.
 SEEDS = {
+    811030: "0001193125-26-474257",
     1944285: "0001193125-26-441388", 912147: "0001410368-26-120602",
     1722388: "0002000324-26-006508", 930667: "0001004726-26-010088",
     1655589: "0000940400-26-047353", 1485894: "0002071691-26-023545",
@@ -118,12 +119,18 @@ def save(store, key, value):
 
 async def refresh(store):
     known = await asyncio.to_thread(read, store)
+    summary = dict(checked=0, failed=0, accepted=0, skipped=0, limited=False)
+    # Keep at most 54 SEC requests per run, including seven discovery calls.
+    remaining = 47
     async with httpx.AsyncClient(headers={"User-Agent": settings.sec_user_agent}, timeout=35) as client:
         for fund in json.loads(BUNDLE.read_text("utf8")):
             cik = fund["cik"]
             try:
-                budget = 8
+                budget = min(8, remaining)
+                if not budget:
+                    break
                 async for key, filed, observed in discover(client, cik, fund, known.keys() | {fund["accession"]}):
+                    remaining -= 1
                     content = await fetch(client, url(cik, key))
                     root = ElementTree.fromstring(content) if len(content) <= 12_000_000 and b"<!DOCTYPE" not in content.upper() else None
                     if root is None:
@@ -133,14 +140,19 @@ async def refresh(store):
                         raise ValueError("Unverified report")
                     value = parse(content, cik, key, filed, observed) if series == fund["series"] else {}
                     await asyncio.to_thread(save, store, key, value)
+                    summary["accepted" if value else "skipped"] += 1
                     budget -= 1
                     if not budget:
                         break
-                LOG.info("nport_checked cik=%s downloaded=%s", cik, 8-budget)
+                summary["checked"] += 1
             except Exception as error:
+                summary["failed"] += 1
                 LOG.warning("nport_unavailable cik=%s category=%s", cik, type(error).__name__)
                 if isinstance(error, httpx.HTTPStatusError) and error.response.status_code in (403, 429):
-                    return
+                    summary["limited"] = True
+                    break
+    summary["pending"] = len(SEEDS) - summary["checked"] - summary["failed"]
+    return summary
 
 
 if __name__ == "__main__":
