@@ -163,6 +163,7 @@ export type IpoItem = {
 };
 export type IpoSnapshot = {
   items: IpoItem[];
+  total_available?: number | null;
   summary: { total: number; canada: number; united_states: number; companies: number; newly_listed: number; regulatory_filings: number };
   sources: DiscoverySourceStatus[]; generated_at: string; refresh_after_seconds: number; message: string | null;
 };
@@ -184,7 +185,7 @@ export type InsiderTrade = {
 };
 export type InsiderSnapshot = {
   trades: InsiderTrade[];
-  summary: { transactions: number; companies: number; buys: number; sells: number; grants_and_exercises: number; buy_value: number; sell_value: number; net_value: number; buy_value_currency?: string | null; sell_value_currency?: string | null; net_value_currency?: string | null; buy_ratio_percent: number; unusual_transactions: number };
+  summary: { transactions: number; companies: number; buys: number; sells: number; grants_and_exercises: number; buy_value: number | null; sell_value: number | null; net_value: number | null; buy_value_currency?: string | null; sell_value_currency?: string | null; net_value_currency?: string | null; buy_ratio_percent: number; unusual_transactions: number };
   sources: DiscoverySourceStatus[]; market: "Canada" | "États-Unis"; requested_ticker: string | null;
   scanned_symbols: number; generated_at: string; refresh_after_seconds: number; message: string | null;
 };
