@@ -55,7 +55,10 @@ function boot(){
   const pending=request=new AbortController();
   const signal=AbortSignal.any([pending.signal,AbortSignal.timeout(30000)]);
   const args={...p,lang};
-  if(v==='map')delete args.province;
+  if(v==='map'){
+   if(args.province)args.project_region=args.province;
+   delete args.province;
+  }
   out.setAttribute('aria-busy','true');
   try{
    const [module,r]=await Promise.all([import('./pm-'+part+'.mjs'),v==='watch'?null:fetch('/api/anatole/api/v1/private-markets/'+path+'?'+new URLSearchParams(args),{signal})]);

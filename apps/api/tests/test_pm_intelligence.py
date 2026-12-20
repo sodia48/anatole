@@ -88,3 +88,12 @@ def test_company_facts(snapshot):
         assert cohere["founded"] == 2019 and len(cohere["people"]) == 3
         assert market.company("ca-vention")["company"]["links"][0][1] == "NVIDIA"
         assert "subscriptions" in _Answer(db, "What does Shopify do?", "en").answer()["answer"]
+
+
+def test_project_geography_keeps_national_comparison(snapshot):
+    with closing(idx.connect(snapshot)) as db:
+        national = Markets(db, Filters()).execute("map")
+        area = Markets(db, Filters(project_region="QC")).execute("map")
+        assert national["regions"] == area["regions"]
+        assert len(area["inventory"]["rows"]) == 91
+        assert {r["region"] for r in area["inventory"]["rows"]} == {"QC"}

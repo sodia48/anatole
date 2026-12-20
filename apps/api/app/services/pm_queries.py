@@ -17,6 +17,7 @@ class Filters(BaseModel):
     period: str = Field("MAX", pattern=r"^(1M|3M|6M|YTD|1Y|3Y|5Y|MAX)$")
     q: str = ""
     province: str = ""
+    project_region: str = Field("", pattern=r"^(?:[A-Z]{2})?$")
     region: str = ""
     city: str = ""
     sector: str = ""
@@ -537,7 +538,7 @@ class Markets:
                 regions.append(rec)
             from app.services.pm_intelligence import inventory
             return dict(meta=self.meta, regions=regions,
-                        inventory=inventory(self.lang, self.f.province or 'Multi'))
+                        inventory=inventory(self.lang, self.f.project_region or self.f.province or 'Multi'))
         if view == "deals":
             base += " AND e.kind IN ('equity','debt','merger','acquisition','growth','pe')"
         order = "e.cad DESC,e.id" if self.f.sort == "amount" else "e.date DESC,e.id"

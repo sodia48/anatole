@@ -211,4 +211,6 @@ test('Documented placement scopes, keyboard panels and counterparty evidence',as
   await panel.locator('button[data-place="PE"]').click();
   await expect(panel.locator('details:visible')).toHaveCount(2);
   await expect(panel.locator('details:visible').first()).toContainText('Tierra Roja');
+  const region=await open(page,'?view=map&province=QC');
+  await expect(region.locator('summary').filter({hasText:'Matawinie'}).first()).toBeVisible();
 });
