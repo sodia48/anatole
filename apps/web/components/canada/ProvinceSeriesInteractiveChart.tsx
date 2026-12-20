@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 
-import { amount } from "./canada360-format";
+import { amount, delta } from "./canada360-format";
 import styles from "./ProvinceSeriesInteractiveChart.module.css";
 import { pick } from "@/lib/i18n";
 
@@ -42,6 +42,7 @@ type Series = {
   history: Point[];
   forecasts: Forecast[];
   source_name: string;
+  lookbacks: {years:number; change:number|null; change_kind:string; to_period:string|null}[];
 };
 
 type WindowKey = "1y" | "3y" | "5y" | "all";
@@ -445,17 +446,23 @@ export function ProvinceSeriesInteractiveChart({
 
       tooltip.hidden = false;
       const phase = historicalValue === null ? "Projection" : pick(language, "Historique", "History");
+      const changes = historicalValue !== null && param.time === historyData.at(-1)?.time
+        ? series.lookbacks.filter(item => item.to_period && parsePeriod(item.to_period) === param.time
+          && Number.isFinite(item.change)).map(item =>
+            item.years + pick(language, " a", " y") + "  " + delta(item.change, item.change_kind, language))
+        : [];
       tooltip.textContent = [
         series.province_name + " · " + series.metric_label,
         phase + " · " + formatTime(param.time, series.cadence, language),
         amount(value, series.unit, language, true),
+        ...changes,
         series.source_name,
       ].join("\n");
       const w = container.clientWidth;
       const x = w < 500 ? 6 : param.point.x + tooltip.offsetWidth + 20 > w
         ? Math.max(6, param.point.x - tooltip.offsetWidth - 14) : param.point.x + 14;
       const y = param.point.y < container.clientHeight / 2
-        ? container.clientHeight - tooltip.offsetHeight - 36 : 8;
+        ? Math.max(6, container.clientHeight - tooltip.offsetHeight - 36) : 8;
 
       tooltip.style.transform =
         `translate(${x}px, ${y}px)`;
@@ -503,6 +510,7 @@ export function ProvinceSeriesInteractiveChart({
     language,
     series.cadence,
     series.source_name,
+    series.lookbacks,
     series.metric_label,
     series.province_name,
     series.unit,

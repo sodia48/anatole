@@ -134,7 +134,9 @@ html[data-language=en] .el-en{display:inline}
     & .panel {padding:10px}
     & .geo text {font-size:36px}
     & :is(td,th) { padding:8px }
-    & tr>:first-child { max-width:118px }
+    & tr>:first-child { min-width:clamp(120px,38vw,160px); max-width:160px }
+    & td [data-metric] { text-align:left; padding:7px 3px; hyphens:auto; line-height:1.35 }
+    & td:has([data-metric]) { padding-inline:4px }
     & .controls>label:has(select) {flex-basis:100%}
     & :is(.viz,.canvas):fullscreen {padding:10px}
     & .viz svg text {font-size:12px}

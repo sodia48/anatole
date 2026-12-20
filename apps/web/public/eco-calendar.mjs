@@ -200,25 +200,35 @@ function sectors(name,t){
 }
 function isoMonth(date) {return date.toISOString().slice(0,7);}
 function signed(n,fmt) {return (n>0?"+":"")+fmt(n,3);}
+function observationDate(date,t,quarterly=false) {
+  if(!date || !/^\d{4}-\d{2}(-\d{2})?$/.test(date))return date;
+  if(quarterly)return t("T","Q")+Math.ceil(Number(date.slice(5,7))/3)+" "+date.slice(0,4);
+  const day=date.length===10;
+  const instant=new Date(date+(day?"":"-01")+"T00:00:00Z");
+  if(!finite(instant.getTime()))return date;
+  return instant.toLocaleDateString(t("fr-CA","en-CA"),{
+    timeZone:"UTC",month:"long",year:"numeric",day:day?"numeric":undefined
+  });
+}
 function describeRelease(r,ctx) {
   const {t,fmt}=ctx;
   const billions=r.unit==="CAD2017";
   const unit=billions?t("G$ de 2017","B 2017 CAD"):r.unit;
-  const value=n=>fmt(n/(billions?1e9:1),3)+" "+unit;
+  const value=n=>finite(n)?fmt(n/(billions?1e9:1),3)+" "+unit:"—";
   const direction=r.change>0?t("Hausse","Increase"):r.change<0?t("Baisse","Decrease"):t("Stable","Unchanged");
   const length=["policy","auction"].includes(r.name)?10:7;
-  const reference=r.quarterly?t("T","Q")+(Math.floor((Number(r.date.slice(5,7))-1)/3)+1)+" "+r.date.slice(0,4):r.date.slice(0,length);
+  const reference=observationDate(r.date.slice(0,length),t,r.quarterly);
   return `<article class="panel">
-    <div class="legend">${source(r.url,r.provider)} ${r.publication ? t("Publié le ","Released ")+esc(r.publication) : t("Date de diffusion non précisée","Release date unavailable")} ${r.stale?t(" · données en cache à revérifier"," · cached data to recheck"):""}</div>
+    <div class="legend">${source(r.url,r.provider)} ${r.publication ? t("Publié le ","Released ")+esc(observationDate(r.publication,t)) : t("Date de diffusion non précisée","Release date unavailable")} ${r.stale?t(" · données en cache à revérifier"," · cached data to recheck"):""}</div>
     <h3>${esc(r.title)} · ${esc(reference)}</h3>
     <div class="stats">${stat(t("Observation","Observation"),value(r.value))}
-      ${finite(r.previous)?stat(t("Précédent","Previous"),value(r.previous),prefix(r.previousDate,length)):""}
+      ${finite(r.previous)?stat(t("Précédent","Previous"),value(r.previous),observationDate(prefix(r.previousDate,length),t,r.quarterly)):""}
       ${finite(r.change)?stat(direction,signed(r.change/(billions?1e9:1),fmt)+" "+(r.unit==="%"?t("point(s) de %","pp"):unit)):""}
     </div>
     <p>${esc(r.meaning)}</p>
     <small>${t("Secteurs à suivre","Sectors to watch")} · ${esc(sectors(r.name,t))}</small>
     ${r.reaction ? `<p>${source(r.reactionUrl,t("Rendement fédéral à 10 ans","10-year Canada yield"))} · <strong>${signed(r.reaction.change,fmt)} ${t("pb","bp")}</strong>
-     ${t("du","from")} ${esc(r.reaction.previous)} ${t("au","to")} ${esc(r.publication)}.</p>`:""}
+     ${t("du","from")} ${esc(observationDate(r.reaction.previous,t))} ${t("au","to")} ${esc(observationDate(r.publication,t))}.</p>`:""}
     ${r.name==="auction"?`<a href="/taux-obligations/marches?view=auctions&amp;date=${esc(r.publication)}">${t("Voir les résultats","See results")} →</a>`:
     `<a href="/canada/observatoire?view=transmission">${t("Explorer les liens avec les taux","Explore relationships with interest rates")} →</a>`}
     </article>`;
@@ -239,7 +249,7 @@ function calendarView(events,t) {
   const places=regions(t), keys=topics(t);
   let last;
   return events.map(r=>{
-    const h=r.day!==last ? `<h3>${esc(r.day)}</h3>`:"";
+    const h=r.day!==last ? `<h3>${esc(observationDate(r.day,t))}</h3>`:"";
     last=r.day;
     const link=r.category==="auctions" ? `<a href="/taux-obligations/marches?view=auctions&amp;date=${esc(r.day)}">${t("Voir les adjudications","View auctions")} →</a>`:"";
     return `${h}<article class="stat">

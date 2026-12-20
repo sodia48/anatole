@@ -115,6 +115,8 @@
   font-weight: 650;
   pointer-events: none;
   white-space: pre-line;
+  max-height: calc(100% - 12px);
+  overflow-wrap: anywhere;
   line-height: 1.45;
   box-shadow: 0 4px 18px #0002;
 }
@@ -153,5 +155,5 @@
   padding:0 !important;
   border:0 !important;
   background:transparent !important;
-  position:static !important;
+  position:relative !important;
 }
