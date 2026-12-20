@@ -22,6 +22,9 @@ def test_dossier(snapshot, lang):
         x = row["company"]
         assert (x["ticker"], x["secondary"], x["kind"]) == ("RDU", "OTC · RDUFF", "listed")
         assert len(x["projects"]) == 4 and len(x["links"]) == 2
+        assert ("gisements" if lang == "fr" else "deposits") in row["industry"]["context"]
+        assert "Other" not in engine.SECTORS and "Services" not in engine.SECTORS
+        assert all(c.get("fr") and c.get("en") for c in engine.SECTORS.values())
         assert x["sic"] == "1000" and x["amount"] == 2248000
         assert {p[0] for p in x["links"]} <= {p["id"] for p in row["industry"]["listed"]}
         assert [evt["placement"]["sold"] for evt in row["events"]] == [25235, 21644]

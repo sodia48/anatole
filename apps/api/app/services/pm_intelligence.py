@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 
 BOOK = json.loads((Path(__file__).parents[1] / "data/pm_evidence.json").read_text("utf8"))
+# Editorial context only. Never feed this back into issuer classification.
+_CONTEXT = json.loads((Path(__file__).parents[1] / "data/pm_sectors.json").read_text("utf8"))
+SECTORS = {key: value for keys, value in _CONTEXT.items() for key in keys.split("|")}
 OUTLINES = json.loads((Path(__file__).parents[1] / "data/pm_americas.json").read_text("utf8"))
 # Broad Canadian sector families, never an official establishment assignment.
 FAMILIES = {
@@ -102,6 +105,7 @@ def detail(market, x, raw_sector):
         return market.all("SELECT " + columns + " FROM c " + joins + " WHERE c.sector=? " + tail, [sector])
     join = "JOIN events e ON e.company_id=c.id"
     return dict(
+        context=SECTORS.get(raw_sector, {}).get(market.lang),
         regions=query("c.province label, count(*) n, sum(c.amount) amount", "GROUP BY c.province ORDER BY n DESC"),
         annual=query("substr(e.date,1,4) label,sum(e.cad) amount", "AND e.funding=1 GROUP BY 1 ORDER BY 1", join),
         active=query("i.name label,i.id,count(DISTINCT e.id) n",

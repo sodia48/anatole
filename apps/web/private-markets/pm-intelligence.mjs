@@ -84,7 +84,7 @@ export function intelligence(c,d,summary,history,pairs){
  const comp=t('Secteur','Industry');
  if(s.regions?.length){
   const terms=t('Entreprises du secteur actuel · montants en CAD hors aides, toutes périodes.','Current sector membership · CAD amounts excluding grants, all periods.');
-  tab(comp,box(code,small(terms)+grid([l('province'),l('companies'),l('funding')],s.regions.map(r=>[regional(r.label),fmt(r.n),money(r.amount)])))+bars(l('funding'),s.annual.filter(r=>finite(r.amount)))+
+  tab(comp,box(code,(s.context?'<p>'+e(s.context)+'</p>':'')+small(terms)+grid([l('province'),l('companies'),l('funding')],s.regions.map(r=>[regional(r.label),fmt(r.n),money(r.amount)])))+bars(l('funding'),s.annual.filter(r=>finite(r.amount)))+
    (s.active.length?box(l('investors'),list(s.active,r=>'<p>'+entity({id:r.id,name:r.label},true)+' · '+fmt(r.n)+'</p>')):'')+
    (s.recent.length?box(t('Opérations récentes','Recent deals'),list(s.recent,r=>'<p>'+join([date(r.date),entity(r),l(r.kind),money(r.cad)])+'</p>')):'')+
    box(l('listed'),list(s.listed.filter(r=>r.id!==x.id),r=>'<p>'+entity(r)+'</p>')));

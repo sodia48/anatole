@@ -1,0 +1,86 @@
+{
+  "Materials|Metal Mining|Gold and Silver Ores|Nonmetallic minerals|Mining, oil and gas|Coal Mining|Oil and Gas": {
+    "fr": "Les entreprises de ce secteur explorent des gisements, extraient des ressources ou transforment des matières premières. Les dépenses de développement peuvent précéder les ventes de plusieurs années.",
+    "en": "Companies explore deposits, extract resources or process raw materials. Development spending can precede sales by years."
+  },
+  "Manufacturing|Vehicle bodies|Food manufacturing|Aerospace|Pharmaceutical manufacturing|Forest Products|Fish Products": {
+    "fr": "Ces entreprises transforment des matières ou assemblent des composants pour vendre des produits. Le coût des intrants et le taux d’utilisation des installations influencent les marges.",
+    "en": "These businesses process inputs or assemble parts into products for sale. Input costs and capacity utilisation affect margins."
+  },
+  "Software|Software publishing|Computer programming": {
+    "fr": "Les éditeurs et développeurs créent et maintiennent des applications. Ils peuvent facturer des licences, un abonnement ou des prestations sur mesure.",
+    "en": "Developers and publishers build and maintain applications. Revenue can come from licences, subscriptions or custom work."
+  },
+  "Professional, scientific and technical services": {
+    "fr": "Ces entreprises vendent une expertise spécialisée. Elles facturent souvent leurs services à la mission ou au temps passé.",
+    "en": "These businesses sell specialised expertise, often billing clients by project or time spent."
+  },
+  "Information and culture|Film and television production|Music and entertainment|Books and publishing|Audiovisual": {
+    "fr": "Ce secteur produit ou diffuse du contenu. Les droits, les abonnements, la publicité et les ventes à l’unité constituent des sources possibles de revenus.",
+    "en": "This sector produces or distributes content. Rights, subscriptions, advertising and individual sales can generate revenue."
+  },
+  "Agriculture, forestry and fishing|Agriculture": {
+    "fr": "Les producteurs cultivent, élèvent ou récoltent des ressources biologiques. Les cycles naturels et les prix de vente influencent les recettes.",
+    "en": "Producers grow, raise or harvest biological resources. Natural cycles and selling prices influence revenue."
+  },
+  "Retail trade|Retailing|Retail Consumer Products": {
+    "fr": "La vente au détail fournit des biens aux consommateurs. Les marges dépendent notamment des conditions d’achat et de la rotation des stocks.",
+    "en": "Retailers sell goods to consumers. Purchase terms and inventory turnover help determine margins."
+  },
+  "Accommodation and food services|Restaurants": {
+    "fr": "Ces établissements fournissent des nuitées ou des repas. La fréquentation et les coûts de personnel influencent leur rentabilité.",
+    "en": "These establishments provide overnight stays or meals. Customer traffic and staffing costs affect profitability."
+  },
+  "Construction|Housing": {
+    "fr": "Ces activités couvrent la réalisation ou la rénovation de bâtiments et d’infrastructures. Les coûts de chantier et les délais pèsent sur chaque projet.",
+    "en": "These activities include building or renovating structures and infrastructure. Costs and completion schedules affect each project."
+  },
+  "Wholesale trade": {
+    "fr": "Les grossistes distribuent des biens à des revendeurs ou à des utilisateurs professionnels. La gestion des stocks et du transport influe sur les coûts.",
+    "en": "Wholesalers distribute goods to resellers or business users. Inventory management and transport affect costs."
+  },
+  "Transportation and warehousing": {
+    "fr": "Les entreprises déplacent des voyageurs ou des marchandises, ou entreposent des biens. Le volume traité influe sur le coût par unité.",
+    "en": "Businesses move passengers or freight, or store goods. Throughput affects unit costs."
+  },
+  "Administrative services and waste management": {
+    "fr": "Ces prestataires prennent en charge des fonctions de soutien ou la gestion des déchets pour des organisations et des collectivités.",
+    "en": "Providers handle business support functions or waste management for organisations and communities."
+  },
+  "Arts, entertainment and recreation|Crafts and art market|Visual arts|Craft Products": {
+    "fr": "Les activités consistent à créer, présenter ou commercialiser des œuvres et des expériences. Les recettes peuvent provenir de ventes, de droits ou de billets.",
+    "en": "Activities include creating, presenting or selling works and experiences. Sales, royalties and ticketing can generate revenue."
+  },
+  "Health and social assistance|Physicians|Hospitals|Other Health Care": {
+    "fr": "Ces organisations fournissent des soins ou de l’accompagnement. Leur financement peut associer budgets publics, assurances et paiements directs.",
+    "en": "These organisations provide care or support. Funding can combine public budgets, insurance and direct payments."
+  },
+  "Education": {
+    "fr": "Les établissements proposent des formations. Les inscriptions et les budgets publics ou privés déterminent les ressources disponibles.",
+    "en": "Providers offer instruction and training. Enrolment and public or private budgets shape available resources."
+  },
+  "Utilities|Electric Utilities": {
+    "fr": "Les exploitants fournissent des services essentiels par des réseaux. Les investissements en infrastructure et les tarifs influencent l’équilibre financier.",
+    "en": "Operators supply essential services through networks. Infrastructure spending and tariffs shape financial outcomes."
+  },
+  "Real estate and rental": {
+    "fr": "Ces entreprises louent ou gèrent des biens. Les loyers, la durée des contrats et le taux d’occupation conditionnent les revenus.",
+    "en": "Businesses rent out or manage assets. Rents, lease terms and occupancy determine revenue."
+  },
+  "Finance and insurance|Commercial Banking|Investment Banking|Insurance|Health Insurance|Investment|Investing": {
+    "fr": "Ces entreprises financent des activités, gèrent des capitaux ou couvrent des risques. Leurs recettes peuvent provenir d’intérêts, de commissions ou de primes.",
+    "en": "These businesses finance activity, manage capital or cover risk. Income can come from interest, fees or premiums."
+  },
+  "Biotechnology|Pharmaceuticals": {
+    "fr": "La mise au point de produits biologiques ou de médicaments nécessite des travaux de recherche. Les licences peuvent générer des recettes avant la commercialisation.",
+    "en": "Developing biological products or medicines requires research. Licensing can generate revenue before commercial sales."
+  },
+  "Travel technology": {
+    "fr": "Ces plateformes facilitent la recherche et la réservation de voyages. Les commissions et les services facturés aux partenaires peuvent générer des revenus.",
+    "en": "These platforms support travel search and booking. Commissions and services billed to partners can generate revenue."
+  },
+  "Public administration": {
+    "fr": "Ces organismes mettent en œuvre des politiques et fournissent des services publics à partir de budgets votés ou de recettes propres.",
+    "en": "These bodies implement policies and deliver public services using appropriations or their own revenue."
+  }
+}
