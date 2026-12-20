@@ -53,7 +53,7 @@ function layer(root,ctx,data,geo){
  const label=s=>s?.['label_'+lang]||s?.key||'';
  const compact=new Intl.NumberFormat(lang+'-CA',{notation:'compact',maximumFractionDigits:2});
  const pretty=(v,u)=>!finite(v)?'—':(Math.abs(v)>=1e6?compact.format(v):fmt(v,v&&Math.abs(v)<.01?8:2))+' '+(u||'');
- const exact=(v,u)=>finite(v)?fmt(v,20)+' '+(u||''):'—';
+ const exact=(v,u,derived=false)=>finite(v)?fmt(v,derived&&Math.abs(v)>=.0001?4:20)+' '+(u||''):'—';
  const signed=(v,u)=>(v>0?'+':'')+pretty(v,u);
  const defaultKey='net_debt_gdp';
  const options=Object.fromEntries(data.series.filter(s=>s.observations?.length&&s.key!=='maturity_plan'&&(view!=='map'||s.scope!=='capital')).map(s=>[s.key,label(s)]));
@@ -89,12 +89,12 @@ function layer(root,ctx,data,geo){
   if(!s)return empty;
   if(s.phase==='schedule')return '<h3>'+e(label(s))+'</h3>'+table([s.as_of?t('Exercice clos en mars','Fiscal year ending March'):t('Année','Year'),s.unit],s.observations.map(([y,x])=>[y,fmt(x)]))+sourceOf(s);
   const v=getVal(s,y),prev=getVal(s,y-1),d=finite(v)&&finite(prev)?v-prev:null,u=unit(s);
-  const val=x=>e(exact(x,u));
+  const val=x=>e(exact(x,u,st.person));
   const rows=s.observations.filter(([a])=>a>y-st.years&&a<=y).map(([a])=>[a,getVal(s,a)]);
   const vs=rows.map(r=>r[1]).filter(finite);
   if(!vs.length)return empty;
   return `<h3>${e(label(s))} · ${e(annualLabel(s,y))}</h3>
-   <div class="stats">${stat(s.phase==='actual'?t('Observation','Observation'):method(s),pretty(v,u),exact(v,u))}${stat(t('Précédente','Previous'),pretty(prev,u),annualLabel(s,y-1))}${stat(t('Variation','Change'),signed(d,u==='%'?'pp':u),prev>0?signed(change(v,prev),'%'):'')}${stat(t('Moyenne','Average'),pretty(avg(vs),u),vs.length+' obs.')}</div>
+   <div class="stats">${stat(s.phase==='actual'?t('Observation','Observation'):method(s),pretty(v,u),exact(v,u,st.person))}${stat(t('Précédente','Previous'),pretty(prev,u),annualLabel(s,y-1))}${stat(t('Variation','Change'),signed(d,u==='%'?'pp':u),prev>0?signed(change(v,prev),'%'):'')}${stat(t('Moyenne','Average'),pretty(avg(vs),u),vs.length+' obs.')}</div>
    <div id="detail-line"></div><small>${e(method(s))} · ${sourceOf(s)}</small>
    <details><summary>${t('Historique et sources','History and sources')}</summary>${table([t('Période','Period'),unit(s)],rows.slice().reverse().map(([a,v])=>[annualLabel(s,a),val(v)]))}</details>`
  }
@@ -181,7 +181,7 @@ function layer(root,ctx,data,geo){
   const u=st.mode==='delta'&&unit0==='%'?'pp':unit0;
   const colour=x=>!finite(x)?'#8994a6':x===0?'#ffe1a3':'hsl(196 74% '+(85-57*(hi===lo ? .5 : (x-lo)/(hi-lo)))+'%)';
   const sorted=codes.slice().sort((a,b)=>!finite(calc(a))?1:!finite(calc(b))?-1:st.sort*(calc(b)-calc(a)));
-  const desc=r=>regionNames[r]+' · '+annualLabel(get(r,st.key),y)+' · '+options[st.key]+' · '+exact(calc(r),u);
+  const desc=r=>regionNames[r]+' · '+annualLabel(get(r,st.key),y)+' · '+options[st.key]+' · '+exact(calc(r),u,st.person||st.mode==='delta');
   const heads=[t('Région','Region'),(st.mode==='delta'?'Δ ':'')+options[st.key]+' · '+(u||''),t('Période','Period'),t('Rang','Rank'),t('Source','Source')];
   csv=[heads,...sorted.map(r=>[r,calc(r),y,st.mode==='level'?rank(get(r,st.key),y):null,get(r,st.key)?.source_url])];
   root.innerHTML=`<section class="panel"><div class="controls">${select('key',t('Indicateur','Indicator'),options,st.key)}
@@ -263,7 +263,7 @@ function layer(root,ctx,data,geo){
   <div class="controls">${horizon()}${per()}${choice('base','Base 100',st.base)}<button data-save>${t('Enregistrer','Save')}</button><button data-export>CSV ↓</button></div>
   <span role="status"></span><small>${t('Périodes communes seulement. La base 100 commence à la première date commune strictement positive.','Aligned periods only. Base 100 starts at the first strictly positive common date.')}</small>
   ${disclaimer}</section>
-  ${series.map(({k,data,u,list},i)=>`<section class="panel"><h2>${e(options[k])} · ${e(u)}</h2>${data.length?`<p class="muted">${e(method(list[0]))} · ${e(annualLabel(list[0],data[0][0]))} → ${e(annualLabel(list[0],data.at(-1)[0]))}</p><div id="compare-${i}"></div>${table([t('Période','Period'),...picked.map(r=>regionNames[r])],data.slice().reverse().map(([y,...vs])=>[annualLabel(list[0],y),...vs.map((x,i)=>e(exact(x,''))+(st.base?'':'<br><small>'+t('Rang','Rank')+' '+rank(list[i],y)+'</small>'))]))}<p>${list.map(sourceOf).join(' · ')}</p>`:empty}</section>`).join('')}
+  ${series.map(({k,data,u,list},i)=>`<section class="panel"><h2>${e(options[k])} · ${e(u)}</h2>${data.length?`<p class="muted">${e(method(list[0]))} · ${e(annualLabel(list[0],data[0][0]))} → ${e(annualLabel(list[0],data.at(-1)[0]))}</p><div id="compare-${i}"></div>${table([t('Période','Period'),...picked.map(r=>regionNames[r])],data.slice().reverse().map(([y,...vs])=>[annualLabel(list[0],y),...vs.map((x,i)=>e(exact(x,'',st.base||st.person))+(st.base?'':'<br><small>'+t('Rang','Rank')+' '+rank(list[i],y)+'</small>'))]))}<p>${list.map(sourceOf).join(' · ')}</p>`:empty}</section>`).join('')}
   ${scoresByYear?`<section class="panel"><h2>Radar · Anatole ${scoresByYear[0]}</h2><div class="legend">${picked.map(legend).join('')}</div>${radar(axes[lang==='en'?1:0],picked.map(r=>scoresByYear[1].find(v=>v.r===r).components),colors(picked))}</section>`:''}`;
   series.forEach(({data,u,list},i)=>{
    if(!data.length)return;

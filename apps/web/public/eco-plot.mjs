@@ -46,7 +46,10 @@ export function plot(box,rows,names,ctx,options={}){
    return domain||[min-pad,max+pad];
  });
  const short=new Intl.NumberFormat(lang+'-CA',{notation:'compact',maximumSignificantDigits:4});
- const full=new Intl.NumberFormat(lang+'-CA',{maximumFractionDigits:20});
+ // Derived ratios have no meaningful precision at the floating point limit.
+ const derived=unit==='Base 100'||/\/(hab\.|person|pers\.)/.test(unit)||domain||step;
+ const full=new Intl.NumberFormat(lang+'-CA',{maximumFractionDigits:derived?4:20});
+ const detail=(n)=>derived&&n!==0&&Math.abs(n)<.0001?n.toLocaleString(lang+'-CA',{maximumSignificantDigits:4}):full.format(n);
  const legend=names.map((name,k)=>{
    const side=dual?(k?t('Droite','Right'):t('Gauche','Left'))+' · ':'';
    return chip(side+name,k,colors[k]);
@@ -68,7 +71,7 @@ export function plot(box,rows,names,ctx,options={}){
    if(active===i)return;
    active=i;
    const row=rows[i];
-   const content=[date(row[0]),phase,...names.map((n,j)=>n+'  '+(finite(row[j+1])?(canada?full.format(row[j+1]):fmt(row[j+1]))+' '+unit:'—'))].filter(Boolean);
+   const content=[date(row[0]),phase,...names.map((n,j)=>n+'  '+(finite(row[j+1])?(canada?detail(row[j+1]):fmt(row[j+1]))+' '+unit:'—'))].filter(Boolean);
    output.textContent=content.join(' · ');
    box.querySelector('[data-marker]').setAttribute('transform','translate('+(left+spacing*i)+' 0)');
    slider.value=String(i);slider.setAttribute('aria-valuetext',output.textContent);
@@ -92,8 +95,9 @@ export function plot(box,rows,names,ctx,options={}){
      const i=rows.findIndex(r=>r[0]>=a),j=rows.findLastIndex(r=>String(r[0]).slice(0,7)<=b);
      if(i>=0&&i<=j)parts.push(`<rect x="${x(i)}" y="${top}" width="${Math.max(1,x(j)-x(i))}" height="${bottom-top}" fill="var(--muted)" opacity=".14"/>`);
    }
+   const markOpacity=annotations.length>span/10 ? .18 : .4;
    const marks=new Set(annotations.map(d=>String(d).slice(0,7)));
-   rows.forEach(([d],i)=>{if(marks.has(String(d).slice(0,7)))parts.push(`<path d="M${x(i)} ${top}V${bottom}" stroke="var(--muted)" opacity=".4" stroke-dasharray="3 5"/>`)});
+   rows.forEach(([d],i)=>{if(marks.has(String(d).slice(0,7)))parts.push(`<path d="M${x(i)} ${top}V${bottom}" stroke="var(--muted)" opacity="${markOpacity}" stroke-dasharray="3 5"/>`)});
    for(let i=0;i<=5;i++){
      const cy=top+i*(bottom-top)/5;
      parts.push(`<path d="M${margin} ${cy}H${right}" stroke="var(--border)" opacity=".6"/>`);
