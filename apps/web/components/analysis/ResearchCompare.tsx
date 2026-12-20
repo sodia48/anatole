@@ -64,6 +64,8 @@ export default function ResearchCompare({symbols,range,fr}:{symbols:string[];ran
  const low=Math.min(100,...levels),hi=Math.max(100,...levels),last=(result?.periods.length??1)-1;
  const y=(v:number)=>12+(hi-v)*203/(hi-low||1),x=(i:number)=>i*760/Math.max(1,last);
  const cursor=at??last;
+ const frequency=(f:string)=>fr?({daily:"jours",weekly:"semaines",monthly:"mois"} as Record<string,string>)[f]:({daily:"days",weekly:"weeks",monthly:"months"} as Record<string,string>)[f];
+ const exact=(n:number|null,unit="")=>n===null?"—":<details><summary title={String(n)}>{num(n)} {unit}</summary><small>{n.toLocaleString(locale,{maximumFractionDigits:20})} {unit}</small></details>;
  return <div className="pro-panel" data-cross-market="">
   <strong>{fr?"Marchés et économie":"Markets and economy"} · 100</strong>
   <div className="pro-row">{query.symbols.map((s,i)=><button key={i} type="button" onClick={()=>update({...query,symbols:query.symbols.filter((_,j)=>j!==i)})} aria-label={(fr?"Retirer ":"Remove ")+s}>{title(s)} ×</button>)}</div>
@@ -84,19 +86,24 @@ export default function ResearchCompare({symbols,range,fr}:{symbols:string[];ran
   {!!available?.missing.length&&<p>{fr?"Séries indisponibles":"Unavailable series"} · {available.missing.join(", ")}</p>}
   {available&&!result&&<p>{fr?"Pas assez de dates communes.":"Insufficient common dates."}</p>}
   {result&&<>
-   <h3>{fr?"Évolution en base 100":"Indexed change"} · {result.observations} {result.frequency}</h3>
+   <h3>{fr?"Évolution en base 100":"Indexed change"} · {result.observations} {frequency(result.frequency)}</h3>
+   <div className="pro-key">{result.series.map((s,i)=><span key={s.symbol} style={{borderColor:ink[i]}}>{title(s.symbol)} · {num(s.points[cursor][2])}</span>)}</div>
+   <div className="pro-plot">
+   <div className="pro-scale">{(hi===low?[hi]:[hi,(hi+low)/2,low]).map(v=><span key={v}>{num(v)}</span>)}</div>
    <svg role="img" aria-label={fr?"Séries en base 100":"Indexed series"} viewBox="-4 0 768 230" preserveAspectRatio="none" style={{height:260,width:"100%",touchAction:"pan-y"}} onPointerMove={e=>{const b=e.currentTarget.getBoundingClientRect();move(Math.min(last,Math.max(0,Math.round((e.clientX-b.left)/b.width*last))))}}>
+    {[hi,(hi+low)/2,low].map((v,i)=><path key={i} d={"M0 "+y(v)+"h760"} stroke="currentColor" opacity=".16"/>)}
     <path d={"M0 "+y(100)+"h760"} stroke="currentColor" strokeDasharray="3 4"/>
     {result.series.map((r,j)=><path key={r.symbol} d={r.points.map((p,i)=>p[2]===null?"":(i?"L":"M")+x(i)+" "+y(p[2])).join(" ")} vectorEffect="non-scaling-stroke" fill="none" strokeWidth="2.5" stroke={ink[j]}/>)}
     <path d={"M"+x(cursor)+" 0V230"} stroke="currentColor"/>
    </svg>
-   <input aria-label={fr?"Date commune":"Common date"} style={{width:"100%"}} type="range" min={0} max={last} value={cursor} onChange={e=>move(Number(e.target.value))}/>
+   <div className="pro-dates"><span>{result.periods[0]}</span><span>{result.periods[last]}</span></div>
+   <input aria-label={fr?"Date commune":"Common date"} style={{width:"100%"}} type="range" min={0} max={last} value={cursor} onChange={e=>move(Number(e.target.value))}/></div>
    <strong>{result.periods[cursor]}</strong>
    <div className="pro-matrix"><table><thead><tr>{(fr?["Série","Observation","Niveau","Base 100","Variation","Vol. annualisée","Recul max."]:["Series","Observed","Level","Index","Change","Annual vol.","Max decline"]).map(h=><th key={h}>{h}</th>)}</tr></thead>
-   <tbody>{result.series.map((r,j)=>{const p=r.points[cursor];return <tr key={r.symbol}><th style={{borderLeft:"4px solid "+ink[j]}}>{title(r.symbol)}</th><td>{p[0]}</td><td>{p[1].toLocaleString(locale,{maximumFractionDigits:8})} {r.unit}</td><td>{num(p[2])}</td>{[r.change,r.vol,r.drawdown].map((v,i)=><td key={i}>{num(v)} {v!=null&&(r.rate?(fr?"pb":"bp"):"%")}</td>)}</tr>})}</tbody></table></div>
+   <tbody>{result.series.map((r,j)=>{const p=r.points[cursor];return <tr key={r.symbol}><th style={{borderLeft:"4px solid "+ink[j]}}>{title(r.symbol)}</th><td>{p[0]}</td><td>{exact(p[1],r.unit)}</td><td>{exact(p[2])}</td>{[r.change,r.vol,r.drawdown].map((v,i)=><td key={i}>{exact(v,r.rate?(fr?"pb":"bp"):"%")}</td>)}</tr>})}</tbody></table></div>
    <h3>{fr?"Corrélations":"Correlations"} · {result.samples} {fr?"variations":"changes"}</h3>
    <div className="pro-matrix"><table><thead><tr><th/><>{result.series.map(s=><th key={s.symbol}>{title(s.symbol)}</th>)}</></tr></thead><tbody>{result.matrix.map((row,i)=><tr key={i}><th>{title(result.series[i].symbol)}</th>{row.map((v,j)=><td key={j}><button aria-pressed={pair[0]===i&&pair[1]===j} onClick={()=>inspect([i,j])}>{num(v)}</button></td>)}</tr>)}</tbody></table></div>
-   <output>{pair.map(i=>title(result.series[i].symbol)).join(" ↔ ")} · {num(result.matrix[pair[0]][pair[1]])}</output>
+   <output>{pair.map(i=>title(result.series[i].symbol)).join(" ↔ ")} · {result.matrix[pair[0]][pair[1]]?.toLocaleString(locale,{maximumFractionDigits:16})??"—"}</output>
    <p>{fr?"Dernière observation par période commune, en devises natives, sans conversion ni réinvestissement. Corrélation de Pearson des rendements de cours et variations en pb pour les taux, au moins 20 intervalles. Les écarts longs sont exclus. La corrélation ne prouve pas la causalité.":"Last observation per common period. Native currency, no conversion or reinvestment. Pearson on price returns and rate changes in bp, at least 20 intervals. Long gaps excluded. Correlation does not imply causation."}</p>
    {result.series.map(s=><div key={s.symbol}><small>{title(s.symbol)} · {s.source} · {s.first} → {s.last} {s.stale&&(fr?" · ancien":" · stale")}</small></div>)}
   </>}

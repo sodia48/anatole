@@ -348,7 +348,7 @@ export function TerminalClient() {
         }
       }
     },
-    [language, words.pro_terminal_is, words.the_connected_backend],
+    [words.pro_terminal_is, words.the_connected_backend],
   );
 
   useEffect(() => {

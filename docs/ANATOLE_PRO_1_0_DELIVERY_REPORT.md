@@ -1,12 +1,22 @@
 # Anatole Pro 1.0 · Rapport de livraison
 
-**Version de validation avant fusion** sur `codex/anatole-pro-1-0` vers [main](https://github.com/sodia48/anatole/tree/main). La base `db9b952ae4d5039c61692b8004d7bfcf075f6e07` intègre Taux 4.0 et Institutions 3.0. La clôture après fusion rapporte les identifiants effectivement déployés et les captures dans les preuves jointes à la livraison. Aucun état de production n’est présumé dans cette révision.
+**[PR #220](https://github.com/sodia48/anatole/pull/220) · Version de validation avant fusion** sur `codex/anatole-pro-1-0` vers [main](https://github.com/sodia48/anatole/tree/main). La base `db9b952ae4d5039c61692b8004d7bfcf075f6e07` intègre Taux 4.0 et Institutions 3.0. La clôture après fusion rapporte les identifiants effectivement déployés et les captures dans les preuves jointes à la livraison. Aucun état de production n’est présumé dans cette révision.
 
 ## Résultats et méthode
 
 Les validations incluent les calculs sur séries synthétiques, la non-confusion des cotations US et TSX, le refus des bornes incohérentes, l’absence de résultats inventés, le maintien du dernier calcul lors d’une panne, la persistance locale, les vues liées et le masquage du futur. Les [exécutions du Quality Gate](https://github.com/sodia48/anatole/actions/workflows/quality-gate.yml) fournissent la preuve sur le commit exact. Les tests locaux ont identifié un décalage des bornes au redimensionnement de l’échelle de prix et une interaction avant hydratation sur iPhone. Le test de zoom exige maintenant un changement de plage et le même résultat dans les quatre vues. Les tests web incluent aussi les comparateurs de fonds et les parcours historiques de Taux.
 
 Budget initial du JavaScript de production sur `main` de 2 203 406 octets pour un plafond de 2 209 777. Scripts publics de 519 234 octets pour 524 288 autorisés. Les libellés bilingues propres à une page sont désormais passés depuis le serveur. Ils peuvent augmenter le poids initial RSC de la page concernée. Ni seuil ni contrôle modifié.
+
+### Preuves obtenues avant publication
+
+Sur [le premier commit de la PR](https://github.com/sodia48/anatole/actions/runs/50695746060), GitHub a validé 1 504 tests API, 322 tests mobiles, 132 tests web et 5 contrôles complémentaires. La mesure JavaScript était de 2 204 790 octets avant l’ajout des dernières graduations et de la légende. La référence de déploiement reste le dernier commit validé par les quatre contrôles sur [la PR](https://github.com/sodia48/anatole/pull/220/checks).
+
+Les 21 scénarios locaux Pro répartis sur trois profils ont réussi après correction de la synchronisation des graphiques, dont un scénario iPhone à relancer isolément après un dépassement du délai lors d’un test concurrent. La durée isolée de ce scénario a été de 48,1 s. Les limites et le nombre de tentatives du projet restent inchangés.
+
+La première prévisualisation Vercel a rendu les onze pages contrôlées en HTTP 200. Le premier essai local du nouveau comparateur appelait encore l’ancienne API et recevait un 404. Une reconstruction de Next.js avec l’URL de l’API de la même branche a permis de vérifier les 17 contrôles du parcours de Banque Nationale sur les flux publics. Ne valider la disponibilité publique du comparateur qu’après la mise à jour des deux services.
+
+La relecture prend ses décisions à la clôture et exécute les ordres simulés à l’ouverture observée suivante. Elle reconstitue les unités à partir des fractionnements connus, sans distribution réinvestie, comblement des séances absentes ou change aux taux actuels. Les historiques peuvent subir des corrections du fournisseur.
 
 ### Données et calculs
 
