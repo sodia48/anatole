@@ -1,6 +1,6 @@
 import {priceBond,solveYield,mortgage,ladder,due,scenarios,shock} from './eco-math.mjs';
 import {plot,slope} from './eco-plot.mjs';
-import {escape as e,field,select,values,stat,table,source,finite,change,read} from './eco-utils.mjs';
+import {escape as e,field,select,values,stat,table,source,finite,change,read,period} from './eco-utils.mjs';
 import {regions,matrix} from './eco-finance.mjs';
 
 export function configureRiskFields(el){
@@ -9,7 +9,7 @@ export function configureRiskFields(el){
  el.yieldPct.disabled=el.yieldPct.parentElement.hidden=!useRate
 }
 function setup(root,{t},body,draw){
- root.innerHTML=`<section class="panel"><p class="notice">${t('Simulation en CAD · Modifiez les hypothèses illustratives. Hors fiscalité, frais et défaut.','CAD simulation · Edit illustrative assumptions. Excludes tax, fees and default.')}</p><form><div class="controls">${body}</div><button class="primary">${t('Calculer','Calculate')}</button></form></section><div class="result" aria-live="polite"></div>`;
+ root.innerHTML=`<section class="panel"><h2>${t("Hypothèses","Assumptions")}</h2><p class="notice">${t('Simulation en CAD · Modifiez les hypothèses illustratives. Hors fiscalité, frais et défaut.','CAD simulation · Edit illustrative assumptions. Excludes tax, fees and default.')}</p><form><div class="controls">${body}</div><button class="primary">${t('Calculer','Calculate')}</button></form></section><h2>${t("Résultats simulés","Simulated results")}</h2><div class="result" aria-live="polite"></div>`;
  const form=root.querySelector('form'),result=root.querySelector('.result');
  function render(){
   result.innerHTML='';
@@ -25,7 +25,7 @@ function setup(root,{t},body,draw){
 function risk(root,ctx){
  const {t,fmt}=ctx,price=t('Prix propre','Clean price'),yieldName=t('Rendement à échéance','Yield to maturity');
  setup(root,ctx,select('mode',t('Entrée','Input'),{rate:yieldName,price},'rate')+
- field('face',t('Nominal','Face value'),1000,1,1e10)+field('coupon','Coupon (%)',4,0,100)+field('years',t('Années depuis le dernier coupon jusqu’au terme','Years from last coupon to maturity'),5,0.5,60,0.5)+
+ field('face',t('Nominal (CAD)','Face value (CAD)'),1000,1,1e10)+field('coupon','Coupon (%)',4,0,100)+field('years',t('Années depuis le dernier coupon jusqu’au terme','Years from last coupon to maturity'),5,0.5,60,0.5)+
  select('freq',t('Coupons par an','Coupons per year'),{1:1,2:2,4:4,12:12},2)+field('elapsed',t('Période courue (%)','Elapsed period (%)'),0,0,99.999)+field('yieldPct',yieldName+' (%)',4,-10,100)+field('price',price,1000,.01,1e12),
  (v,out)=>{
   v.frequency=+v.freq;v.elapsed/=100;
@@ -36,17 +36,18 @@ function risk(root,ctx){
   const a=Array.from({length:25},(_,i)=>{const bp=i*25-300;return [bp,priceBond({...v,yieldPct:v.yieldPct+bp/100}).dirty]});
   out.innerHTML=`<div class="stats">${items.map(([k,x])=>stat(k,fmt(x,4))).join('')}</div><section class="panel"><h2>${t('Sensibilité du prix plein · choc en pb','Dirty price sensitivity · shock in bp')}</h2><div class="viz"></div>${table([t('Choc','Shock'),t('Prix plein','Dirty'),t('Écart CAD','CAD change'),'Δ %'],a.map(([bp,x])=>[bp,fmt(x),fmt(x-b.dirty),fmt(change(x,b.dirty))]))}
  <p>${t('Coupon fixe, remboursement au pair, périodes régulières. Le taux nominal est composé à la fréquence du coupon. Prorata couru saisi, hors conventions de calendrier. DV01 en valeur absolue au premier ordre. Le graphique réévalue tous les flux.','Fixed coupons, par repayment and regular periods. Nominal rate compounded at coupon frequency. Enter the elapsed fraction manually, excluding day-count adjustments. DV01 is a first-order magnitude. The chart reprices all cash flows.')}</p></section>`;
-  plot(out.querySelector('.viz'),a,['CAD'],ctx)
+  const xLabel=t('Choc (pb)','Shock (bp)');
+  plot(out.querySelector('.viz'),a,[t('Prix plein','Dirty price')],ctx,{unit:'CAD',colors:['var(--fi-curve)'],interval:25,xLabel,period:x=>fmt(x)+' '+t('pb','bp')})
  })
 }
 function renewal(root,ctx){
  const {t,fmt}=ctx,comp={2:t('Fixe · semestriel','Fixed · semi-annual'),12:t('Variable · mensuel','Variable · monthly')};
- setup(root,ctx,field('balance',t('Solde','Balance'),250000,1,1e9)+field('old',t('Taux en cours (%)','Current rate (%)'),3,0,50)+select('c',t('Contrat actuel','Current contract'),comp,2)+field('fixed',t('Nouveau taux fixe (%)','New fixed rate (%)'),4,0,50)+field('variable',t('Nouveau taux variable (%)','New variable rate (%)'),4.25,0,50)+field('years',t('Amortissement restant (ans)','Remaining amortization (years)'),20,1,50,1)+field('term',t('Terme (ans)','Term (years)'),5,1,50,1)+select('freq',t('Fréquence','Frequency'),{12:t('Mensuel','Monthly'),24:t('Bimensuel','Twice a month'),26:t('Aux deux semaines','Biweekly'),52:t('Hebdomadaire','Weekly')},12),
+ setup(root,ctx,field('balance',t('Solde (CAD)','Balance (CAD)'),250000,1,1e9)+field('old',t('Taux en cours (%)','Current rate (%)'),3,0,50)+select('c',t('Contrat actuel','Current contract'),comp,2)+field('fixed',t('Nouveau taux fixe (%)','New fixed rate (%)'),4,0,50)+field('variable',t('Nouveau taux variable (%)','New variable rate (%)'),4.25,0,50)+field('years',t('Amortissement restant (ans)','Remaining amortization (years)'),20,1,50,1)+field('term',t('Terme (ans)','Term (years)'),5,1,50,1)+select('freq',t('Fréquence','Frequency'),{12:t('Mensuel','Monthly'),24:t('Bimensuel','Twice a month'),26:t('Aux deux semaines','Biweekly'),52:t('Hebdomadaire','Weekly')},12),
  (v,out)=>{
  const labels=[t('Actuel','Current'),t('Fixe','Fixed'),t('Variable','Variable')];
  const a=[v.old,v.fixed,v.variable].map((r,i)=>mortgage(v.balance,r,v.years,+v.freq,v.term,[+v.c,2,12][i]));
  const diff=a.map(x=>x.annual-a[0].annual);
- out.innerHTML=`<div class="stats">${a.map((x,i)=>stat(labels[i],fmt(x.payment)+' CAD',i?'Δ '+fmt(diff[i]/12)+' CAD / '+t('mois','month'):v.freq+' × / '+t('an','year'))).join('')}</div><section class="panel">${table(['CAD',...labels],[[t('Paiement','Payment'),a.map(x=>x.payment)],[t('Écart mensuel moyen','Monthly equivalent change'),diff.map(x=>x/12)],[t('Écart annuel','Annual change'),diff],[t('Intérêts sur le terme','Term interest'),a.map(x=>x.interest)],[t('Intérêts supplémentaires','Additional interest'),a.map(x=>x.interest-a[0].interest)],[t('Solde final','End balance'),a.map(x=>x.remaining)]].map(([n,row])=>[n,...row.map(x=>fmt(x))]))}
+ out.innerHTML=`<div class="stats">${a.map((x,i)=>stat(labels[i]+' · '+fmt([v.old,v.fixed,v.variable][i],6)+' %',fmt(x.payment)+' CAD',i?'Δ '+(diff[i]>0?'+':'')+fmt(diff[i]/12)+' CAD / '+t('mois','month'):v.freq+' × / '+t('an','year'))).join('')}</div><section class="panel">${table(['CAD',...labels],[[t('Paiement','Payment'),a.map(x=>x.payment)],[t('Écart mensuel moyen','Monthly equivalent change'),diff.map(x=>x/12)],[t('Écart annuel','Annual change'),diff],[t('Intérêts sur le terme','Term interest'),a.map(x=>x.interest)],[t('Intérêts supplémentaires','Additional interest'),a.map(x=>x.interest-a[0].interest)],[t('Solde final','End balance'),a.map(x=>x.remaining)]].map(([n,row])=>[n,...row.map(x=>fmt(x))]))}
  <p>${t('Taux constants sur le terme, versements ordinaires de fin de période, sans accélération. Le scénario actuel prolonge le taux existant. Capitalisation semestrielle pour le fixe et mensuelle pour le variable, à vérifier au contrat.','Rates held constant over the term, standard end-of-period payments, no acceleration. Current scenario extends the existing rate. Semi-annual compounding for fixed and monthly for variable, subject to contract.')}</p><a href="/canada/observatoire?view=shopping">${t('Comparer aux repères bancaires','Compare with banking benchmarks')}</a></section>`
  })
 }
@@ -54,7 +55,7 @@ function cashflows(root,ctx){
  const {t,fmt}=ctx,income=ctx.view==='income';
  const plan=income?field('rate',t('Coupon au pair (%)','Par coupon (%)'),4,0,100)+field('target',t('Objectif mensuel','Monthly target'),500,0,1e9):field('n',t('Obligations','Bonds'),5,1,30,1)+field('renew',t('Taux au renouvellement (%)','Renewal rate (%)'),3,0,100)+'<label><input name="roll" type="checkbox"> '+t('Renouveler pour un an','Roll for one year')+'</label><div data-rungs></div>';
  const now=new Date().toISOString().slice(0,10);
- setup(root,ctx,field('capital',t('Capital initial','Principal'),100000,1,1e10)+field('years',t('Horizon (ans)','Horizon (years)'),5,1,50,1)+select('freq',t('Coupons par an','Coupons per year'),{1:1,2:2,4:4,12:12},2)+`<label>${t('Date de départ','Start date')}<input required name="start" type="date" min="1900-01-01" max="2200-01-01" value="${now}"></label>`+field('sweep',t('Placement des coupons (%)','Reinvestment rate (%)'),3,0,100)+'<label><input name="reinvest" type="checkbox"> '+t('Réinvestir les coupons','Reinvest coupons')+'</label>'+plan,
+ setup(root,ctx,field('capital',t('Capital initial (CAD)','Principal (CAD)'),100000,1,1e10)+field('years',t('Horizon (ans)','Horizon (years)'),5,1,50,1)+select('freq',t('Coupons par an','Coupons per year'),{1:1,2:2,4:4,12:12},2)+`<label>${t('Date de départ','Start date')}<input required name="start" type="date" min="1900-01-01" max="2200-01-01" value="${now}"></label>`+field('sweep',t('Placement des coupons (%)','Reinvestment rate (%)'),3,0,100)+'<label><input name="reinvest" type="checkbox"> '+t('Réinvestir les coupons','Reinvest coupons')+'</label>'+plan,
  (v,out,f)=>{
   let rungs=[{year:v.years,weight:1,rate:v.rate}];
   if(!income){
@@ -70,10 +71,11 @@ function cashflows(root,ctx){
   const flow=[t('Coupons','Coupons'),t('Capital rendu','Principal returned'),t('Renouvelé','Rolled'),t('Intérêts composés','Reinvestment gains')];
   const a=rows.map(x=>[due(v.start,x.month),x.coupon,x.principal,x.rolled,x.gain]);
   out.innerHTML=`<div class="stats">${stat(t('Mois moyen','Average month'),fmt(year/12))}${stat(t('Trimestre moyen','Average quarter'),fmt(year/4))}${stat(t('Coupons · an 1','Year 1 coupons'),fmt(year))}${income?stat(t('Capital requis','Required capital'),v.rate>0?fmt(v.target*1200/v.rate):'—'):''}${stat(t('Total versé','Paid out'),fmt(last.received))}${stat(t('Réinvesti à terme','Reinvested at end'),fmt(last.reserve))}</div>
- <section class="panel"><p>${t('Moyennes de la première année. Obligations au pair avec rendement égal au coupon, poids relatifs. Les dates simulées ci-dessous ne sont pas ajustées pour les congés. Seuls les coupons sont placés au taux de réinvestissement.','First-year averages. Par bonds yielding their coupon, with relative weights. Simulated dates below have no holiday adjustments. Only coupons earn the reinvestment rate.')}</p><div class="viz"></div><div class="viz"></div>${table(['Date',...flow],a.map(([d,...v])=>[d,...v.map(x=>fmt(x))]))}</section>`;
+ <section class="panel"><p>${t('Moyennes de la première année. Obligations au pair avec rendement égal au coupon, poids relatifs. Les dates simulées ci-dessous ne sont pas ajustées pour les congés. Seuls les coupons sont placés au taux de réinvestissement.','First-year averages. Par bonds yielding their coupon, with relative weights. Simulated dates below have no holiday adjustments. Only coupons earn the reinvestment rate.')}</p><div class="viz"></div><div class="viz"></div>${table(['Date',...flow.map(n=>n+' · CAD')],a.map(([d,...v])=>[period(d,t,false,'short'),...v.map(x=>fmt(x))]))}</section>`;
   const charts=out.querySelectorAll('.viz');
-  plot(charts[0],a.map(([d,c,,,g])=>[d,c,g]),[flow[0],flow[3]],ctx);
-  plot(charts[1],a.map(([d,,p,r])=>[d,p,r]),flow.slice(1,3),ctx)
+  const opts={unit:'CAD',period:d=>period(d,t,false,'short')};
+  plot(charts[0],a.map(([d,c,,,g])=>[d,c,g]),[flow[0],flow[3]],ctx,{...opts,colors:['var(--fi-curve)','var(--fi-interest)']});
+  plot(charts[1],a.map(([d,,p,r])=>[d,p,r]),flow.slice(1,3),ctx,{...opts,colors:['var(--fi-return)','var(--fi-renew)']})
  })
 }
 function scenarioNames(t){

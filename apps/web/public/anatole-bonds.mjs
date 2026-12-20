@@ -91,13 +91,20 @@ function inspect(box,i) {
   cursor.style.left = x+"%";
   cursor.dataset.side = x>50?"left":"right";
   const [a,b] = keys.map(k=>values[columns.indexOf(k)]);
-  const fmt = (k,n,locale) => (locale==="fr-CA"?k.replace("Y"," ans"):k)+"  "+(Number.isFinite(n)?n.toLocaleString(locale,{minimumFractionDigits:2, maximumFractionDigits:2})+" %":"—");
-  const describe = lang => [day,fmt(keys[0],a,lang),keys[1]?fmt(keys[1],b,lang):"",
-    Number.isFinite(a)&&Number.isFinite(b)?(Math.round((a-b)*10000)/100).toLocaleString(lang)+(lang==="fr-CA"?" pb":" bp"):""].filter(Boolean).join("\n");
+  const describe = locale => {
+    const fr=locale==="fr-CA";
+    const rate=(k,n)=>{
+      const term=k==="Long"?(fr?"Long terme":"Long term"):fr?k.replace("Y"," ans"):k;
+      return term+"  "+(Number.isFinite(n)?n.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6})+" %":"—");
+    };
+    const date=new Date(day).toLocaleDateString(locale,{timeZone:"UTC",dateStyle:"long"});
+    const spread=Number.isFinite(a)&&Number.isFinite(b)?((a-b)*100).toLocaleString(locale,{maximumFractionDigits:6,signDisplay:"exceptZero"})+(fr?" pb":" bp"):"";
+    return [date,rate(keys[0],a),keys[1]?rate(keys[1],b):"",spread].filter(Boolean).join("\n");
+  };
   local(cursor,describe("fr-CA"),describe("en-CA"));
   const slider = box.querySelector("[data-scrub]");
   slider.value = String(i);
-  slider.setAttribute("aria-valuetext",describe(document.documentElement.dataset.language==="en"?"en-CA":"fr-CA"));
+  slider.setAttribute("aria-valuetext",day+" · "+describe(document.documentElement.dataset.language==="en"?"en-CA":"fr-CA"));
 }
 
 if (typeof document !== "undefined") {
