@@ -36,3 +36,16 @@ export function values(form){return Object.fromEntries([...form.elements].filter
 export function queryView(view,params={}){
  const proc=new URLSearchParams({view,...params});return '/canada/observatoire?'+escape(String(proc))
 }
+
+const names={CA:['Canada','Canada'],QC:['Québec','Quebec'],ON:['Ontario','Ontario'],BC:['Colombie-Britannique','British Columbia'],AB:['Alberta','Alberta'],SK:['Saskatchewan','Saskatchewan'],MB:['Manitoba','Manitoba'],NB:['Nouveau-Brunswick','New Brunswick'],NS:['Nouvelle-Écosse','Nova Scotia'],PE:['Île-du-Prince-Édouard','Prince Edward Island'],NL:['Terre-Neuve-et-Labrador','Newfoundland and Labrador'],NT:['Territoires du Nord-Ouest','Northwest Territories'],NU:['Nunavut','Nunavut'],YT:['Yukon','Yukon']};
+export function regions(lang){return Object.fromEntries(Object.entries(names).map(([k,v])=>[k,v[lang==='en'?1:0]]))}
+export function period(date,t,quarterly=false,month="long") {
+  if(!date || !/^\d{4}-\d{2}(-\d{2})?$/.test(date))return date;
+  if(quarterly)return t("T","Q")+Math.ceil(Number(date.slice(5,7))/3)+" "+date.slice(0,4);
+  const day=date.length===10;
+  const instant=new Date(date+(day?"":"-01")+"T00:00:00Z");
+  if(!finite(instant.getTime()))return date;
+  return instant.toLocaleDateString(t("fr-CA","en-CA"),{
+    timeZone:"UTC",month,year:"numeric",day:day?"numeric":undefined
+  });
+}

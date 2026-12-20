@@ -1,9 +1,8 @@
 import {base100,plot,radar} from './eco-plot.mjs';
-import {avg,chip,finite,select,source,stat,table,change,escape as e,download,read,save,queryView} from './eco-utils.mjs';
+import {regions,avg,chip,finite,select,source,stat,table,change,escape as e,download,read,save,queryView} from './eco-utils.mjs';
 
-const names={CA:['Canada','Canada'],QC:['Québec','Quebec'],ON:['Ontario','Ontario'],BC:['Colombie-Britannique','British Columbia'],AB:['Alberta','Alberta'],SK:['Saskatchewan','Saskatchewan'],MB:['Manitoba','Manitoba'],NB:['Nouveau-Brunswick','New Brunswick'],NS:['Nouvelle-Écosse','Nova Scotia'],PE:['Île-du-Prince-Édouard','Prince Edward Island'],NL:['Terre-Neuve-et-Labrador','Newfoundland and Labrador'],NT:['Territoires du Nord-Ouest','Northwest Territories'],NU:['Nunavut','Nunavut'],YT:['Yukon','Yukon']};
-export function regions(lang){return Object.fromEntries(Object.entries(names).map(([k,v])=>[k,v[lang==='en'?1:0]]))}
-const codes=Object.keys(names).slice(1);
+export {regions};
+const codes=Object.keys(regions("fr")).slice(1);
 const regionColor=k=>'var(--region-'+k+', var(--blue))';
 const capitals={NT:'Yellowknife',NU:'Iqaluit',YT:'Whitehorse'};
 const columns=['gross_debt','net_debt','net_debt_per_capita','net_debt_gdp','balance','revenue','expenses','interest','interest_revenue','financing_needs','real_gdp_growth','tax_gdp','transfers','infrastructure','maturities'];
@@ -59,9 +58,9 @@ function layer(root,ctx,data,geo){
  const options=Object.fromEntries(data.series.filter(s=>s.observations?.length&&s.key!=='maturity_plan'&&(view!=='map'||s.scope!=='capital')).map(s=>[s.key,label(s)]));
  const pref='anatole:eco:comparison:v1';
  const saved=view==='compare'?read(pref,{}):{};
- const st={region:Object.hasOwn(names,params.get('region'))?params.get('region'):'QC',key:defaultKey,tab:0,years:10,y:null,person:false,base:false,mode:'level',sort:1,...saved};
- if(Object.hasOwn(names,params.get("region")))st.region=params.get("region");
- if(!Object.hasOwn(names,st.region))st.region='QC';
+ const st={region:'QC',key:defaultKey,tab:0,years:10,y:null,person:false,base:false,mode:'level',sort:1,...saved};
+ if(Object.hasOwn(regionNames,params.get("region")))st.region=params.get("region");
+ if(!Object.hasOwn(regionNames,st.region))st.region='QC';
  if(!Object.hasOwn(options,st.key))st.key=Object.keys(options)[0];
  st.picked=Array.isArray(st.picked)?st.picked.filter(r=>codes.includes(r)).slice(0,6):['QC','ON','BC'];
  st.keys=Array.isArray(st.keys)?st.keys.filter(k=>options[k]).slice(0,5):[st.key,'real_gdp_growth','balance_gdp'].filter(k=>options[k]);
@@ -70,7 +69,7 @@ function layer(root,ctx,data,geo){
  const getVal=(s,y)=>st.person?perPerson(get,s,y):yearData(s,y);
  const unit=s=>st.person&&s?.phase!=='schedule'&&s?.unit.startsWith('CAD')&&!s.unit.includes('/')?s.unit+t('/hab.','/person'):s?.unit==='CAD/family'?t('CAD/famille','CAD/family'):s?.unit==='CAD2017/person'?t('CAD 2017/hab.','2017 CAD/person'):s?.unit;
  const sourceOf=s=>s?source(s.source_url,(s.published_at||s.as_of||'Source')+' · '+(s.scope==='capital'?capitals[s.region]:s.region)+(s.stale?t(' · archive',' · stale'):'')):'—';
- const colors=keys=>keys.map(k=>regionColor(k));
+ const colors=keys=>keys.map(regionColor);
  const legend=k=>chip(regionNames[k],0,regionColor(k));
  const regLink=r=>`<a href="${queryView('province',{region:r})}">${legend(r)}</a>`;
  const method=s=>!s?'':[
@@ -85,12 +84,14 @@ function layer(root,ctx,data,geo){
  const empty=t('Pas d’observation compatible dans ce périmètre.','No comparable observation in this scope.');
  const disclaimer=`<small>${t('Source : Statistique Canada. Adaptation et calculs d’Anatole. Les exercices sont repérés par leur première année. Les ratios par habitant utilisent la population au 1er juillet. Le gouvernement fédéral est affiché séparément du classement des provinces et territoires.','Source: Statistics Canada. Adapted and calculated by Anatole. Fiscal years use the opening year. Per capita measures use July 1 population. The federal government is excluded from regional rankings.')} ${data.stale?t('Dernier relevé conservé · mise à jour en attente.','Saved observations · refresh pending.'):''} ${e(data.checked_at?.slice(0,10))}</small>`;
  let csv=[];
+ const historyRows=(s,y)=>s.observations.filter(([a])=>a>y-st.years&&a<=y).map(([a])=>[a,getVal(s,a)]);
+ const phase=s=>s.phase==='estimate'?t('Estimation','Estimate'):'';
  function detail(s,y){
   if(!s)return empty;
   if(s.phase==='schedule')return '<h3>'+e(label(s))+'</h3>'+table([s.as_of?t('Exercice clos en mars','Fiscal year ending March'):t('Année','Year'),s.unit],s.observations.map(([y,x])=>[y,fmt(x)]))+sourceOf(s);
   const v=getVal(s,y),prev=getVal(s,y-1),d=finite(v)&&finite(prev)?v-prev:null,u=unit(s);
   const val=x=>e(exact(x,u,st.person));
-  const rows=s.observations.filter(([a])=>a>y-st.years&&a<=y).map(([a])=>[a,getVal(s,a)]);
+  const rows=historyRows(s,y);
   const vs=rows.map(r=>r[1]).filter(finite);
   if(!vs.length)return empty;
   return `<h3>${e(label(s))} · ${e(annualLabel(s,y))}</h3>
@@ -100,10 +101,10 @@ function layer(root,ctx,data,geo){
  }
  function history(s,y){
   if(!s||s.phase==='schedule')return;
-  const rows=s.observations.filter(([a])=>a>y-st.years&&a<=y).map(([a])=>[a,getVal(s,a)]);
+  const rows=historyRows(s,y);
   if(rows.length>=2)plot(root.querySelector('#detail-line'),rows,[regionNames[s.region]+' · '+label(s)],ctx,{
    area:true,exportNames:[label(s)],unit:unit(s),period:a=>annualLabel(s,a),colors:colors([s.region]),
-   phase:s.phase==='estimate'?t('Estimation','Estimate'):'',
+   phase:phase(s),
    bars:['net_debt','gross_debt','balance','revenue','expenses','maturities'].includes(s.key)
   })
  }
@@ -271,7 +272,7 @@ function layer(root,ctx,data,geo){
    box.nextElementSibling.querySelectorAll('th').forEach((th,j)=>{if(j)th.innerHTML=legend(picked[j-1])});
    if(data.length>1)plot(box,data,picked.map(r=>regionNames[r]),ctx,{
     unit:u,colors:colors(picked),codes:picked,exportNames:picked,period:y=>annualLabel(list[0],y),
-    phase:list[0].phase==='estimate'?t('Estimation','Estimate'):''
+    phase:phase(list[0])
    })
   })
  }
