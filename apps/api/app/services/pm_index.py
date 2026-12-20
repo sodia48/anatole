@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.services import pm_intelligence as intelligence
+
 import bisect
 import hashlib
 import json
@@ -199,6 +201,7 @@ def company_values(item, fx):
         r.get("registry_number"),
         r.get("symbol"),
         r.get("ticker"),
+        r.get("secondary"),
     ]
     basic = [
         r.pop(k, None)
@@ -245,11 +248,13 @@ def add_events(conn, rows, fx, references):
         cad, fx_day, rate = fx.cad(price, currency, day)
         # A primary source may have more than one notice. Never double count a
         # notice, amendment or regulatory sale with a matching issuer round.
-        fingerprint = (cid, kind, day, currency, price, r.get("stage"), r.get("target"))
+        fingerprint = (cid, r["round_id"]) if r.get("round_id") else (
+            cid, kind, day, currency, price, r.get("stage"), r.get("target")
+        )
         if (price and fingerprint in seen) or r["id"] in seen:
             continue
         seen.update([fingerprint, r["id"]])
-        if kind in FINANCING:
+        if kind in FINANCING and not r.get("round_id") and not r.get("placement"):
             if r.get("source_license") == "sec-edgar":
                 if any(
                     abs((date.fromisoformat(day) - d).days) <= 120 and k == kind
@@ -301,7 +306,7 @@ def load_index(conn, companies, events, support, rates, sources):
     keys = {}
 
     def rows():
-        for item in companies:
+        for item in intelligence.companies(companies):
             codes = {
                 (item.get("province"), norm(x)) for x in [item["name"], *(item.get("aliases") or [])] if x
             }
@@ -371,6 +376,8 @@ def load_index(conn, companies, events, support, rates, sources):
     )
     conn.execute("CREATE INDEX c_support ON c(aid DESC) WHERE aid IS NOT NULL")
     conn.execute("CREATE INDEX c_enrich ON c(enriched DESC,last_activity DESC,sort_name)")
+    conn.executemany("UPDATE c SET enriched=1 WHERE id=? AND json_extract(info,'$.reviewed') IS NOT NULL",
+                     [(key,) for key in intelligence.BOOK["profiles"]])
     counts = {
         k: conn.execute("SELECT count(*) FROM " + v).fetchone()[0]
         for k, v in {
@@ -442,10 +449,11 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None):
             conn,
             chain(
                 doc["companies"],
+                intelligence.BOOK["companies"],
                 deals.iter_companies(source),
                 directory.iter_companies() if directory else [],
             ),
-            chain(doc["events"], deals.iter_events(source)),
+            chain(doc["events"], intelligence.filings(deals.iter_events(source), FX(fx["rates"]))),
             directory.iter_support() if directory else [],
             fx["rates"],
             directory.manifest()["sources"] if directory else {},

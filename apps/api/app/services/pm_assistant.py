@@ -35,6 +35,10 @@ def _norm(message: str) -> str:
 
 def _topic(text: str) -> str | None:
     """Keep broad public-market, government-benefit and personal advice prompts in their own routes."""
+    if re.search(r"\b(?:que fait|what does|ecosysteme|ecosystem|projets de|projects of|partenaires de|partners of|relation entre|relationship between|fiche entreprise|company profile)\b", text):
+        from app.services.pm_intelligence import named
+        if named(text):
+            return "profile"
     if re.search(r"\b(?:pre ipo|preipo|radar ipo)\b", text) or (
         re.search(r"\b(?:ipo|ipos|introduction en bourse|entree en bourse|going public|go public)\b", text)
         and re.search(r"\b(?:prepar\w*|plan\w*|candidate\w*|signaux|signals|private|prive\w*|filing\w*)\b", text)
@@ -318,7 +322,37 @@ class _Answer:
             "Ces signaux ne garantissent aucune cotation. Aucune probabilité n’est calculée.",
             "These signals do not guarantee a listing. No probability is calculated.")]))
 
+    def profile(self):
+        from app.services.pm_intelligence import named
+        self.view = "overview"
+        keys = named(self.text)
+        result = self.market.company(keys[0])
+        if not result:
+            return self.none()
+        x = result["company"]
+        parts = [x["name"], x.get("description"), x.get("sector")]
+        for url in (x.get("source_url"), x.get("evidence"), x.get("website")):
+            if url:
+                self.sources[url] = x["name"]
+        for name, location, fr, en, url in x.get("projects", []):
+            parts.append(f"{name} · {location} · {self.t(fr, en)}")
+            self.sources[url] = name
+        for key, name, fr, en, url, day in x.get("links", []):
+            if len(keys) == 1 or key in keys:
+                parts.append(f"{name} · {self.t(fr, en)} · {day}")
+                self.sources[url] = x["name"]
+        if len(keys) > 1 and not any(r[0] in keys for r in x.get("links", [])):
+            parts.append(self.t("Aucun lien direct vérifié.", "No verified direct relationship."))
+        for event in result["events"][:3]:
+            if event.get("participants"):
+                parts.append(event["date"] + " · " + ", ".join(p["name"] for p in event["participants"]))
+                self.sources[event["source_url"]] = event["source_name"]
+        parts.append(self.t("Couverture partielle. Aucun lien déduit.", "Partial coverage. No inferred ties."))
+        return self.result("\n".join(filter(None, parts)), dated=False)
+
     def answer(self) -> dict:
+        if self.topic == "profile":
+            return self.profile()
         if (not self.topic or len(self.cities) > 1 or self.compare and self.topic != "funding"
                 or self.start and self.start.isoformat() > self.market.end
                 or len(re.findall(r"\b20\d{2}\b", self.text)) > 1

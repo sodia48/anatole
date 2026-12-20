@@ -1,0 +1,341 @@
+{
+  "reviewed": "2026-12-20",
+  "profiles": {
+    "sec-0001113260": {
+      "expected": "RADIUS GOLD INC.",
+      "name": "Radius Gold Inc.",
+      "symbol": "RDU",
+      "exchange": "TSXV",
+      "website": "https://radiusgold.com/",
+      "status_url": "https://www.radiusgold.com/news/releases/radius-gold-completes-1.0-million-private-placement-financing",
+      "sector": "Matériaux",
+      "sector_en": "Materials",
+      "subsector": "Exploration minière",
+      "subsector_en": "Mineral exploration",
+      "description": "Société d’exploration de Vancouver. Elle prospecte le cuivre et l’argent au Pérou et détient des intérêts dans deux projets aurifères et argentifères au Mexique et au Guatemala.",
+      "description_en": "Vancouver explorer targeting copper and silver in Peru, with interests in gold and silver projects in Mexico and Guatemala.",
+      "activities": [
+        "Cuivre · argent · or",
+        "Copper · silver · gold"
+      ],
+      "people": [
+        [
+          "Simon Ridgway",
+          "Chef de la direction et président du conseil",
+          "CEO and chair"
+        ],
+        [
+          "Luke Longridge",
+          "Président",
+          "President"
+        ],
+        [
+          "Bruce Smith",
+          "Administrateur et conseiller technique",
+          "Director and technical adviser"
+        ]
+      ],
+      "governance": "https://www.radiusgold.com/news/releases/radius-gold-announces-leadership-transition-to-support-next-phase-of-growth",
+      "appointed": "2026-06-16",
+      "projects": [
+        [
+          "Tierra Roja",
+          "Arequipa · PE",
+          "Cuivre · forage",
+          "Copper · drilling",
+          "https://radiusgold.com/"
+        ],
+        [
+          "Jonco",
+          "Áncash · PE",
+          "Argent · exploration",
+          "Silver · exploration",
+          "https://radiusgold.com/"
+        ],
+        [
+          "Amalia",
+          "Mexique · MX",
+          "Or et argent · participation de 35 %",
+          "Gold and silver · 35% interest",
+          "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing"
+        ],
+        [
+          "Holly",
+          "Guatemala · GT",
+          "Participation de 40 % · forage suspendu",
+          "40% interest · drilling paused",
+          "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing"
+        ]
+      ],
+      "links": [
+        [
+          "ca-pan-american-silver",
+          "Pan American Silver",
+          "Amalia · coentreprise 65 %",
+          "Amalia · 65% joint venture",
+          "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing",
+          "2026-07-27"
+        ],
+        [
+          "sec-0001698460",
+          "Volcanic Gold Mines",
+          "Holly · coentreprise 60 %",
+          "Holly · 60% joint venture",
+          "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing",
+          "2026-07-27"
+        ]
+      ]
+    },
+    "sec-0001698460": {
+      "expected": "Volcanic Gold Mines Inc.",
+      "symbol": "VG",
+      "exchange": "TSXV",
+      "status_url": "https://volgold.com/investors/stock-information/",
+      "website": "https://volgold.com/",
+      "sector": "Matériaux",
+      "sector_en": "Materials",
+      "subsector": "Exploration minière",
+      "subsector_en": "Mineral exploration",
+      "description": "Exploration aurifère au Guatemala, notamment sur la propriété Holly.",
+      "description_en": "Gold exploration in Guatemala, including the Holly property.",
+      "evidence": "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing",
+      "links": [
+        [
+          "sec-0001113260",
+          "Radius Gold",
+          "Holly · coentreprise 40 %",
+          "Holly · 40% joint venture",
+          "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing",
+          "2026-07-27"
+        ]
+      ]
+    },
+    "ca-pan-american-silver": {
+      "expected": "Pan American Silver Corp.",
+      "symbol": "PAAS",
+      "exchange": "TSX",
+      "website": "https://panamericansilver.com/",
+      "status_url": "https://panamericansilver.com/wp-content/uploads/2026/10/Q3-Financial-Report.pdf#page=57",
+      "sector": "Matériaux",
+      "sector_en": "Materials",
+      "subsector": "Métaux précieux",
+      "subsector_en": "Precious metals",
+      "description": "Producteur d’argent et d’or établi à Vancouver. Partenaire de Radius Gold au Mexique.",
+      "description_en": "Vancouver silver and gold producer partnered with Radius Gold in Mexico.",
+      "evidence": "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing",
+      "links": [
+        [
+          "sec-0001113260",
+          "Radius Gold",
+          "Amalia · coentreprise 35 %",
+          "Amalia · 35% joint venture",
+          "https://radiusgold.com/news/releases/radius-gold-provides-portfolio-update-on-high-grade-amalia-and-holly-gold-silver-projects-and-announces-financing",
+          "2026-07-27"
+        ]
+      ]
+    },
+    "sec-0001649752": {
+      "expected": "Nouveau Monde Mining Enterprises Inc.",
+      "name": "Nouveau Monde Graphite Inc.",
+      "identity": "https://www.sec.gov/Archives/edgar/data/1649752/000110465926095952/tm2623165d1_ex99-1.htm",
+      "symbol": "NOU",
+      "exchange": "TSX",
+      "website": "https://nmg.com/",
+      "status_url": "https://nmg.com/mining-lease-granted/",
+      "sector": "Matériaux",
+      "sector_en": "Materials",
+      "subsector": "Graphite",
+      "subsector_en": "Graphite",
+      "description": "Développement d’une filière intégrée de graphite au Québec, de la mine aux matériaux de batterie.",
+      "description_en": "Developing an integrated graphite supply chain in Quebec, from mining to battery materials.",
+      "activities": [
+        "Batteries · réfractaires · applications spécialisées",
+        "Batteries · refractories · specialized applications"
+      ],
+      "projects": [
+        [
+          "Matawinie",
+          "Québec · QC",
+          "Bail minier octroyé",
+          "Mining lease granted",
+          "https://nmg.com/mining-lease-granted/"
+        ],
+        [
+          "Bécancour",
+          "Québec · QC",
+          "Projet d’usine de matériaux de batterie",
+          "Proposed battery materials plant",
+          "https://nmg.com/fr/operations/"
+        ]
+      ],
+      "links": [
+        [
+          null,
+          "Panasonic Energy",
+          "Matawinie · contrat d’enlèvement",
+          "Matawinie · offtake agreement",
+          "https://nmg.com/wp-content/uploads/2026/11/MDA-Q3-2026-ENG-VF.pdf#page=15",
+          "2026-09-30"
+        ],
+        [
+          null,
+          "Traxys",
+          "Matawinie · contrat d’enlèvement",
+          "Matawinie · offtake agreement",
+          "https://nmg.com/wp-content/uploads/2026/11/MDA-Q3-2026-ENG-VF.pdf#page=15",
+          "2026-09-30"
+        ],
+        [
+          null,
+          "Canada",
+          "Matawinie · contrat d’enlèvement",
+          "Matawinie · offtake agreement",
+          "https://nmg.com/wp-content/uploads/2026/11/MDA-Q3-2026-ENG-VF.pdf#page=15",
+          "2026-09-30"
+        ],
+        [
+          null,
+          "NMG Matawinie Inc.",
+          "Filiale · constitution",
+          "Subsidiary · incorporation",
+          "https://nmg.com/wp-content/uploads/2026/11/MDA-Q3-2026-ENG-VF.pdf#page=7",
+          "2025-06-20"
+        ],
+        [
+          null,
+          "NMG Bécancour Inc.",
+          "Filiale · constitution",
+          "Subsidiary · incorporation",
+          "https://nmg.com/wp-content/uploads/2026/11/MDA-Q3-2026-ENG-VF.pdf#page=7",
+          "2025-06-20"
+        ],
+        [
+          null,
+          "NMG Holdings Inc.",
+          "Filiale · constitution",
+          "Subsidiary · incorporation",
+          "https://nmg.com/wp-content/uploads/2026/11/MDA-Q3-2026-ENG-VF.pdf#page=7",
+          "2026-07-17"
+        ]
+      ]
+    },
+    "cc-4292901": {
+      "expected": "Lightspeed Commerce Inc.",
+      "symbol": "LSPD",
+      "exchange": "TSX",
+      "website": "https://www.lightspeedhq.com/",
+      "status_url": "https://investors.lightspeedhq.com/English/stock-info/stock-info/default.aspx",
+      "sector": "Logiciels",
+      "sector_en": "Software",
+      "description": "Plateforme de commerce et de paiements pour la vente au détail et la restauration.",
+      "description_en": "Commerce and payment platform for retail and hospitality.",
+      "evidence": "https://www.lightspeedhq.com/news/lightspeed-announces-second-quarter-2027-financial-results/"
+    },
+    "cc-4363507": {
+      "expected": "Hopper Inc.",
+      "website": "https://hopper.com/",
+      "sector": "Technologies du voyage",
+      "sector_en": "Travel technology",
+      "description": "Technologies de réservation de voyages destinées aux voyageurs et aux entreprises par sa division HTS.",
+      "description_en": "Travel booking technology for consumers and businesses through its HTS division.",
+      "evidence": "https://hts.hopper.com/industry-recognition-awards/hopper-and-hts-hopper-technology-solutions-rank-among-top-companies-in-the"
+    },
+    "cc-8369470": {
+      "expected": "BOMBARDIER INC.",
+      "website": "https://bombardier.com/",
+      "sector": "Aérospatiale",
+      "sector_en": "Aerospace",
+      "description": "Conception, fabrication et commercialisation d’avions d’affaires au Québec.",
+      "description_en": "Design, manufacturing and sales of business jets in Quebec.",
+      "activities": [
+        "Gamme Global · gamme Challenger",
+        "Global and Challenger aircraft families"
+      ],
+      "evidence": "https://bombardier.com/en/media/2003921/download?attachment=#page=2",
+      "symbol": "BBD.B",
+      "exchange": "TSX",
+      "status_url": "https://money.tmx.com/quote/BBD.B"
+    }
+  },
+  "placements": {
+    "sec-0001113260-0001113260-26-000002": {
+      "issuer": "sec-0001113260",
+      "amount": 1248000,
+      "sold": 21644,
+      "published": "2026-08-28",
+      "units": 10400000,
+      "price": 0.12,
+      "strike": 0.2,
+      "remaining": 1500614,
+      "url": "https://radiusgold.com/news/radius-gold-completes-1.2-million-private-placement-financing/"
+    },
+    "sec-0001113260-0001113260-26-000003": {
+      "issuer": "sec-0001113260",
+      "amount": 1000000,
+      "sold": 25235,
+      "published": "2026-12-04",
+      "units": 4166667,
+      "price": 0.24,
+      "strike": 0.35,
+      "remaining": 1022244,
+      "url": "https://www.radiusgold.com/news/releases/radius-gold-completes-1.0-million-private-placement-financing",
+      "note": 1022224
+    }
+  },
+  "companies": [
+    {
+      "id": "ca-pan-american-silver",
+      "name": "Pan American Silver Corp.",
+      "city": "Vancouver",
+      "province": "BC",
+      "editorial": true,
+      "status": "unknown",
+      "source_name": "Pan American Silver",
+      "source_url": "https://panamericansilver.com/wp-content/uploads/2026/10/Q3-Financial-Report.pdf#page=57",
+      "source_license": "facts-links",
+      "retrieved_at": "2026-12-20"
+    }
+  ],
+  "websites": {
+    "ca-vention": [
+      "Vention",
+      "https://vention.com/"
+    ],
+    "ca-clio": [
+      "Clio",
+      "https://www.clio.com/"
+    ],
+    "ca-cohere": [
+      "Cohere",
+      "https://cohere.com/"
+    ],
+    "ca-waabi": [
+      "Waabi",
+      "https://waabi.ai/"
+    ],
+    "ca-novisto": [
+      "Novisto",
+      "https://novisto.com/"
+    ],
+    "ca-wealthsimple": [
+      "Wealthsimple",
+      "https://www.wealthsimple.com/"
+    ],
+    "ca-1password": [
+      "1Password",
+      "https://1password.com/"
+    ],
+    "ca-xanadu": [
+      "Xanadu Quantum Technologies",
+      "https://www.xanadu.ai/"
+    ],
+    "ca-shopify": [
+      "Shopify",
+      "https://www.shopify.com/"
+    ],
+    "ca-mccain": [
+      "McCain Foods",
+      "https://www.mccain.com/"
+    ]
+  }
+}

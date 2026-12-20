@@ -195,3 +195,20 @@ test('Local account saves an isolated favorite, alert and search across visits',
   const cross=await context.request.get(personal,{headers:{'X-Anatole-Account':'00000000-0000-4000-8000-000000000000'}});
   expect(cross.status()).toBe(409);
 });
+
+test('Documented placement scopes, keyboard panels and counterparty evidence',async({page})=>{
+  const main=await open(page,'/entreprise/sec-0001113260');
+  await expect(main.locator('.pm-hero')).toContainText('RDUFF');
+  const tabs=main.locator('.pm-switch');
+  await tabs.getByRole('button',{name:/financement/i}).press('Enter');
+  const panel=main.locator('.pm-pane:visible');
+  await expect(panel.locator('a').filter({hasText:'Form D'})).toHaveCount(2);
+  await expect(panel.locator('meter').first()).toBeVisible();
+  await tabs.getByText('Écosystème',{exact:true}).click();
+  await panel.getByRole('button',{name:'Pan American Silver'}).click();
+  await expect(panel.locator('details[open]')).toContainText('65 %');
+  await tabs.getByText('Géographie',{exact:true}).click();
+  await panel.locator('button[data-place="PE"]').click();
+  await expect(panel.locator('details:visible')).toHaveCount(2);
+  await expect(panel.locator('details:visible').first()).toContainText('Tierra Roja');
+});
