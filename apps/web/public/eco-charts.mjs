@@ -94,8 +94,8 @@ function transmission(root,ctx,data,events){
   <div class="viz"></div><p class="notice">${t('Pearson sur les valeurs d’origine. Tendances communes et révisions possibles. Une corrélation ne démontre aucune causalité.','Pearson on original values. Common trends and revisions are possible. Correlation does not establish causality.')}</p>
   <p>${provenance(a,L[v.a],t)}</p><p>${provenance(b,L[v.b],t)}</p>`;
   const [chart,seriesPlot]=out.querySelectorAll('.viz');
-  plot(chart,points,[v.a,v.b].map(k=>L[k]+(base?'':' · '+data[k].unit)),ctx,{dual:!base,annotations:notes,recessions:[['2008-10','2009-05'],['2020-02','2020-04']]});
-  plot(seriesPlot,windowed,[t('Corrélation mobile','Rolling correlation')],ctx);
+  plot(chart,points,[v.a,v.b].map(k=>L[k]+(base?'':' · '+data[k].unit)),ctx,{dual:!base,step,unit:base?"Base 100":"",annotations:notes,recessions:[['2008-10','2009-05'],['2020-02','2020-04']]});
+  plot(seriesPlot,windowed,[t('Corrélation mobile','Rolling correlation')],ctx,{domain:[-1,1],step});
   out.querySelector('[data-back]').onclick=()=>{offset+=Math.min(m-count+1,Math.ceil(count/2));show()};
   out.querySelector('[data-next]').onclick=()=>{offset=Math.max(0,offset-Math.ceil(count/2));show()}
  }
@@ -125,9 +125,9 @@ function monitor(root,ctx,data){
  const all=signals(data).filter(x=>x.state!==null),latest=all.at(-1);
  if(!latest)throw Error('No comparable quarters');
  root.innerHTML=`<div class="stats">${stat(t('Lecture Anatole','Anatole reading'),states[latest.state],latest.date)}${stat(t('Signaux de tension','Stress signals'),latest.hits+' / '+latest.n,t('Trimestre · premier mois','Quarter · first month'))}</div><section class="panel">
- <div class="viz"></div>${table([t('Indicateur','Indicator'),t('Valeur','Value'),t('Précédent','Previous'),t('Critère','Criterion'),t('Tension','Stress')],latest.items.map(({k,label,val,before,bad})=>[source(data[k]?.url,L[k]),fmt(val)+' '+e(data[k]?.unit),fmt(before),label,bad===null?'—':bad?t('Oui','Yes'):t('Non','No')]))}
+ <div class="viz"></div>${table([t('Indicateur','Indicator'),t('Valeur','Value'),t('Précédent','Previous'),t('Critère','Criterion'),t('Tension','Stress')],latest.items.map(({k,label,val,before,bad})=>[source(data[k]?.url,L[k]),fmt(val)+' '+e(data[k]?.unit),fmt(before)+' '+e(data[k]?.unit),label,bad===null?'—':bad?t('Oui','Yes'):t('Non','No')]))}
  <p>${t('Moyennes trimestrielles, variation sur le trimestre sauf insolvabilités sur un an. Même poids par signal observable. Au moins huit séries. Vigilance à 30 %, ralentissement à 50 %, contraction à 70 % de tensions. Règles descriptives internes, sensibles aux révisions et aux dates de publication. Aucune probabilité de récession.','Quarterly means, quarter-over-quarter change except insolvencies year over year. Equal weights across at least eight available signals. Watch at 30%, slowdown at 50%, contraction at 70% stressed. Internal descriptive rules subject to revisions and release lags. No recession probability.')}</p></section>`;
- plot(root.querySelector('.viz'),all.slice(-48).map(x=>[x.date,x.ratio*100]),[t('Tensions (%)','Stress (%)')],ctx,{area:true})
+ plot(root.querySelector('.viz'),all.slice(-48).map(x=>[x.date,x.ratio*100]),[t('Tensions (%)','Stress (%)')],ctx,{area:true,domain:[0,100],step:3})
 }
 export function reactions(asset,events){
  const hist=asset?.history||[];
