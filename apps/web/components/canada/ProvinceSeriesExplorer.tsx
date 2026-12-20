@@ -12,6 +12,8 @@ import {
   useState,
 } from "react";
 
+import { formatMetricPeriod } from "./canada360-periods";
+import { amount, delta } from "./canada360-format";
 import styles from "./ProvinceSeriesExplorer.module.css";
 import { ProvinceSeriesInteractiveChart } from "./ProvinceSeriesInteractiveChart";
 import { pick } from "@/lib/i18n";
@@ -66,44 +68,6 @@ const ORDER = [
   "retail_sales",
   "housing_starts",
 ];
-
-function val(
-  value: number,
-  unit: string,
-  language: Lang,
-): string {
-  const locale =
-    language === "fr" ? "fr-CA" : "en-CA";
-
-  if (unit === "percent") {
-    return `${value.toLocaleString(locale, {
-      maximumFractionDigits: 2,
-    })} %`;
-  }
-
-  return (
-    new Intl.NumberFormat(locale, {
-      notation: "compact",
-      maximumFractionDigits: 2,
-    }).format(value) +
-    (unit === "currency" ? " CAD" : "")
-  );
-}
-
-function ch(
-  value: number | null,
-  kind: "percent" | "points",
-  language: Lang,
-): string {
-  if (value === null) return "N/D";
-
-  const locale =
-    language === "fr" ? "fr-CA" : "en-CA";
-  return `${value > 0 ? "+" : ""}${value.toLocaleString(
-    locale,
-    { maximumFractionDigits: 2 },
-  )}${kind === "points" ? " pt" : " %"}`;
-}
 
 function cadence(
   value: Snap["cadence"],
@@ -263,6 +227,9 @@ export function ProvinceSeriesExplorer({
     provinceCode,
   ]);
 
+  const periodLabel = (reference_period: string | null) =>
+    formatMetricPeriod({ key, reference_period }, language);
+
   if (!options.length) {
     return null;
   }
@@ -385,17 +352,17 @@ export function ProvinceSeriesExplorer({
                         )}
                       </small>
                       <strong>
-                        {ch(
+                        {delta(
                           item.change,
                           item.change_kind,
                           language,
                         )}
                       </strong>
                       <span>
-                        {item.from_period ??
+                        {periodLabel(item.from_period) ??
                           "N/D"}{" "}
                         →{" "}
-                        {item.to_period ??
+                        {periodLabel(item.to_period) ??
                           "N/D"}
                       </span>
                     </article>
@@ -436,14 +403,14 @@ export function ProvinceSeriesExplorer({
                         )}
                       </small>
                       <strong>
-                        {val(
+                        {amount(
                           item.value,
                           series.unit,
                           language,
                         )}
                       </strong>
                       <span>
-                        {ch(
+                        {delta(
                           item.change_from_latest,
                           item.change_kind,
                           language,

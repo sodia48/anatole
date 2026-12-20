@@ -83,3 +83,80 @@ html[data-language=en] .el-en{display:inline}
  .eco-lab[data-economic=quality] table tr>td[data-column]:first-child{display:block;font-size:15px;font-weight:700}
  .eco-lab[data-economic=quality] td[data-column]:not(:first-child)::before{content:attr(data-column);text-align:left;color:var(--muted)}
 }
+
+/* Canada 360 only. The raw data tables keep their own scroll context. */
+.eco-lab[data-canada] {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+
+  & h2 { font-size: 22px }
+  & h3 { font-size: 18px }
+  & :is(button,select,nav a,summary) { min-height:44px }
+  & :is(button,nav a) { font-size:14px }
+  & :is(.stat,.controls,.legend) { align-items:center }
+  & .stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px }
+  & .stat { align-content:start; gap:7px; padding:16px }
+  & .stat strong { font-size:clamp(24px,2vw,30px); letter-spacing:-.025em }
+  & :is(small,.muted,.legend) { font-size:13px; color:color-mix(in srgb,var(--text) 30%,var(--muted)) }
+  & .legend { gap:8px 18px; font-weight:600; padding-block:8px }
+  & .legend span { display:inline-flex;align-items:center;gap:5px }
+  & .swatch { width:14px;height:14px;flex-shrink:0 }
+  & .scroll { max-height:min(65vh,640px); overflow:auto; isolation:isolate; scroll-padding-top:60px }
+  & table { font-size:14px }
+  & :is(th,td) { text-align:right; height:48px; padding:10px 14px }
+  & th { position:sticky; top:0; z-index:2; background:var(--surface-raised); color:var(--text) }
+  & th:first-child { z-index:3; background:var(--surface-raised) }
+  & tr>:first-child { text-align:left; min-width:clamp(104px,29vw,190px); max-width:245px; white-space:normal; border-right:1px solid var(--border) }
+  & td { background:var(--panel) }
+  & tr:nth-child(even) td { background:color-mix(in srgb,var(--text) 4%,var(--panel)) }
+  & tr:is(:hover,:focus-within) td { background:color-mix(in srgb,var(--blue) 14%,var(--panel)) }
+  & tr:has([data-phase=estimate]) td { border-bottom:1px dashed var(--muted) }
+  & tr:has(:is([data-phase=budget],[data-phase=projection])) td { border-bottom:2px dotted var(--blue) }
+  & .viz svg text { font-size:13px;fill:var(--text) }
+  & .viz svg { max-height:none;touch-action:pan-y }
+  & .viz { display:grid;grid-template-columns:minmax(0,1fr);gap:8px }
+  & :is(.viz output,[data-geo-tip]) { display:block; background:var(--surface-raised); font-size:15px; padding:12px; border-radius:9px; border-left:3px solid var(--blue); color:var(--text); font-weight:600 }
+  & .viz input[type=range] {min-height:44px;padding-inline:0}
+  & .geography { grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); align-items:start }
+  & .geo { max-height:76vh }
+  & .geo path { stroke-width:1.8; vector-effect:non-scaling-stroke; touch-action:manipulation }
+  & .geo path:is(:hover,:focus,[aria-pressed=true]) { stroke-width:3.5;stroke:var(--text) }
+  & .geo text { font-size:26px;stroke-width:6px }
+  & .coastal { margin-block:10px }
+  & .coastal button { min-width:44px }
+  & .chart[aria-label=Radar] { max-width:460px;margin:auto }
+  @media(max-width:1050px) {
+    & .geography { grid-template-columns:minmax(0,1fr) }
+  }
+  @media(max-width:640px) {
+    & .panel {padding:10px}
+    & .geo text {font-size:36px}
+    & :is(td,th) { padding:8px }
+    & tr>:first-child { min-width:clamp(120px,38vw,160px); max-width:160px }
+    & td [data-metric] { text-align:left; padding:7px 3px; hyphens:auto; line-height:1.35 }
+    & td:has([data-metric]) { padding-inline:4px }
+    & .controls>label:has(select) {flex-basis:100%}
+    & :is(.viz,.canvas):fullscreen {padding:10px}
+    & .viz svg text {font-size:12px}
+  }
+}
+.eco-access:has([data-tool=province]) a {min-height:44px;font-size:14px}
+
+:root:has(.eco-access [data-tool=province],.eco-lab[data-canada]) {
+  --region-QC:#238acb;
+  --region-ON:#dc791d;
+  --region-BC:#a060cf;
+  --region-AB:#079882;
+  --region-SK:#c75077;
+  --region-MB:#977726;
+  --region-NB:#508cc7;
+  --region-NS:#ae6947;
+  --region-PE:#6a95aa;
+  --region-NL:#828636;
+  --region-NT:#b05b9e;
+  --region-NU:#568859;
+  --region-YT:#8774d4;
+  --region-CA:#327ba7;
+}
