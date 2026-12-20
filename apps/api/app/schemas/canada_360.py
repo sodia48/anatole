@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.assistant_context import NavigationAction
+
 Freshness = Literal["live", "fresh", "stale", "unavailable"]
 SnapshotStatus = Literal["ok", "partial", "unavailable"]
 SourceStatus = Literal["ok", "partial", "unavailable"]
@@ -43,6 +45,7 @@ class Canada360AssistantProfile(BaseModel):
 
 
 class Canada360AssistantTurn(BaseModel):
+    actions: list[NavigationAction] = Field(default_factory=list)
     role: Literal["user", "assistant"]
     text: str = Field(min_length=1, max_length=6000)
     links: list[Canada360AssistantLink] = Field(default_factory=list)
@@ -84,6 +87,7 @@ class Canada360AssistantDocumentRequest(Canada360AssistantRequest):
 
 
 class Canada360AssistantResponse(BaseModel):
+    actions: list[NavigationAction] = Field(default_factory=list)
     answer: str
     links: list[Canada360AssistantLink] = Field(default_factory=list)
     source_line: str | None = None

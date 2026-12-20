@@ -1,0 +1,59 @@
+.eco-lab :is(.br-result,.br-controls,.br-sources) {overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.eco-lab .br-controls details summary {margin:0}
+.eco-lab .br-controls details[open] summary {margin-bottom:14px}
+.eco-lab :is(.br-controls,.br-title) select {text-overflow:ellipsis}
+.eco-lab :is(.br-title,.br-line,.br-pager) {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.eco-lab .br-title h3 {margin:0}
+.eco-lab .br-title .controls {align-items:end}
+.eco-lab .br-pager {padding:10px 0}
+.eco-lab .br-result details.br-security {padding:0}
+.eco-lab .br-security summary {
+ display:grid;align-items:center;grid-template-columns:minmax(0,1.6fr) repeat(5,minmax(0,1fr)) auto;
+ gap:10px;margin:0;padding:14px 4px;font-size:13px;color:var(--text);font-weight:600;list-style:none
+}
+.eco-lab .br-security summary::-webkit-details-marker {display:none}
+.eco-lab .br-security summary::after {content:"+";font-size:19px;color:var(--accent-text)}
+.eco-lab .br-security[open] summary::after {content:"−"}
+.eco-lab .br-security summary:is(:hover,:focus-visible) b {text-decoration:underline;color:var(--accent-text)}
+.eco-lab .br-security summary>span {display:grid;justify-items:start;gap:3px}
+.eco-lab .br-security summary small {font-weight:400}
+.eco-lab .br-chip {color:var(--positive-text);background:var(--surface-raised);border-radius:6px;padding:4px 8px;font-size:12px}
+.eco-lab .br-flag {border-left:2px solid var(--accent-text);padding-left:6px}
+.eco-lab .br-pane {border-radius:12px;background:var(--surface-raised);display:grid;align-content:start;gap:12px;padding:16px;font-size:13px}
+.eco-lab .br-scenario {align-self:start}
+.eco-lab .br-details {margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px}
+.eco-lab .br-details dt {font-size:12px;color:var(--muted)}
+.eco-lab .br-details dd {margin:3px 0;font-weight:700}
+.eco-lab .br-line {padding:9px 0;border-bottom:1px solid var(--border)}
+.eco-lab .br-viz .grid {margin-top:14px}
+.eco-lab .br-bars {display:grid;gap:5px;margin-top:12px;max-height:510px;overflow-y:auto;padding:3px}
+.eco-lab .br-bars button {
+ display:grid;grid-template-columns:auto minmax(0,1fr) minmax(80px,auto);align-items:center;gap:8px;
+ text-align:right;border-color:transparent;background:transparent;padding:5px;font-size:12px
+}
+.eco-lab .br-bars button[aria-pressed=true] {background:var(--surface-raised)}
+.eco-lab .br-meter {height:14px;background:var(--surface-raised);border-radius:4px}
+.eco-lab .br-meter i {display:block;min-width:2px;height:100%;background:var(--accent-text);border-radius:4px;opacity:.69}
+.eco-lab .br-bars [aria-pressed=true] i {opacity:1}
+.eco-lab .br-viz.big {position:fixed;inset:0;overflow:auto;z-index:999;background:var(--panel);padding:18px}
+.eco-lab .br-clock {font-size:clamp(22px,2.2vw,32px);line-height:1.18;color:var(--accent-text)}
+.eco-lab .br-cal {max-width:510px}
+.eco-lab .br-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:3px;margin:8px 0;align-items:center;font-size:13px}
+.eco-lab .br-week button {display:grid;justify-items:center;padding:3px;font-weight:700;color:var(--positive-text)}
+.eco-lab .br-week button[aria-pressed=true] {outline:1px solid var(--accent-text)}
+.eco-lab .br-week button small {font-weight:500}
+.eco-lab .br-week span {display:grid;align-items:center;min-height:36px;color:var(--muted)}
+.eco-lab .br-sources ul {padding-inline-start:18px;font-size:13px}
+@media(max-width:1050px) {
+ .eco-lab .br-security summary {grid-template-columns:repeat(3,minmax(0,1fr));position:relative;padding-right:24px}
+ .eco-lab .br-security summary::after {position:absolute;top:10px;right:5px}
+}
+@media(max-width:580px) {
+ .eco-lab .br-security summary {grid-template-columns:repeat(2,minmax(0,1fr));padding-right:12px}
+ .eco-lab .br-security summary::after {right:0}
+ .eco-lab .br-pane {padding:10px}
+ .eco-lab .br-result .br-controls input {max-width:100%}
+ .eco-lab .br-title .controls {width:100%}
+ .eco-lab .br-result .br-title select {width:100%}
+ .eco-lab .br-result .br-title .controls>label {flex-basis:145px}
+}

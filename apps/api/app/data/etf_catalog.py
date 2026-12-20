@@ -1126,11 +1126,11 @@ ETF_CATALOG: Final[list[EtfCatalogEntry]] = [
     },
     {
         "ticker": "ZSB",
-        "name": "BMO Short Corporate Bond Index ETF",
+        "name": "BMO Short-Term Bond Index ETF",
         "provider": "BMO",
         "category": "Obligations et liquidités",
-        "exposure": "Obligations de sociétés court terme",
-        "region": "Canada — crédit court terme"
+        "exposure": "Obligations canadiennes à court terme",
+        "region": "Canada — obligations court terme"
     },
     {
         "ticker": "XGB",

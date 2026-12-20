@@ -231,6 +231,12 @@ class NavigationAction(BaseModel):
     @field_validator("href")
     @classmethod
     def internal_href(cls, value: str) -> str:
+        if re.fullmatch(
+            r"/(?:canada/observatoire\?view=(?:finance|compare|transmission|renewal|monitor)"
+            r"|taux-obligations/marches\?view=(?:curve|wall|risk|decisions|auctions|international|real))",
+            value,
+        ):
+            return value
         path, _, query = value.partition("?")
         if (not ROUTE_RE.fullmatch(path) or len(query) > 100
                 or (query and not (

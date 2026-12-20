@@ -25,6 +25,7 @@ from app.schemas.assistant_context import (
 from app.schemas.workspace import AssistantFact, AssistantLink, AssistantRequest, AssistantResponse, AssistantSource
 from app.services.assistant import DISCLAIMER, _symbols, assistant_service
 from app.services.canada_360_assistant import canada_360_assistant_service
+from app.services.fixed_income_brief import finance_topic, structured_brief
 from app.services.etf_holdings import etf_holdings_service
 from app.services.assistant_etf_history import EtfHistoryQuery, ETF_HISTORY_SKILLS, historical_answer, history_query
 from app.services.fundamentals import fundamentals_service
@@ -167,7 +168,8 @@ def _select_skill(message: str, context: AssistantContext, symbols: list[str], p
                    and any(cue in text for cue in ("macro", "inflation", "chômage", "taux directeur", "contexte de taux", "sensible au pétrole", "sensibles au pétrole")))
     if portfolio:
         return "portfolio_analysis", mixed_macro
-    if any(cue in text for cue in _FIXED_INCOME_CUES) or (context.surface == "fixed_income" and not explicit_instrument):
+    if (any(cue in text for cue in _FIXED_INCOME_CUES) or finance_topic(message)
+            or (context.surface == "fixed_income" and not explicit_instrument)):
         return "fixed_income", False
     if any(cue in text for cue in ("compare", "compar", "versus", " vs ")) and len(symbols) >= 2:
         return "compare", False
@@ -541,6 +543,15 @@ class AnatoleAssistantOrchestrator:
         """Compose only observed official rates, issuer profiles and issue fields."""
         text = request.message.casefold()
         english = request.context.language == "en"
+        report = await structured_brief(request.message, request.context.language, request.context.metadata.get("region", "CA"))
+        if report:
+            bundle = report.bundle
+            return self._simple(
+                "fixed_income", bundle.navigation_actions[0].label, report.render(),
+                confidence="moyenne" if bundle.facts else "limitée",
+                facts=[AssistantFact(label=f.label, value=f.value) for f in bundle.facts],
+                sources=[_evidence_source_to_assistant_source(s) for s in bundle.sources],
+            ), bundle
         now = datetime.now(UTC)
         bundle = AnatoleEvidenceBundle(skill="fixed_income", freshness="delayed", generated_at=now)
         lines: list[str] = []
@@ -948,17 +959,20 @@ class AnatoleAssistantOrchestrator:
         elif skill == "canada360":
             actions.append(_action("Ouvrir Canada 360", "/canada"))
         elif skill == "fixed_income":
-            actions.append(_action("Voir Taux & Obligations", "/taux-obligations"))
+            actions.extend(bundle.navigation_actions or [
+                _action("Open Rates & Bonds" if context.language == "en" else "Voir Taux & Obligations", "/taux-obligations")
+            ])
         elif skill == "market_analysis":
             actions.append(_action("Ouvrir Terminal", "/terminal"))
         elif skill == "news_context":
             actions.append(_action("Ouvrir Actualités", "/actualites"))
         elif skill == "data_quality":
             actions.append(_action("Ouvrir Qualité des données", "/qualite"))
-        bundle.navigation_actions.extend(actions)
+        bundle.navigation_actions = actions
         base.intent = skill
         synthesis = None
-        if skill not in {"canada360", "guardrail", "options_education"} and not scenario_context_applied and not (skill == "stock_analysis" and fundamental_question_kind(request.message)):
+        structured_topic = finance_topic(request.message) if skill == "fixed_income" else None
+        if skill not in {"canada360", "guardrail", "options_education"} and structured_topic not in {"mortgage", "risk"} and not scenario_context_applied and not (skill == "stock_analysis" and fundamental_question_kind(request.message)):
             macro_suffix = ("\n\n## Contexte macro Canada 360" +
                             base.answer.split("\n\n## Contexte macro Canada 360", 1)[1]
                             if mixed_macro and skill == "portfolio_analysis"
@@ -975,13 +989,17 @@ class AnatoleAssistantOrchestrator:
                     "portfolio_permission_state": state.portfolio_authorized,
                 },
             )
-            base.answer = synthesis.answer + (macro_suffix if synthesis.validated else "")
+            # Keep aligned dates, ranks and calculations intact. A validated model
+            # can still propose follow-up questions for the public data.
+            if not structured_topic:
+                base.answer = synthesis.answer + (macro_suffix if synthesis.validated else "")
             if synthesis.validated and synthesis.follow_up_prompts:
                 base.suggestions = list(synthesis.follow_up_prompts)
         state.symbols = symbols[:5]
         state.skill = skill
         state.last_question_topic = bundle.portfolio_focus or skill
-        state.last_answer_summary = (f"Analyse portefeuille : {bundle.portfolio_focus}" if skill == "portfolio_analysis"
+        state.last_answer_summary = (structured_topic if structured_topic in {"mortgage", "risk"} else
+                                     f"Analyse portefeuille : {bundle.portfolio_focus}" if skill == "portfolio_analysis"
                                      else base.answer[:160])
         logger.info("assistant_navigation_action skill=%s count=%s", skill, len(actions))
         logger.info("assistant_response skill=%s latency_bucket=%s source_count=%s completeness=%s",

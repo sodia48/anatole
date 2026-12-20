@@ -1,3 +1,4 @@
+import { Explore } from "@/components/EconomicLab";
 import { AlertsClient, type AlertsCopy } from "@/components/workspace/AlertsClient";
 
 const copy: AlertsCopy = {
@@ -32,5 +33,5 @@ const copy: AlertsCopy = {
 };
 
 export default function AlertesPage() {
-  return <AlertsClient copy={copy} />;
+  return <><Explore links={["alerts"]} /><AlertsClient copy={copy} /></>;
 }

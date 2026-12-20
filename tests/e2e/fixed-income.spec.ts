@@ -173,6 +173,8 @@ for (const theme of ["blue", "dark"] as const) {
       // displayed page, and still fail if two visible hubs ever exist.
       const hub = page.locator('main[class*="FixedIncomeClient"]:visible');
       await expect(hub).toHaveCount(1);
+      // A streamed page can expose the theme attribute before its global CSS arrives.
+      await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--panel").trim() !== "");
       const hero = await painted(hub.locator("header"));
       expect(hero).toEqual({ background: panel, color: text, border });
       expect(hero.background).not.toBe("rgb(19, 38, 56)");
