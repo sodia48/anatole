@@ -53,7 +53,7 @@
 
 .windows button[aria-pressed="true"] {
   border-color: var(--blue);
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
   background: color-mix(
     in srgb,
     var(--blue) 8%,

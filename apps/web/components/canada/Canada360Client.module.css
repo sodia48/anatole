@@ -85,7 +85,7 @@
 }
 
 .heading > svg {
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
 }
 
 .indicatorGrid {
@@ -184,7 +184,7 @@
 .sourceLink {
   display: inline-block;
   margin-top: 9px;
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
   font-size: 12px;
   line-height: 1.3;
 }
@@ -218,7 +218,7 @@ a.sourceLink:hover {
 }
 
 .provinceTitle small {
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
   font-size: 12px;
   font-weight: 850;
   letter-spacing: 0.12em;
@@ -525,7 +525,7 @@ a.sourceLink:hover {
 .provinceOpenLabel {
   display: inline-flex;
   margin-top: 12px;
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
   font-size: 12px;
   font-weight: 800;
 }
@@ -581,7 +581,7 @@ a.sourceLink:hover {
 
 .provinceReading svg {
   flex: 0 0 auto;
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
 }
 
 .provinceReading p {
@@ -779,7 +779,7 @@ a.sourceLink:hover {
 }
 
 .comparisonModes button[aria-selected="true"] {
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
   border-color: color-mix(
     in srgb,
     var(--blue) 55%,
@@ -861,7 +861,7 @@ a.sourceLink:hover {
   place-items: center;
   border-radius: 50%;
   background: color-mix(in srgb, var(--blue) 12%, transparent);
-  color: var(--blue);
+  color: color-mix(in srgb, var(--blue) 62%, var(--text));
   font-size: 12px;
   font-weight: 850;
 }

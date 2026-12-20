@@ -43,7 +43,9 @@ export function plot(box,rows,names,ctx,options={}){
    let min=Math.min(...list),max=Math.max(...list);
    if(bars){min=Math.min(0,min);max=Math.max(0,max)}
    const pad=(max-min)*.06||Math.abs(max)*.05||1;
-   return domain||[min-pad,max+pad];
+   if(domain)return domain;
+   if(bars&&min===0&&max===0)return [0,1];
+   return [bars&&min===0?0:min-pad,bars&&max===0?0:max+pad];
  });
  const short=new Intl.NumberFormat(lang+'-CA',{notation:'compact',maximumSignificantDigits:4});
  // Derived ratios have no meaningful precision at the floating point limit.
