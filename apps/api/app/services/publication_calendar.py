@@ -31,6 +31,18 @@ FISCAL_NOTICES = (
     ("2026-04-29", "NL", "budget", "https://www.gov.nl.ca/releases/2026/fin/0429n01/"),
     ("2026-02-05", "NT", "budget", "https://www.gov.nt.ca/en/newsroom/gnwt-releases-budget-2026-2027"),
     ("2026-03-19", "YT", "budget", "https://yukon.ca/en/news/budget-2026-begins-road-fiscal-recovery"),
+    ("2026-05-25", "NU", "budget", "https://www.assembly.nu.ca/sites/default/files/2026-05/20260525_Blues_English_0.pdf#page=7"),
+    ("2026-10-29", "ON", "update", "https://news.ontario.ca/en/release/1008214/a_plan_to_protect_ontario"),
+    ("2026-12-16", "BC", "update", "https://news.gov.bc.ca/releases/2026FIN0037-001191"),
+    ("2026-08-27", "AB", "update", "https://www.alberta.ca/budget-documents"),
+    ("2026-11-26", "AB", "update", "https://www.alberta.ca/budget-documents"),
+    ("2026-11-25", "SK", "update", "https://www.saskatchewan.ca/government/news-and-media/2026/november/25/government-of-saskatchewan-releases-mid-year-financial-report"),
+    ("2026-12-14", "MB", "update", "https://news.gov.mb.ca/news/print%2Cindex.html?archive=&item=76477"),
+    ("2026-11-13", "NB", "update", "https://www.gnb.ca/en/news/n-b.2026.11.second-quarter-financial-results-show-decreased-deficit-for-202627.html"),
+    ("2026-10-30", "PE", "update", "https://www.princeedwardisland.ca/en/news/peis-fall-fiscal-update-highlights-economic-resilience-and-improved-net-debt-outlook"),
+    ("2026-11-23", "NL", "update", "https://www.gov.nl.ca/releases/2026/fin/1123n06/"),
+    ("2026-10-05", "YT", "update", "https://yukon.ca/en/news/yukon-government-introduces-fall-capital-appropriation-and-updates-yukon-finances"),
+    ("2026-10-26", "NT", "update", "https://www.gov.nt.ca/en/newsroom?f%5B0%5D=field_news_department%3A90"),
 )
 
 

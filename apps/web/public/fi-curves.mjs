@@ -511,4 +511,45 @@ export async function mount(root,ctx) {
   const model=await ctx.api('/fixed-income/'+path);
   if(!model){root.innerHTML=noData(t);return;}
   render(root,{...ctx,t,fmt:ctx.fmt??formatter(ctx.lang)},model);
+  if(ctx.view==='spreads'&&model.provincial_primary?.length){
+    const section=document.createElement('section');
+    section.className='panel';
+    const head=[t('Prix fixé le','Priced on'),'Ontario · CAD','Canada · CAD',t('Écart (pb)','Spread (bp)'),'Source'];
+    const rows=model.provincial_primary.map(r=>[esc(r.priced),esc(r.maturity),esc(r.benchmark),ctx.fmt(r.bps,1),source(r.source,'OFA')]);
+    section.innerHTML='<h2>'+t('Ontario · écarts à l’émission','Ontario · issuance spreads')+'</h2><p>'+t('Archives des obligations vertes. Les colonnes indiquent les échéances du titre et du repère fédéral. Comparer uniquement une même paire aux deux dates de fixation. Aucun cours secondaire.','Green bond archive. Columns show issue and federal benchmark maturities. Only compare the same pair across pricing dates. No secondary quote.')+'</p>'+table(head,rows)+'<button>CSV ↓</button>';
+    section.querySelector('button').onclick=()=>download([head,...model.provincial_primary.map(r=>[r.priced,r.maturity,r.benchmark,r.bps,r.source])],'Ontario-CAD');
+    root.append(section);
+  }
+  if(ctx.view==='international')await extraCurves(root,ctx,model);
+}
+
+async function extraCurves(root,ctx,model){
+  const {t,fmt}=ctx,{label}=labels(ctx);
+  const block=document.createElement('section');block.className='panel';root.append(block);
+  block.innerHTML='<p role="status">'+t('Lecture des autres courbes…','Loading more curves…')+'</p>';
+  const extras=(await ctx.api('/fixed-income/sovereign'))?.countries||{};
+  const all={...model.countries,...extras};
+  const terms=['2Y','3Y','5Y','7Y','10Y','20Y','30Y'];
+  const codes=Object.keys(all).filter(k=>terms.filter(m=>usable(all[k].series[m])).length>=2);
+  if(codes.length<3){block.innerHTML=empty(t);return}
+  block.innerHTML='<h2>'+t('Profils souverains · dates communes','Sovereign profiles · common dates')+'</h2>'+
+    '<div class="controls">'+select('profileA',t('Courbe A','Curve A'),options(codes,label),'CA')+select('profileB',t('Courbe B','Curve B'),options(codes,label),codes.at(-1))+'</div><div data-profiles></div>'+
+    '<small>'+t('Références CAD, pair USD, taux spot modélisés EUR (Allemagne), rendements interpolés AUD et emprunts d’État JPY. Méthodes et devises différentes. Les écarts ne sont pas des primes de crédit. Sources gratuites, présentation adaptée par Anatole.','CAD benchmarks, USD par curve, modelled EUR spot rates (Germany), interpolated AUD and JGB yields. Methods and currencies differ. Differences are not credit spreads. Free source data, adapted by Anatole.')+'</small>'+
+    '<div class="legend">'+Object.values(extras).map(x=>source(x.url,x.source)).join(' · ')+'</div>';
+  const out=block.querySelector('[data-profiles]');
+  function draw(){
+    const pair=['profileA','profileB'].map(k=>single(block,k).value);
+    const groups=pair.map(k=>all[k]);
+    const points=terms.filter(m=>groups.every(x=>usable(x.series[m])));
+    const dates=commonDates(points.flatMap(m=>groups.map(x=>x.series[m])));
+    const day=dates.at(-1);
+    if(pair[0]===pair[1]||points.length<2||!day){out.innerHTML=empty(t);return}
+    const names=groups.map((x,i)=>label(pair[i])+' · '+x.currency+short(x.series[points[0]],t));
+    const rows=points.map(m=>{const [a,b]=groups.map(x=>values(x.series[m]).get(day));return [m,a,b,Math.round((a-b)*10000)/100]});
+    const head=[day,...names,t('A − B (pb)','A − B (bp)')];
+    out.innerHTML='<div data-chart></div>'+table(head,rows.map(([m,a,b,v])=>[label(m),fmt(a,3)+' %',fmt(b,3)+' %',fmt(v)]))+'<button>CSV ↓</button>';
+    trace(out.querySelector('[data-chart]'),ctx,{axis:points.map(label),title:day,indexed:true,lines:names.map((name,i)=>({label:name,points:rows.map(r=>r[i+1])}))});
+    out.lastElementChild.onclick=()=>download([head,...rows],'Anatole-'+pair.join('-'));
+  }
+  block.onchange=draw;draw();
 }

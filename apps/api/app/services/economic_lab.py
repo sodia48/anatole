@@ -76,6 +76,25 @@ def parse_statcan(payload: list) -> dict:
     return series
 
 
+_MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def _osb_month(value: object) -> str | None:
+    """The official header mixes Excel dates and bilingual labels, e.g. Feb/fév  2025."""
+    if isinstance(value, date):
+        year, month = value.year, value.month
+    elif isinstance(value, str):
+        match = re.fullmatch(r"([A-Za-z]{3})(?:/\S+)?\s+(\d{4})", value.strip())
+        if not match or match[1].lower() not in _MONTHS:
+            return None
+        year, month = int(match[2]), _MONTHS.index(match[1].lower()) + 1
+    else:
+        return None
+    if year < 1987 or date(year, month, 1) > datetime.now(UTC).date():
+        return None
+    return f"{year:04d}-{month:02d}-01"
+
+
 def parse_osb(content: bytes, published: str | None) -> dict:
     with zipfile.ZipFile(io.BytesIO(content)) as z:
         if sum(info.file_size for info in z.infolist()) > 30_000_000:
@@ -89,8 +108,14 @@ def parse_osb(content: bytes, published: str | None) -> dict:
             region = row[0] or region
             if str(region).split("/")[0].strip() != "Canada" or not str(row[1]).strip().startswith("Business Insolvencies/"):
                 continue
-            history = {d.strftime("%Y-%m-01"): v for d, v in zip(dates[2:], row[2:])
-                       if isinstance(d, date) and isinstance(v, (int, float)) and v >= 0 and d.year >= 2002}
+            history = {}
+            for header, count in zip(dates[2:], row[2:]):
+                month = _osb_month(header)
+                if not month or type(count) not in (int, float) or count < 0 or not float(count).is_integer():
+                    continue
+                if month in history and history[month] != count:
+                    raise ValueError("conflicting OSB counts")
+                history[month] = int(count)
             if history:
                 return {"Insolvencies": _point_series(history, "cases", "monthly", OSB_URL, published, "BSF · OSB")}
         raise ValueError("missing Canadian business insolvency series")

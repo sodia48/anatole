@@ -4,6 +4,7 @@ import {avg,chip,finite,select,source,stat,table,change,escape as e,download,rea
 const names={CA:['Canada','Canada'],QC:['Québec','Quebec'],ON:['Ontario','Ontario'],BC:['Colombie-Britannique','British Columbia'],AB:['Alberta','Alberta'],SK:['Saskatchewan','Saskatchewan'],MB:['Manitoba','Manitoba'],NB:['Nouveau-Brunswick','New Brunswick'],NS:['Nouvelle-Écosse','Nova Scotia'],PE:['Île-du-Prince-Édouard','Prince Edward Island'],NL:['Terre-Neuve-et-Labrador','Newfoundland and Labrador'],NT:['Territoires du Nord-Ouest','Northwest Territories'],NU:['Nunavut','Nunavut'],YT:['Yukon','Yukon']};
 export function regions(lang){return Object.fromEntries(Object.entries(names).map(([k,v])=>[k,v[lang==='en'?1:0]]))}
 const codes=Object.keys(names).slice(1);
+const capitals={NT:'Yellowknife',NU:'Iqaluit',YT:'Whitehorse'};
 const columns=['gross_debt','net_debt','net_debt_per_capita','net_debt_gdp','balance','revenue','expenses','interest','interest_revenue','financing_needs','real_gdp_growth','tax_gdp','transfers','infrastructure','maturities'];
 const weights=[20,20,20,15,10,10,5];
 const scoreKeys=['real_gdp_growth','unemployment','net_debt_gdp','balance_gdp','population_growth','investment','inflation'];
@@ -24,7 +25,7 @@ export function matrix(series){
 }
 export function scores(get,y){
  const values=[];
- for(const r of codes){
+ for(const r of codes.filter(k=>!capitals[k])){
   const raw=scoreKeys.map(k=>yearData(get(r,k),y));
   const prev=yearData(get(r,'investment'),y-1);
   raw[5]=prev>0?change(raw[5],prev):null;
@@ -51,7 +52,7 @@ function layer(root,ctx,data,geo){
  const label=s=>s?.['label_'+lang]||s?.key||'';
  const pretty=(v,u)=>!finite(v)?'—':(Math.abs(v)>=1e6?new Intl.NumberFormat(lang+'-CA',{notation:'compact',maximumFractionDigits:2}).format(v):fmt(v))+' '+(u||'');
  const defaultKey='net_debt_gdp';
- const options=Object.fromEntries(data.series.filter(s=>s.observations?.length).map(s=>[s.key,label(s)]));
+ const options=Object.fromEntries(data.series.filter(s=>s.observations?.length&&s.key!=='maturity_plan'&&(view!=='map'||s.scope!=='capital')).map(s=>[s.key,label(s)]));
  const pref='anatole:eco:comparison:v1';
  const saved=view==='compare'?read(pref,{}):{};
  const st={region:Object.hasOwn(names,params.get('region'))?params.get('region'):'QC',key:defaultKey,tab:0,years:10,y:null,person:false,base:false,mode:'level',sort:1,...saved};
@@ -63,13 +64,13 @@ function layer(root,ctx,data,geo){
  const years=k=>Array.from(new Set(data.series.filter(s=>s.key===k&&s.scope!=='federal').flatMap(s=>s.observations.map(r=>r[0])))).sort((a,b)=>b-a);
  const listY=ys=>Object.fromEntries(ys.map(y=>['y'+y,y]));
  const getVal=(s,y)=>st.person?perPerson(get,s,y):yearData(s,y);
- const unit=s=>st.person&&s?.phase!=='schedule'&&s?.unit.startsWith('CAD')&&!s.unit.includes('/')?s.unit+'/pers.':s?.unit;
- const sourceOf=s=>s?source(s.source_url,(s.published_at||t('Source','Source'))+' · '+s.region+(s.stale?t(' · archive',' · stale'):'')):'—';
+ const unit=s=>st.person&&s?.phase!=='schedule'&&s?.unit.startsWith('CAD')&&!s.unit.includes('/')?s.unit+'/pers.':s?.unit==='CAD/family'?t('CAD/famille','CAD/family'):s?.unit==='CAD2017/person'?t('CAD 2017/hab.','2017 CAD/person'):s?.unit;
+ const sourceOf=s=>s?source(s.source_url,(s.published_at||s.as_of||'Source')+' · '+(s.scope==='capital'?capitals[s.region]:s.region)+(s.stale?t(' · archive',' · stale'):'')):'—';
  const regLink=r=>`<a href="${queryView('province',{region:r})}">${e(regionNames[r])}</a>`;
  const method=s=>!s?'':[
   ({calendar:t('année civile','calendar year'),fiscal:t('exercice débutant en','fiscal year beginning'),demographic:t('juillet–juin','July–June'),maturity:t('échéance','maturity')})[s.basis],
   ({actual:t('réalisé','actual'),estimate:t('estimation','estimate'),budget:t('budget','budget'),projection:t('projection','projection'),schedule:t('échéancier partiel','partial schedule')})[s.phase],
-  ({federal:t('administration fédérale','federal government'),provincial:t('administration provinciale ou territoriale','provincial or territorial government'),economy:t('économie','economy')})[s.scope]
+  ({federal:t('administration fédérale','federal government'),provincial:t('administration provinciale ou territoriale','provincial or territorial government'),economy:t('économie','economy'),capital:capitals[s.region]})[s.scope]
  ].filter(Boolean).join(' · ');
  const choice=(name,label,checked)=>`<label><input type="checkbox" name="${name}" ${checked?'checked':''}>${label}</label>`;
  const horizon=()=>select('years',t('Historique','History'),Object.fromEntries([1,3,5,10,20].map(n=>[n,n+t(n===1?' an':' ans',n===1?' year':' years')])),st.years);
@@ -80,7 +81,7 @@ function layer(root,ctx,data,geo){
  let csv=[];
  function detail(s,y){
   if(!s)return empty;
-  if(s.phase==='schedule')return '<h3>'+e(label(s))+'</h3>'+table([t('Année','Year'),s.unit],s.observations.map(([y,x])=>[y,fmt(x)]))+sourceOf(s);
+  if(s.phase==='schedule')return '<h3>'+e(label(s))+'</h3>'+table([s.as_of?t('Exercice clos en mars','Fiscal year ending March'):t('Année','Year'),s.unit],s.observations.map(([y,x])=>[y,fmt(x)]))+sourceOf(s);
   const v=getVal(s,y),prev=getVal(s,y-1),d=finite(v)&&finite(prev)?v-prev:null,u=unit(s);
   const val=x=>e(pretty(x,u));
   const rows=s.observations.filter(([a])=>a>y-st.years&&a<=y).map(([a])=>[a,getVal(s,a)]);
@@ -104,7 +105,8 @@ function layer(root,ctx,data,geo){
  function profile(){
   const r=st.region, reg=regionNames[r], tab=st.tab;
   const tabs=lang==='fr'?["Vue d’ensemble","Économie","Population et immigration","Marché du travail","Immobilier et construction","Finances publiques","Dette et obligations","Budget et projections","Actualités","Sources officielles"]:["Overview","Economy","Population and immigration","Labour","Housing and construction","Public finances","Debt and bonds","Budgets and projections","News","Official sources"];
-  const list=(view==='finance'||tab===0?groups[5]:groups[tab]||[]).map(k=>get(r,k)).filter(Boolean);
+  const extra=view==='province'&&(tab===1||tab===0&&capitals[r])?['real_gdp_per_capita','capital_inflation','capital_basket']:[];
+  const list=[...(view==='finance'||tab===0?groups[5]:groups[tab]||[]),...extra].map(k=>get(r,k)).filter(Boolean);
   if(list.length&&!list.some(v=>v.key===st.key))st.key=list[0].key;
   const s=get(r,st.key);
   const lines=list.map(z=>{
@@ -123,12 +125,15 @@ function layer(root,ctx,data,geo){
   root.innerHTML=`<section class="panel"><div class="controls">${chooseRegion()}${horizon()}${per()}<button data-export>CSV ↓</button></div>
    ${view==='province'?`<nav>${tabs.map((tab,i)=>`<button data-tab="${i}" aria-pressed="${i===st.tab}">${tab}</button>`).join('')}</nav>`:''}
    <h2>${e(reg)} · ${view==='finance'?tabs[5]:tabs[tab]}</h2>
+   ${extra.length&&capitals[r]?`<p>${capitals[r]} · ${t('IPC et seuil annuel du panier de la famille de référence dans la capitale seulement. La mesure du panier situe le seuil de pauvreté, pas le budget moyen.','CPI and annual market basket threshold for the reference family in the capital only. The threshold is a poverty line, not an average budget.')} <a href="${queryView('index',{region:r})}">${t('Indice territorial','Territorial index')} →</a></p>`:''}
    ${special||`${listHtml}${link}`}
    ${tab===6?`<a href="/taux-obligations/marches?view=registry&region=${r}">${t('Registre des titres','Security register')}</a>`:''}
    ${disclaimer}</section>
    ${!special&&s?`<section class="panel" id="detail">${detail(s,last(s)[0])}</section>`:''}`;
   if(!special&&s)history(s,last(s)[0]);
   if(!special&&(view==='finance'||tab===6)){
+   const plan=get(r,'maturity_plan');
+   if(plan)root.insertAdjacentHTML('beforeend',`<section class="panel">${detail(plan)}<p>${t('Échéancier des comptes publics à la date indiquée. Données distinctes du registre, à ne pas additionner. Les années regroupées sont exclues.','Official fiscal schedule as of the date shown. Do not add it to the register. Multi-year buckets excluded.')}</p></section>`);
    const box=document.createElement('section');box.className='panel';
    box.innerHTML='<h3>'+t('Échéancier des titres en CAD','CAD debt schedule')+'</h3><p role="status">'+t('Lecture du registre…','Reading the register…')+'</p>';
    root.append(box);
@@ -189,6 +194,23 @@ function layer(root,ctx,data,geo){
   history(get(st.region,st.key),y)
  }
  function indexView(){
+  if(capitals[st.region]){
+   const all=data.territorial_index||[],ys=[...new Set(all.map(x=>x.year))].sort((a,b)=>b-a);
+   if(!ys.includes(st.y))st.y=ys[0];
+   const rows=all.filter(x=>x.year===st.y).sort((a,b)=>b.score-a.score), heads=[t('Territoire','Territory'),t('Indice','Index'),...axes[lang==='en'?1:0].slice(0,6)];
+   heads[3]=t('Chômage ↓','Unemployment ↓');
+   heads[4]=t('Dette / PIB ↓','Debt / GDP ↓');
+   csv=[heads,...rows.map(x=>[x.region,x.score,...x.components])];
+   root.innerHTML=`<section class="panel"><div class="controls">${chooseRegion()}${select('y',t('Millésime','Year'),listY(ys),'y'+st.y)}${horizon()}<button data-export>CSV ↓</button></div>
+   <h2>${t('Indice territorial','Territorial index')} · ${e(st.y)} · ${rows.length}/3</h2>
+   <p>${t('Échelle distincte de −1 à +1. Six indicateurs complets par territoire sont requis. L’IPC de la capitale ne décrit pas le territoire.','Separate scale from −1 to +1. Six complete indicators required in all territories. Capital city CPI does not represent the territory.')}</p>
+   ${rows.length?table(heads,rows.map(x=>[regLink(x.region),fmt(x.score,3),...x.components.map(v=>fmt(v))])):empty}
+   <div id="timeline"></div>
+   <p>${t('Pour chaque indicateur, moyenne de deux comparaisons (+1 favorable, 0 égal, −1 défavorable). Croissance du PIB réel, chômage et dette nette/PIB inversés, solde/PIB, croissance de la population et de l’investissement nominal. Poids respectifs 20, 20, 20, 15, 10, 10 sur 95. Le petit groupe rend les rangs sensibles aux révisions.','Each indicator averages two comparisons (+1 favourable, 0 equal, −1 adverse). Real GDP growth, inverse unemployment and net debt/GDP, balance/GDP, population growth and nominal investment growth. Weights 20, 20, 20, 15, 10, 10 out of 95. The small peer group is sensitive to revisions.')}</p>${disclaimer}</section>`;
+   const lines=ys.filter(y=>y<=st.y&&y>st.y-st.years).reverse().map(y=>[y,...rows.map(x=>all.find(r=>r.region===x.region&&r.year===y)?.score)]);
+   if(lines.length>1)plot(root.querySelector('#timeline'),lines,rows.map(x=>regionNames[x.region]),ctx);
+   return
+  }
   const ys=years('net_debt_gdp').filter(y=>scores(get,y).length);
   if(!ys.includes(st.y))st.y=ys[0];
   const rows=scores(get,st.y),current=rows.find(v=>v.r===st.region),a=axes[lang==='en'?1:0];
@@ -196,7 +218,8 @@ function layer(root,ctx,data,geo){
   const heads=[t('Région','Region'),'Anatole /100',...a];
   csv=[heads,...rows.map(v=>[v.r,v.total,...v.parts])];
   root.innerHTML=`<section class="panel"><div class="controls">${chooseRegion()}${select('y',t('Millésime','Year'),listY(ys),'y'+st.y)}${horizon()}<button data-export>CSV ↓</button></div>
-   <h2>${t('Indice interne Anatole','Internal Anatole index')} · ${e(st.y)} · ${rows.length}/13</h2>
+   <h2>${t('Indice interne Anatole','Internal Anatole index')} · ${e(st.y)} · ${rows.length}/10 provinces</h2>
+   <a href="${queryView('index',{region:'YT'})}">${t('Comparer les trois territoires','Compare the three territories')} →</a>
    ${current?`<div class="grid"><article>${stat(regionNames[current.r],fmt(current.total,1)+' / 100',t('Rang','Rank')+' '+(rows.indexOf(current)+1)+' / '+rows.length)}${radar(a,[current.components])}</article>
    <article><h3>${t('Contribution par rapport au milieu du classement','Contribution relative to midrank')}</h3>
    ${table(['',t('Poids','Weight'),'Pts','Δ'],a.map((n,i)=>[e(n),weights[i]+' %',fmt(current.parts[i]),fmt(current.parts[i]-weights[i]/2)]))}

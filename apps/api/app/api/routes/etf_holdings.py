@@ -70,9 +70,14 @@ async def etf_history(
         default=False,
         description="Ignore le cache de l'historique.",
     ),
+    native_currency: bool = Query(
+        default=False,
+        description="Clôtures en devise native, avec dates de séance pour les périodes longues.",
+    ),
 ) -> EtfHistorySnapshot:
     return await etf_history_service.snapshot(
         ticker,
         range,
         force_refresh=refresh,
+        native_currency=native_currency,
     )

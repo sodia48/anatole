@@ -9,7 +9,10 @@ from app.api.routes import (
     canada_360,
     economic_lab,
     bond_registry,
+    bond_funds,
     rates_intelligence,
+    macro_alerts,
+    economic_quality,
     public_finance,
     company_network,
     discovery,
@@ -40,7 +43,10 @@ api_router = APIRouter()
 api_router.include_router(shopping.router, prefix="/api/v1/shopping", tags=["shopping"])
 api_router.include_router(economic_lab.router, prefix="/api/v1", tags=["Canada 360"])
 api_router.include_router(bond_registry.router, prefix="/api/v1")
+api_router.include_router(bond_funds.router, prefix="/api/v1")
 api_router.include_router(rates_intelligence.router, prefix="/api/v1")
+api_router.include_router(macro_alerts.router, prefix="/api/v1")
+api_router.include_router(economic_quality.router, prefix="/api/v1")
 api_router.include_router(public_finance.router, prefix="/api/v1")
 
 # Santé de l'API

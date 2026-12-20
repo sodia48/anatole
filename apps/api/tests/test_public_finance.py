@@ -30,13 +30,17 @@ def test_route_official_snapshot_coverage_and_signs(service):
     assert len(series) == len(payload["series"])
     required = {"gross_debt", "net_debt", "net_debt_per_capita", "net_debt_gdp", "balance",
                 "balance_gdp", "revenue", "expenses", "interest", "interest_revenue", "financing_needs",
-                "real_gdp_growth", "tax_gdp", "transfers", "transfers_per_capita", "infrastructure",
+                "real_gdp_growth", "real_gdp_per_capita", "tax_gdp", "transfers", "transfers_per_capita", "infrastructure",
                 "population", "population_growth", "unemployment", "investment", "migration"}
     for region in finance.REGIONS:
         for key in required:
             assert 2025 in dict(series[region, key]["observations"])
         assert ((region, "inflation") in series) == (region not in {"NU", "YT", "NT"})
     for s in series.values():
+        if s["key"] == "maturity_plan":
+            assert s["phase"] == "schedule" and s["as_of"] and s["source_url"].startswith("https://")
+            assert not s["vectors"]
+            continue
         assert s["vectors"] and s["phase"] == "estimate"
         assert s["source_url"].startswith("https://www150.statcan.gc.ca/")
         assert date.fromisoformat(s["published_at"]) <= service.current.checked_at.date()
@@ -66,6 +70,45 @@ def test_route_official_snapshot_coverage_and_signs(service):
     assert series["QC", "gross_debt"]["scope"] == "provincial"
     assert len(series["QC", "net_debt_gdp"]["source_urls"]) == 2
     assert ("QC", "maturities") not in series
+
+
+def test_territorial_indicators_and_index_use_three_complete_peers_only(service):
+    series = service.current.series
+    expected = {"YT": (163.6, 158.6, 67_951), "NT": (163.5, 159.9, 76_287), "NU": (145.3, 144.1, 117_179)}
+    for code, (current, previous, basket) in expected.items():
+        values = {s.key: dict(s.observations)[2025] for s in series if s.region == code and s.scope == "capital"}
+        assert values["capital_basket"] == basket
+        assert values["capital_inflation"] == pytest.approx((current / previous - 1) * 100, abs=0.0001)
+    scores = [row for row in service.current.territorial_index if row.year == 2025]
+    assert {s.region for s in scores} == set(expected)
+    assert abs(sum(s.score for s in scores)) < 0.000002
+    assert all(len(s.components) == 6 and -1 <= s.score <= 1 for s in scores)
+    assert finance._territorial_index([s for s in series if s.scope != "capital"]) == service.current.territorial_index
+    assert not finance._territorial_index([s for s in series if (s.region, s.key) != ("NT", "investment")])
+    copy = deepcopy(series)
+    for s in copy:
+        if s.key == "investment" and s.region == "NU":
+            s.observations = [(y, x) for y, x in s.observations if y != 2024]
+    assert all(x.year not in {2024, 2025} for x in finance._territorial_index(copy))
+
+
+def test_fiscal_schedules_reconcile_to_published_principal_without_lump_sums():
+    plans = {s.region: s for s in finance._fiscal_schedules(date(2026, 12, 31))}
+    assert set(plans) == {"BC", "MB", "NS", "SK", "NT", "YT", "NU", "PE"}
+    assert {s.region for s in plans.values() if s.stale} == {"BC", "NU", "PE"}
+    for series in plans.values():
+        assert series.unit == "CAD" and series.phase == "schedule"
+        years = [y for y, _ in series.observations]
+        assert sorted(set(years)) == years
+    totals = {key: sum(v for _, v in s.observations) for key, s in plans.items()}
+    assert totals["MB"] == 17_062_000_000
+    assert totals["NS"] == (21_079_346 - 16_477_533) * 1000
+    assert totals["NT"] == (601_512 - 532_248) * 1000
+    assert totals["NU"] == (136_236 - 18_617 - 38_501) * 1000
+    assert totals["SK"] == (40_470_757 - 1_894_218 - 10_865_610 - 18_887_774) * 1000
+    assert totals["PE"] == (2_565_000 - 60_000 - 125_000) * 1000
+    assert dict(plans["BC"].observations)[2030] == 7_385_100_000
+    assert plans["YT"].observations == [(2031, 200_000_000), (2036, 200_000_000)]
 
 
 def test_calculations_skip_unmatched_years_and_zero_denominators(service):

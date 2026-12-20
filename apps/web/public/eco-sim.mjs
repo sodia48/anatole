@@ -113,6 +113,12 @@ export function sensitivitySample(rows){
  const recent=rows.slice(-60);
  return {count:recent.length,start:recent[0]?.[0],end:recent.at(-1)?.[0],beta:slope(recent.map(r=>r.slice(1)),24)}
 }
+export function weightedImpact(rows,move){
+ const valid=rows.filter(r=>finite(r.weight)&&r.weight>0&&finite(r.beta));
+ const weight=valid.reduce((sum,r)=>sum+r.weight,0);
+ if(!weight||weight>100.05||!finite(move))return null;
+ return {weight,points:valid.reduce((sum,r)=>sum+r.weight*r.beta*move/100,0)};
+}
 async function portfolio(root,ctx){
  const {t,fmt,api}=ctx;
  const vars={Policy:t('Directeur (pp)','Policy (pp)'),'5Y':'5Y (pp)','10Y':'10Y (pp)',CADUSD:'CAD/USD (%)',CPI:'IPC / CPI (pp)'};
@@ -124,12 +130,16 @@ async function portfolio(root,ctx){
   const p={face:v.face,coupon:v.coupon,yieldPct:v.rate,years:v.years};
   const bond=priceBond(p),shift=priceBond({...p,yieldPct:p.yieldPct+v.move});
   const ref=refs[v.factor];
+  const estimates=[];
   const rows=list.map(([item,asset])=>{
    const {count,start,end,beta}=sensitivitySample(returns(ref,asset,v.factor==='CADUSD'));
+   estimates.push({weight:item.weight_percent,beta});
    return [source(asset?.url,item.ticker),fmt(item.weight_percent)+' %',count,count?e(start+' – '+end):'—',fmt(beta,3),finite(beta)?fmt(beta*v.move)+' %':'—']
   });
+  const aggregate=weightedImpact(estimates,v.move);
   out.innerHTML=`<section class="panel"><h2>${t('Obligation à taux fixe','Fixed-rate bond')}</h2>${['5Y','10Y'].includes(v.factor)?stat(t('Effet exact d’un déplacement parallèle','Exact effect of a parallel shift'),fmt(shift.dirty-bond.dirty)+' CAD',t('Coupon semestriel, au lendemain du versement (couru nul).','Semiannual coupons, zero accrued interest.')):t('Sélectionnez le 5 ou 10 ans pour réévaluer les flux.','Select 5Y or 10Y to reprice cash flows.')}
   <h2>${t('Positions · estimation statistique','Positions · statistical estimate')}</h2>
+  ${aggregate?`<div class="stats" data-weighted>${stat(t('Contribution estimée','Estimated contribution'),fmt(aggregate.points,3)+' pp',t('Hors obligation simulée','Excludes simulated bond'))}${stat(t('Poids couvert','Weight covered'),fmt(aggregate.weight)+' %',t('Sans extrapolation','No extrapolation'))}</div>`:''}
   ${rows.length?table([t('Titre','Symbol'),t('Poids','Weight'),t('Mois','Months'),t('Période commune','Common period'),'β','Δ %'],rows):t('Aucune position chargée.','No positions loaded.')}
   ${rows.length&&ref?`<p>${source(ref.url,vars[v.factor]+' · '+(ref.source||'—'))} · ${e(ref.date||'—')}${ref.freshness==='stale'?t(' · archive',' · stale'):''}</p>`:''}
   <small>${t('Sensibilité linéaire par titre sur 24 à 60 variations mensuelles communes, en devise native, hors dividendes. Dernier mois parfois partiel. Un facteur à la fois. Le change mesure la réaction du cours, hors conversion de devise. Les chocs ne constituent pas des prévisions.','Per-security linear sensitivity over 24 to 60 common monthly changes, native prices excluding dividends. Latest month may be partial. One factor at a time. FX measures price response before currency translation. Shocks are not forecasts.')}</small></section>`
@@ -145,15 +155,16 @@ async function portfolio(root,ctx){
  b.onclick=async()=>{
   const positions=read('anatole:portfolio:v1',[]);
   const cache=read('anatole:portfolio:snapshot:v2',null);
-  const fingerprint=Array.isArray(positions)&&JSON.stringify(positions.map(x=>({symbol:x.symbol,market:x.market??'CA',quantity:x.quantity,average_cost:x.average_cost})));
-  if(cache?.fingerprint!==fingerprint||!cache?.snapshot?.positions?.length||Date.now()-cache.saved_at>86400000){
+  const fingerprint=Array.isArray(positions)&&positions.length&&positions.every(x=>x?.symbol)&&JSON.stringify(positions.map(x=>({symbol:x.symbol,market:x.market??'CA',quantity:x.quantity,average_cost:x.average_cost})));
+  const age=Date.now()-cache?.saved_at;
+  if(!fingerprint||cache?.fingerprint!==fingerprint||!Array.isArray(cache.snapshot?.positions)||!cache.snapshot.positions.length||!Number.isFinite(cache.saved_at)||age<0||age>86400000){
    info.textContent=t('Actualisez les positions dans Portefeuille puis revenez.','Refresh your holdings in Portfolio and return.');return
   }
   b.disabled=true;info.textContent=t('Analyse en cours…','Analyzing…');
   const {returns:changes}=await import('./eco-charts.mjs');returns=changes;
   refs=(await api('/fixed-income/rates'))?.series||{};
   list=[];
-  const holdings=cache.snapshot.positions.filter(x=>/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(x.ticker));
+  const holdings=cache.snapshot.positions.filter(x=>x?.ticker&&/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(x.ticker));
   for(let i=0;i<holdings.length&&root.isConnected;i+=3){
    list.push(...await Promise.all(holdings.slice(i,i+3).map(async x=>[x,await api('/canada/macro-prices?ticker='+encodeURIComponent(x.ticker))])));
    info.textContent=list.length+' / '+cache.snapshot.positions.length;

@@ -32,8 +32,8 @@ def _decimal(value: str | None, *, minimum: float = 0, maximum: float = 1_000_00
     return result if minimum <= result <= maximum else None
 
 
-def parse_auction_csv(content: str, group: str, today: date) -> list[dict]:
-    """Read Valet CSV, bounded to the current year and preceding calendar year.
+def parse_auction_csv(content: str, group: str, today: date, *, history: bool = False) -> list[dict]:
+    """Read Valet once for both recent tenders and historical securities.
 
     These non-time-series groups currently ignore recent/start_date. The CSV is
     considerably smaller than JSON. Reject unrecognised schemas instead of guessing.
@@ -49,7 +49,7 @@ def parse_auction_csv(content: str, group: str, today: date) -> list[dict]:
     schedule = group == "AUC_SCHED"
     result = []
     # Real return and ultra-long issuance has ceased. Keep its sparse history.
-    earliest = date(1998 if group in {"AUC_BOND_RR", "AUC_BOND_U"} else today.year - 1, 1, 1).isoformat()
+    earliest = date(1998 if history or group in {"AUC_BOND_RR", "AUC_BOND_U"} else today.year - 1, 1, 1).isoformat()
     latest = (today + timedelta(days=200)).isoformat()
     for values in rows:
         if len(values) != len(cols):
@@ -81,6 +81,8 @@ def parse_auction_csv(content: str, group: str, today: date) -> list[dict]:
             continue
         amount = _decimal(record.get("AMOUNT"), minimum=0.001)
         nominal = round(amount * 1_000_000) if amount is not None else None
+        prior = _decimal(record.get("OUTSTANDING_PRIOR")) if is_result else None
+        after = _decimal(record.get("OUTSTANDING_AFTER")) if is_result else None
         deadline = record.get("BID_DEADLINE", "")
         isin = record.get("ISIN", "")
         years = _decimal(record.get("TERM_YEARS"), maximum=100)
@@ -97,6 +99,8 @@ def parse_auction_csv(content: str, group: str, today: date) -> list[dict]:
             "coupon_percent": _decimal(record.get("COUPON_RATE"), maximum=100),
             "offered_amount": nominal if not is_result and not schedule else None,
             "awarded_amount": nominal if is_result else None,
+            "prior_amount": round(prior * 1_000_000) if prior is not None else None,
+            "after_amount": round(after * 1_000_000) if after is not None else None,
             "average_yield": avg if is_result else None,
             "allotment_yield": allocation if is_result else None,
             "coverage_ratio": _decimal(record.get("COVERAGE"), maximum=1000) if is_result else None,

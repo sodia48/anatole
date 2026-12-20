@@ -20,7 +20,9 @@ const directory = load("../lib/fixed-income-directory.ts");
 const charts = load("../app/taux-obligations/Charts.tsx", { "@/components/fixed-income/FixedIncomeClient.module.css": { default: {} } });
 const Page = load("../app/taux-obligations/page.tsx", {
   "@/components/EconomicLab": load("../components/EconomicLab.tsx", {
-    "./eco.css": {}, "./LabPanel": load("../components/LabPanel.tsx"),
+    "./eco.css": {}, "./LabPanel": load("../components/LabPanel.tsx", {
+      "@/components/providers/AccountProvider": { useAccount: () => ({ user: null }) },
+    }),
   }),
   "./Charts": charts,
   "../../public/anatole-bonds.mjs": await import("../public/anatole-bonds.mjs"),

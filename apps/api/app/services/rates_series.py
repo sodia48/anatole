@@ -167,7 +167,11 @@ async def _batch(name: str, url: str, params: dict, parser: Callable, ttl: int) 
             if old and (not values or max(values) < old["history"][-1][0]):
                 current[key] = {**old, "stale": True}
             elif values:
-                current[key] = {"history": sorted(values.items()), "checked_at": checked, "stale": False}
+                # Keep older observations when the upstream publishes a rolling
+                # window. Revisions replace the same observation, never append it.
+                history = dict(old["history"]) if old else {}
+                history.update(values)
+                current[key] = {"history": sorted(history.items()), "checked_at": checked, "stale": False}
         return current
 
     try:

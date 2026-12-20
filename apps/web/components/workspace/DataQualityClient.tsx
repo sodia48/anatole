@@ -157,6 +157,9 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
 
   return (
     <main className={`${"anatole-ws_page__"} ${embedded ? "anatole-ws_embedded__" : ""}`}>
+      <a className="anatole-ws_secondaryButton__" href="/canada/observatoire?view=quality">
+        <Database size={16} /> {pick(language, "Canada 360 · Obligations, FNB et alertes", "Canada 360 · Bonds, ETFs and alerts")} →
+      </a>
       <section className={`panel ${"anatole-ws_hero__"}`}>
         <div className={"anatole-ws_heroCopy__"}>
           <span className="eyebrow">{pick(language, "INTELLIGENCE", "INTELLIGENCE")} · V0.8</span>

@@ -785,20 +785,16 @@ export function AdvisorV8Layer({
             </div>
           </article>
 
-          <article className={"anatole-advisor8_card__"} data-module="02">
-            <div className={"anatole-advisor8_cardEyebrow__"}>02 · {pick(language, "DEPUIS TA DERNIÈRE VISITE", "SINCE YOUR LAST VISIT")}</div>
-            <h3>{pick(language, "Ce qui a changé", "What changed")}</h3>
+          <ModuleCard number="02" label={pick(language, "DEPUIS TA DERNIÈRE VISITE", "SINCE YOUR LAST VISIT")} title={pick(language, "Ce qui a changé", "What changed")}>
             <div className={"anatole-advisor8_changeGrid__"}>
               <div><span>{pick(language, "Patrimoine", "Net worth")}</span><strong>{deltaText(netWorth, previousVisit?.netWorth ?? null, currency, language)}</strong></div>
               <div><span>{pick(language, "Marge", "Margin")}</span><strong>{deltaText(monthlyMargin, previousVisit?.monthlyMargin ?? null, currency, language)}</strong></div>
               <div><span>{pick(language, "Dette", "Debt")}</span><strong>{previousVisit ? deltaText(totalDebt, previousVisit.totalDebt, currency, language) : "N/D"}</strong></div>
             </div>
             <button type="button" className={"anatole-advisor8_action__"} onClick={captureVisit}>{pick(language, "Mémoriser ce snapshot", "Save this snapshot")}</button>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="09">
-            <div className={"anatole-advisor8_cardEyebrow__"}>09 · CASH-FLOW RADAR</div>
-            <h3>{pick(language, "30 / 60 / 90 jours", "30 / 60 / 90 days")}</h3>
+          <ModuleCard number="09" label="CASH-FLOW RADAR" title={pick(language, "30 / 60 / 90 jours", "30 / 60 / 90 days")}>
             <div className={"anatole-advisor8_radar__"}>
               {cashRadar.map((item) => (
                 <div key={item.months}>
@@ -808,23 +804,19 @@ export function AdvisorV8Layer({
                 </div>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="18">
-            <div className={"anatole-advisor8_cardEyebrow__"}>18 · PLAN QUALITY</div>
-            <h3>{pick(language, "Qualité du plan, pas jugement de la personne", "Plan quality, not a judgment of the person")}</h3>
+          <ModuleCard number="18" label="PLAN QUALITY" title={pick(language, "Qualité du plan, pas jugement de la personne", "Plan quality, not a judgment of the person")}>
             <div className={"anatole-advisor8_qualityMeter__"}><span style={{ width: `${completeness}%` }} /></div>
             <strong className={"anatole-advisor8_bigNumber__"}>{completeness}%</strong>
             <p>{pick(language, "Mesure uniquement la complétude des données structurantes utilisées dans Conseil.", "Measures only the completeness of the core data used by Advice.")}</p>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "goals" ? (
         <div className={"anatole-advisor8_zone__"} data-testid="advisor-v8-goals">
-          <article className={"anatole-advisor8_card__"} data-module="06">
-            <div className={"anatole-advisor8_cardEyebrow__"}>06 · GOAL DEPENDENCY MAP</div>
-            <h3>{pick(language, "Quels objectifs se disputent la même marge ?", "Which goals compete for the same margin?")}</h3>
+          <ModuleCard number="06" label="GOAL DEPENDENCY MAP" title={pick(language, "Quels objectifs se disputent la même marge ?", "Which goals compete for the same margin?")}>
             <div className={"anatole-advisor8_goalMap__"}>
               {(goals.length ? goals : [{ label: goalLabel, target: target ?? 0, current: currentSavings ?? 0, monthly: primaryContribution, horizonMonths }]).map((goal, index) => (
                 <div key={goal.id ?? `${goal.label}-${index}`}>
@@ -853,11 +845,9 @@ export function AdvisorV8Layer({
                       `Contributions remain within the modelled monthly capacity; margin after plan: ${money(monthlyMargin, currency, language)}.`,
                     )}
             </p>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="07">
-            <div className={"anatole-advisor8_cardEyebrow__"}>07 · MONTHLY PLAN</div>
-            <h3>{pick(language, "Plan mensuel concret", "Concrete monthly plan")}</h3>
+          <ModuleCard number="07" label="MONTHLY PLAN" title={pick(language, "Plan mensuel concret", "Concrete monthly plan")}>
             <div className={"anatole-advisor8_planRows__"}>
               <div><span>{pick(language, "Revenu", "Income")}</span><strong>{money(totalIncome, currency, language)}</strong></div>
               <div><span>{pick(language, "Dépenses", "Expenses")}</span><strong>{money(expenses, currency, language)}</strong></div>
@@ -865,11 +855,9 @@ export function AdvisorV8Layer({
               <div><span>{pick(language, "Objectifs", "Goals")}</span><strong>{money(goalContributions + primaryContribution, currency, language)}</strong></div>
               <div className={"anatole-advisor8_planTotal__"}><span>{pick(language, "Reste", "Remaining")}</span><strong>{money(monthlyMargin, currency, language)}</strong></div>
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="14">
-            <div className={"anatole-advisor8_cardEyebrow__"}>14 · GOAL STACK</div>
-            <h3>{pick(language, "Objectifs imbriqués par horizon", "Goals stacked by horizon")}</h3>
+          <ModuleCard number="14" label="GOAL STACK" title={pick(language, "Objectifs imbriqués par horizon", "Goals stacked by horizon")}>
             <div className={"anatole-advisor8_stack__"}>
               {(goals.length ? [...goals].sort((a, b) => finite(a.horizonMonths) - finite(b.horizonMonths)) : [{ label: goalLabel, horizonMonths }]).map((goal, index) => (
                 <div key={goal.id ?? `${goal.label}-${index}`} style={{ width: `${Math.max(34, 100 - index * 12)}%` }}>
@@ -877,11 +865,9 @@ export function AdvisorV8Layer({
                 </div>
               ))}
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="16">
-            <div className={"anatole-advisor8_cardEyebrow__"}>16 · FINANCIAL JOURNAL</div>
-            <h3>{pick(language, "Ton historique de décisions", "Your decision history")}</h3>
+          <ModuleCard number="16" label="FINANCIAL JOURNAL" title={pick(language, "Ton historique de décisions", "Your decision history")}>
             <div className={"anatole-advisor8_journal__"}>
               {v8.journal.slice(-5).reverse().map((entry) => (
                 <div key={entry.id}><strong>{entry.label}</strong><span>{entry.capturedAt.slice(0, 10)}</span><small>{money(entry.netWorth, currency, language)} · {money(entry.monthlyMargin, currency, language)}</small></div>
@@ -889,15 +875,13 @@ export function AdvisorV8Layer({
               {!v8.journal.length ? <p>{pick(language, "Aucun snapshot enregistré pour l’instant.", "No snapshots saved yet.")}</p> : null}
             </div>
             <button type="button" className={"anatole-advisor8_action__"} onClick={captureVisit}>{pick(language, "Ajouter au journal", "Add to journal")}</button>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "scenarios" ? (
         <div className={"anatole-advisor8_zone__"} data-testid="advisor-v8-scenarios">
-          <article className={"anatole-advisor8_card__"} data-module="03">
-            <div className={"anatole-advisor8_cardEyebrow__"}>03 · FINANCIAL TWIN</div>
-            <h3>{pick(language, "Ton jumeau financier en mouvement", "Your financial twin in motion")}</h3>
+          <ModuleCard number="03" label="FINANCIAL TWIN" title={pick(language, "Ton jumeau financier en mouvement", "Your financial twin in motion")}>
             <div className={"anatole-advisor8_twinStrip__"}>
               <div><span>{pick(language, "Aujourd’hui", "Today")}</span><strong>{money(currentSavings, currency, language)}</strong></div>
               <b>→</b>
@@ -905,11 +889,9 @@ export function AdvisorV8Layer({
               <b>→</b>
               <div><span>{pick(language, "Cible", "Target")}</span><strong>{money(target, currency, language)}</strong></div>
             </div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="04">
-            <div className={"anatole-advisor8_cardEyebrow__"}>04 · PROBABILITY LAB</div>
-            <h3>{pick(language, "Teste la probabilité sous tes hypothèses", "Test probability under your assumptions")}</h3>
+          <ModuleCard number="04" label="PROBABILITY LAB" title={pick(language, "Teste la probabilité sous tes hypothèses", "Test probability under your assumptions")}>
             <div
               className={"anatole-advisor8_probabilityRing__"}
               style={{
@@ -924,35 +906,27 @@ export function AdvisorV8Layer({
               <label><span>{pick(language, "Volatilité hypothétique", "Assumed volatility")}</span><input type="number" step="0.5" min="0" value={v8.volatility} onChange={(event: ChangeEvent<HTMLInputElement>) => updateV8({ volatility: Math.max(0, Number(event.target.value) || 0) })} /></label>
             </div>
             <p>{pick(language, "Simulation déterministe de 320 trajectoires avec hypothèses modifiables; ce n’est pas une prévision garantie.", "Deterministic 320-path simulation with editable assumptions; this is not a guaranteed forecast.")}</p>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="05">
-            <div className={"anatole-advisor8_cardEyebrow__"}>05 · STRESS LAB</div>
-            <h3>{pick(language, "Que se passe-t-il si le plan prend un choc ?", "What happens if the plan takes a hit?")}</h3>
+          <ModuleCard number="05" label="STRESS LAB" title={pick(language, "Que se passe-t-il si le plan prend un choc ?", "What happens if the plan takes a hit?")}>
             <div className={"anatole-advisor8_chips__"}>{stressTests.map((item) => <button type="button" key={item.key} className={shock === item.key ? "anatole-advisor8_chipActive__" : undefined} onClick={() => setShock(item.key)}>{item.label}</button>)}</div>
             <div className={"anatole-advisor8_stressResult__"}><span>{pick(language, "Marge après choc", "Margin after shock")}</span><strong>{money(activeStress.margin, currency, language)}</strong><span>{pick(language, "Valeur nette simulée", "Simulated net worth")}</span><strong>{money(activeStress.worth, currency, language)}</strong></div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="15">
-            <div className={"anatole-advisor8_cardEyebrow__"}>15 · PLAN B / C / D</div>
-            <h3>{pick(language, "Quatre structures à explorer", "Four structures to explore")}</h3>
+          <ModuleCard number="15" label="PLAN B / C / D" title={pick(language, "Quatre structures à explorer", "Four structures to explore")}>
             <div className={"anatole-advisor8_variantGrid__"}>{planVariants.map((item) => <div key={item.label}><span>{item.label}</span><strong>{item.title}</strong><b>{money(item.value, currency, language)}</b><small>{item.adjustedTarget != null ? `${pick(language, "Cible", "Target")} ${money(item.adjustedTarget, currency, language)}` : pick(language, "Valeur projetée", "Projected value")}</small></div>)}</div>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
       {tab === "decisions" ? (
         <div className={"anatole-advisor8_zone__"} data-testid="advisor-v8-decisions">
-          <article className={"anatole-advisor8_card__"} data-module="08">
-            <div className={"anatole-advisor8_cardEyebrow__"}>08 · DEBT CENTER</div>
-            <h3>{pick(language, "Comparer les stratégies de remboursement", "Compare payoff structures")}</h3>
+          <ModuleCard number="08" label="DEBT CENTER" title={pick(language, "Comparer les stratégies de remboursement", "Compare payoff structures")}>
             <div className={"anatole-advisor8_compare2__"}><div><span>Avalanche +200</span><strong>{debtAvalanche == null ? "N/D" : `${debtAvalanche} ${pick(language, "mois", "months")}`}</strong></div><div><span>Snowball +200</span><strong>{debtSnowball == null ? "N/D" : `${debtSnowball} ${pick(language, "mois", "months")}`}</strong></div></div>
             <p>{pick(language, "Comparaison descriptive basée sur les soldes, taux et paiements saisis dans Debt Center.", "Descriptive comparison based on balances, rates and payments entered in Debt Center.")}</p>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="10">
-            <div className={"anatole-advisor8_cardEyebrow__"}>10 · HOUSING LAB</div>
-            <h3>{pick(language, "Le logement relié au reste du plan", "Housing connected to the rest of the plan")}</h3>
+          <ModuleCard number="10" label="HOUSING LAB" title={pick(language, "Le logement relié au reste du plan", "Housing connected to the rest of the plan")}>
             <div className={"anatole-advisor8_metricGrid__"}>
               <div><span>{pick(language, "Capital hypothécaire", "Mortgage principal")}</span><strong>{money(mortgagePrincipal || null, currency, language)}</strong></div>
               <div><span>{pick(language, "Coût mensuel propriétaire", "Monthly owner carrying cost")}</span><strong>{money(mortgagePrincipal > 0 ? monthlyOwnershipCarrying : null, currency, language)}</strong></div>
@@ -962,11 +936,9 @@ export function AdvisorV8Layer({
               <div><span>{pick(language, "Écart mensuel", "Monthly difference")}</span><strong>{money(currentHousingCost != null && mortgagePrincipal > 0 ? monthlyOwnershipCarrying - currentHousingCost : null, currency, language)}</strong></div>
             </div>
             <p>{pick(language, "Le paiement hypothécaire utilise la convention canadienne de taux nominal composé semestriellement. Taxes, condo, assurance et entretien saisis sont ajoutés au coût mensuel.", "The mortgage payment uses the Canadian nominal-rate convention compounded semi-annually. Entered property tax, condo fees, insurance and maintenance are added to monthly carrying cost.")}</p>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="12">
-            <div className={"anatole-advisor8_cardEyebrow__"}>12 · CANADA TAX LENS</div>
-            <h3>{pick(language, "Enveloppes fiscales + contexte provincial", "Tax accounts + provincial context")}</h3>
+          <ModuleCard number="12" label="CANADA TAX LENS" title={pick(language, "Enveloppes fiscales + contexte provincial", "Tax accounts + provincial context")}>
             <label className={"anatole-advisor8_selectRow__"}>
               <span>{pick(language, "Province / territoire", "Province / territory")}</span>
               <select
@@ -988,13 +960,11 @@ export function AdvisorV8Layer({
               <div><span>{pick(language, "Dépassement saisi", "Entered overage")}</span><strong>{money(taxRoomOverage, currency, language)}</strong></div>
             </div>
             <p>{pick(language, "Anatole relie les plafonds et contributions saisis sans inventer un remboursement d’impôt. Les économies fiscales détaillées exigent les barèmes officiels à jour de la province sélectionnée.", "Anatole links entered room and planned contributions without inventing a tax refund. Detailed tax savings require current official brackets for the selected province.")}</p>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="19">
-            <div className={"anatole-advisor8_cardEyebrow__"}>19 · LIFE EVENTS ENGINE</div>
-            <h3>{pick(language, "Les événements qui vont bouger ton plan", "Events that will move your plan")}</h3>
+          <ModuleCard number="19" label="LIFE EVENTS ENGINE" title={pick(language, "Les événements qui vont bouger ton plan", "Events that will move your plan")}>
             <div className={"anatole-advisor8_eventList__"}>{events.slice(0, 6).map((event, index) => <div key={event.id ?? index}><span>M+{Math.round(finite(event.monthOffset))}</span><strong>{event.label || pick(language, "Événement", "Event")}</strong><small>{money(finite(event.oneTimeCost), currency, language)} · {money(finite(event.recurringMonthlyCost), currency, language)}/m</small></div>)}{!events.length ? <p>{pick(language, "Ajoute des événements dans Life Events pour les injecter dans les scénarios.", "Add events in Life Events to inject them into scenarios.")}</p> : null}</div>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
@@ -1015,23 +985,17 @@ export function AdvisorV8Layer({
             <Link href="/assistant/magasiner" className={"anatole-advisor8_primaryAction__"}>{pick(language, "Ouvrir Magasiner", "Open Shop")}</Link>
           </article>
 
-          <article className={"anatole-advisor8_card__"} data-module="13">
-            <div className={"anatole-advisor8_cardEyebrow__"}>13 · WHERE EVERY DOLLAR GOES</div>
-            <h3>{pick(language, "Où va ton revenu mensuel ?", "Where does monthly income go?")}</h3>
+          <ModuleCard number="13" label="WHERE EVERY DOLLAR GOES" title={pick(language, "Où va ton revenu mensuel ?", "Where does monthly income go?")}>
             <div className={"anatole-advisor8_flowBars__"}>{dollarFlow.map(([label, value]) => { const share = incomeForFlow > 0 ? Math.min(100, (value / incomeForFlow) * 100) : 0; return <div key={label}><span>{label}</span><div><i style={{ width: `${share}%` }} /></div><strong>{money(value, currency, language)}</strong></div>; })}</div>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="17">
-            <div className={"anatole-advisor8_cardEyebrow__"}>17 · WHY?</div>
-            <h3>{pick(language, "Chaque conclusion doit pouvoir s’expliquer", "Every conclusion should be explainable")}</h3>
+          <ModuleCard number="17" label="WHY?" title={pick(language, "Chaque conclusion doit pouvoir s’expliquer", "Every conclusion should be explainable")}>
             <details><summary>{pick(language, "Pourquoi la marge mensuelle ?", "Why monthly margin?")}</summary><p>{pick(language, "Revenus saisis − dépenses − paiements de dettes − contributions aux objectifs.", "Entered income − expenses − debt payments − goal contributions.")}</p></details>
             <details><summary>{pick(language, "Pourquoi la probabilité ?", "Why the probability?")}</summary><p>{pick(language, "320 trajectoires déterministes générées à partir du rendement et de la volatilité hypothétiques affichés.", "320 deterministic paths generated from the displayed assumed return and volatility.")}</p></details>
             <details><summary>{pick(language, "Pourquoi la qualité du plan ?", "Why plan quality?")}</summary><p>{pick(language, "C’est un taux de complétude des champs structurants, pas une note de santé financière.", "It is a completeness rate for core inputs, not a financial-health score.")}</p></details>
-          </article>
+          </ModuleCard>
 
-          <article className={"anatole-advisor8_card__"} data-module="20">
-            <div className={"anatole-advisor8_cardEyebrow__"}>20 · HUMAN ADVISOR MODE</div>
-            <h3>{pick(language, "Un dossier transportable vers un professionnel", "A portable dossier for a professional")}</h3>
+          <ModuleCard number="20" label="HUMAN ADVISOR MODE" title={pick(language, "Un dossier transportable vers un professionnel", "A portable dossier for a professional")}>
             <div className={"anatole-advisor8_metricGrid__"}>
               <div><span>{pick(language, "Positions reliées", "Linked positions")}</span><strong>{portfolioCount}</strong></div>
               <div><span>{pick(language, "Objectifs", "Goals")}</span><strong>{Math.max(1, goals.length)}</strong></div>
@@ -1039,7 +1003,7 @@ export function AdvisorV8Layer({
               <div><span>{pick(language, "Événements", "Events")}</span><strong>{events.length}</strong></div>
             </div>
             <button type="button" className={"anatole-advisor8_primaryAction__"} onClick={exportDossier}>{pick(language, "Exporter le dossier JSON", "Export JSON dossier")}</button>
-          </article>
+          </ModuleCard>
         </div>
       ) : null}
 
@@ -1048,5 +1012,20 @@ export function AdvisorV8Layer({
         <b>20/20 · V8</b>
       </footer>
     </section>
+  );
+}
+
+function ModuleCard({ number, label, title, children }: {
+  number: string;
+  label: React.ReactNode;
+  title: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <article className="anatole-advisor8_card__" data-module={number}>
+      <div className="anatole-advisor8_cardEyebrow__">{number} · {label}</div>
+      <h3>{title}</h3>
+      {children}
+    </article>
   );
 }

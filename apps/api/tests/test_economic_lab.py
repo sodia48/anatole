@@ -1,11 +1,13 @@
 import asyncio
 import io
 import json
+from datetime import date
 from types import SimpleNamespace
 from zipfile import BadZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 from app.api.routes import economic_lab as routes
 from app.main import app
@@ -24,6 +26,35 @@ def test_public_snapshot_and_map():
     assert all("M" in path for path in data["paths"].values())
     response = TestClient(app).get("/api/v1/canada/boundaries")
     assert response.json() == data
+
+
+def test_osb_seed_is_monthly_and_complete_including_bilingual_months():
+    observations = lab._seed()["Insolvencies"]["history"]
+    assert len(observations) >= 478
+    for i, (day, count) in enumerate(observations):
+        assert day == date(1987 + i // 12, 1 + i % 12, 1).isoformat()
+        assert count >= 0
+    assert observations[0] == ["1987-01-01", 705]
+    assert dict(observations)["2026-10-01"] == 377
+
+
+def test_osb_no_interpolation_duplicate_periods_or_personal_counts():
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["Title", None, "Jan/janv 2023", "Feb/fév  2023", " Mar 2023", date(2023, 7, 2),
+                  "Aug/août 2023", "Bad 2023", "Sep/Sept 2098", "Oct/oct 2023", "Nov/nov 2023"])
+    sheet.append(["Canada/Canada", "Consumer Insolvencies", 500])
+    sheet.append([None, "   Business Insolvencies/Insolvabilité des entreprises", 1, 2, 0, 7, 8, 9, 10, 1.1, -5])
+
+    def history():
+        payload = io.BytesIO()
+        book.save(payload)
+        return dict(lab.parse_osb(payload.getvalue(), None)["Insolvencies"]["history"])
+
+    assert history() == {"2023-01-01": 1, "2023-02-01": 2, "2023-03-01": 0, "2023-07-01": 7, "2023-08-01": 8}
+    sheet["H1"] = date(2023, 2, 1)
+    with pytest.raises(ValueError, match="conflicting"):
+        history()
 
 
 def test_failed_refresh_keeps_last_observations(monkeypatch):

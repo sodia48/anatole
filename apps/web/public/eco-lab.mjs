@@ -1,6 +1,7 @@
 import {escape, formatter, api, download, select, read, save} from './eco-utils.mjs';
 
 const modules = {
+  'eco-quality':['quality'],
   'fi-curves':['curve','heatmap','international','decisions','real','spreads'],
   'fi-registry':['registry','auctions','sustainable','wall'],
   'eco-finance':['finance','map','province','index','compare'],
@@ -15,7 +16,7 @@ async function openLab(container) {
   if(!panel)return;
   const view=container.dataset.economic;
   const lang=document.documentElement.dataset.language==='en'?'en':'fr';
-  const id=[view,lang,location.search].join(':');
+  const id=[view,lang,location.search,panel.dataset.account||''].join(':');
   if(panel.dataset.mounted===id)return;
   const name=Object.keys(modules).find(k=>modules[k].includes(view));
   if(!name)return;
@@ -30,7 +31,7 @@ async function openLab(container) {
   const t=(a,b)=>lang==='fr'?a:b;
   root.innerHTML='<p role="status" class="panel">'+t('Chargement des observations…','Loading observations…')+'</p>';
   panel.replaceChildren(root);
-  const ctx={view,lang,t,api,escape,fmt:formatter(lang),download,select,read,save,params:new URLSearchParams(location.search)};
+  const ctx={view,lang,t,api,escape,fmt:formatter(lang),download,select,read,save,account:panel.dataset.account,params:new URLSearchParams(location.search)};
   try{
     if(name.startsWith('fi-')&&!document.querySelector('link[data-lab-css="'+name+'"]')){
       const css=document.createElement('link');css.rel='stylesheet';css.href='/'+name+'.css';css.dataset.labCss=name;document.head.append(css);

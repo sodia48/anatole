@@ -38,6 +38,19 @@ class SharedDataHub:
         self._capacities: dict[str, int] = {}
         self._registry_lock = Lock()
         self._snapshot_store = snapshot_store
+        self._public_engine = None
+
+    def attach_public_store(self, engine) -> None:
+        """Run at startup only. Existing and lazy caches share the same policy."""
+        from app.core.public_snapshots import DurablePublicBatches, NAMES
+        with self._registry_lock:
+            self._public_engine = engine
+            for name, cache in self._caches.items():
+                if name in NAMES:
+                    prior = cache._remote_backend
+                    if isinstance(prior, DurablePublicBatches):
+                        prior = prior.secondary
+                    cache._remote_backend = DurablePublicBatches(engine, name, prior)
 
     def cache(
         self,
@@ -64,6 +77,10 @@ class SharedDataHub:
             remote_backend: RemoteCacheBackend[Any, Any] | None = None
             if self._snapshot_store is not None and self._snapshot_store.enabled:
                 remote_backend = self._snapshot_store.namespace(key)
+            if self._public_engine is not None:
+                from app.core.public_snapshots import DurablePublicBatches, NAMES
+                if key in NAMES:
+                    remote_backend = DurablePublicBatches(self._public_engine, key, remote_backend)
 
             created: AsyncStaleCache[Any, Any] = AsyncStaleCache(
                 max_entries=capacity,

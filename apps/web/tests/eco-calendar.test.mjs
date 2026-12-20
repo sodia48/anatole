@@ -45,3 +45,16 @@ test("release analysis rejects skipped periods, future publications and unstampe
   assert.equal(records[1].previous,null);
   assert.equal(records[1].reaction,null);
 });
+
+test("nominal auction summaries use only prior results of matching tenor, never the coupon",()=>{
+  const first={security_type:"bond",status:"result",term:"5Y",coupon_percent:3.5,auction_date:"2026-11-20",average_yield:3.1};
+  const auctions=[first,{...first,term:"2Y",average_yield:2.9},{...first,auction_date:"2026-12-17",average_yield:3.22},
+    {...first,status:"pending",auction_date:"2026-12-18"},{...first,auction_date:"2026-12-24"},
+    {...first,security_type:"real_return",auction_date:"2026-12-18"},{...first,term:"7Y",auction_date:"2025-01-01"}];
+  const rows=newsRows({auctions:{auctions}},fr,day);
+  assert.equal(rows.length,2);
+  assert.equal(rows[0].value,3.22);
+  assert.equal(rows[0].previous,3.1);
+  assert.equal(rows[1].change,null);
+  assert.match(rows[0].title,/5 ans/);
+});

@@ -34,6 +34,7 @@ from app.services.accounts import (
     account_service,
 )
 from app.services.notifications import notification_service
+from app.services.macro_alerts import MacroAlertService
 from app.services.paper_trading import paper_trading_service
 from app.schemas.option_positions import AccountOptionPosition, AccountOptionPositionCreate, AccountOptionPositions, AccountOptionPositionsUpdate
 
@@ -352,6 +353,7 @@ async def export_account(
         workspace=workspace,
         notification_preferences=preferences,
         notifications=feed.items,
+        macro_alerts=await MacroAlertService(notification_service).snapshot(user.id, export=True),
         option_expiry_reminders=await notification_service.list_option_reminders(user.id),
         option_positions=await account_service.get_option_positions(user.id),
     )
