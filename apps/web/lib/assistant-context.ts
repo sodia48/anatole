@@ -1,6 +1,6 @@
 import type { AssistantResponse, PortfolioPositionInput } from "./types";
 
-export type AssistantSurface = "stock" | "etf" | "portfolio" | "market" | "news" | "canada360" | "fixed_income" | "compare" | "options" | "other";
+export type AssistantSurface = "stock" | "etf" | "portfolio" | "market" | "news" | "canada360" | "fixed_income" | "private_markets" | "compare" | "options" | "other";
 export type AssistantContext = {
   surface: AssistantSurface;
   route: string;
@@ -77,7 +77,7 @@ export type UnifiedAssistantRequest = {
 const SYMBOL = /^[A-Z^][A-Z0-9.^-]{0,14}$/;
 
 export function deriveAssistantContext(pathname: string, search: URLSearchParams, language: "fr" | "en"): AssistantContext {
-  const route = pathname.replace(/\/$/, "") || "/";
+  const route = pathname.startsWith("/marches-prives/") ? "/marches-prives" : pathname.replace(/\/$/, "") || "/";
   const focus = /^\/focus\/([A-Za-z0-9.^-]{1,15})$/.exec(route);
   const etf = /^\/etf\/([A-Za-z0-9.^-]{1,15})$/.exec(route);
   const institutionalSymbol = route === "/institutionnel/recherche" ? search.get("symbol") : null;
@@ -87,6 +87,7 @@ export function deriveAssistantContext(pathname: string, search: URLSearchParams
     : symbol && SYMBOL.test(symbol) ? [symbol] : [];
   const surface: AssistantSurface = focus || (institutionalSymbol && symbols.length) ? "stock" : etf ? "etf" : route === "/portefeuille" ? "portfolio"
     : route === "/comparateur" ? "compare" : route === "/actualites" ? "news"
+    : route === "/marches-prives" ? "private_markets"
     : route === "/canada" || route === "/canada/observatoire" ? "canada360"
     : route === "/taux-obligations" || route === "/taux-obligations/marches" ? "fixed_income"
     : route === "/terminal" || route === "/screener" ? "market" : route === "/options" ? "options" : "other";
@@ -99,6 +100,7 @@ export function assistantContextLabel(context: AssistantContext): string {
   if (context.surface === "stock") return `Focus · ${context.symbol ?? "Titre"}`;
   if (context.route === "/etf" && context.metadata?.view?.startsWith("fund:")) return `${context.language === "en" ? "Fund" : "Fonds"} · ${context.metadata.view.slice(5)}`;
   if (context.surface === "etf") return `ETF · ${context.symbol ?? "Fonds"}`;
+  if (context.surface === "private_markets") return context.language === "en" ? "Private Markets" : "Marchés privés";
   if (context.surface === "portfolio") return "Mon portefeuille";
   if (context.surface === "compare") return `Comparateur${context.symbols.length ? ` · ${context.symbols.join(" / ")}` : ""}`;
   if (context.surface === "canada360") return "Canada 360";

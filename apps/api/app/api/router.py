@@ -12,6 +12,7 @@ from app.api.routes import (
     bond_funds,
     rates_intelligence,
     macro_alerts,
+    private_markets,
     economic_quality,
     public_finance,
     company_network,
@@ -46,6 +47,7 @@ api_router.include_router(bond_registry.router, prefix="/api/v1")
 api_router.include_router(bond_funds.router, prefix="/api/v1")
 api_router.include_router(rates_intelligence.router, prefix="/api/v1")
 api_router.include_router(macro_alerts.router, prefix="/api/v1")
+api_router.include_router(private_markets.router, prefix="/api/v1")
 api_router.include_router(economic_quality.router, prefix="/api/v1")
 api_router.include_router(public_finance.router, prefix="/api/v1")
 

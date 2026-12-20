@@ -11,7 +11,7 @@ const weights=[20,20,20,15,10,10,5];
 const scoreKeys=['real_gdp_growth','unemployment','net_debt_gdp','balance_gdp','population_growth','investment','inflation'];
 const axes=[['PIB','Emploi','Dette','Solde','Population','Invest.','IPC'],['GDP','Labour','Debt','Balance','Population','Capex','CPI']];
 const groups=[columns,['real_gdp','real_gdp_growth','inflation','nominal_gdp','investment','infrastructure'],['population','population_growth','migration','immigration','interprovincial'],['employment','unemployment','employment_rate','participation'],['housing_investment','infrastructure'],[...columns,'balance_gdp','transfers_per_capita','taxes','contributions','grants_received','other_revenue','compensation','goods_services','capital_consumption','subsidies','grants_paid','social_benefits','other_expenses'],['gross_debt','net_debt','interest','interest_revenue','financing_needs','maturities']];
-const regionLabel={AB:[217,568],BC:[103,515],MB:[403,615],NB:[834,683],NL:[816,520],NS:[904,708],NT:[232,358],NU:[433,398],ON:[556,666],PE:[923,621],QC:[717,558],SK:[317,607],YT:[94,339]};
+export const regionLabel={AB:[217,568],BC:[103,515],MB:[403,615],NB:[834,683],NL:[816,520],NS:[904,708],NT:[232,358],NU:[433,398],ON:[556,666],PE:[923,621],QC:[717,558],SK:[317,607],YT:[94,339]};
 const byKey=(r,k)=>r+'.'+k;
 const last=(s)=>s?.observations.at(-1);
 const yearData=(s,y)=>s?.observations.find(x=>x[0]===y)?.[1]??null;
@@ -184,7 +184,7 @@ function layer(root,ctx,data,geo){
   const desc=r=>regionNames[r]+' · '+annualLabel(get(r,st.key),y)+' · '+options[st.key]+' · '+exact(calc(r),u,st.person||st.mode==='delta');
   const heads=[t('Région','Region'),(st.mode==='delta'?'Δ ':'')+options[st.key]+' · '+(u||''),t('Période','Period'),t('Rang','Rank'),t('Source','Source')];
   csv=[heads,...sorted.map(r=>[r,calc(r),y,st.mode==='level'?rank(get(r,st.key),y):null,get(r,st.key)?.source_url])];
-  root.innerHTML=`<section class="panel"><div class="controls">${select('key',t('Indicateur','Indicator'),options,st.key)}
+  root.innerHTML=`<section class="panel"><nav><a href="${queryView('map',{layer:'private',region:st.region})}">${t('Marchés privés','Private Markets')}</a></nav><div class="controls">${select('key',t('Indicateur','Indicator'),options,st.key)}
    ${select('y',t('Année','Year'),listY(ys),'y'+y)}${select('mode',t('Affichage','Display'),{level:t('Niveau','Level'),delta:t('Variation annuelle','Annual change')},st.mode)}${per()}</div>
    <div class="grid geography"><div class="canvas">
    ${geo?`<svg viewBox="0 0 1000 ${geo.height}" class="geo" role="group" aria-label="Canada">${codes.map(r=>`<path role="button" tabindex="0" aria-label="${e(desc(r))}" aria-pressed="${r===st.region}" data-region="${r}" fill="${colour(calc(r))}" d="${e(geo.paths[r])}"><title>${e(desc(r))}</title></path>`).join('')}${codes.map(k=>`<text x="${regionLabel[k][0]}" y="${regionLabel[k][1]}">${k}</text>`).join('')}</svg>`:empty}
@@ -304,7 +304,31 @@ function layer(root,ctx,data,geo){
  };
  render()
 }
+async function privateMap(root,{api,t,lang,params}){
+ const periods=['1M','3M','6M','YTD','1Y','3Y','5Y','MAX'];
+ const p={period:periods.includes(params.get('period'))?params.get('period'):'MAX',sector:params.get('sector')||''};
+ const [d,geo,ui,visual]=await Promise.all([
+  api('/private-markets/map?'+new URLSearchParams({...p,lang})),api('/canada/boundaries'),import('./pm-ui.mjs'),import('./pm-visual.mjs')
+ ]);
+ const home=ui.link(queryView('map'),t('Finances publiques','Public finances'));
+ if(!d?.meta){root.innerHTML=home+' · '+t('Marchés privés indisponibles','Private markets unavailable');return}
+ const c={...ui.context(lang),p};
+ if(codes.includes(params.get('region')))p.province=params.get('region');
+ const layer=await visual.map(c,d,geo||{});
+ root.innerHTML=`<section class="panel"><nav>${home}${c.more('method')}</nav>
+ <h2>${t('Marchés privés','Private Markets')}</h2>
+ <form class="controls"><input type="hidden" name="view" value="map"><input type="hidden" name="layer" value="private">
+ ${select('region',c.l('province'),regions(lang),p.province)}
+ ${select('period',t('Période','Period'),Object.fromEntries(periods.map(k=>[k,k.replace(/(\d)Y/,'$1'+t('A','Y'))])),p.period)}
+ ${select('sector',c.l('sector'),{'':t('Tous','All'),...Object.fromEntries(d.meta.sectors.map(x=>[x,x]))},p.sector)}
+ <button>${t('Appliquer','Apply')}</button></form>
+ <small>${t('Couverture partielle','Partial coverage')} · ${c.date(d.meta.start)} – ${c.date(d.meta.end)} · ${t('Mise à jour','Updated')} ${c.date(d.meta.updated_at)}</small>
+ ${layer.replace('class="pm-grid"','class="grid"').replace('class="pm-geo"','class="geo pm-geo"')}</section>`;
+ visual.bind(root,c,d);
+}
+
 export async function mount(root,ctx){
+ if(ctx.view==='map'&&ctx.params.get('layer')==='private')return privateMap(root,ctx);
  const [data,geo]=await Promise.all([ctx.api('/canada/public-finance'),ctx.view==='map'?ctx.api('/canada/boundaries'):null]);
  if(!data?.series?.length)throw Error('Missing official series');
  layer(root,ctx,data,geo)

@@ -33,5 +33,5 @@ const copy: AlertsCopy = {
 };
 
 export default function AlertesPage() {
-  return <><Explore links={["alerts"]} /><AlertsClient copy={copy} /></>;
+  return <><Explore markets="watch" links={["alerts"]} /><AlertsClient copy={copy} /></>;
 }

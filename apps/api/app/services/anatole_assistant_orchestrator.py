@@ -24,6 +24,7 @@ from app.schemas.assistant_context import (
 )
 from app.schemas.workspace import AssistantFact, AssistantLink, AssistantRequest, AssistantResponse, AssistantSource
 from app.services.assistant import DISCLAIMER, _symbols, assistant_service
+from app.services.pm_assistant import match_private, private_response
 from app.services.canada_360_assistant import canada_360_assistant_service
 from app.services.fixed_income_brief import finance_topic, structured_brief
 from app.services.etf_holdings import etf_holdings_service
@@ -152,6 +153,10 @@ def _select_skill(message: str, context: AssistantContext, symbols: list[str], p
     text = message.casefold()
     if any(cue in text for cue in _GUARDRAIL_CUES):
         return "guardrail", False
+    if match_private(message):
+        if re.search(r"\b(?:dois-je|devrais-je|should i|recommend|recommande|acheter|vendre|buy|sell)\b", text):
+            return "guardrail", False
+        return "private_markets", False
     portfolio = (any(cue in text for cue in _PORTFOLIO_CUES)
                  or bool(re.search(r"\b(?:mon|mes|my)\b.{0,40}\brisqu", text))
                  or context.surface == "portfolio" and any(word in text for word in ("mon", "mes", "my", "risqu", "secteur", "concentr", "performance", "nouvell")))
@@ -675,6 +680,22 @@ class AnatoleAssistantOrchestrator:
         context = request.context
         symbols = _clean_symbols(request.message, context, state.symbols)
         skill, mixed_macro = _select_skill(request.message, context, symbols, state.skill)
+        if skill == "private_markets":
+            # Public facts only. Context symbols, portfolio data and LLM synthesis are out of scope.
+            context.portfolio_scope.authorized = False
+            context.portfolio_scope.position_count = 0
+            base = await private_response(request.message, context.language)
+            actions = [_action(link.label, link.href) for link in base.links]
+            bundle = AnatoleEvidenceBundle(
+                skill=skill, navigation_actions=actions, generated_at=base.generated_at,
+                freshness="delayed" if base.sources else "unknown", limitations=[base.disclaimer],
+                sources=[EvidenceSource(label=s.label, url=s.detail, type="private_markets",
+                                        freshness=s.status) for s in base.sources],
+            )
+            state.skill, state.symbols = skill, []
+            state.last_question_topic, state.last_answer_summary = skill, None
+            return self._response(base, context=context, conversation_id=conversation_id,
+                                  bundles=[bundle], actions=actions, synthesis=SynthesisOutcome(answer=base.answer))
         view = context.metadata.get("view", "")
         if (context.route == "/etf" and context.surface == "other" and view.startswith("fund:")
                 and skill not in {"guardrail", "portfolio_analysis", "options_education"}):

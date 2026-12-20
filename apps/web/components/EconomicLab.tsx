@@ -47,9 +47,23 @@ function item(key:View, active?:View, extra?:string) {
   </a>;
 }
 
-export function Explore({links,extra}:{links:View[];extra?:string}) {
+const privateTools = {
+  overview: ["Marchés privés", "Private Markets"],
+  news: ["Bulletin des marchés privés", "Private markets digest"],
+  deals: ["Financements privés", "Private deals"],
+  network: ["Réseau d’investisseurs", "Investor network"],
+  radar: ["Radar pré-IPO", "Pre-IPO radar"],
+  watch: ["Suivi des entreprises", "Company watchlist"],
+  map: ["Investissements par région", "Investment by region"],
+  compare: ["Comparateur public et privé", "Public and private comparison"],
+} as const;
+
+export function Explore({links,extra,markets}:{links:View[];extra?:string;markets?:keyof typeof privateTools}) {
   return <div className="eco-access">
     {links.map(k=>item(k,undefined,extra))}
+    {markets && <a href={markets === "map" ? "/canada/observatoire?view=map&layer=private" : "/marches-prives?view="+markets}>
+      {text(privateTools[markets][0],privateTools[markets][1])}
+    </a>}
   </div>;
 }
 

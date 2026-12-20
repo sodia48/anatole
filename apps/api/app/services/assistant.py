@@ -18,6 +18,7 @@ from app.services.analysis import analysis_service
 from app.services.advisor import advisor_service
 from app.services.data_quality import data_quality_service
 from app.services.market_data import market_data_service
+from app.services.pm_assistant import match_private, private_response
 from app.services.portfolio import portfolio_service
 from app.services.tsx60 import TSX60
 
@@ -477,6 +478,8 @@ class AssistantService:
         if any(re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", text)
                for term in trade_action_terms + selection_terms):
             return await self._guardrail(request)
+        if match_private(request.message):
+            return await private_response(request.message)
         advisor_terms = (
             "plan", "objectif", "horizon", "retraite", "maison", "mise de fonds",
             "épargne", "epargne", "contribution", "capacité de risque", "capacite de risque",

@@ -132,6 +132,12 @@ const groups: Array<{
         available: true,
       },
       {
+        href: "/marches-prives",
+        label: "Marchés privés",
+        icon: BriefcaseBusiness,
+        available: true,
+      },
+      {
         href: "/ipo-insiders",
         label: "IPO & insiders",
         icon: Database,
@@ -249,6 +255,7 @@ function isActive(
     return pathname.startsWith("/focus");
   }
 
+  if (item.href === "/marches-prives") return pathname.startsWith(item.href);
   if (item.href === "/institutions") {
     return pathname.startsWith("/institutions");
   }

@@ -15,8 +15,8 @@ from app.schemas.workspace import (
 )
 
 
-Surface = Literal["stock", "etf", "portfolio", "market", "news", "canada360", "fixed_income", "compare", "options", "other"]
-Skill = Literal["fund_analysis", "stock_analysis", "etf_analysis", "etf_performance", "etf_ranking", "etf_comparison", "portfolio_analysis", "market_analysis", "compare", "news_context", "canada360", "fixed_income", "data_quality", "options_education", "guardrail"]
+Surface = Literal["stock", "etf", "portfolio", "market", "news", "canada360", "fixed_income", "compare", "options", "other", "private_markets"]
+Skill = Literal["fund_analysis", "stock_analysis", "etf_analysis", "etf_performance", "etf_ranking", "etf_comparison", "portfolio_analysis", "market_analysis", "compare", "news_context", "canada360", "fixed_income", "data_quality", "options_education", "guardrail", "private_markets"]
 SYMBOL_RE = re.compile(r"^[A-Z^][A-Z0-9.^-]{0,14}$")
 ROUTE_RE = re.compile(r"^/(?:focus/[A-Za-z0-9.^-]{1,15}|etf(?:/[A-Za-z0-9.^-]{1,15})?|portefeuille|comparateur|actualites|canada|taux-obligations|terminal|screener|assistant|qualite)?$")
 CONTEXT_ROUTE_RE = re.compile(r"^/(?:[A-Za-z0-9^][A-Za-z0-9.^-]{0,29}(?:/[A-Za-z0-9^][A-Za-z0-9.^-]{0,29}){0,3})?$")
@@ -231,6 +231,13 @@ class NavigationAction(BaseModel):
     @field_validator("href")
     @classmethod
     def internal_href(cls, value: str) -> str:
+        if re.fullmatch(
+            r"/marches-prives(?:\?view=(?:overview|deals|investors|support|radar)&lang=(?:fr|en)"
+            r"(?:&province=(?:AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT))?(?:&city=[a-z]{1,30})?"
+            r"(?:&since=\d{4}-\d{2}-\d{2})?(?:&sector=(?:Intelligence\+artificielle|Artificial\+intelligence))?"
+            r"(?:&kind=(?:acquisition|merger))?(?:&status=(?:announced|paid))?)?", value,
+        ):
+            return value
         if re.fullmatch(
             r"/(?:canada/observatoire\?view=(?:finance|compare|transmission|renewal|monitor|index&region=(?:YT|NT|NU))"
             r"|taux-obligations/marches\?view=(?:curve|wall|risk|decisions|auctions|international|real|registry|funds))",
