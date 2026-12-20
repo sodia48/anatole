@@ -49,6 +49,9 @@ const METRICS: Array<{
   { key: "momentum_20d", defaultThreshold: 5 },
   { key: "relative_volume", defaultThreshold: 1.8 },
   { key: "score", defaultThreshold: 70 },
+  { key: "ma_cross", defaultThreshold: 0 },
+  { key: "high_52w", defaultThreshold: 0 },
+  { key: "low_52w", defaultThreshold: 0 },
 ];
 
 const FUNDAMENTAL_EVENTS = [
@@ -67,6 +70,7 @@ export type AlertsCopy = Record<AnatoleLanguage, {
   sectionHint: string;
   emptyHint: string;
   metricLabels: string[];
+  combination: string[];
   eventLabels: string[];
   kpiLabels: string[];
   statusLabels: string[];
@@ -86,7 +90,10 @@ function alertRuleLabel(rule: AlertRule, strings: AlertsCopy[AnatoleLanguage]): 
     const index = FUNDAMENTAL_EVENTS.findIndex((item) => item.key === rule.event_type);
     return strings.eventLabels[index] ?? "";
   }
-  return metricLabel(rule.metric, strings);
+  return [rule,...rule.conditions??[]].map(({metric,operator,threshold})=>
+    metricLabel(metric, strings) + (metric?.endsWith("52w") ? "" :
+      metric==="ma_cross" ? (operator==="above"?" ↑":" ↓") : (operator==="above"?" ≥ ":" ≤ ")+threshold)
+  ).join(" "+strings.combination[rule.match==="any"?3:2]+" ");
 }
 
 function loadRules(): AlertRule[] {
@@ -126,6 +133,11 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
   const [metric, setMetric] = useState<AlertMetric>("price");
   const [operator, setOperator] = useState<"above" | "below">("above");
   const [threshold, setThreshold] = useState("100");
+  const [match, setMatch] = useState<""|"all"|"any">("");
+  const [extra, setExtra] = useState<AlertMetric>("relative_volume");
+  const [limit, setLimit] = useState("2");
+  const [side, setSide] = useState<"above"|"below">("above");
+  const evaluating = useRef<AbortController | null>(null);
   const [ruleKind, setRuleKind] = useState<"threshold" | "event">("threshold");
   const [fundamentalEvent, setFundamentalEvent] = useState<FundamentalEvent>("fundamental_margin_drop");
   const [fundamentalFrequency, setFundamentalFrequency] = useState(1440);
@@ -161,14 +173,6 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
   }, [rules]);
 
   useEffect(() => {
-    const selected = METRICS.find((item) => item.key === metric);
-    const timer = window.setTimeout(() => {
-      if (selected && ruleKind === "threshold") setThreshold(String(selected.defaultThreshold));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [metric, ruleKind]);
-
-  useEffect(() => {
     if (!symbol.trim()) {
       const timer = window.setTimeout(() => setSuggestions([]), 0);
       return () => window.clearTimeout(timer);
@@ -195,9 +199,12 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
     }
     setLoading(true);
     setError(null);
+    evaluating.current?.abort();
     const controller = new AbortController();
+    evaluating.current=controller;
     try {
       const result = await evaluateAlerts(current, controller.signal);
+      if (controller.signal.aborted) return;
       setSnapshot(result);
       if (permission === "granted") {
         const notified = new Set<string>(
@@ -207,11 +214,11 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
         let changed = false;
         for (const item of result.items) {
           const key = item.event_fingerprint ? `${item.id}:${item.event_fingerprint}` : `${item.id}:${item.triggered}:${Math.round((item.current_value ?? 0) * 100)}`;
-          const rule = current.find((entry) => entry.id === item.id);
+          const rule = current.find((entry) => entry.id.toUpperCase() === item.id.toUpperCase());
           const cooldownMs = (rule?.cooldown_minutes ?? 1_440) * 60_000;
           if (item.triggered && !notified.has(key) && Date.now() - (lastNotified[item.id] ?? 0) >= cooldownMs) {
             new Notification(pick(language, `Alerte Anatole · ${item.symbol}`, `Anatole alert · ${item.symbol}`), {
-              body: item.message,
+              body: language==="en" && rule ? alertRuleLabel(rule,strings) : item.message,
               tag: item.id,
             });
             notified.add(key);
@@ -225,9 +232,9 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
         }
       }
     } catch (reason) {
-      setError(language === "fr" && reason instanceof Error ? reason.message : strings.errorLabels[0]);
+      if (!controller.signal.aborted) setError(language === "fr" && reason instanceof Error ? reason.message : strings.errorLabels[0]);
     } finally {
-      setLoading(false);
+      if (evaluating.current===controller) setLoading(false);
     }
   };
 
@@ -238,6 +245,7 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
       if (!document.hidden) void runEvaluation(rules);
     }, 30_000);
     return () => {
+      evaluating.current?.abort();
       window.clearTimeout(timer);
       window.clearInterval(interval);
     };
@@ -246,7 +254,10 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
 
   const addRule = () => {
     const clean = symbol.trim().toUpperCase().replace(/\.TO$/, "");
-    const parsedThreshold = Number(threshold);
+    const parsedThreshold = Number(threshold.replace(",","."));
+    const other = Number(limit.replace(",","."));
+    if (rules.length>=50) return setError(strings.combination[6]);
+    if(!/^[A-Z0-9.^-]{1,15}$/.test(clean)) return setError(strings.errorLabels[2]);
     if (ruleKind === "event") {
       const selected = FUNDAMENTAL_EVENTS.find((item) => item.key === fundamentalEvent);
       const value = selected?.threshold === null ? null : parsedThreshold;
@@ -254,15 +265,16 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
         setError(strings.errorLabels[1]);
         return;
       }
-      setRules((current) => [...current, { id: `${clean}-${fundamentalEvent}-${Date.now()}`, symbol: clean, kind: "event", event_type: fundamentalEvent, threshold: value, cooldown_minutes: fundamentalFrequency, enabled: true }]);
+      setRules((current) => [...current, { id: `${clean}-${fundamentalEvent}-${Date.now()}`.toUpperCase(), symbol: clean, kind: "event", event_type: fundamentalEvent, threshold: value, cooldown_minutes: fundamentalFrequency, enabled: true }]);
       setError(null);
       return;
     }
-    if (!clean || !Number.isFinite(parsedThreshold)) {
+    if (!threshold.trim() || !Number.isFinite(parsedThreshold)
+      || match && (!limit.trim() || !Number.isFinite(other))) {
       setError(strings.errorLabels[2]);
       return;
     }
-    const id = `${clean}-${metric}-${operator}-${Date.now()}`;
+    const id = `${clean}-${metric}-${operator}-${Date.now()}`.toUpperCase();
     setRules((current) => [
       ...current,
       {
@@ -271,6 +283,8 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
         metric,
         operator,
         threshold: parsedThreshold,
+        ...(match&&{match,conditions:[{metric:extra,operator:side,threshold:other}]}),
+        cooldown_minutes:1440,
         enabled: true,
       },
     ]);
@@ -291,9 +305,34 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
   const triggered = snapshot?.items.filter((item) => item.triggered) ?? [];
   const activeCount = rules.filter((rule) => rule.enabled).length;
   const resultsById = useMemo(
-    () => new Map(snapshot?.items.map((item) => [item.id, item]) ?? []),
+    () => new Map(snapshot?.items.map((item) => [item.id.toUpperCase(), item]) ?? []),
     [snapshot],
   );
+
+  function fields(second=false) {
+    const id=second?"alert-next":"alert";
+    const key=second?extra:metric;
+    const value=second?setLimit:setThreshold;
+    const cross=key==="ma_cross";
+    return <>
+      <label className="anatole-ws_field__">{pick(language,"Indicateur","Metric")}{second?" 2":""}
+        <select id={id+"-metric"} value={key} onChange={e=>{
+          const next=METRICS[e.target.selectedIndex];
+          (second?setExtra:setMetric)(next.key);
+          value(String(next.defaultThreshold));
+        }}>{METRICS.map((m,i)=><option value={m.key} key={m.key}>{strings.metricLabels[i]}</option>)}</select>
+      </label>
+      {!key.endsWith("52w")&&<label className="anatole-ws_field__">Condition
+        <select id={id+"-operator"} value={second?side:operator} onChange={e=>(second?setSide:setOperator)(e.target.value as "above"|"below")}>
+          <option value="above">{cross?strings.combination[4]:"≥"}</option>
+          <option value="below">{cross?strings.combination[5]:"≤"}</option>
+        </select>
+      </label>}
+      {!cross&&!key.endsWith("52w")&&<label className="anatole-ws_field__">{pick(language,"Seuil","Threshold")}
+        <input id={id+"-threshold"} inputMode="decimal" value={second?limit:threshold} onChange={e=>value(e.target.value)}/>
+      </label>}
+    </>;
+  }
 
   return (
     <main className={"anatole-ws_page__"}>
@@ -327,10 +366,20 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
             <div style={{ position: "relative" }}><Search size={15} style={{ position: "absolute", left: 12, top: 14, color: "var(--text-secondary)" }} /><input id="alert-symbol" className={"anatole-ws_searchInput__"} style={{ paddingLeft: 36 }} value={symbol} onChange={(event) => setSymbol(event.target.value)} placeholder="MDA, RY, XIC…" /></div>
             {suggestions.length ? <div className={"anatole-ws_suggestions__"}>{suggestions.map((item) => <button className={"anatole-ws_suggestion__"} key={item.symbol} type="button" onClick={() => { setSymbol(item.symbol); setSuggestions([]); }}><strong>{item.symbol}</strong><span><b>{item.name}</b><small>{item.sector} · {item.exchange}</small></span></button>)}</div> : null}
           </div>
-          <div className={"anatole-ws_field__"}><label htmlFor="alert-kind">{pick(language, "Type de règle", "Rule type")}</label><select id="alert-kind" value={ruleKind} onChange={(event) => { const kind = event.target.value as "threshold" | "event"; setRuleKind(kind); if (kind === "event") setThreshold("3"); }}><option value="threshold">{pick(language, "Seuil de marché", "Market threshold")}</option><option value="event">{pick(language, "Événement fondamental", "Fundamental event")}</option></select></div>
-          {ruleKind === "threshold" ? <div className={"anatole-ws_field__"}><label htmlFor="alert-metric">{pick(language, "Indicateur", "Metric")}</label><select id="alert-metric" value={metric} onChange={(event) => setMetric(event.target.value as AlertMetric)}>{METRICS.map((item, index) => <option value={item.key} key={item.key}>{strings.metricLabels[index]}</option>)}</select></div> : <div className={"anatole-ws_field__"}><label htmlFor="fundamental-event">{pick(language, "Événement fondamental", "Fundamental event")}</label><select id="fundamental-event" value={fundamentalEvent} onChange={(event) => { const selected = FUNDAMENTAL_EVENTS.find((item) => item.key === event.target.value); if (selected) { setFundamentalEvent(selected.key); setThreshold(String(selected.threshold ?? "")); } }}>{FUNDAMENTAL_EVENTS.map((item, index) => <option key={item.key} value={item.key}>{strings.eventLabels[index]}</option>)}</select></div>}
-          {ruleKind === "threshold" ? <div className={"anatole-ws_field__"}><label htmlFor="alert-operator">{pick(language, "Condition", "Condition")}</label><select id="alert-operator" value={operator} onChange={(event) => setOperator(event.target.value as "above" | "below")}><option value="above">{pick(language, "Au-dessus de", "Above")}</option><option value="below">{pick(language, "Sous", "Below")}</option></select></div> : <div className={"anatole-ws_field__"}><label htmlFor="fundamental-frequency">{pick(language, "Rappel minimal", "Minimum reminder")}</label><select id="fundamental-frequency" value={fundamentalFrequency} onChange={(event) => setFundamentalFrequency(Number(event.target.value))}><option value={1440}>{pick(language, "1 jour", "1 day")}</option><option value={10080}>{pick(language, "1 semaine", "1 week")}</option><option value={43200}>{pick(language, "30 jours", "30 days")}</option></select></div>}
-          {(ruleKind === "threshold" || fundamentalEvent !== "fundamental_results") ? <div className={"anatole-ws_field__"}><label htmlFor="alert-threshold">{ruleKind === "event" ? pick(language, "Changement minimal", "Minimum change") : pick(language, "Seuil", "Threshold")}</label><input id="alert-threshold" inputMode="decimal" value={threshold} onChange={(event) => setThreshold(event.target.value)} /></div> : null}
+          <div className={"anatole-ws_field__"}><label htmlFor="alert-kind">{pick(language, "Type de règle", "Rule type")}</label><select id="alert-kind" value={ruleKind} onChange={(event) => { const kind = event.target.value as "threshold" | "event"; setRuleKind(kind); setThreshold(kind==="event"?"3":String(METRICS.find(m=>m.key===metric)?.defaultThreshold)); }}><option value="threshold">{pick(language, "Seuil de marché", "Market threshold")}</option><option value="event">{pick(language, "Événement fondamental", "Fundamental event")}</option></select></div>
+          {ruleKind==="threshold"?<>
+            {fields()}
+            <label className="anatole-ws_field__">{strings.combination[0]}
+              <select id="alert-match" value={match} onChange={e=>setMatch(e.target.value as typeof match)}>
+                {["","all","any"].map((key,i)=><option value={key} key={key}>{strings.combination[i+1]}</option>)}
+              </select>
+            </label>
+            {match && fields(true)}
+          </>:<>
+            <div className={"anatole-ws_field__"}><label htmlFor="fundamental-event">{pick(language, "Événement fondamental", "Fundamental event")}</label><select id="fundamental-event" value={fundamentalEvent} onChange={(event) => { const selected = FUNDAMENTAL_EVENTS.find((item) => item.key === event.target.value); if (selected) { setFundamentalEvent(selected.key); setThreshold(String(selected.threshold ?? "")); } }}>{FUNDAMENTAL_EVENTS.map((item, index) => <option key={item.key} value={item.key}>{strings.eventLabels[index]}</option>)}</select></div>
+            <div className={"anatole-ws_field__"}><label htmlFor="fundamental-frequency">{pick(language, "Rappel minimal", "Minimum reminder")}</label><select id="fundamental-frequency" value={fundamentalFrequency} onChange={(event) => setFundamentalFrequency(Number(event.target.value))}><option value={1440}>{pick(language, "1 jour", "1 day")}</option><option value={10080}>{pick(language, "1 semaine", "1 week")}</option><option value={43200}>{pick(language, "30 jours", "30 days")}</option></select></div>
+          {fundamentalEvent !== "fundamental_results" ? <div className={"anatole-ws_field__"}><label htmlFor="alert-threshold">{ruleKind === "event" ? pick(language, "Changement minimal", "Minimum change") : pick(language, "Seuil", "Threshold")}</label><input id="alert-threshold" inputMode="decimal" value={threshold} onChange={(event) => setThreshold(event.target.value)} /></div> : null}
+          </>}
           <button className={"anatole-ws_primaryButton__"} type="button" onClick={addRule}><Plus size={16} /> {pick(language, "Créer", "Create")}</button>
         </div>
       </section>
@@ -352,13 +401,13 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
         ) : (
           <div className={"anatole-ws_alertList__"}>
             {rules.map((rule) => {
-              const result = resultsById.get(rule.id);
+              const result = resultsById.get(rule.id.toUpperCase());
               return (
                 <article className={`${"anatole-ws_alertCard__"} ${result?.triggered ? "anatole-ws_alertCardTriggered__" : ""}`} key={rule.id}>
                   <div className={"anatole-ws_alertMain__"}>
                     <div className={"anatole-ws_alertIdentity__"}>
                       <span className={"anatole-ws_symbolBadge__"}>{rule.symbol}</span>
-                      <span><b>{result?.name ?? rule.symbol}</b><small>{alertRuleLabel(rule, strings)}{rule.kind === "event" ? ` · ${rule.cooldown_minutes ?? 1440} min` : ` · ${rule.operator === "above" ? pick(language, "au-dessus de", "above") : pick(language, "sous", "below")} ${rule.threshold}`}</small></span>
+                      <span><b>{result?.name ?? rule.symbol}</b><small>{alertRuleLabel(rule, strings)} · {rule.cooldown_minutes ?? 1440} min</small></span>
                     </div>
                     <div className={"anatole-ws_actionRow__"}>
                       <span className={`${"anatole-ws_statusPill__"} ${result ? statusClass(result.status) : "anatole-ws_statusIdle__"}`}>{result?.status === "triggered" ? strings.statusLabels[0] : result?.status === "monitoring" ? strings.statusLabels[1] : result?.status === "unavailable" ? strings.statusLabels[2] : rule.enabled ? strings.statusLabels[3] : strings.statusLabels[4]}</span>
@@ -367,7 +416,7 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
                     </div>
                   </div>
                   <div className={"anatole-ws_inlineBetween__"}>
-                    <span className={"anatole-ws_alertMeta__"}>{result ? (rule.kind === "event" || language === "fr" ? result.message : `${metricLabel(rule.metric, strings)} ${rule.operator === "above" ? "above" : "below"} ${rule.threshold}`) : pick(language, "Première évaluation en cours…", "Initial evaluation in progress…")}</span>
+                    <span className={"anatole-ws_alertMeta__"}>{result ? (rule.kind === "event" || language === "fr" ? result.message : alertRuleLabel(rule,strings)) : pick(language, "Première évaluation en cours…", "Initial evaluation in progress…")}</span>
                     <strong className={result?.triggered ? "anatole-ws_positive__" : ""}>{result ? formatValue(result) : "…"}</strong>
                   </div>
                   <div className={"anatole-ws_actionRow__"}><Link className={"anatole-ws_secondaryButton__"} href={`/focus/${rule.symbol}`}>{strings.actionLabels[5]}</Link><Link className={"anatole-ws_secondaryButton__"} href={`/assistant?symbol=${rule.symbol}`}>{strings.actionLabels[6]}</Link>{result?.source?.startsWith("https://") ? <a className={"anatole-ws_secondaryButton__"} href={result.source} rel="noopener noreferrer" target="_blank">{strings.actionLabels[7]}</a> : null}</div>

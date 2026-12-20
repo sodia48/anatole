@@ -975,7 +975,8 @@ class IssuerFinancialDocumentsService:
             quarterly=quarterly,
             documents=documents,
             parsed_documents=parsed_documents,
-            sector_metrics=list({metric.key: metric for metric in reversed(sector_metrics)}.values()),
+            sector_metrics=list({(metric.key, metric.period_end, metric.period_type): metric
+                                 for metric in reversed(sector_metrics)}.values()),
             error=(
                 None
                 if annual or quarterly

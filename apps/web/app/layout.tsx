@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ResearchBar } from "@/components/analysis/ResearchBar";
 import type {
   Metadata,
   Viewport,
@@ -51,6 +53,7 @@ export default function RootLayout({
           <div className="app-shell">
             <AppSidebar />
             <main className="app-main">
+              <Suspense fallback={null}><ResearchBar /></Suspense>
               {children}
             </main>
           </div>

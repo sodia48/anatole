@@ -45,18 +45,18 @@ function pointerAnchor(
   candles: Candle[],
 ): DrawingAnchor | null {
   const bounds = event.currentTarget.getBoundingClientRect();
-  const x = event.clientX - bounds.left;
+  const x = event.clientX - bounds.left-chart.priceScale("left").width();
   const y = event.clientY - bounds.top;
   const chartTime = chart.timeScale().coordinateToTime(x);
   const price = series.coordinateToPrice(y);
-  if (price === null || !candles.length) return null;
+  if (price===null || !candles.length || y<0 || y>chart.panes()[0].getHeight()) return null;
   if (typeof chartTime === "number") return { time: Number(chartTime), price };
 
   // Lightweight Charts returns null in the whitespace before or after the
   // loaded series. Draw on the closest real observation instead of silently
   // dropping the user's click or inventing a timestamp.
-  const ratio = Math.max(0, Math.min(1, x / Math.max(bounds.width, 1)));
-  const candleIndex = Math.round(ratio * (candles.length - 1));
+  const logical=chart.timeScale().coordinateToLogical(x);
+  const candleIndex=Math.min(candles.length-1,Math.max(0,Math.round(Number(logical))));
   return { time: candles[candleIndex].time, price };
 }
 
@@ -92,15 +92,16 @@ export function DrawingInteractionLayer({
   const projected = useMemo<Projected[]>(() => {
     void viewportVersion;
     if (!chart || !series) return [];
-    return drawings.flatMap((drawing) => {
+    return drawings.filter(d=>!d.hidden).flatMap(item=>{
+      const drawing=draft?.id===item.id?draft:item;
       const points = drawing.anchors.flatMap((anchor) => {
         const x = chart.timeScale().timeToCoordinate(anchor.time as Time);
         const y = series.priceToCoordinate(anchor.price);
-        return x === null || y === null ? [] : [{ x: Number(x), y: Number(y) }];
+        return x === null || y === null ? [] : [{ x: Number(x)+chart.priceScale("left").width(), y: Number(y) }];
       });
       return points.length ? [{ ...drawing, points }] : [];
     });
-  }, [chart, drawings, series, viewportVersion]);
+  }, [chart, drawings, series, viewportVersion,draft]);
 
   const beginDraw = (event: ReactMouseEvent<SVGSVGElement>) => {
     if (!chart || !series || activeTool === "cursor") {
@@ -132,7 +133,7 @@ export function DrawingInteractionLayer({
     const svg = event.currentTarget.ownerSVGElement;
     if (!svg) return;
     const bounds = svg.getBoundingClientRect();
-    const time = chart.timeScale().coordinateToTime(event.clientX - bounds.left);
+    const time = chart.timeScale().coordinateToTime(event.clientX - bounds.left-chart.priceScale("left").width());
     const price = series.coordinateToPrice(event.clientY - bounds.top);
     if (typeof time !== "number" || price === null) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -146,11 +147,8 @@ export function DrawingInteractionLayer({
     const current = pointerAnchor(event, chart, series, candles);
     if (!current) return;
     if (drag.anchorIndex === null) {
-      setDraft(translateDrawing(
-        drag.drawing,
-        current.time - drag.start.time,
-        current.price - drag.start.price,
-      ));
+      const shifted=translateDrawing(drag.drawing,current.time-drag.start.time,current.price-drag.start.price);
+      setDraft({...shifted,anchors:shifted.anchors.map(a=>({...a,time:snapAnchor(a,candles,"ohlc").time}))});
       return;
     }
     const anchors = drag.drawing.anchors.map((anchor, index) => (
@@ -167,13 +165,7 @@ export function DrawingInteractionLayer({
     setDraft(null);
   };
 
-  const visible = draft
-    ? projected.map((item) => item.id === draft.id ? {
-        ...item,
-        anchors: draft.anchors,
-        points: item.points,
-      } : item)
-    : projected;
+  const visible=projected;
 
   return (
     <svg
@@ -181,7 +173,7 @@ export function DrawingInteractionLayer({
       onClick={beginDraw}
       onPointerMove={moveDrag}
       onPointerUp={finishDrag}
-      onPointerCancel={finishDrag}
+      onPointerCancel={()=>{setDraft(null);setDrag(null);}}
       style={{
         position: "absolute",
         inset: 0,
@@ -190,6 +182,7 @@ export function DrawingInteractionLayer({
         zIndex: 6,
         cursor: activeTool === "cursor" ? "crosshair" : "cell",
         pointerEvents: activeTool === "cursor" ? "none" : "auto",
+        touchAction:"none",
       }}
     >
       {visible.map((drawing) => {
@@ -209,8 +202,8 @@ export function DrawingInteractionLayer({
               y1={first.y}
               x2={second.x}
               y2={second.y}
-              stroke="transparent"
-              strokeWidth={18}
+              stroke={drawing.id===draft?.id?drawing.color:"transparent"}
+              strokeWidth={drawing.id===draft?.id?2:18}
             />
             {selected && drawing.anchors.map((_, index) => {
               const point = drawing.points[index];
@@ -235,7 +228,7 @@ export function DrawingInteractionLayer({
         const x = chart.timeScale().timeToCoordinate(anchor.time as Time);
         const y = series.priceToCoordinate(anchor.price);
         return x === null || y === null ? null : (
-          <circle key={index} cx={Number(x)} cy={Number(y)} r={5} fill="#f6b94a" />
+          <circle key={index} cx={Number(x)+chart.priceScale("left").width()} cy={Number(y)} r={5} fill="#f6b94a" />
         );
       })}
     </svg>

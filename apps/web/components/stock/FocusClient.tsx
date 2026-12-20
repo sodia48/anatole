@@ -10,11 +10,15 @@ import type { FocusSnapshot } from "@/lib/types";
 export function FocusClient({
   initialSnapshot,
   initialFundamentalView,
+  initialChart,
+  initialEcosystem,
   initialDiagnosticSection,
 }: {
   initialSnapshot: FocusSnapshot;
   initialFundamentalView?: "diagnostic" | "peers" | "scenarios" | "documents" | "capital" | "financials" | "analysts";
+  initialChart?: boolean;
+  initialEcosystem?: boolean;
   initialDiagnosticSection?: "sector";
 }) {
-  return <FocusWorkspace key={`${initialFundamentalView ?? "overview"}-${initialDiagnosticSection ?? "default"}`} initialSnapshot={initialSnapshot} initialFundamentalView={initialFundamentalView} initialDiagnosticSection={initialDiagnosticSection} />;
+  return <FocusWorkspace initialChart={initialChart} initialEcosystem={initialEcosystem} key={`${initialSnapshot.quote.ticker}-${initialChart ? "chart" : initialEcosystem ? "ecosystem" : initialFundamentalView ?? "overview"}-${initialDiagnosticSection ?? "default"}`} initialSnapshot={initialSnapshot} initialFundamentalView={initialFundamentalView} initialDiagnosticSection={initialDiagnosticSection} />;
 }

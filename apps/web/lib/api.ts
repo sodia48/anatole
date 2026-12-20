@@ -393,12 +393,13 @@ export async function getCockpitSnapshot(
 export function getWatchlistSnapshot(
   tickers: string[],
   signal?: AbortSignal,
+  details = false,
 ): Promise<WatchlistSnapshot> {
   return apiRequest<WatchlistSnapshot>(
     "/api/v1/market/watchlist",
     {
       method: "POST",
-      body: JSON.stringify({ tickers }),
+      body: JSON.stringify({ tickers, ...(details && { details }) }),
     },
     signal,
     30_000,

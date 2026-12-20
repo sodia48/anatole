@@ -487,6 +487,8 @@ class CurrencyConversionService:
                 )
                 if row_rate is None:
                     continue
+                row.native_currency = row.currency
+                row.fx_rate_to_cad = row_rate
                 self._convert_fields(row, PERIOD_MONEY_FIELDS, row_rate)
                 row.currency = "CAD"
             self._convert_fields(

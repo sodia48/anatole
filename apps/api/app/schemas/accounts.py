@@ -294,6 +294,26 @@ class TerminalRadarPreset(BaseModel):
     updated_at: datetime | None = None
 
 
+class CockpitLayout(BaseModel):
+    name: str = Field(default="", max_length=48)
+    template: int = Field(ge=0, le=7)
+    widgets: list[str] = Field(max_length=16)
+    half: list[str] = Field(default_factory=list, max_length=16)
+
+
+class WatchAnnotation(BaseModel):
+    note: str = Field(default="", max_length=500)
+    label: str = Field(default="", max_length=32)
+    color: str = Field(default="#397aca", pattern="^#[a-fA-F0-9]{6}$")
+
+
+class CockpitPreferences(BaseModel):
+    active: int = Field(default=0, ge=0, le=23)
+    layouts: dict[str, CockpitLayout] = Field(default_factory=dict, max_length=24)
+    notes: dict[str, WatchAnnotation] = Field(default_factory=dict, max_length=300)
+    updated: int = Field(default=0, ge=0)
+
+
 class SyncedWorkspaceData(BaseModel):
     watchlist: list[str] = Field(default_factory=list, max_length=30)
     portfolio: list[PortfolioPositionInput] = Field(default_factory=list, max_length=30)
@@ -302,6 +322,7 @@ class SyncedWorkspaceData(BaseModel):
     advisor_profile: AdvisorProfile | None = None
     advisor_workspace: dict[str, Any] = Field(default_factory=dict)
     cockpit_universe: Literal["tsx60", "composite", "tsxv"] = "tsx60"
+    pro_cockpit: CockpitPreferences | None = None
     comparator_symbols: list[str] = Field(default_factory=list, max_length=5)
     focus_layouts: list[FocusLayout] = Field(default_factory=list, max_length=10)
     focus_scripts: list[FocusScript] = Field(default_factory=list, max_length=10)

@@ -1,0 +1,53 @@
+.cockpit-page { grid-template-columns:minmax(0,1fr); }
+.cockpit-page .pro-toolbar, .pro-settings form, .pro-settings > div, .pro-order {
+  display:flex; flex-wrap:wrap; align-items:end; gap:10px;
+}
+.cockpit-page .pro-toolbar { padding:16px; }
+.cockpit-page .pro-toolbar > label { min-width:0; flex:1 1 220px; display:grid; gap:6px; color:var(--muted); font-size:13px; font-weight:600; }
+.cockpit-page :is(.pro-order button,.pro-toolbar button,.pro-toolbar input,.pro-toolbar select,.pro-data button) {
+  padding:10px 12px; min-height:44px; max-width:100%; min-width:0; color:var(--text);
+  font:inherit; font-size:14px; font-weight:600; border:1px solid var(--border);
+  background:var(--surface-raised); border-radius:9px;
+}
+.cockpit-page :is(.pro-toolbar,.pro-order,.pro-data) :is(button,select,input[type=checkbox]) { cursor:pointer; }
+.cockpit-page .pro-toolbar > button,.cockpit-page .pro-data button[aria-pressed=true] {
+  color:var(--positive-text); border-color:var(--teal); background:var(--positive-surface);
+}
+.cockpit-page .pro-toolbar :is(input,select) { font-size:16px; }
+.cockpit-page :is(.pro-toolbar,.pro-order,.pro-data) :focus-visible { outline:3px solid var(--accent-text); outline-offset:2px; }
+.pro-settings { flex-basis:100%; border-top:1px solid var(--border); padding-top:14px; }
+.pro-settings form input { flex:auto; }
+.pro-settings > div { align-items:center; gap:4px 16px; margin-block:10px; }
+.pro-settings > div label { display:flex; align-items:center; gap:6px; min-height:42px; font-size:14px; cursor:pointer; }
+.cockpit-page .pro-settings input[type=checkbox] { min-height:18px; width:18px; height:18px; margin:0; accent-color:var(--teal); }
+.pro-settings small,.pro-data small { color:var(--muted); font-size:13px; }
+.cockpit-page .pro-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.cockpit-page [data-block] { grid-column:1/-1; min-width:0; container:widget / inline-size; }
+.cockpit-page [data-block][data-half] { grid-column:auto; }
+.pro-order { cursor:grab; align-items:center; padding:8px; margin-bottom:6px; border-radius:12px; border:1px dashed var(--accent-text); background:var(--panel); }
+.pro-order b { flex:1; min-width:70px; font-size:14px; color:var(--text); }
+.cockpit-page .pro-order button { min-width:44px; padding:6px; }
+.cockpit-page .pro-order button:disabled { opacity:.55; cursor:default; }
+.pro-data { padding:18px; min-width:0; display:grid; gap:14px; font-variant-numeric:tabular-nums; }
+.pro-data h2 { margin:0; font-size:19px; }
+.pro-data h3 { font-size:16px; margin:0 0 8px; }
+.pro-data a { color:var(--accent-text); font-weight:600; font-size:14px; justify-self:start; }
+.pro-data p { color:var(--muted); font-size:14px; overflow-wrap:anywhere; }
+.pro-data p strong { color:var(--text); }
+.pro-data > div > b { font-size:26px; display:block; margin-bottom:6px; }
+.pro-lists { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); align-items:start; }
+.pro-lists > div { min-width:0; display:grid; gap:6px; }
+.pro-lists:empty::before { content:"—"; }
+.pro-lists button { display:flex; align-items:baseline; gap:6px; justify-content:space-between; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+.pro-chart svg { width:100%; height:clamp(165px,32cqi,310px); color:var(--accent-text); }
+.pro-chart path { vector-effect:non-scaling-stroke; }
+@container widget (max-width:620px) {
+  .cockpit-page .cockpit-movers-grid { grid-template-columns:minmax(0,1fr); }
+  .cockpit-page .cockpit-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cockpit-page .canada-rates-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pro-order { gap:5px; }
+}
+@media(max-width:850px) {
+  .cockpit-page .pro-grid { grid-template-columns:minmax(0,1fr); }
+  .pro-toolbar > button { width:100%; }
+}

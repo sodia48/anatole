@@ -227,9 +227,21 @@
   margin-top: 16px;
 }
 
+.anatole-ws_alertFormGrid__ label.anatole-ws_field__ {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.anatole-ws_alertFormGrid__ :is(input,select) {
+  min-height:44px;
+  min-width:0;
+  max-width:100%;
+}
 .anatole-ws_alertFormGrid__ {
   display: grid;
-  grid-template-columns: minmax(170px, 1fr) minmax(180px, 1fr) minmax(130px, 0.7fr) minmax(130px, 0.7fr) auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  align-items: end;
   gap: 10px;
   margin-top: 16px;
 }

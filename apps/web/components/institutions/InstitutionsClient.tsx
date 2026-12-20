@@ -427,7 +427,7 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
   );
 }
 
-export function InstitutionsClient() {
+export function InstitutionsClient({ initialSecurity = "" }: { initialSecurity?: string }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const tr=useCopy(language);
@@ -439,9 +439,9 @@ export function InstitutionsClient() {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState<CountryFilter>("all");
   const [sort, setSort] = useState<InstitutionSort>("value");
-  const [view, setView] = useState<InstitutionView>("overview");
+  const [view, setView] = useState<InstitutionView>(initialSecurity ? "securities" : "overview");
   const [page, setPage] = useState(0);
-  const [selectedSecurity, setSelectedSecurity] = useState("");
+  const [selectedSecurity, setSelectedSecurity] = useState(initialSecurity);
 
   const load = useCallback(async (refresh = false, signal?: AbortSignal) => {
     if (refresh) setRefreshing(true);

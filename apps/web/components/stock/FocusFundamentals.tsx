@@ -1,5 +1,7 @@
 "use client";
 
+import { sameListing } from "@/lib/research";
+
 import {
   useEffect,
   useMemo,
@@ -8,6 +10,7 @@ import {
 } from "react";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import "./FocusFundamentals.css";
+import { Evidence } from "./FundamentalEvidence";
 import { FocusEstimates, type EarningsEstimate } from "./FocusEstimates";
 import { FocusEarnings } from "./FocusEarnings";
 import { FocusSeriesChart, type FocusChartSeries } from "./FocusSeriesChart";
@@ -107,6 +110,8 @@ type OfficialCoverage = {
 
 type FinancialPeriod = {
   period_end: string;
+  native_currency?: string | null;
+  fx_rate_to_cad?: number | null;
   period_type: "annual" | "quarterly";
   currency: string | null;
   total_revenue: number | null;
@@ -277,17 +282,6 @@ function pct(value: number | null): string {
   return `${value > 0 ? "+" : ""}${formatFinancialNumber(value, { language: "fr", unit: "percent" })}`;
 }
 
-function signedCompact(
-  value: number | null,
-  currency?: string | null,
-): string {
-  if (value === null || !Number.isFinite(value)) {
-    return "N/D";
-  }
-  const prefix = value > 0 ? "+" : "";
-  return `${prefix}${compact(value, currency)}`;
-}
-
 function tone(
   value: number | null,
 ): "positive" | "negative" | undefined {
@@ -297,12 +291,12 @@ function tone(
   return value > 0 ? "positive" : "negative";
 }
 
-function periodLabel(value: string): string {
+function periodLabel(value: string, language: "fr" | "en" = "fr"): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
-  return parsed.toLocaleDateString("fr-CA", {
+  return parsed.toLocaleDateString(localeFor(language), {
     timeZone: "UTC",
     year: "numeric",
     month: "short",
@@ -506,47 +500,14 @@ function Fundamentals({
   );
 }
 
-function financialCells(row: FinancialPeriod, view: StatementView, currency: string): Array<[string, (number | null)?]> {
-  if (view === "income") return [
-    [compact(row.total_revenue, currency)], [compact(row.cost_of_revenue, currency)],
-    [compact(row.gross_profit, currency)], [compact(row.operating_income, currency)],
-    [compact(row.ebitda, currency)], [compact(row.net_income, currency)],
-    [money(row.diluted_eps, currency)], [pct(row.revenue_growth_yoy), row.revenue_growth_yoy],
-    [pct(row.net_income_growth_yoy), row.net_income_growth_yoy],
-  ];
-  if (view === "cashflow") return [
-    [compact(row.operating_cash_flow, currency)], [signedCompact(row.capital_expenditure, currency)],
-    [compact(row.free_cash_flow, currency)], [pct(row.free_cash_flow_margin)],
-    [signedCompact(row.dividends_paid, currency)], [signedCompact(row.share_repurchases, currency)],
-    [pct(row.free_cash_flow_growth_yoy), row.free_cash_flow_growth_yoy],
-  ];
-  if (view === "balance") return [
-    [compact(row.total_cash, currency)], [compact(row.total_debt, currency)],
-    [compact(row.net_debt, currency)], [compact(row.current_assets, currency)],
-    [compact(row.current_liabilities, currency)], [compact(row.total_assets, currency)],
-    [compact(row.total_liabilities, currency)], [compact(row.stockholder_equity, currency)],
-  ];
-  return [
-    [pct(row.gross_margin)], [pct(row.operating_margin)], [pct(row.net_margin)],
-    [pct(row.free_cash_flow_margin)], [pct(row.eps_growth_yoy), row.eps_growth_yoy],
-    [compact(row.diluted_average_shares)],
-  ];
-}
-
-function FinancialTable({
-  rows,
-  view,
-  currency,
-  mode = "table",
-}: {
-  rows: FinancialPeriod[];
-  view: StatementView;
-  currency: string;
-  mode?: FocusMode;
-}) {
-  const { preferences } = usePreferences();
-  const language = preferences.language;
-  const headers =
+const columns = {
+  income: ["total_revenue", "cost_of_revenue", "gross_profit", "operating_income", "ebitda", "net_income", "diluted_eps", "revenue_growth_yoy", "net_income_growth_yoy"],
+  cashflow: ["operating_cash_flow", "capital_expenditure", "free_cash_flow", "free_cash_flow_margin", "dividends_paid", "share_repurchases", "free_cash_flow_growth_yoy"],
+  balance: ["total_cash", "total_debt", "net_debt", "current_assets", "current_liabilities", "total_assets", "total_liabilities", "stockholder_equity"],
+  margins: ["gross_margin", "operating_margin", "net_margin", "free_cash_flow_margin", "eps_growth_yoy", "diluted_average_shares"],
+} as const;
+function statementLabels(view:StatementView,language:'fr'|'en') {
+  return (
     view === "income"
       ? (language === "fr" ? [
           "Période",
@@ -591,84 +552,107 @@ function FinancialTable({
               "Marge FTD",
               "Croissance BPA",
               "Actions diluées",
-            ] : ["Period", "Gross margin", "Operating margin", "Net margin", "FCF margin", "EPS growth", "Diluted shares"]);
+            ] : ["Period", "Gross margin", "Operating margin", "Net margin", "FCF margin", "EPS growth", "Diluted shares"]));
+}
 
-  return (
+function FinancialTable({
+  rows,
+  view,
+  currency,
+  mode = "table",
+}: {
+  rows: FinancialPeriod[];
+  view: StatementView;
+  currency: string;
+  mode?: FocusMode;
+}) {
+  const { preferences } = usePreferences();
+  const language = preferences.language;
+  const headers=statementLabels(view,language);
+  const store = "anatole.statements.columns."+view;
+  const fields = columns[view];
+  const [hidden,setHidden] = useState<string[]>(()=>{
+    try {
+      const value=JSON.parse(localStorage.getItem(store)??"[]");
+      return Array.isArray(value) && fields.some(field=>!value.includes(field))?value:[];
+    } catch { return []; }
+  });
+  const [plot,setPlot] = useState<number|null>(null);
+  const toggle=(key:string)=>{
+    const next=hidden.includes(key)?hidden.filter(k=>k!==key):[...hidden,key];
+    if(fields.every(k=>next.includes(k)))return;
+    setHidden(next);
+    if(plot!==null && fields[plot]===key)setPlot(null);
+    try {localStorage.setItem(store,JSON.stringify(next));} catch { /* Optional local layout. */ }
+  };
+  const visible=fields.map((key,index)=>({key,index,name:headers[index+1]})).filter(item=>!hidden.includes(item.key));
+  const series=[...rows].sort((a,b)=>a.period_end.localeCompare(b.period_end));
+  const selected=plot!==null?fields[plot]:null;
+  const kind=(key:string)=>key==="diluted_average_shares"?"number":key==="diluted_eps"?"per_share":
+    /margin|growth/.test(key)?"percent":"money";
+  return <>
+    <details className="ff-columns">
+      <summary>{tr(language,"Personnaliser les colonnes","Customize columns")} · {visible.length}/{fields.length}</summary>
+      <div>{fields.map((key,index)=><label key={key}><input type="checkbox" checked={!hidden.includes(key)}
+        disabled={visible.length===1 && !hidden.includes(key)} onChange={()=>toggle(key)}/>{headers[index+1]}</label>)}</div>
+    </details>
+    {selected && plot!==null && <FocusSeriesChart key={selected} storageKey={"line."+selected}
+      title={headers[plot+1]} periods={series.map(row=>row.period_end.slice(0,10))}
+      periodCurrencies={series.map(r=>r.currency)} periodSources={seriesSources(series,selected)}
+      series={[{id:selected,label:headers[plot+1],values:series.map(row=>row[selected])}]}
+      unit={kind(selected)} currency={currency} language={language}/>}
     <div data-mode={mode} className="ff-financialTableWrap">
       <table data-view={view} className="ff-financialTable">
-        <thead>
-          <tr>
-            {headers.map((header) => (
-              <th key={header} scope="col">
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length ? (
-            rows.map((row) => (
-              <tr key={`${view}-${row.period_end}`}>
-                <th scope="row">
-                  <div>{periodLabel(row.period_end)}</div>
-                  {row.source ? <small className="ff-periodSource">{row.source.source_name}
-                    {row.source.filed_at ? ` · ${periodLabel(row.source.filed_at)}` : ""}</small> : null}
-                </th>
-
-                {financialCells(row, view, currency).map(([value, delta], index) =>
-                  <td key={index} data-label={headers[index + 1]} data-tone={delta === undefined ? undefined : tone(delta)}>{value}</td>)}
-              </tr>
-            ))
-          ) : (
-            <tr>
-              <td colSpan={headers.length} className="ff-tableEmpty">
-                {tr(language, "Cette série n’est pas publiée par la source.", "This series is not published by the source.")}
-              </td>
-            </tr>
-          )}
-        </tbody>
+        <thead><tr><th scope="col">{headers[0]}</th>{visible.map(({key,index,name})=>
+          <th key={key} scope="col">{mode==="cards"?name:<button type="button" aria-pressed={plot===index}
+            disabled={!series.some(row=>row[key]!=null)} onClick={()=>setPlot(plot===index?null:index)}>{name} ↗</button>}</th>)}</tr></thead>
+        <tbody>{rows.length?rows.map(row=><tr key={row.period_end}>
+          <th scope="row"><div>{periodLabel(row.period_end,language)}</div>
+            {row.source && <small className="ff-periodSource">{row.source.source_name}
+              {row.source.filed_at?" · "+periodLabel(row.source.filed_at,language):""}</small>}</th>
+          {visible.map(({key,name})=>{
+            const value=row[key];
+            const unit=kind(key);
+            const source=row.field_sources && key in row.field_sources?row.field_sources[key]:row.source;
+            const code=unit==="percent"?"%":unit==="number"?"shares":row.currency;
+            const displayed=formatFinancialNumber(value,{language,unit:unit==="percent"?"percent":unit==="number"?"plain":unit==="per_share"?"eps":"money",currency:row.currency});
+            return <td key={key} data-label={name} data-tone={key.includes("growth")?tone(value):undefined}>
+              {value==null?displayed:<Evidence title={name} result={formatFinancialNumber(value,{language,exact:true})+" "+(unit==="number"?"":code??"")}
+                proof={{terms:[{label_fr:name,label_en:name,unit:code,period_end:row.period_end,value,
+                  native_currency:unit==="money"||unit==="per_share"?row.native_currency:null,
+                  source:key.includes("margin")||key.includes("growth")?null:source,
+                  calculated:key.includes("margin")||key.includes("growth")||row.calculated_fields?.includes(key)}]}}>
+                {displayed}{unit==="per_share"?" "+(row.currency??""):""}
+              </Evidence>}
+            </td>;
+          })}</tr>):<tr><td colSpan={visible.length+1} className="ff-tableEmpty">
+            {tr(language,"Cette série n’est pas publiée par la source.","This series is not published by the source.")}
+          </td></tr>}</tbody>
       </table>
     </div>
-  );
+  </>;
 }
 
 function StatementCharts({ rows, view, frequency, fiscalYearEndMonth, currency, language, source }: {
   rows: FinancialPeriod[]; view: StatementView; currency: string;
   language: "fr" | "en"; source: string; frequency: "annual" | "quarterly"; fiscalYearEndMonth: number | null;
 }) {
-  type SeriesField = { key: keyof FinancialPeriod; fr: string; en: string };
-  const moneyGroups: SeriesField[][] = view === "income" ? [[
-    { key: "total_revenue", fr: "Revenus", en: "Revenue" },
-    { key: "operating_income", fr: "Résultat opérationnel", en: "Operating income" },
-    { key: "ebitda", fr: "BAIIA", en: "EBITDA" },
-    { key: "net_income", fr: "Bénéfice net", en: "Net income" },
-  ], [{ key: "diluted_eps", fr: "BPA dilué", en: "Diluted EPS" }]]
-    : view === "cashflow" ? [[
-      { key: "operating_cash_flow", fr: "Flux opérationnel", en: "Operating cash flow" },
-      { key: "capital_expenditure", fr: "Immobilisations (signées)", en: "Capital expenditure (signed)" },
-      { key: "free_cash_flow", fr: "Flux disponible", en: "Free cash flow" },
-    ]] : view === "balance" ? [[
-      { key: "total_assets", fr: "Actifs", en: "Assets" },
-      { key: "total_liabilities", fr: "Passifs", en: "Liabilities" },
-      { key: "stockholder_equity", fr: "Capitaux propres", en: "Equity" },
-      { key: "total_debt", fr: "Dette", en: "Debt" },
-    ]] : [[
-      { key: "gross_margin", fr: "Marge brute", en: "Gross margin" },
-      { key: "operating_margin", fr: "Marge opérationnelle", en: "Operating margin" },
-      { key: "net_margin", fr: "Marge nette", en: "Net margin" },
-      { key: "free_cash_flow_margin", fr: "Marge FTD", en: "FCF margin" },
-      { key: "eps_growth_yoy", fr: "Croissance BPA", en: "EPS growth" },
-    ]];
+  const names=statementLabels(view,language);
+  const groups: Record<StatementView, number[][]> = {
+    income: [[0,3,4,5],[6]], cashflow: [[0,1,2]], balance: [[5,6,7,1]], margins: [[0,1,2,3,4]],
+  };
   const chronological = [...rows].sort((a, b) => a.period_end.localeCompare(b.period_end));
   const periods = chronological.map(row => row.period_end.slice(0, 10));
   const periodLabels = chronological.map(row => focusPeriodLabel(row.period_end, frequency, fiscalYearEndMonth));
   const periodCurrencies = chronological.map(row => row.currency);
   const periodSources = chronological.map(row => `${row.source?.source_name ?? source} · ${row.source?.filed_at ?? "N/D"}`);
   return <div className="ff-chartGrid" data-testid="financials-chart-view">
-    {moneyGroups.map((group, index) => {
-      const series: FocusChartSeries[] = group.map(field => ({ id: field.key, label: tr(language, field.fr, field.en),
-        values: chronological.map(row => row[field.key] as number | null),
-        sources: seriesSources(chronological, field.key) }));
+    {groups[view].map((group, index) => {
+      const series: FocusChartSeries[] = group.map(i => {
+        const key=columns[view][i];
+        return {id:key,label:key==="capital_expenditure" ? tr(language,"Immobilisations (signées)","Capital expenditure (signed)") : names[i+1],
+          values:chronological.map(row=>row[key]),sources:seriesSources(chronological,key)};
+      });
       return <FocusSeriesChart key={`${view}-${index}`} storageKey={`statements.${frequency}.${view}.${index}`} title={tr(language,
         view === "income" && index === 1 ? "BPA dilué publié" : "Évolution des données publiées",
         view === "income" && index === 1 ? "Published diluted EPS" : "Published data over time")}
@@ -831,7 +815,7 @@ function Financials({
               { id: "income", label: tr(language, "Bénéfice net", "Net income"), values: annualChronological.map(row => row.net_income) },
               { id: "fcf", label: tr(language, "Flux disponible", "Free cash flow"), values: annualChronological.map(row => row.free_cash_flow) },
             ]} unit="money" currency={currency} language={language} source={snapshot.source} />
-            : <FinancialTable rows={annual} view="income" currency={currency} mode={overviewMode} />}
+            : <FinancialTable key={statementView} rows={annual} view="income" currency={currency} mode={overviewMode} />}
         </div>
       ) : subview === "quarterly" || subview === "annual" ? (
         <section style={panelStyle}>
@@ -882,7 +866,7 @@ function Financials({
             view={statementView} frequency={subview === "quarterly" ? "quarterly" : "annual"}
             fiscalYearEndMonth={focusFiscalYearEndMonth(annual)}
             currency={currency} language={language} source={snapshot.source} />
-            : <FinancialTable rows={subview === "quarterly" ? quarterly : annual}
+            : <FinancialTable key={statementView} rows={subview === "quarterly" ? quarterly : annual}
               view={statementView} currency={currency} mode={mode} />}
         </section>
       ) : subview === "estimates" ? (
@@ -1085,8 +1069,7 @@ export function FocusFundamentals({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
-  const identity = (value: string) => value.toUpperCase().replace(/\.TO$/, "").replaceAll("-", ".");
-  const currentSnapshot = snapshot && identity(snapshot.ticker) === identity(ticker) ? snapshot : null;
+  const currentSnapshot = snapshot && sameListing(ticker, snapshot.ticker) ? snapshot : null;
 
   useEffect(() => {
     const controller = new AbortController();

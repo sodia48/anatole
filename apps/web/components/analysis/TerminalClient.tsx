@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import { isTerminalV2Snapshot } from "@anatole/shared";
 import Link from "next/link";
 import {
@@ -308,6 +310,7 @@ function MarketSignalCard({ item, language }: { item: TerminalOpportunity; langu
 export function TerminalClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words = usePageCopy("TerminalClient", language);
   const [snapshot, setSnapshot] = useState<TerminalSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -327,7 +330,7 @@ export function TerminalClient() {
       try {
         const response = await getTerminalSnapshot(signal);
         if (!isTerminalV2Snapshot(response)) {
-          throw new Error(pick(language, "Le backend connecté ne fournit pas le contrat Terminal V2.", "The connected backend does not provide the Terminal V2 contract."));
+          throw new Error(words.the_connected_backend);
         }
         setSnapshot(response);
       } catch (reason) {
@@ -335,7 +338,7 @@ export function TerminalClient() {
           setError(
             reason instanceof Error
               ? reason.message
-              : pick(language, "Terminal Pro est temporairement indisponible.", "Pro Terminal is temporarily unavailable."),
+              : words.pro_terminal_is,
           );
         }
       } finally {
@@ -345,7 +348,7 @@ export function TerminalClient() {
         }
       }
     },
-    [language],
+    [language, words.pro_terminal_is, words.the_connected_backend],
   );
 
   useEffect(() => {
@@ -426,9 +429,9 @@ export function TerminalClient() {
         <section className={`panel ${"anatole-analysis_loadingPanel__"}`}>
           <div className={"anatole-analysis_loadingCopy__"}>
             <span className={"anatole-analysis_spinner__"} />
-            <strong>{pick(language, "Initialisation du Terminal Pro", "Initializing Pro Terminal")}</strong>
+            <strong>{words.initializing_pro_terminal}</strong>
             <span>
-              {pick(language, "Analyse de la largeur, des tendances, des secteurs et des anomalies prix-volume.", "Analyzing breadth, trends, sectors, and price-volume anomalies.")}
+              {words.analyzing_breadth_trends}
             </span>
           </div>
         </section>
@@ -440,10 +443,10 @@ export function TerminalClient() {
     <div className={`${"anatole-analysis_page__"} ${"anatole-analysis_terminalPage__"}`}>
       <header className={`panel ${"anatole-analysis_hero__"} ${"anatole-analysis_terminalHeroV2__"}`}>
         <div className={"anatole-analysis_heroCopy__"}>
-          <span className="eyebrow">{pick(language, "FLUX DE MARCHÉ", "MARKET FLOW")} · TERMINAL PRO</span>
+          <span className="eyebrow">{words.market_flow} · TERMINAL PRO</span>
           <h1>Terminal Pro</h1>
           <p>
-            {pick(language, "Une lecture mobile du marché canadien inspirée des meilleurs terminaux : régime, volume inhabituel, momentum, secteurs et alertes, sans recommandations de placement.", "A mobile view of the Canadian market inspired by leading terminals: regime, unusual volume, momentum, sectors, and alerts, without investment recommendations.")}
+            {words.a_mobile_view}
           </p>
         </div>
         {snapshot ? (
@@ -460,9 +463,9 @@ export function TerminalClient() {
               </span>
             </div>
             <div className={"anatole-analysis_regimeCopy__"}>
-              <span>{pick(language, "Régime", "Regime")}</span>
+              <span>{words.regime}</span>
               <strong>{snapshot.regime ? regimeLabel(snapshot.regime, language) : "N/D"}</strong>
-              <small>{pick(language, "Risque", "Risk")} {snapshot.risk_level ? riskLabel(snapshot.risk_level, language).toLowerCase() : "N/D"}</small>
+              <small>{words.risk} {snapshot.risk_level ? riskLabel(snapshot.risk_level, language).toLowerCase() : "N/D"}</small>
             </div>
           </div>
         ) : null}
@@ -470,7 +473,7 @@ export function TerminalClient() {
 
       {error ? (
         <div className={"anatole-analysis_errorNotice__"}>
-          {language === "fr" ? error : "Pro Terminal is temporarily unavailable."} {snapshot ? pick(language, "Les dernières données valides restent affichées.", "The latest valid data remains visible.") : ""}
+          {language === "fr" ? error : "Pro Terminal is temporarily unavailable."} {snapshot ? words.the_latest_valid : ""}
         </div>
       ) : null}
 
@@ -478,23 +481,23 @@ export function TerminalClient() {
         <>
           <section className={"anatole-analysis_marketEventStrip__"} data-testid="terminal-freshness">
             <div className={"anatole-analysis_marketEventCopy__"}>
-              <span>{pick(language, "Données marché", "Market data")} · {formatAsOf(snapshot.data_quality.quotes_as_of, language)}</span>
-              <strong>{pick(language, "Historique quotidien", "Daily history")} · {formatAsOf(snapshot.data_quality.history_as_of, language, true)}</strong>
+              <span>{words.market_data} · {formatAsOf(snapshot.data_quality.quotes_as_of, language)}</span>
+              <strong>{words.daily_history} · {formatAsOf(snapshot.data_quality.history_as_of, language, true)}</strong>
             </div>
-            {snapshot.radar_items.some((item) => item.delayed) ? <strong>{pick(language, "Différé", "Delayed")}</strong> : null}
+            {snapshot.radar_items.some((item) => item.delayed) ? <strong>{words.delayed}</strong> : null}
           </section>
           <section className={"anatole-analysis_marketEventStrip__"}>
             <div className={"anatole-analysis_marketEventIcon__"}>
               <Bell size={18} />
             </div>
             <div className={"anatole-analysis_marketEventCopy__"}>
-              <span>{pick(language, "Événements de marché", "Market events")}</span>
+              <span>{words.market_events}</span>
               <strong>
-                {snapshot.alerts.length} {pick(language, "alertes", "alerts")} · {snapshot.high_relative_volume_count ?? "N/D"} {pick(language, "volumes inhabituels", "unusual volumes")}
+                {snapshot.alerts.length} {words.alerts} · {snapshot.high_relative_volume_count ?? "N/D"} {words.unusual_volumes}
               </strong>
             </div>
             <a href="#terminal-alerts">
-              {pick(language, "Voir tout", "View all")} <ArrowRight size={14} />
+              {words.view_all} <ArrowRight size={14} />
             </a>
           </section>
 
@@ -506,15 +509,15 @@ export function TerminalClient() {
               </strong>
             </article>
             <article>
-              <span>{pick(language, "Largeur", "Breadth")}</span>
+              <span>{words.breadth}</span>
               <strong>{snapshot.advance_ratio == null ? "N/D" : `${snapshot.advance_ratio.toFixed(0)} %`}</strong>
             </article>
             <article>
-              <span>{pick(language, "Au-dessus MM50", "Above 50-session average")}</span>
+              <span>{words.above_50_session}</span>
               <strong>{snapshot.above_sma50_percent == null ? "N/D" : `${snapshot.above_sma50_percent.toFixed(0)} %`}</strong>
             </article>
             <article>
-              <span>{pick(language, "Score moyen", "Average score")}</span>
+              <span>{words.average_score}</span>
               <strong>{snapshot.average_anatole_score?.toFixed(0) ?? "N/D"}</strong>
             </article>
           </section>
@@ -524,16 +527,16 @@ export function TerminalClient() {
           <section className={`panel ${"anatole-analysis_terminalFeedPanel__"}`}>
             <div className={"anatole-analysis_terminalFeedHeading__"}>
               <div>
-                <span className="eyebrow">{pick(language, "RADAR PRO", "PRO RADAR")}</span>
-                <h2>{pick(language, "Signaux à surveiller", "Signals to monitor")}</h2>
+                <span className="eyebrow">{words.pro_radar}</span>
+                <h2>{words.signals_to_monitor}</h2>
                 <p>
-                  {pick(language, "Les cartes classent les configurations selon le score, le volume, le momentum et la pression observée.", "Cards rank configurations by score, volume, momentum, and observed pressure.")}
+                  {words.cards_rank_configurations}
                 </p>
               </div>
               <Radar size={22} color="#55a0ff" />
             </div>
 
-            <div className={"anatole-analysis_terminalTabs__"} role="tablist" aria-label={pick(language, "Filtrer le radar Terminal Pro", "Filter the Pro Terminal radar")}>
+            <div className={"anatole-analysis_terminalTabs__"} role="tablist" aria-label={words.filter_the_pro}>
               {FEED_MODES.map((item) => (
                 <button
                   key={item.value}
@@ -548,7 +551,7 @@ export function TerminalClient() {
               ))}
             </div>
 
-            <div className={"anatole-analysis_terminalSectorFilters__"} aria-label={pick(language, "Filtrer par secteur", "Filter by sector")}>
+            <div className={"anatole-analysis_terminalSectorFilters__"} aria-label={words.filter_by_sector}>
               {sectors.map((sector) => (
                 <button
                   key={sector}
@@ -556,7 +559,7 @@ export function TerminalClient() {
                   className={sectorFilter === sector ? "anatole-analysis_terminalSectorFilterActive__" : "anatole-analysis_terminalSectorFilter__"}
                   onClick={() => setSectorFilter(sector)}
                 >
-                  {sector === "Tous" ? pick(language, "Tous", "All") : sector}
+                  {sector === "Tous" ? words.all : sector}
                 </button>
               ))}
             </div>
@@ -569,7 +572,7 @@ export function TerminalClient() {
               </div>
             ) : (
               <div className={"anatole-analysis_emptyInline__"}>
-                {pick(language, "Aucun titre ne correspond à ce filtre pour le moment.", "No security currently matches this filter.")}
+                {words.no_security_currently}
               </div>
             )}
           </section>
@@ -577,9 +580,9 @@ export function TerminalClient() {
           <section className={`panel ${"anatole-analysis_sectionPanel__"}`}>
             <div className={"anatole-analysis_sectionHeading__"}>
               <div>
-                <span className="eyebrow">{pick(language, "ROTATION SECTORIELLE", "SECTOR ROTATION")}</span>
-                <h2>{pick(language, "Carte de leadership", "Leadership map")}</h2>
-                <p>{pick(language, "Une lecture compacte de la force, du momentum et de la largeur de chaque secteur.", "A compact view of each sector’s strength, momentum, and breadth.")}</p>
+                <span className="eyebrow">{words.sector_rotation}</span>
+                <h2>{words.leadership_map}</h2>
+                <p>{words.a_compact_view}</p>
               </div>
               <Waves size={21} color="#55a0ff" />
             </div>
@@ -610,7 +613,7 @@ export function TerminalClient() {
                       </strong>
                     </div>
                     <div>
-                      <span>{pick(language, "Largeur", "Breadth")}</span>
+                      <span>{words.breadth}</span>
                       <strong>{sector.advancers}↑ {sector.decliners}↓</strong>
                     </div>
                   </div>
@@ -622,9 +625,9 @@ export function TerminalClient() {
           <section id="terminal-alerts" className={`panel ${"anatole-analysis_sectionPanel__"}`}>
             <div className={"anatole-analysis_sectionHeading__"}>
               <div>
-                <span className="eyebrow">{pick(language, "SURVEILLANCE", "MONITORING")}</span>
-                <h2>{pick(language, "Alertes et dislocations", "Alerts and dislocations")}</h2>
-                <p>{pick(language, "Signaux qui méritent une vérification dans Focus.", "Signals worth reviewing in Focus.")}</p>
+                <span className="eyebrow">{words.monitoring}</span>
+                <h2>{words.alerts_and_dislocations}</h2>
+                <p>{words.signals_worth_reviewing}</p>
               </div>
               <Activity size={21} color="#f2b84b" />
             </div>
@@ -656,7 +659,7 @@ export function TerminalClient() {
                 })
               ) : (
                 <div className={"anatole-analysis_emptyInline__"}>
-                  {pick(language, "Aucune anomalie majeure détectée dans le dernier calcul.", "No major anomaly was detected in the latest calculation.")}
+                  {words.no_major_anomaly}
                 </div>
               )}
             </div>
@@ -666,9 +669,9 @@ export function TerminalClient() {
             <summary>
               <span>
                 <Gauge size={18} />
-                {pick(language, "Analyse détaillée du marché", "Detailed market analysis")}
+                {words.detailed_market_analysis}
               </span>
-              <small>{pick(language, "Composantes, leaders, pression et méthodologie", "Components, leaders, pressure, and methodology")}</small>
+              <small>{words.components_leaders_pressure}</small>
             </summary>
 
             <div className={"anatole-analysis_terminalDetailsBody__"}>
@@ -693,13 +696,13 @@ export function TerminalClient() {
 
               <section className={"anatole-analysis_terminalColumns__"}>
                 <RankingTable
-                  title={pick(language, "Leaders du score Anatole", "Anatole score leaders")}
+                  title={words.anatole_score_leaders}
                   items={snapshot.leaders}
                   direction="leaders"
                   language={language}
                 />
                 <RankingTable
-                  title={pick(language, "Titres sous pression", "Securities under pressure")}
+                  title={words.securities_under_pressure}
                   items={snapshot.laggards}
                   direction="laggards"
                   language={language}
@@ -712,16 +715,16 @@ export function TerminalClient() {
                   {pick(language, `${strongestSector?.sector ?? "N/D"} domine avec un score de ${strongestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`, `${strongestSector?.sector ?? "N/D"} leads with a score of ${strongestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`)}
                 </article>
                 <article className={"anatole-analysis_notice__"}>
-                  <strong>{pick(language, "Faiblesse", "Weakness")}</strong><br />
+                  <strong>{words.weakness}</strong><br />
                   {pick(language, `${weakestSector?.sector ?? "N/D"} ferme la marche à ${weakestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`, `${weakestSector?.sector ?? "N/D"} trails at ${weakestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`)}
                 </article>
                 <article className={"anatole-analysis_notice__"}>
-                  <strong>{pick(language, "Impulsion moyenne", "Average momentum")}</strong><br />
-                  {pick(language, "Le momentum 20 jours transversal est de", "Cross-sectional 20-day momentum is")} {snapshot.average_momentum_20d == null ? "N/D" : formatPercent(snapshot.average_momentum_20d, 2, language)}.
+                  <strong>{words.average_momentum}</strong><br />
+                  {words.cross_sectional_20} {snapshot.average_momentum_20d == null ? "N/D" : formatPercent(snapshot.average_momentum_20d, 2, language)}.
                 </article>
                 <article className={"anatole-analysis_notice__"}>
-                  <strong>{pick(language, "Actualisation", "Refresh")}</strong><br />
-                  {pick(language, "Calcul généré à", "Calculation generated at")} {generatedAt}. {refreshing ? pick(language, "Actualisation en cours…", "Refresh in progress…") : pick(language, "Surveillance active.", "Monitoring active.")}
+                  <strong>{words.refresh}</strong><br />
+                  {words.calculation_generated_at} {generatedAt}. {refreshing ? words.refresh_in_progress : words.monitoring_active}
                 </article>
               </section>
 
@@ -733,7 +736,7 @@ export function TerminalClient() {
                   disabled={refreshing}
                   onClick={() => void load(true)}
                 >
-                  <RefreshCw size={13} /> {refreshing ? pick(language, "Actualisation…", "Refreshing…") : pick(language, "Actualiser", "Refresh")}
+                  <RefreshCw size={13} /> {refreshing ? words.refreshing : words.refresh_1}
                 </button>
               </footer>
             </div>
@@ -743,9 +746,9 @@ export function TerminalClient() {
         <section className={`panel ${"anatole-analysis_loadingPanel__"}`}>
           <div className={"anatole-analysis_loadingCopy__"}>
             <Zap size={30} />
-            <strong>{pick(language, "Terminal Pro n’a pas reçu de snapshot.", "Pro Terminal did not receive a snapshot.")}</strong>
+            <strong>{words.pro_terminal_did}</strong>
             <button type="button" className={"anatole-analysis_compareButton__"} onClick={() => void load(false)}>
-              {pick(language, "Réessayer", "Try again")}
+              {words.try_again}
             </button>
           </div>
         </section>

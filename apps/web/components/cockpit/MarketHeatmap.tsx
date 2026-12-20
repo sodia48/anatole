@@ -20,6 +20,7 @@ import {
 
 import styles from "./MarketHeatmap.module.css";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
+import { research } from "./useCockpit";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
 
 type GroupingMode = "sector" | "flat" | "direction";
@@ -205,10 +206,12 @@ function directionLabel(tile: NormalizedTile, language: AnatoleLanguage): string
 }
 
 export function MarketHeatmap({
+  words,
   tiles,
   universeLabel = "S&P/TSX 60",
   initialSector = null,
 }: {
+  words: typeof import("./labels").words.fr;
   tiles: readonly unknown[];
   universeLabel?: string;
   initialSector?: string | null;
@@ -218,6 +221,15 @@ export function MarketHeatmap({
   const [mode, setMode] = useState<GroupingMode>("sector");
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
+  useEffect(() => {
+    const sync = (e: Event) => {
+      const symbol = (e as CustomEvent).detail?.symbol?.toUpperCase?.().replace(/\.TO$/, "");
+      const found = tiles.find(item => (item as {symbol:string}).symbol === symbol);
+      if (found) setSelectedTicker((found as {ticker:string}).ticker);
+    };
+    window.addEventListener("anatole:research",sync);
+    return () => window.removeEventListener("anatole:research",sync);
+  }, [tiles]);
   const [searchQuery, setSearchQuery] = useState("");
   const [highContrast, setHighContrast] = useState(false);
   const [coarsePointer, setCoarsePointer] = useState(false);
@@ -374,6 +386,7 @@ export function MarketHeatmap({
     }
 
     setSelectedTicker(match.ticker);
+    research(match.symbol,match.name,match.sector);
     if (mode === "sector") {
       setExpandedGroup(match.sector);
     }
@@ -419,7 +432,7 @@ export function MarketHeatmap({
   ) => {
     if (coarsePointer || canvasSize.width <= 820) {
       event.preventDefault();
-      setSelectedTicker((current) => current === tile.ticker ? null : tile.ticker);
+      setSelectedTicker(tile.ticker);
     }
   };
 
@@ -428,11 +441,11 @@ export function MarketHeatmap({
       <section className={`panel ${styles.panel}`}>
         <div className={styles.heading}>
           <div>
-            <span className="eyebrow">{pick(language, "CARTE DU MARCHÉ", "MARKET MAP")}</span>
+            <span className="eyebrow">{words.marketMap}</span>
             <h2>{universeLabel}</h2>
           </div>
         </div>
-        <p className={styles.empty}>{pick(language, "Aucun titre n’est disponible pour la carte.", "No securities are available for the map.")}</p>
+        <p className={styles.empty}>{words.noSecuritiesAre}</p>
       </section>
     );
   }
@@ -446,20 +459,20 @@ export function MarketHeatmap({
     >
       <div className={styles.heading}>
         <div className={styles.headingCopy}>
-          <span className="eyebrow">{pick(language, "CARTE DU MARCHÉ", "MARKET MAP")}</span>
+          <span className="eyebrow">{words.marketMap}</span>
           <h2>{universeLabel}</h2>
           <p>
-            {pick(language, "Tous les titres restent dans la carte. Touchez une case pour lire ses détails, puis ouvrez Focus au besoin.", "Every security remains on the map. Select a tile to read its details, then open Focus if needed.")}
+            {words.everySecurityRemains}
           </p>
         </div>
         <div className={styles.countBadge}>
           <strong>{normalizedTiles.length}</strong>
-          <span>{pick(language, "titres inclus", "securities included")}</span>
+          <span>{words.securitiesIncluded}</span>
         </div>
       </div>
 
       <div className={styles.toolbar}>
-        <div className={styles.modeButtons} role="group" aria-label={pick(language, "Regroupement de la carte", "Map grouping")}>
+        <div className={styles.modeButtons} role="group" aria-label={words.mapGrouping}>
           {(Object.keys(MODE_LABELS) as GroupingMode[]).map((value) => (
             <button
               type="button"
@@ -474,7 +487,7 @@ export function MarketHeatmap({
         </div>
 
         <form className={styles.searchForm} onSubmit={runSearch}>
-          <label htmlFor="heatmap-symbol-search">{pick(language, "Trouver dans la carte", "Find on the map")}</label>
+          <label htmlFor="heatmap-symbol-search">{words.findOnThe}</label>
           <div>
             <input
               id="heatmap-symbol-search"
@@ -483,36 +496,36 @@ export function MarketHeatmap({
               placeholder="RY, SHOP, MDA…"
               autoComplete="off"
             />
-            <button type="submit">{pick(language, "Trouver", "Find")}</button>
+            <button type="submit">{words.find}</button>
           </div>
         </form>
 
         <div className={styles.actionButtons}>
-          {expandedGroup ? <Link className={styles.utilityButton} href={`/screener?universe=tsx60&sector=${encodeURIComponent(expandedGroup)}`}>{pick(language, "Ouvrir dans Screener", "Open in Screener")}</Link> : null}
+          {expandedGroup ? <Link className={styles.utilityButton} href={`/screener?universe=tsx60&sector=${encodeURIComponent(expandedGroup)}`}>{words.openInScreener}</Link> : null}
           <button
             type="button"
             className={styles.utilityButton}
             aria-pressed={highContrast}
             onClick={() => setHighContrast((current) => !current)}
           >
-            {highContrast ? pick(language, "Contraste actif", "Contrast on") : pick(language, "Contraste", "Contrast")}
+            {highContrast ? words.contrastOn : words.contrast}
           </button>
           <button type="button" className={styles.utilityButton} onClick={() => void toggleFullscreen()}>
-            {fullscreen || focusMode ? pick(language, "Quitter plein écran", "Exit full screen") : pick(language, "Plein écran", "Full screen")}
+            {fullscreen || focusMode ? words.exitFullScreen : words.fullScreen}
           </button>
           {expandedGroup || selectedTile || searchQuery ? (
             <button type="button" className={styles.resetButton} onClick={resetView}>
-              {pick(language, "Vue complète", "Full view")}
+              {words.fullView}
             </button>
           ) : null}
         </div>
       </div>
 
-      <div className={styles.legend} aria-label={pick(language, "Légende de la carte", "Map legend")}>
-        <span><i className={styles.legendPositive} /> + {pick(language, "Hausse", "Up")}</span>
-        <span><i className={styles.legendNegative} /> − {pick(language, "Baisse", "Down")}</span>
-        <span><i className={styles.legendNeutral} /> {pick(language, "N/D ou inchangé", "N/A or unchanged")}</span>
-        <span className={styles.legendHint}>{pick(language, "Touchez un secteur pour l’agrandir", "Select a sector to expand it")}</span>
+      <div className={styles.legend} aria-label={words.mapLegend}>
+        <span><i className={styles.legendPositive} /> + {words.up}</span>
+        <span><i className={styles.legendNegative} /> − {words.down}</span>
+        <span><i className={styles.legendNeutral} /> {words.nAOr}</span>
+        <span className={styles.legendHint}>{words.selectASector}</span>
       </div>
 
       <div
@@ -599,7 +612,7 @@ export function MarketHeatmap({
                       </>
                     ) : null}
                     {tile.delayed && detail >= 3 ? (
-                      <span className={styles.delayed}>{pick(language, "Différé", "Delayed")}</span>
+                      <span className={styles.delayed}>{words.delayed}</span>
                     ) : null}
                   </Link>
                 );
@@ -609,32 +622,32 @@ export function MarketHeatmap({
         })}
 
         {positionedGroups.length === 0 ? (
-          <div className={styles.loadingCanvas}>{pick(language, "Construction de la carte…", "Building the map…")}</div>
+          <div className={styles.loadingCanvas}>{words.buildingTheMap}</div>
         ) : null}
       </div>
 
       {selectedTile ? (
         <aside className={styles.inspector} aria-live="polite">
           <div className={styles.inspectorIdentity}>
-            <span>{pick(language, "Titre sélectionné", "Selected security")}</span>
+            <span>{words.selectedSecurity}</span>
             <strong>{selectedTile.symbol}</strong>
             <p>{selectedTile.name} · {selectedTile.sector}</p>
           </div>
           <div className={styles.inspectorMetrics}>
             <div>
-              <span>{pick(language, "Prix", "Price")}</span>
+              <span>{words.price}</span>
               <strong>{formatPrice(selectedTile.price, language)}</strong>
             </div>
             <div>
-              <span>{pick(language, "Séance", "Session")}</span>
+              <span>{words.session}</span>
               <strong className={selectedTile.changePercent >= 0 ? styles.inspectorPositive : styles.inspectorNegative}>
                 {formatChange(selectedTile.changePercent, selectedTile.available)}
               </strong>
             </div>
           </div>
           <div className={styles.inspectorActions}>
-            <Link href={stockPath(selectedTile)}>{pick(language, "Ouvrir Focus", "Open Focus")}</Link>
-            <button type="button" onClick={() => setSelectedTicker(null)}>{pick(language, "Fermer", "Close")}</button>
+            <Link href={stockPath(selectedTile)}>{words.openFocus}</Link>
+            <button type="button" onClick={() => setSelectedTicker(null)}>{words.close}</button>
           </div>
         </aside>
       ) : null}

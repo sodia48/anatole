@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import {
   type FormEvent,
   useCallback,
@@ -353,12 +355,17 @@ function tradeClass(
 
 export function IpoInsidersClient({
   initialTab = "ipo",
+  initialTicker = "",
+  initialMarket = "canada",
 }: {
   initialTab?: MainTab;
+  initialTicker?: string;
+  initialMarket?: InsiderMarket;
 }) {
   const router = useRouter();
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words = usePageCopy("IpoInsidersClient", language);
   const ipoAbortRef =
     useRef<AbortController | null>(null);
   const insidersAbortRef =
@@ -406,7 +413,7 @@ export function IpoInsidersClient({
     insiderMarket,
     setInsiderMarket,
   ] =
-    useState<InsiderMarket>("canada");
+    useState<InsiderMarket>(initialMarket);
   const [
     insiderDays,
     setInsiderDays,
@@ -414,11 +421,11 @@ export function IpoInsidersClient({
   const [
     insiderInput,
     setInsiderInput,
-  ] = useState("");
+  ] = useState(initialTicker);
   const [
     activeTicker,
     setActiveTicker,
-  ] = useState("");
+  ] = useState(initialTicker);
   const [
     insiderType,
     setInsiderType,
@@ -458,7 +465,7 @@ export function IpoInsidersClient({
         if (!controller.signal.aborted) {
           if (!snapshot.items.length && cached?.items.length &&
               snapshot.sources.some(s => s.status === "unavailable")) {
-            setIpoError(pick(language, "Sources IPO indisponibles.", "IPO sources unavailable."));
+            setIpoError(words.ipo_sources_unavailable);
             return;
           }
           setIpo(snapshot);
@@ -477,7 +484,7 @@ export function IpoInsidersClient({
           setIpoError(
             language === "fr" && caught instanceof Error
               ? caught.message
-              : pick(language, "Le radar IPO est indisponible.", "The IPO radar is unavailable."),
+              : words.the_ipo_radar,
           );
         }
       } finally {
@@ -489,7 +496,7 @@ export function IpoInsidersClient({
         }
       }
     },
-    [language],
+    [language, words.ipo_sources_unavailable, words.the_ipo_radar],
   );
 
   const loadInsiders = useCallback(
@@ -523,9 +530,7 @@ export function IpoInsidersClient({
         if (lastGood && !snapshot.trades.length && (lostCoverage(snapshot) ||
             (snapshot.market === "Canada" && snapshot.sources.some(source => source.status === "partial")))) {
           setInsiders(lastGood);
-          setInsidersError(pick(language,
-            "Actualisation impossible. Dernier résultat disponible pour cette recherche.",
-            "Refresh failed. Showing the last result for this search."));
+          setInsidersError(words.refresh_failed_showing);
           return;
         }
         setInsiders(snapshot);
@@ -605,7 +610,7 @@ export function IpoInsidersClient({
           setInsidersError(
             language === "fr" && caught instanceof Error
               ? caught.message
-              : pick(language, "Le radar d’initiés est indisponible.", "The insider radar is unavailable."),
+              : words.the_insider_radar,
           );
         }
       } finally {
@@ -624,6 +629,8 @@ export function IpoInsidersClient({
       insiderDays,
       insiderMarket,
       language,
+      words.refresh_failed_showing,
+      words.the_insider_radar,
     ],
   );
 
@@ -806,14 +813,14 @@ export function IpoInsidersClient({
               styles.eyebrow
             }
           >
-            {t("ÉTAT DES SOURCES", "SOURCE STATUS")}
+            {words.source_status}
           </span>
           <h2>
-            {tab === "ipo" ? t("Couverture officielle", "Official coverage") : t("Couverture des initiés", "Insider coverage")}
+            {tab === "ipo" ? words.official_coverage : words.insider_coverage}
           </h2>
         </div>
         <span>
-          {tab === "ipo" ? t("Actualisation toutes les 30 minutes", "Refresh every 30 minutes") : "SEDI · SEC EDGAR"}
+          {tab === "ipo" ? words.refresh_every_30 : "SEDI · SEC EDGAR"}
         </span>
       </header>
 
@@ -837,17 +844,17 @@ export function IpoInsidersClient({
               >
                 {source.status ===
                 "available"
-                  ? t("DISPONIBLE", "AVAILABLE")
+                  ? words.available
                   : source.status ===
                       "partial"
                     ? t("PARTIEL", "PARTIAL")
-                    : t("INDISPONIBLE", "UNAVAILABLE")}
+                    : words.unavailable}
               </span>
               <strong>
                 {language === "en" && source.source.startsWith("SEDI") ? "SEDI — official registry" : source.source}
               </strong>
               <small>
-                {source.source.startsWith("SEDI") ? t("Vérification manuelle", "Manual verification") : source.count + " " + t("éléments", "items")}
+                {source.source.startsWith("SEDI") ? words.manual_verification : source.count + " " + t("éléments", "items")}
                 {source.detail && language === "fr"
                   ? ` · ${source.detail}`
                   : ""}
@@ -861,11 +868,11 @@ export function IpoInsidersClient({
 
   const insiderProgressLabel =
     insidersLoadStage === "preview"
-      ? t("Aperçu rapide…", "Quick preview…")
+      ? words.quick_preview
       : insidersLoadStage === "enriching"
-        ? t("Analyse étendue en cours…", "Extended analysis in progress…")
+        ? words.extended_analysis_in
         : insidersRefreshing
-          ? t("Actualisation en arrière-plan…", "Refreshing in the background…")
+          ? words.refreshing_in_the
           : null;
 
   function activateTab(
@@ -892,13 +899,13 @@ export function IpoInsidersClient({
           <span
             className={styles.eyebrow}
           >
-            {t("MARCHÉS PRIMAIRES & GOUVERNANCE", "PRIMARY MARKETS & GOVERNANCE")}
+            {words.primary_markets_governance}
           </span>
           <h1>
-            {t("IPO & transactions d’initiés", "IPOs & insider transactions")}
+            {words.ipos_insider_transactions}
           </h1>
           <p>
-            {t("Nouvelles inscriptions canadiennes, dépôts réglementaires américains et mouvements d’initiés à vérifier dans les registres officiels.", "Canadian new listings, U.S. regulatory filings, and insider activity to verify in official registries.")}
+            {words.canadian_new_listings}
           </p>
         </div>
 
@@ -912,7 +919,7 @@ export function IpoInsidersClient({
               {tab === "insiders" && !ipo.generated_at ? "—" : ipoCount(ipo.summary.companies)}
             </strong>
             <span>
-              {t("inscriptions et dépôts de sociétés", "company listings and filings")}
+              {words.company_listings_and}
             </span>
           </div>
           <div>
@@ -920,12 +927,12 @@ export function IpoInsidersClient({
               {insidersLoadStage === "idle" ? "—" : insidersAwaitingFirstResult
                 ? "…"
                 : insiderCoverageUnavailable
-                  ? t("Indisponible", "Unavailable")
+                  ? words.unavailable_1
                   : insiders.summary
                       .transactions}
             </strong>
             <span>
-              {t("transactions détectées", "transactions detected")}
+              {words.transactions_detected}
             </span>
           </div>
         </div>
@@ -933,7 +940,7 @@ export function IpoInsidersClient({
 
       <nav
         className={styles.mainTabs}
-        aria-label={t("Sections IPO et initiés", "IPO and insider sections")}
+        aria-label={words.ipo_and_insider}
       >
         <button
           type="button"
@@ -949,7 +956,7 @@ export function IpoInsidersClient({
         >
           <span>IPO</span>
           <small>
-            {t("Inscriptions et pipeline", "Listings and pipeline")}
+            {words.listings_and_pipeline}
           </small>
         </button>
 
@@ -967,7 +974,7 @@ export function IpoInsidersClient({
         >
           <span>{t("Initiés", "Insiders")}</span>
           <small>
-            {t("Achats, ventes et attributions", "Purchases, sales, and grants")}
+            {words.purchases_sales_and}
           </small>
         </button>
       </nav>
@@ -977,9 +984,9 @@ export function IpoInsidersClient({
           <section className={styles.metricGrid}>
             {metric(t("Événements", "Events"), ipoCount(ipo.summary.total))}
             {metric("Canada", ipoCount(ipo.summary.canada))}
-            {metric(t("États-Unis", "United States"), ipoCount(ipo.summary.united_states))}
-            {metric(t("Nouvelles inscriptions", "New listings"), ipoCount(ipo.summary.newly_listed))}
-            {metric(t("Dépôts réglementaires", "Regulatory filings"), ipoCount(ipo.summary.regulatory_filings))}
+            {metric(words.united_states, ipoCount(ipo.summary.united_states))}
+            {metric(words.new_listings, ipoCount(ipo.summary.newly_listed))}
+            {metric(words.regulatory_filings, ipoCount(ipo.summary.regulatory_filings))}
           </section>
 
           <section
@@ -1003,8 +1010,8 @@ export function IpoInsidersClient({
                       .value,
                   )
                 }
-                placeholder={t("Société, symbole, bourse ou statut", "Company, symbol, exchange, or status")}
-                aria-label={t("Rechercher dans le radar IPO", "Search the IPO radar")}
+                placeholder={words.company_symbol_exchange}
+                aria-label={words.search_the_ipo}
               />
             </label>
 
@@ -1024,13 +1031,13 @@ export function IpoInsidersClient({
                 }
               >
                 <option value="all">
-                  {t("Canada + États-Unis", "Canada + United States")}
+                  {words.canada_united_states}
                 </option>
                 <option value="Canada">
                   Canada
                 </option>
                 <option value="États-Unis">
-                  {t("États-Unis", "United States")}
+                  {words.united_states}
                 </option>
               </select>
             </label>
@@ -1051,10 +1058,10 @@ export function IpoInsidersClient({
                 }
               >
                 <option value="company">
-                  {t("Sociétés seulement", "Companies only")}
+                  {words.companies_only}
                 </option>
                 <option value="all">
-                  {t("Tous les instruments", "All instruments")}
+                  {words.all_instruments}
                 </option>
                 <option value="etf">
                   ETF
@@ -1074,7 +1081,7 @@ export function IpoInsidersClient({
 
           {ipoPartial && ipo.items.length > 0 && (
             <div className={styles.warning} role="status">
-              {t("Liste partielle. Consultez les sources et dates ci-dessous.", "Partial list. Check sources and dates below.")}
+              {words.partial_list_check}
             </div>
           )}
           {ipoError ? (
@@ -1084,7 +1091,7 @@ export function IpoInsidersClient({
               }
             >
               <span>
-                {ipoError} {ipo.items.length > 0 && t("Les dernières données chargées restent affichées.", "The latest loaded data remains visible.")}
+                {ipoError} {ipo.items.length > 0 && words.the_latest_loaded}
               </span>
               <button
                 type="button"
@@ -1094,7 +1101,7 @@ export function IpoInsidersClient({
                   })
                 }
               >
-                {t("Réessayer", "Try again")}
+                {words.try_again}
               </button>
             </div>
           ) : null}
@@ -1115,15 +1122,15 @@ export function IpoInsidersClient({
                     styles.eyebrow
                   }
                 >
-                  {t("RADAR IPO", "IPO RADAR")}
+                  {words.ipo_radar}
                 </span>
                 <h2>
-                  {t("Nouvelles inscriptions et dépôts", "New listings and filings")}
+                  {words.new_listings_and}
                 </h2>
               </div>
               <p role="status">
                 {ipoLoading
-                  ? t("Mise à jour…", "Updating…")
+                  ? words.updating
                   : t(`${filteredIpos.length} événements affichés`, `${filteredIpos.length} events shown`)}
               </p>
             </header>
@@ -1177,7 +1184,7 @@ export function IpoInsidersClient({
                         }
                       >
                         <span>
-                          {item.country === "États-Unis" ? t("États-Unis", "United States") : item.country}
+                          {item.country === "États-Unis" ? words.united_states : item.country}
                         </span>
                         <span>
                           {t(item.exchange, item.exchange.replace("à confirmer", "to be confirmed"))}
@@ -1224,11 +1231,11 @@ export function IpoInsidersClient({
                         <small>
                           {item.offer_price_status ===
                           "not_published"
-                            ? t("Le prospectus ne publie pas encore de prix.", "The prospectus does not yet publish a price.")
+                            ? words.the_prospectus_does
                             : item.offer_price_status ===
                                 "range"
-                              ? t("Le prix final peut encore changer.", "The final price may still change.")
-                              : t("Prix extrait du document officiel.", "Price extracted from the official document.")}
+                              ? words.the_final_price
+                              : words.price_extracted_from}
                         </small>
                       </div>
 
@@ -1238,7 +1245,7 @@ export function IpoInsidersClient({
                         }
                       >
                         <span>
-                          {t("Confiance de la donnée", "Data confidence")}
+                          {words.data_confidence}
                         </span>
                         <strong>
                           {
@@ -1272,11 +1279,11 @@ export function IpoInsidersClient({
                               )
                             }
                           >
-                            {t("Ouvrir Focus", "Open Focus")}
+                            {words.open_focus}
                           </button>
                         ) : (
                           <span>
-                            {t("Pipeline à confirmer", "Pipeline to be confirmed")}
+                            {words.pipeline_to_be}
                           </span>
                         )}
 
@@ -1288,7 +1295,7 @@ export function IpoInsidersClient({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {t("Source officielle ↗", "Official source ↗")}
+                          {words.official_source}
                         </a>
                       </div>
                     </article>
@@ -1301,9 +1308,9 @@ export function IpoInsidersClient({
                   styles.empty
                 }
               >
-                {ipoLoading ? t("Chargement…", "Loading…")
-                  : ipoUnavailable ? t("Sources IPO indisponibles.", "IPO sources unavailable.")
-                  : t("Aucun événement ne correspond aux filtres.", "No event matches the filters.")}
+                {ipoLoading ? words.loading
+                  : ipoUnavailable ? words.ipo_sources_unavailable_2
+                  : words.no_event_matches}
               </div>
             )}
           </section>
@@ -1316,8 +1323,8 @@ export function IpoInsidersClient({
             {metric("Transactions", count(summary.transactions))}
             {metric(t("Achats", "Purchases"), count(summary.buys), styles.positive)}
             {metric(t("Ventes", "Sales"), count(summary.sells), styles.negative)}
-            {metric(t("Ratio d’achats", "Purchase ratio"), count(summary.buys + summary.sells ? summary.buy_ratio_percent.toFixed(0) + " %" : "—"))}
-            {metric(t("Flux net estimé", "Estimated net flow"), money("net"), !summary.net_value_currency || !summary.net_value ? styles.neutral : summary.net_value > 0 ? styles.positive : styles.negative)}
+            {metric(words.purchase_ratio, count(summary.buys + summary.sells ? summary.buy_ratio_percent.toFixed(0) + " %" : "—"))}
+            {metric(words.estimated_net_flow, money("net"), !summary.net_value_currency || !summary.net_value ? styles.neutral : summary.net_value > 0 ? styles.positive : styles.negative)}
           </section>
 
           <section
@@ -1333,7 +1340,7 @@ export function IpoInsidersClient({
             >
               <label>
                 <span>
-                  {t("ANALYSE PAR TITRE", "SECURITY ANALYSIS")}
+                  {words.security_analysis}
                 </span>
                 <input
                   value={insiderInput}
@@ -1360,7 +1367,7 @@ export function IpoInsidersClient({
                     setInsiderInput("");
                   }}
                 >
-                  {t("Retour au radar", "Back to radar")}
+                  {words.back_to_radar}
                 </button>
               ) : null}
             </form>
@@ -1386,7 +1393,7 @@ export function IpoInsidersClient({
                   Canada
                 </option>
                 <option value="us">
-                  {t("États-Unis — SEC", "United States — SEC")}
+                  {words.united_states_sec}
                 </option>
               </select>
             </label>
@@ -1448,12 +1455,12 @@ export function IpoInsidersClient({
                   {t("Ventes", "Sales")}
                 </option>
                 <option value="grant">
-                  {t("Attributions", "Grants")}
+                  {words.grants}
                 </option>
                 <option value="exercise">
-                  {t("Exercices", "Exercises")}
+                  {words.exercises}
                 </option>
-                <option value="tax">{t("Retenues fiscales", "Tax withholding")}</option>
+                <option value="tax">{words.tax_withholding}</option>
                 <option value="other">{t("Autres", "Other")}</option>
               </select>
             </label>
@@ -1462,10 +1469,10 @@ export function IpoInsidersClient({
           {insiders.trades.length > 0 && (yahooUsed || insiders.message ||
               (!summary.net_value_currency && summary.buys + summary.sells > 0)) && (
             <div role="status" className={styles.coverage}>
-              {yahooUsed && <span>{t("Source de secours · Yahoo Finance", "Fallback source · Yahoo Finance")}</span>}
+              {yahooUsed && <span>{words.fallback_source_yahoo}</span>}
               {insiders.message && <span>{t(insiders.message, "Coverage is partial or includes cached observations.")}</span>}
               {!insiders.summary.net_value_currency && insiders.summary.buys + insiders.summary.sells > 0 &&
-                <span>{t("Total indisponible. Montants incomplets ou devises non comparables.", "No total for missing amounts, mixed or unknown currencies.")}</span>}
+                <span>{words.no_total_for}</span>}
             </div>
           )}
           {insidersError ? (
@@ -1485,7 +1492,7 @@ export function IpoInsidersClient({
                   })
                 }
               >
-                {t("Réessayer", "Try again")}
+                {words.try_again}
               </button>
             </div>
           ) : null}
@@ -1509,7 +1516,7 @@ export function IpoInsidersClient({
                   {insiderProgressLabel}
                 </strong>
                 <small>
-                  {t("Chargement progressif du radar.", "Loading available results.")}
+                  {words.loading_available_results}
                 </small>
               </div>
             </div>
@@ -1531,7 +1538,7 @@ export function IpoInsidersClient({
                     styles.eyebrow
                   }
                 >
-                  {t("RADAR DES INITIÉS", "INSIDER RADAR")}
+                  {words.insider_radar}
                 </span>
                 <h2>
                   {activeTicker
@@ -1541,8 +1548,8 @@ export function IpoInsidersClient({
               </div>
               <p role="status">
                 {insidersLoading
-                  ? t("Analyse en cours…", "Analysis in progress…")
-                  : insiderCoverageUnavailable ? t("Collecte indisponible", "Collection unavailable")
+                  ? words.analysis_in_progress
+                  : insiderCoverageUnavailable ? words.collection_unavailable
                   : t(`${filteredTrades.length} transactions · ${insiders.scanned_symbols} titres ou dépôts sondés`, `${filteredTrades.length} transactions · ${insiders.scanned_symbols} securities or filings scanned`)}
               </p>
             </header>
@@ -1553,7 +1560,7 @@ export function IpoInsidersClient({
                 `Filtering the latest ${insiders.trades.length} of ${insiders.summary.transactions} transactions. Metrics cover all recorded transactions.`)}</p>
             )}
             {filteredTrades.length ? (
-              <div role="region" tabIndex={0} aria-label={t("Transactions des initiés", "Insider transactions")}
+              <div role="region" tabIndex={0} aria-label={words.insider_transactions}
                 className={
                   styles.tradeTable
                 }
@@ -1564,9 +1571,9 @@ export function IpoInsidersClient({
                   }
                 >
                   <span>
-                    {t("Titre et initié", "Security and insider")}
+                    {words.security_and_insider}
                   </span>
-                  <span>{t("Opération", "Transaction")}</span>
+                  <span>{words.transaction}</span>
                   <span>{t("Actions", "Shares")}</span>
                   <span>{t("Prix", "Price")}</span>
                   <span>{t("Valeur", "Value")}</span>
@@ -1647,13 +1654,13 @@ export function IpoInsidersClient({
                         <small>
                           {insiderPriceLabel(trade.price_type, language)}
                           {trade.currency_source === "source"
-                            ? ` · ${t("déclaration source", "source filing")}`
+                            ? ` · ${words.source_filing}`
                             : trade.currency_source === "verified"
-                              ? ` · ${t("devise vérifiée", "verified currency")}`
+                              ? ` · ${words.verified_currency}`
                               : !trade.price_currency
-                                ? ` · ${t("devise à confirmer", "currency to confirm")}`
+                                ? ` · ${words.currency_to_confirm}`
                                 : trade.currency_source === "inferred"
-                                  ? ` · ${t("devise estimée", "inferred currency")}`
+                                  ? ` · ${words.inferred_currency}`
                                   : ""}
                         </small>
                       </span>
@@ -1673,7 +1680,7 @@ export function IpoInsidersClient({
                               styles.unusual
                             }
                           >
-                            {t("INHABITUELLE", "UNUSUAL")}
+                            {words.unusual}
                           </small>
                         ) : null}
                       </span>
@@ -1704,22 +1711,22 @@ export function IpoInsidersClient({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {t("Officiel ↗", "Official ↗")}
+                          {words.official}
                         </a>
                       </span>
                       </div>
                       <details className={styles.tradeDetails}>
-                        <summary>{t("Détails de la transaction", "Transaction details")}</summary>
+                        <summary>{words.transaction_details}</summary>
                         <dl>
                           <div><dt>{t("Donnée", "Data")}</dt><dd>{t(trade.source_name, trade.source_name.replace("source secondaire", "secondary source"))}</dd></div>
-                          <div><dt>{t("Vérification officielle", "Official verification")}</dt><dd>{trade.regulatory_source_name ?? (trade.market === "Canada" ? "SEDI" : "SEC EDGAR")}</dd></div>
-                          <div><dt>{t("Code transaction", "Transaction code")}</dt><dd>{trade.transaction_code || t("N/D", "N/A")}</dd></div>
-                          <div><dt>{t("Classification", "Classification")}</dt><dd>{classificationSourceLabel(trade.classification_source, language)}</dd></div>
+                          <div><dt>{words.official_verification}</dt><dd>{trade.regulatory_source_name ?? (trade.market === "Canada" ? "SEDI" : "SEC EDGAR")}</dd></div>
+                          <div><dt>{words.transaction_code}</dt><dd>{trade.transaction_code || t("N/D", "N/A")}</dd></div>
+                          <div><dt>{words.classification}</dt><dd>{classificationSourceLabel(trade.classification_source, language)}</dd></div>
                           <div><dt>{t("Type", "Type")}</dt><dd>{insiderPriceLabel(trade.price_type, language)}</dd></div>
-                          <div><dt>{t("Prix déclaré", "Reported price")}</dt><dd>{formatMoney(trade.price, language, trade.price_currency, false)}</dd></div>
-                          <div><dt>{t("Cours ce jour-là", "Market range that day")}</dt><dd>{trade.market_price_ranges?.length
+                          <div><dt>{words.reported_price}</dt><dd>{formatMoney(trade.price, language, trade.price_currency, false)}</dd></div>
+                          <div><dt>{words.market_range_that}</dt><dd>{trade.market_price_ranges?.length
                             ? trade.market_price_ranges.map((item) => `${item.listing}: ${item.low.toFixed(2)}–${item.high.toFixed(2)} ${item.currency}`).join(" · ")
-                            : t("Indisponible", "Unavailable")}</dd></div>
+                            : words.unavailable_1}</dd></div>
                           <div><dt>{t("Statut", "Status")}</dt><dd>{(language === "fr" && trade.price_validation_detail) || validationLabel(trade.price_validation, language)}</dd></div>
                         </dl>
                       </details>
@@ -1748,8 +1755,8 @@ export function IpoInsidersClient({
               >
                 <strong>
                   {insiderCoverageUnavailable
-                    ? t("Couverture automatisée indisponible", "Automated coverage unavailable")
-                    : t("Aucune transaction observée", "No transaction observed")}
+                    ? words.automated_coverage_unavailable
+                    : words.no_transaction_observed}
                 </strong>
                 <p>
                   {insiderCoverageUnavailable
@@ -1770,7 +1777,7 @@ export function IpoInsidersClient({
                       })
                     }
                   >
-                    {t("Relancer la collecte", "Restart collection")}
+                    {words.restart_collection}
                   </button>
                   {insiderMarket ===
                   "canada" ? (
@@ -1779,7 +1786,7 @@ export function IpoInsidersClient({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {t("Vérifier dans SEDI ↗", "Verify in SEDI ↗")}
+                      {words.verify_in_sedi}
                     </a>
                   ) : (
                     <a
@@ -1787,7 +1794,7 @@ export function IpoInsidersClient({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {t("Vérifier dans EDGAR ↗", "Verify in EDGAR ↗")}
+                      {words.verify_in_edgar}
                     </a>
                   )}
                 </div>
@@ -1796,10 +1803,10 @@ export function IpoInsidersClient({
           </section>
 
           <section className={styles.flowPanel}>
-            {metric(t("Achats estimés", "Estimated purchases"), money("buy"), styles.positive)}
-            {metric(t("Ventes estimées", "Estimated sales"), money("sell"), styles.negative)}
-            {metric(t("Attributions et exercices", "Grants and exercises"), count(summary.grants_and_exercises))}
-            {metric(t("Transactions inhabituelles", "Unusual transactions"), count(summary.unusual_transactions))}
+            {metric(words.estimated_purchases, money("buy"), styles.positive)}
+            {metric(words.estimated_sales, money("sell"), styles.negative)}
+            {metric(words.grants_and_exercises, count(summary.grants_and_exercises))}
+            {metric(words.unusual_transactions, count(summary.unusual_transactions))}
           </section>
 
           {sourcePanel}
@@ -1809,7 +1816,7 @@ export function IpoInsidersClient({
               styles.methodFooter
             }
           >
-            {t("Canada · MarketBeat ou Yahoo Finance, à vérifier dans SEDI. États-Unis · SEC 4 et 4/A. Flux net hors attributions et exercices.", "Canada · MarketBeat or Yahoo Finance, check SEDI. US · SEC 4 and 4/A. Net flow excludes grants and exercises.")}
+            {words.canada_marketbeat_or}
           </footer>
         </>
       )}

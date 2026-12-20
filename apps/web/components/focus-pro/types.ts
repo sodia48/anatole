@@ -30,18 +30,22 @@ export type TimeframeDefinition = {
   refreshMs?: number;
 };
 
+function frame(id: FocusTimeframe, range: string, providerInterval: string, refreshMs?: number, aggregate?: number): TimeframeDefinition {
+  return { id, label: id, range, providerInterval, refreshMs, aggregate };
+}
+
 export const TIMEFRAMES: readonly TimeframeDefinition[] = [
-  { id: "1m", label: "1m", range: "1d", providerInterval: "1m", refreshMs: 15_000 },
-  { id: "2m", label: "2m", range: "5d", providerInterval: "2m", refreshMs: 30_000 },
-  { id: "5m", label: "5m", range: "5d", providerInterval: "5m", refreshMs: 60_000 },
-  { id: "15m", label: "15m", range: "1mo", providerInterval: "15m", refreshMs: 60_000 },
-  { id: "30m", label: "30m", range: "1mo", providerInterval: "30m", refreshMs: 60_000 },
-  { id: "1h", label: "1h", range: "3mo", providerInterval: "60m", refreshMs: 120_000 },
-  { id: "4h", label: "4h", range: "3mo", providerInterval: "60m", aggregate: 4, refreshMs: 300_000 },
-  { id: "1D", label: "1D", range: "1y", providerInterval: "1d" },
-  { id: "1W", label: "1W", range: "5y", providerInterval: "1wk" },
-  { id: "1M", label: "1M", range: "10y", providerInterval: "1mo" },
-] as const;
+  frame("1m", "1d", "1m", 15_000),
+  frame("2m", "5d", "2m", 30_000),
+  frame("5m", "5d", "5m", 60_000),
+  frame("15m", "1mo", "15m", 60_000),
+  frame("30m", "1mo", "30m", 60_000),
+  frame("1h", "3mo", "60m", 120_000),
+  frame("4h", "3mo", "60m", 300_000, 4),
+  frame("1D", "1y", "1d"),
+  frame("1W", "5y", "1wk"),
+  frame("1M", "10y", "1mo"),
+];
 
 export type DrawingTool =
   | "cursor"
@@ -150,6 +154,7 @@ export type FundamentalMarker = {
   title: string;
   detail: string;
   source: string;
+  url?:string;
 };
 
 export type IndicatorPoint = {
@@ -181,32 +186,14 @@ export function createDefaultFocusLayout(ticker: string): FocusLayout {
     ticker: symbol,
     chart_type: "candles",
     timeframe: "1D",
-    indicators: [
-      {
-        id: "sma-20",
-        definition_id: "sma",
-        inputs: { period: 20, source: "close" },
-        colors: ["#2c9cff"],
-        line_width: 2,
-        visible: true,
-      },
-      {
-        id: "sma-50",
-        definition_id: "sma",
-        inputs: { period: 50, source: "close" },
-        colors: ["#13d0c5"],
-        line_width: 2,
-        visible: true,
-      },
-      {
-        id: "sma-200",
-        definition_id: "sma",
-        inputs: { period: 200, source: "close" },
-        colors: ["#8a63ff"],
-        line_width: 2,
-        visible: true,
-      },
-    ],
+    indicators: [20, 50, 200].map((period, index) => ({
+      id: "sma-" + period,
+      definition_id: "sma",
+      inputs: { period, source: "close" },
+      colors: [["#2c9cff", "#13d0c5", "#8a63ff"][index]],
+      line_width: 2,
+      visible: true,
+    })),
     drawings: [],
     comparisons: [],
     panes: [],

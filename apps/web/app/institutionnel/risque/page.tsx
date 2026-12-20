@@ -1,3 +1,5 @@
+import { PageCopy } from "@/components/workspace/PageCopy";
+import { holdingsCopy } from "@/components/workspace/holdings-copy";
 import { PortfolioClient } from "@/components/workspace/PortfolioClient";
 
 export default function InstitutionalRiskPage() {
@@ -14,7 +16,7 @@ export default function InstitutionalRiskPage() {
         <h1 style={{ margin: 0 }}>Risk Center</h1>
       </header>
 
-      <PortfolioClient initialIntelligenceTab="risk" />
+      <PageCopy value={holdingsCopy}><PortfolioClient initialIntelligenceTab="risk" /></PageCopy>
     </section>
   );
 }

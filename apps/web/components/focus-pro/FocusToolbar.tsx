@@ -55,15 +55,16 @@ export function FocusToolbar({
 
   const navigate = () => {
     const clean = symbol.trim().toUpperCase().replace(/\.TO$/, "");
-    if (clean) router.push(`/focus/${encodeURIComponent(clean)}`);
+    if (clean && clean!==ticker.replace(/\.TO$/, "")) router.push(`/focus/${encodeURIComponent(clean)}?view=chart`);
   };
 
-  const fullscreen = () => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      void document.documentElement.requestFullscreen();
-    }
+  const fullscreen = async (host:HTMLElement) => {
+    const stage=host.closest<HTMLElement>(".fp-workspace");
+    if(!stage)return;
+    if(document.fullscreenElement){await document.exitFullscreen();return;}
+    if(stage.classList.contains("fp-expanded")){stage.classList.remove("fp-expanded");return;}
+    try{await stage.requestFullscreen();}
+    catch{stage.classList.add("fp-expanded");}
   };
 
   return (
@@ -102,28 +103,21 @@ export function FocusToolbar({
         </select>
       </div>
       <div className="fp-toolbarActions">
-        <button className="fp-button" type="button" onClick={onToggleIndicators}>
-          <FocusGlyph name="Layers3" /> {pick(language, "Indicateurs", "Indicators")}
-        </button>
-        <button className="fp-button" type="button" onClick={onToggleCompare}>
-          <FocusGlyph name="Columns3" /> {pick(language, "Comparer", "Compare")}
-        </button>
-        <button className="fp-button" type="button" onClick={onCreateAlert}>
-          <FocusGlyph name="BellPlus" /> {pick(language, "Alerte", "Alert")}
-        </button>
-        <button className="fp-button" type="button" onClick={onToggleLayouts}>
-          <FocusGlyph name="Save" /> Layout
-        </button>
-        <button className="fp-button" type="button" onClick={onToggleStrategy}>
-          <FocusGlyph name="FlaskConical" /> Strategy
-        </button>
-        <button className="fp-button" type="button" onClick={onTogglePaper}>
-          <FocusGlyph name="WalletCards" /> PAPER
-        </button>
+        {([
+          ["Layers3","Indicateurs","Indicators",onToggleIndicators],
+          ["Columns3","Comparer","Compare",onToggleCompare],
+          ["BellPlus","Alerte","Alert",onCreateAlert],
+          ["Save","Layout","Layout",onToggleLayouts],
+          ["FlaskConical","Stratégie","Strategy",onToggleStrategy],
+          ["WalletCards","PAPER","PAPER",onTogglePaper],
+        ] as const).map(([icon,fr,en,action])=>
+          <button key={icon} className="fp-button" type="button" onClick={action}>
+            <FocusGlyph name={icon}/> {pick(language,fr,en)}
+          </button>)}
         <button className="fp-iconButton" type="button" onClick={onSaveLayout} aria-label={pick(language, "Sauvegarder le layout", "Save layout")}>
           <FocusGlyph name="Save" />
         </button>
-        <button className="fp-iconButton" type="button" onClick={fullscreen} aria-label={pick(language, "Plein écran", "Fullscreen")}>
+        <button className="fp-iconButton" type="button" onClick={e=>void fullscreen(e.currentTarget)} aria-label={pick(language, "Plein écran", "Fullscreen")}>
           <FocusGlyph name="Expand" />
         </button>
       </div>

@@ -6,6 +6,39 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+from app.schemas.fundamentals import FinancialSource
+
+
+class ResearchInput(BaseModel):
+    label_fr: str
+    label_en: str
+    value: float
+    period_end: datetime
+    unit: str | None
+    native_currency: str | None
+    source: FinancialSource | None
+    calculated: bool = False
+    revised: bool = False
+
+
+class ResearchChange(BaseModel):
+    key: str
+    label_fr: str
+    label_en: str
+    kind: Literal["strength", "vulnerability", "observation"]
+    value: float
+    unit: str
+    equation: str
+    terms: list[ResearchInput]
+
+
+class ValuationRank(BaseModel):
+    key: str
+    value: float
+    start: str
+    end: str
+    count: int
+    percentile: float | None = None
 
 
 class FundamentalObservation(BaseModel):
@@ -22,6 +55,8 @@ class FundamentalObservation(BaseModel):
     source_type: str | None = None
     source_confidence: Literal["official", "secondary", "unclassified"] = "unclassified"
     filed_at: datetime | None = None
+    terms: list[ResearchInput] = Field(default_factory=list)
+    equation: str | None = None
 
 
 class FundamentalMeasure(BaseModel):
@@ -36,6 +71,7 @@ class FundamentalMeasure(BaseModel):
     reason_en: str | None = None
     method_fr: str
     method_en: str
+    averages: dict[int, float] = Field(default_factory=dict)
 
 
 class FundamentalScoreContribution(BaseModel):
@@ -78,6 +114,9 @@ class SectorInsight(BaseModel):
     source_url: str | None = None
     source_confidence: Literal["official", "secondary", "unclassified"] = "unclassified"
     filed_at: datetime | None = None
+    history: list[ResearchInput] = Field(default_factory=list)
+    period_type: Literal["annual", "quarterly"] | None = None
+    change: float | None = None
 
 
 class FundamentalDiagnostic(BaseModel):
@@ -103,6 +142,11 @@ class FundamentalDiagnostic(BaseModel):
     methodology_en: str
     missing_data: list[str] = Field(default_factory=list)
     global_score: None = None
+    changes: list[ResearchChange] = Field(default_factory=list)
+    valuations: list[ValuationRank] = Field(default_factory=list)
+    annual_count: int = 0
+    quarter_count: int = 0
+    official_count: int = 0
 
 
 class PeerCandidate(BaseModel):

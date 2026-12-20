@@ -92,6 +92,8 @@ def build_rows_from_quotes_and_histories(
         quote.symbol.replace("-", ".").upper(): quote
         for quote in quotes
     }
+    from app.services.fundamentals import fundamentals_service
+
     rows: list[ScreenerRow] = []
     for constituent in constituents:
         symbol = constituent.ticker
@@ -124,7 +126,18 @@ def build_rows_from_quotes_and_histories(
             if candles
             else (None, None, None)
         )
+        research = fundamentals_service.recent_snapshot(quote.ticker)
+        metrics = research.metrics if research else None
         rows.append(ScreenerRow(
+            closes=[c.close for c in candles[-64:]] if not quote.source.startswith("demo") else [],
+            market_cap=metrics.market_cap if metrics else None,
+            cap_currency=research.currency if research else None,
+            trailing_pe=metrics.trailing_pe if metrics else None,
+            roe=metrics.return_on_equity if metrics else None,
+            revenue_growth=metrics.revenue_growth if metrics else None,
+            earnings_growth=metrics.earnings_growth if metrics else None,
+            ratios_source=research.source if research else None,
+            ratios_at=research.generated_at if research else None,
             ticker=quote.ticker,
             symbol=symbol,
             name=constituent.name,

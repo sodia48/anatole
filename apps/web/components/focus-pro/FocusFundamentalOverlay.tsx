@@ -13,9 +13,9 @@ function seconds(value: string): number | null {
   return Number.isFinite(parsed) ? Math.floor(parsed / 1_000) : null;
 }
 
-function compact(value: number | null): string {
+function compact(value: number | null, lang:AnatoleLanguage): string {
   if (value === null) return "N/D";
-  return new Intl.NumberFormat("fr-CA", {
+  return new Intl.NumberFormat(lang+"-CA", {
     notation: "compact",
     maximumFractionDigits: 2,
   }).format(value);
@@ -23,6 +23,7 @@ function compact(value: number | null): string {
 
 export function buildFundamentalMarkers(
   snapshot: FocusFundamentalOverlaySnapshot | null,
+  lang:AnatoleLanguage="fr",
 ): FundamentalMarker[] {
   if (!snapshot) return [];
   const markers: FundamentalMarker[] = [];
@@ -34,7 +35,7 @@ export function buildFundamentalMarkers(
       time,
       kind: "earnings",
       title: "E",
-      detail: "Date de résultats publiée par la source fondamentale.",
+      detail:pick(lang,"Date de résultats publiée par la source fondamentale.","Reported earnings date."),
       source: snapshot.source,
     });
   }
@@ -48,7 +49,7 @@ export function buildFundamentalMarkers(
         time,
         kind: "revenue",
         title: "R",
-        detail: `Fin de période · revenus ${compact(period.total_revenue)}`,
+        detail: pick(lang,"Fin de période · revenus ","Period end · revenue ")+compact(period.total_revenue,lang),
         source: sourceName,
       });
     }
@@ -58,7 +59,7 @@ export function buildFundamentalMarkers(
         time,
         kind: "eps",
         title: "EPS",
-        detail: `Fin de période · BPA dilué ${period.diluted_eps.toFixed(3)}`,
+        detail: pick(lang,"Fin de période · BPA dilué ","Period end · diluted EPS ")+period.diluted_eps.toLocaleString(lang+"-CA"),
         source: sourceName,
       });
     }
@@ -76,9 +77,7 @@ export function buildFundamentalMarkers(
       time,
       kind: "dividend",
       title: kind === "ex" ? "D·EX" : "D",
-      detail: kind === "ex"
-        ? `Date ex-dividende${snapshot.metrics.dividend_rate === null ? "" : ` · ${snapshot.metrics.dividend_rate.toFixed(2)}`}`
-        : "Date de paiement du dividende",
+      detail:kind==="ex"?pick(lang,"Date ex-dividende","Ex-dividend date"):pick(lang,"Date de paiement du dividende","Dividend payment"),
       source: snapshot.source,
     });
   }
@@ -109,23 +108,23 @@ export function FocusFundamentalOverlay({
         <button className={`fp-iconButton ${enabled ? "fp-buttonActive" : ""}`} type="button" onClick={onToggle} aria-pressed={enabled} aria-label={pick(language, "Afficher les événements fondamentaux", "Show fundamental events")}>{enabled ? <FocusGlyph name="Eye" size={14} /> : <FocusGlyph name="EyeOff" size={14} />}</button>
       </header>
       <div className="fp-sectionBody">
-        <span className="fp-muted">{loading ? pick(language, "Chargement…", "Loading…") : `${markers.length} ${pick(language, "marqueurs officiels ou sourcés", "official or sourced markers")}`}</span>
+        <span className="fp-muted">{loading ? pick(language, "Chargement…", "Loading…") : `${markers.filter(m=>!m.id.startsWith("market-")).length} ${pick(language, "marqueurs officiels ou sourcés", "official or sourced markers")} · ${markers.length} total`}</span>
         {enabled ? (
-          <ul className="fp-list">
-            {markers.slice(-8).reverse().map((marker) => (
+          <ul className="fp-list" style={{maxHeight:300,overflowY:"auto"}}>
+            {markers.slice().reverse().map((marker) => (
               <li className="fp-listItem" key={marker.id}>
                 <button className="fp-button" type="button" onClick={() => onSelect(marker)}>
-                  <strong>{marker.title}</strong> {new Date(marker.time * 1_000).toLocaleDateString()}
+                  <strong>{marker.title}</strong> {new Date(marker.time * 1_000).toLocaleDateString(language+"-CA",{timeZone:"UTC"})}
                 </button>
               </li>
             ))}
           </ul>
         ) : null}
-        {selected ? (
+        {enabled && selected ? (
           <div className="fp-notice" role="status">
-            <strong>{selected.title} · {new Date(selected.time * 1_000).toLocaleDateString()}</strong><br />
+            <strong>{selected.title} · {new Date(selected.time * 1_000).toLocaleDateString(language+"-CA",{timeZone:"UTC"})}</strong><br />
             {selected.detail}<br />
-            Source : {selected.source}
+            Source · {selected.url?.startsWith("https://")?<a href={selected.url} target="_blank" rel="noreferrer">{selected.source} ↗</a>:selected.source}
           </div>
         ) : null}
       </div>

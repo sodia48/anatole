@@ -24,6 +24,7 @@ import {
 } from "@/components/layout/AppIcons";
 import { useMemo, useState } from "react";
 
+import { useAdviceCopy } from "./AdviceCopy";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
 import type { AdvisorProfile } from "@/lib/types";
 
@@ -532,6 +533,7 @@ export function AdvisorV4Layer({
   dashboardMode: boolean;
   onApplyProfile: (profile: AdvisorProfile) => void;
 }) {
+  const copy = useAdviceCopy("AdvisorV4Layer", language);
   const [state, setState] = useState<WorkspaceState>(readState);
   const [tab, setTab] = useState<WorkbenchTab>("twin");
   const [decisionText, setDecisionText] = useState("");
@@ -970,11 +972,7 @@ export function AdvisorV4Layer({
           `Marge mensuelle modélisée : ${money(baseMonthlyMargin, currency, language)}.`,
           `Modelled monthly margin: ${money(baseMonthlyMargin, currency, language)}.`,
         )
-      : pick(
-          language,
-          "Le revenu mensuel est encore N/D; le cash-flow ne peut pas être complet.",
-          "Monthly income is still N/A; cash flow cannot yet be complete.",
-        ),
+      : copy.monthly_income,
     forecastMinimum < 0
       ? pick(
           language,
@@ -992,18 +990,14 @@ export function AdvisorV4Layer({
           `Dettes saisies : ${money(debtsTotal, currency, language)} à un taux pondéré de ${percent(weightedDebtRate)}.`,
           `Entered debt: ${money(debtsTotal, currency, language)} at a weighted rate of ${percent(weightedDebtRate)}.`,
         )
-      : pick(language, "Aucune dette détaillée saisie.", "No detailed debt entered."),
+      : copy.no_detailed,
     mortgagePrincipal > 0
       ? pick(
           language,
           `Scénario hypothécaire : paiement estimé ${money(monthlyMortgage, currency, language)} / mois.`,
           `Mortgage scenario: estimated payment ${money(monthlyMortgage, currency, language)} / month.`,
         )
-      : pick(
-          language,
-          "Aucun scénario hypothécaire complet pour l’instant.",
-          "No complete mortgage scenario yet.",
-        ),
+      : copy.no_complete,
   ].filter((item): item is string => item !== null);
 
   const qualityRows = [
@@ -1026,7 +1020,7 @@ export function AdvisorV4Layer({
       value: money(netWorth, currency, language),
       source: "Anatole",
       status: netWorth == null ? "N/D" : pick(language, "Calculé", "Calculated"),
-      formula: pick(language, "Actifs saisis − dettes saisies", "Entered assets − entered debts"),
+      formula: copy.entered_assets,
     },
     {
       label: pick(language, "Marge mensuelle", "Monthly margin"),
@@ -1034,14 +1028,10 @@ export function AdvisorV4Layer({
       source: "Anatole",
       status:
         baseMonthlyMargin == null ? "N/D" : pick(language, "Calculé", "Calculated"),
-      formula: pick(
-        language,
-        "Revenus − dépenses − paiements de dette − contributions",
-        "Income − expenses − debt payments − contributions",
-      ),
+      formula: copy.income_expenses,
     },
     {
-      label: pick(language, "Paiement hypothécaire", "Mortgage payment"),
+      label: copy.mortgage_paymen,
       value:
         mortgagePrincipal > 0
           ? money(monthlyMortgage, currency, language)
@@ -1051,22 +1041,14 @@ export function AdvisorV4Layer({
         mortgagePrincipal > 0
           ? pick(language, "Calculé", "Calculated")
           : "N/D",
-      formula: pick(
-        language,
-        "Capital, taux saisi et amortissement",
-        "Principal, entered rate and amortization",
-      ),
+      formula: copy.principal_enter,
     },
     {
-      label: pick(language, "Prévision de liquidités", "Cash forecast"),
+      label: copy.cash_forecast,
       value: money(forecast[forecast.length - 1], currency, language),
       source: "Anatole",
       status: pick(language, "Calculé", "Calculated"),
-      formula: pick(
-        language,
-        "Solde initial + marge + événements + scénario",
-        "Opening balance + margin + events + scenario",
-      ),
+      formula: copy.opening_balance,
     },
   ];
 
@@ -1101,18 +1083,10 @@ export function AdvisorV4Layer({
             <small>{pick(language, "moteur V4 migré", "V4 engine migrated")}</small>
           </span>
           <h2>
-            {pick(
-              language,
-              "Ton système financier personnel, dans un seul cockpit.",
-              "Your personal financial system, in one cockpit.",
-            )}
+            {copy.personal_financ}
           </h2>
           <p>
-            {pick(
-              language,
-              "Patrimoine, cash-flow, objectifs, fiscalité, dettes, hypothèque, événements et provenance des données sont reliés sans inventer les valeurs manquantes.",
-              "Net worth, cash flow, goals, tax accounts, debt, mortgage, life events and data provenance are connected without inventing missing values.",
-            )}
+            {copy.net_worth}
           </p>
         </div>
         <div className={"anatole-advisor4_heroActions__"}>
@@ -1133,12 +1107,12 @@ export function AdvisorV4Layer({
         <article>
           <span>{pick(language, "Valeur nette", "Net worth")}</span>
           <strong>{money(netWorth, currency, language)}</strong>
-          <small>{pick(language, "Actifs et dettes saisis", "Entered assets and debt")}</small>
+          <small>{copy.entered_assets2}</small>
         </article>
         <article>
           <span>{pick(language, "Marge mensuelle", "Monthly margin")}</span>
           <strong>{money(baseMonthlyMargin, currency, language)}</strong>
-          <small>{pick(language, "Après dépenses, dettes et objectifs", "After expenses, debt and goals")}</small>
+          <small>{copy.after_expenses}</small>
         </article>
         <article>
           <span>{pick(language, "Objectifs", "Goals")}</span>
@@ -1146,7 +1120,7 @@ export function AdvisorV4Layer({
           <small>/ {money(totalGoalTarget, currency, language)}</small>
         </article>
         <article>
-          <span>{pick(language, "Liquidités projetées", "Projected cash")}</span>
+          <span>{copy.projected_cash}</span>
           <strong>{money(forecast[forecast.length - 1], currency, language)}</strong>
           <small>{os.forecastMonths} {pick(language, "mois", "months")}</small>
         </article>
@@ -1159,7 +1133,7 @@ export function AdvisorV4Layer({
             <strong>{money(netWorth, currency, language)}</strong>
           </div>
           <label>
-            <span>{pick(language, "Revenu mensuel net", "Net monthly income")}</span>
+            <span>{copy.net_monthly}</span>
             <input
               type="number"
               min="0"
@@ -1187,11 +1161,11 @@ export function AdvisorV4Layer({
               min="0"
               value={debtsTotal || ""}
               readOnly
-              aria-label={pick(language, "Dette totale calculée", "Calculated total debt")}
+              aria-label={copy.calculated_tota}
             />
           </label>
           <div className={"anatole-advisor4_quickBalanceFooter__"}>
-            <span>{pick(language, "Flux mensuel libre", "Monthly free cash flow")}</span>
+            <span>{copy.monthly_free}</span>
             <strong>{money(baseMonthlyMargin, currency, language)}</strong>
           </div>
         </section>
@@ -1204,22 +1178,14 @@ export function AdvisorV4Layer({
           </span>
           <h3>{pick(language, "Et si… ?", "What if…?")}</h3>
           <p>
-            {pick(
-              language,
-              "Le texte reste une note de scénario. Les impacts numériques viennent seulement des champs structurés du Decision Lab.",
-              "The text remains a scenario note. Numeric impacts come only from structured Decision Lab fields.",
-            )}
+            {copy.text_remains}
           </p>
         </div>
         <textarea
           data-testid="advisor-decision-input"
           value={decisionText}
           onChange={(event) => setDecisionText(event.target.value)}
-          placeholder={pick(
-            language,
-            "Ex. Et si j’achetais une maison à 550 000 $ dans 3 ans ?",
-            "Example: What if I bought a $550,000 home in 3 years?",
-          )}
+          placeholder={copy.example_what}
         />
         {decisionPreview ? (
           <div
@@ -1229,7 +1195,7 @@ export function AdvisorV4Layer({
             <strong>
               {/maison|propri|home|mortgage|hypoth/i.test(decisionPreview.label)
                 ? pick(language, "Projet immobilier", "Home purchase")
-                : pick(language, "Scénario personnalisé", "Custom scenario")}
+                : copy.custom_scenario}
             </strong>
             <span>{decisionPreview.label}</span>
           </div>
@@ -1262,26 +1228,26 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>01 · FINANCIAL TWIN</span>
-              <h3>{pick(language, "Jumeau financier du ménage", "Household financial twin")}</h3>
-              <p>{pick(language, "Aucune donnée bancaire n’est inventée : tu renseignes les valeurs ou elles restent N/D.", "No banking data is invented: you enter values or they stay N/A.")}</p>
+              <h3>{copy.household_finan}</h3>
+              <p>{copy.no_banking}</p>
             </div>
             <Users size={24} />
           </div>
           <div className={"anatole-advisor4_formGrid__"}>
             {([
-              ["userIncome", pick(language, "Revenu net / mois", "Net income / month")],
-              ["partnerIncome", pick(language, "Revenu partenaire / mois", "Partner income / month")],
+              ["userIncome", copy.net_income],
+              ["partnerIncome", copy.partner_income],
               ["dependants", pick(language, "Personnes à charge", "Dependants")],
               ["cash", pick(language, "Liquidités", "Cash")],
               ["investments", pick(language, "Placements", "Investments")],
               ["property", pick(language, "Immobilier", "Property")],
               ["vehicles", pick(language, "Véhicules", "Vehicles")],
               ["otherAssets", pick(language, "Autres actifs", "Other assets")],
-              ["essentialExpenses", pick(language, "Dépenses essentielles / mois", "Essential expenses / month")],
-              ["discretionaryExpenses", pick(language, "Dépenses discrétionnaires / mois", "Discretionary expenses / month")],
-              ["housingCosts", pick(language, "Logement hors hypothèque / mois", "Housing excluding mortgage / month")],
-              ["insuranceCosts", pick(language, "Assurances / mois", "Insurance / month")],
-              ["otherFixedCosts", pick(language, "Autres charges fixes / mois", "Other fixed costs / month")],
+              ["essentialExpenses", copy.essential_expen],
+              ["discretionaryExpenses", copy.discretionary_e],
+              ["housingCosts", copy.housing_excludi],
+              ["insuranceCosts", copy.insurance_month],
+              ["otherFixedCosts", copy.other_fixed],
             ] as Array<[keyof HouseholdState, string]>).map(([key, label]) => (
               <label key={key}>
                 <span>{label}</span>
@@ -1308,8 +1274,8 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>02 · CASH-FLOW 12–36 MOIS</span>
-              <h3>{pick(language, "Voir la marge avant qu’elle ne disparaisse", "See margin before it disappears")}</h3>
-              <p>{pick(language, "La projection additionne les valeurs saisies, les événements et le scénario actif. Ce n’est pas une prévision de marché.", "The projection combines entered values, events and the active scenario. It is not a market forecast.")}</p>
+              <h3>{copy.see_margin}</h3>
+              <p>{copy.projection_comb}</p>
             </div>
             <div className={"anatole-advisor4_segmented__"}>
               {[12, 24, 36].map((months) => (
@@ -1338,7 +1304,7 @@ export function AdvisorV4Layer({
             <article><span>{pick(language, "Départ", "Opening")}</span><strong>{money(forecast[0], currency, language)}</strong></article>
             <article><span>{pick(language, "Minimum", "Minimum")}</span><strong>{money(forecastMinimum, currency, language)}</strong></article>
             <article><span>{pick(language, "Fin de période", "Period end")}</span><strong>{money(forecast[forecast.length - 1], currency, language)}</strong></article>
-            <article><span>{pick(language, "Marge mensuelle base", "Base monthly margin")}</span><strong>{money(baseMonthlyMargin, currency, language)}</strong></article>
+            <article><span>{copy.base_monthly}</span><strong>{money(baseMonthlyMargin, currency, language)}</strong></article>
           </div>
         </section>
       ) : null}
@@ -1348,7 +1314,7 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>03 · DECISION LAB</span>
-              <h3>{pick(language, "Tester une décision sans la confondre avec une recommandation", "Test a decision without treating it as a recommendation")}</h3>
+              <h3>{copy.test_decision}</h3>
             </div>
             <Calculator size={24} />
           </div>
@@ -1366,7 +1332,7 @@ export function AdvisorV4Layer({
               />
             </label>
             <label>
-              <span>{pick(language, "Commence dans (mois)", "Starts in (months)")}</span>
+              <span>{copy.starts_in}</span>
               <input
                 type="number"
                 min="1"
@@ -1400,7 +1366,7 @@ export function AdvisorV4Layer({
               />
             </label>
             <label>
-              <span>{pick(language, "Coût mensuel additionnel", "Additional monthly cost")}</span>
+              <span>{copy.additional_mont}</span>
               <input
                 type="number"
                 min="0"
@@ -1417,7 +1383,7 @@ export function AdvisorV4Layer({
               />
             </label>
             <label>
-              <span>{pick(language, "Variation de revenu / mois", "Income change / month")}</span>
+              <span>{copy.income_change}</span>
               <input
                 type="number"
                 value={os.decision.monthlyIncomeDelta}
@@ -1437,7 +1403,7 @@ export function AdvisorV4Layer({
             <article>
               <span>{pick(language, "Base", "Base")}</span>
               <strong>{money(baseMonthlyMargin, currency, language)} / {pick(language, "mois", "month")}</strong>
-              <small>{pick(language, "Sans la décision structurée", "Without the structured decision")}</small>
+              <small>{copy.without_structu}</small>
             </article>
             <article>
               <span>{pick(language, "Scénario", "Scenario")}</span>
@@ -1453,12 +1419,12 @@ export function AdvisorV4Layer({
                 )}{" "}
                 / {pick(language, "mois", "month")}
               </strong>
-              <small>{pick(language, "Après le mois de départ", "After the start month")}</small>
+              <small>{copy.after_start}</small>
             </article>
             <article>
               <span>{pick(language, "Impact 12 mois", "12-month impact")}</span>
               <strong>{money(decisionTwelveMonthImpact, currency, language)}</strong>
-              <small>{pick(language, "Calcul mécanique du scénario", "Mechanical scenario calculation")}</small>
+              <small>{copy.mechanical_scen}</small>
             </article>
           </div>
         </section>
@@ -1469,7 +1435,7 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>04 · OBJECTIFS MULTIPLES</span>
-              <h3>{pick(language, "Voir les objectifs ensemble, pas en silos", "See goals together, not in silos")}</h3>
+              <h3>{copy.see_goals}</h3>
             </div>
             <button type="button" className={"anatole-advisor4_addButton__"} onClick={addGoal}>
               <Plus size={12} />
@@ -1517,7 +1483,7 @@ export function AdvisorV4Layer({
                   />
                 </div>
                 <input
-                  aria-label={pick(language, "Contribution mensuelle", "Monthly contribution")}
+                  aria-label={copy.monthly_contrib}
                   type="number"
                   min="0"
                   value={goal.monthly}
@@ -1561,7 +1527,7 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_metricStrip__"}>
             <article><span>{pick(language, "Capital suivi", "Tracked capital")}</span><strong>{money(totalGoalCurrent, currency, language)}</strong></article>
             <article><span>{pick(language, "Cibles cumulées", "Combined targets")}</span><strong>{money(totalGoalTarget, currency, language)}</strong></article>
-            <article><span>{pick(language, "Contributions / mois", "Contributions / month")}</span><strong>{money(goalOutflows, currency, language)}</strong></article>
+            <article><span>{copy.contributions_m}</span><strong>{money(goalOutflows, currency, language)}</strong></article>
           </div>
         </section>
       ) : null}
@@ -1571,8 +1537,8 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>05 · HUB FISCAL CANADIEN</span>
-              <h3>{pick(language, "Suivre les espaces que tu connais déjà", "Track contribution room you already know")}</h3>
-              <p>{pick(language, "Anatole n’invente pas les droits de cotisation. Entre les montants de tes avis ou dossiers officiels.", "Anatole does not invent contribution room. Enter amounts from your official records.")}</p>
+              <h3>{copy.track_contribut}</h3>
+              <p>{copy.anatole_does}</p>
             </div>
             <FileCheck2 size={24} />
           </div>
@@ -1598,7 +1564,7 @@ export function AdvisorV4Layer({
                     />
                   </label>
                   <label>
-                    <span>{pick(language, "Cotisation planifiée", "Planned contribution")}</span>
+                    <span>{copy.planned_contrib}</span>
                     <input
                       type="number"
                       min="0"
@@ -1618,7 +1584,7 @@ export function AdvisorV4Layer({
           </div>
           <div className={"anatole-advisor4_disclaimer__"}>
             <ShieldCheck size={14} />
-            <span>{pick(language, "Les plafonds légaux et l’admissibilité ne sont pas déduits automatiquement ici. Vérifie les données officielles avant une décision fiscale.", "Legal limits and eligibility are not inferred automatically here. Verify official information before a tax decision.")}</span>
+            <span>{copy.legal_limits}</span>
           </div>
         </section>
       ) : null}
@@ -1628,7 +1594,7 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>06 · DEBT CENTER</span>
-              <h3>{pick(language, "Mesurer le coût des dettes saisies", "Measure the cost of entered debt")}</h3>
+              <h3>{copy.measure_cost}</h3>
             </div>
             <button type="button" className={"anatole-advisor4_addButton__"} onClick={addDebt}>
               <Plus size={12} />
@@ -1691,11 +1657,11 @@ export function AdvisorV4Layer({
                     />
                   </label>
                   <div className={"anatole-advisor4_debtOutcome__"}>
-                    <span>{pick(language, "Intérêt mensuel estimé", "Estimated monthly interest")}</span>
+                    <span>{copy.estimated_month}</span>
                     <b>{money(debt.balance * debt.annualRate / 100 / 12, currency, language)}</b>
                     <small>
                       {payoff == null
-                        ? pick(language, "Échéance N/D au paiement saisi", "Payoff N/A at entered payment")
+                        ? copy.payoff_na
                         : pick(language, `${payoff} mois estimés`, `${payoff} estimated months`)}
                       {payoff != null && payoffPlus200 != null && payoffPlus200 < payoff
                         ? pick(language, ` · scénario +200 $ : ${payoffPlus200} mois`, ` · +$200 scenario: ${payoffPlus200} months`)
@@ -1718,7 +1684,7 @@ export function AdvisorV4Layer({
               );
             })}
             {!os.debts.length ? (
-              <div className={"anatole-advisor4_emptyState__"}>{pick(language, "Ajoute une carte, marge, prêt étudiant, auto ou autre dette pour commencer.", "Add a card, line of credit, student loan, auto loan or other debt to begin.")}</div>
+              <div className={"anatole-advisor4_emptyState__"}>{copy.add_card}</div>
             ) : null}
           </div>
           <div className={"anatole-advisor4_metricStrip__"}>
@@ -1735,8 +1701,8 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>07 · MORTGAGE LAB</span>
-              <h3>{pick(language, "Achat, coût mensuel et renouvellement", "Purchase, monthly carrying cost and renewal")}</h3>
-              <p>{pick(language, "Calcul indicatif à partir des hypothèses saisies; ce n’est ni une approbation ni un taux offert.", "Illustrative calculation from entered assumptions; it is neither an approval nor an offered rate.")}</p>
+              <h3>{copy.purchase_monthl}</h3>
+              <p>{copy.illustrative_ca}</p>
             </div>
             <Home size={24} />
           </div>
@@ -1745,13 +1711,13 @@ export function AdvisorV4Layer({
               ["purchasePrice", pick(language, "Prix d’achat", "Purchase price")],
               ["downPayment", pick(language, "Mise de fonds", "Down payment")],
               ["annualRate", pick(language, "Taux annuel %", "Annual rate %")],
-              ["amortizationYears", pick(language, "Amortissement (ans)", "Amortization (years)")],
-              ["annualPropertyTax", pick(language, "Taxes foncières / an", "Property tax / year")],
-              ["monthlyCondo", pick(language, "Frais de condo / mois", "Condo fees / month")],
+              ["amortizationYears", copy.amortization_ye],
+              ["annualPropertyTax", copy.property_tax],
+              ["monthlyCondo", copy.condo_fees],
               ["monthlyInsurance", pick(language, "Assurance / mois", "Insurance / month")],
               ["annualMaintenance", pick(language, "Entretien / an", "Maintenance / year")],
-              ["renewalAfterYears", pick(language, "Renouvellement dans (ans)", "Renewal in (years)")],
-              ["renewalRate", pick(language, "Taux au renouvellement %", "Renewal rate %")],
+              ["renewalAfterYears", copy.renewal_in],
+              ["renewalRate", copy.renewal_rate],
             ] as Array<[keyof MortgageState, string]>).map(([key, label]) => (
               <label key={key}>
                 <span>{label}</span>
@@ -1772,19 +1738,19 @@ export function AdvisorV4Layer({
             ))}
           </div>
           <div className={"anatole-advisor4_metricStrip__"}>
-            <article><span>{pick(language, "Capital hypothécaire", "Mortgage principal")}</span><strong>{money(mortgagePrincipal, currency, language)}</strong></article>
+            <article><span>{copy.mortgage_princi}</span><strong>{money(mortgagePrincipal, currency, language)}</strong></article>
             <article><span>{pick(language, "Paiement estimé", "Estimated payment")}</span><strong>{money(mortgagePrincipal > 0 ? monthlyMortgage : null, currency, language)}</strong></article>
-            <article><span>{pick(language, "Coût logement / mois", "Housing cost / month")}</span><strong>{money(mortgagePrincipal > 0 ? housingMonthly : null, currency, language)}</strong></article>
-            <article><span>{pick(language, "Solde au renouvellement", "Balance at renewal")}</span><strong>{money(mortgagePrincipal > 0 ? balanceAtRenewal : null, currency, language)}</strong></article>
-            <article><span>{pick(language, "Paiement après renouvellement", "Payment after renewal")}</span><strong>{money(renewalPayment, currency, language)}</strong></article>
-            <article><span>{pick(language, "Scénario +2 points", "Scenario +2 points")}</span><strong>{money(mortgagePrincipal > 0 ? mortgagePayment(balanceAtRenewal, mortgageRate + 2, remainingAmortization) : null, currency, language)}</strong></article>
+            <article><span>{copy.housing_cost}</span><strong>{money(mortgagePrincipal > 0 ? housingMonthly : null, currency, language)}</strong></article>
+            <article><span>{copy.balance_at}</span><strong>{money(mortgagePrincipal > 0 ? balanceAtRenewal : null, currency, language)}</strong></article>
+            <article><span>{copy.payment_after}</span><strong>{money(renewalPayment, currency, language)}</strong></article>
+            <article><span>{copy.scenario_2}</span><strong>{money(mortgagePrincipal > 0 ? mortgagePayment(balanceAtRenewal, mortgageRate + 2, remainingAmortization) : null, currency, language)}</strong></article>
           </div>
           <Link
             className={"anatole-advisor4_shoppingLink__"}
             href="/assistant/magasiner?category=mortgage"
           >
             <WalletCards size={14} />
-            {pick(language, "Comparer les offres hypothécaires avec Magasiner", "Compare mortgage offers with Shopping")}
+            {copy.compare_mortgag}
             <ArrowRight size={13} />
           </Link>
         </section>
@@ -1795,7 +1761,7 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>08 · LIFE EVENTS ENGINE</span>
-              <h3>{pick(language, "Mettre les événements dans le temps", "Put life events on the timeline")}</h3>
+              <h3>{copy.put_life}</h3>
             </div>
             <button type="button" className={"anatole-advisor4_addButton__"} onClick={addEvent}>
               <Plus size={12} />
@@ -1884,7 +1850,7 @@ export function AdvisorV4Layer({
               </article>
             ))}
             {!os.events.length ? (
-              <div className={"anatole-advisor4_emptyState__"}>{pick(language, "Ajoute une propriété, un enfant, des études, une voiture, une interruption de revenu ou tout autre événement.", "Add a home purchase, child, education, vehicle, income interruption or any other event.")}</div>
+              <div className={"anatole-advisor4_emptyState__"}>{copy.add_home}</div>
             ) : null}
           </div>
         </section>
@@ -1895,8 +1861,8 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>09 · FINANCIAL BRIEF</span>
-              <h3>{pick(language, "Ce qui a du poids dans ton modèle aujourd’hui", "What carries weight in your model today")}</h3>
-              <p>{pick(language, "Le brief décrit les données et scénarios enregistrés. Il ne choisit pas une action à ta place.", "The brief describes saved data and scenarios. It does not choose an action for you.")}</p>
+              <h3>{copy.what_carries}</h3>
+              <p>{copy.brief_describes}</p>
             </div>
             <Bell size={24} />
           </div>
@@ -1920,7 +1886,7 @@ export function AdvisorV4Layer({
           <div className={"anatole-advisor4_panelHeading__"}>
             <div>
               <span>10 · EXPLAINABILITY + DATA QUALITY</span>
-              <h3>{pick(language, "D’où vient chaque chiffre ?", "Where does each number come from?")}</h3>
+              <h3>{copy.where_does}</h3>
             </div>
             <Database size={24} />
           </div>
@@ -1946,7 +1912,7 @@ export function AdvisorV4Layer({
           </div>
           <div className={"anatole-advisor4_disclaimer__"}>
             <ShieldCheck size={14} />
-            <span>{pick(language, "Une valeur N/D reste N/D. Les calculs affichés sont des simulations descriptives basées sur les hypothèses saisies.", "An N/A value stays N/A. Displayed calculations are descriptive simulations based on entered assumptions.")}</span>
+            <span>{copy.an_na}</span>
           </div>
         </section>
       ) : null}
@@ -1954,7 +1920,7 @@ export function AdvisorV4Layer({
       <footer className={"anatole-advisor4_footer__"}>
         <div>
           <ShieldCheck size={14} />
-          <span>{pick(language, "Synchronisé via le workspace Anatole lorsqu’un compte est connecté.", "Synced through the Anatole workspace when an account is signed in.")}</span>
+          <span>{copy.synced_through}</span>
         </div>
         {dashboardMode && state.goals.length ? (
           <button
@@ -1962,7 +1928,7 @@ export function AdvisorV4Layer({
             onClick={() => onApplyProfile(state.goals[state.goals.length - 1].profile)}
           >
             <Target size={13} />
-            {pick(language, "Réactiver le dernier objectif V4", "Reactivate latest V4 goal")}
+            {copy.reactivate_late}
           </button>
         ) : null}
       </footer>

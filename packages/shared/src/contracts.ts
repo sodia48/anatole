@@ -17,6 +17,8 @@ export type ScreenerRow = {
   volume: number; average_volume_20d: number | null; relative_volume: number | null; momentum_20d: number | null;
   rsi_14: number | null; sma_20: number | null; sma_50: number | null; trend: string | null;
   score: number | null; signal: string | null; source: string; delayed: boolean; quote_as_of: string | null;
+  closes?: number[]; market_cap?: number|null; cap_currency?: string|null; trailing_pe?: number|null;
+  roe?: number|null; earnings_growth?: number|null; revenue_growth?: number|null; ratios_at?: string|null; ratios_source?: string|null;
   prior_high_20d?: number | null; breakout_20d?: boolean | null; breakout_percent?: number | null;
 };
 export type ScreenerSnapshot = {

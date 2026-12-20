@@ -347,6 +347,9 @@ AlertMetric = Literal[
     "momentum_20d",
     "relative_volume",
     "score",
+    "ma_cross",
+    "high_52w",
+    "low_52w",
 ]
 AlertOperator = Literal["above", "below"]
 AlertKind = Literal["threshold", "event"]
@@ -375,6 +378,12 @@ class DrawingAlertPoint(BaseModel):
     price: float
 
 
+class AlertCondition(BaseModel):
+    metric: AlertMetric
+    operator: AlertOperator
+    threshold: float = Field(allow_inf_nan=False)
+
+
 class AlertRule(BaseModel):
     id: str
     symbol: str
@@ -387,6 +396,8 @@ class AlertRule(BaseModel):
     cooldown_minutes: int = Field(default=1_440, ge=5, le=43_200)
     label: str | None = None
     alert_type: AlertType = "price_level"
+    conditions: list[AlertCondition] = Field(default_factory=list, max_length=3)
+    match: Literal["all", "any"] = "all"
     indicator_id: str | None = Field(default=None, max_length=40)
     indicator_output: str = Field(default="value", max_length=40)
     indicator_inputs: dict[str, float | int | str] = Field(default_factory=dict)
@@ -431,6 +442,10 @@ class AlertRule(BaseModel):
 
     @model_validator(mode="after")
     def validate_rule_contract(self) -> "AlertRule":
+        if (self.conditions or self.metric in {"ma_cross", "high_52w", "low_52w"}) and (
+            self.kind != "threshold" or self.alert_type != "price_level"
+        ):
+            raise ValueError("Les conditions combinées exigent des indicateurs de marché.")
         if self.kind == "event":
             if self.event_type is None:
                 raise ValueError("Une alerte événementielle exige event_type.")

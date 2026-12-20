@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -220,6 +222,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
 }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words = usePageCopy("ShoppingClient", language);
   const searchParams = useSearchParams();
   const requestedCategory = searchParams.get("category");
   const deepLinkedCategory = SHOPPING_CATEGORIES.some(
@@ -425,17 +428,17 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
   return (
     <Container className={`anatole-shopping_page__${embedded ? " anatole-shopping_embedded__" : ""}${publishedCategory && stage === "results" ? " anatole-shopping_mortgageResults__" : ""}`}>
       {category && !questionSets[category] ? <p role={questionError === category ? "alert" : "status"}>
-        {questionError === category ? pick(language, "Questionnaire indisponible.", "Questionnaire unavailable.") : pick(language, "Chargement du questionnaire…", "Loading questionnaire…")}
-        {questionError === category ? <button type="button" onClick={() => setQuestionError(null)}>{pick(language, "Réessayer", "Retry")}</button> : null}
+        {questionError === category ? words.questionnaire_unavailable : words.loading_questionnaire}
+        {questionError === category ? <button type="button" onClick={() => setQuestionError(null)}>{words.retry}</button> : null}
       </p> : null}
       {!embedded ? <header className={"anatole-shopping_hero__"}>
         <div>
           <Link href="/assistant" className={"anatole-shopping_backLink__"}>
             <ArrowLeft size={15} />
-            {pick(language, "Anatole Conseil", "Anatole Advice")}
+            {words.anatole_advice}
           </Link>
           <span className={"anatole-shopping_eyebrow__"}>
-            ANATOLE {pick(language, "MAGASINER", "SHOP")}
+            ANATOLE {words.shop}
           </span>
           <h1>
             {pick(
@@ -461,14 +464,14 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           </strong>
           <span>
             {stage === "results"
-              ? publishedCategory ? pick(language, "données publiées", "published data") : pick(language, "meilleure correspondance", "top match")
-              : pick(language, "questions adaptatives", "adaptive questions")}
+              ? publishedCategory ? words.published_data : words.top_match
+              : words.adaptive_questions}
           </span>
         </div>
       </header> : null}
 
       <PromiseBar className={"anatole-shopping_promiseBar__"}>
-        {embedded ? <summary>{pick(language, "Comment les offres sont classées", "How offers are ranked")}</summary> : null}
+        {embedded ? <summary>{words.how_offers_are}</summary> : null}
         <span>
           <ShieldCheck size={15} />
           {pick(
@@ -533,7 +536,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                     )}
                   </small>
                   <span className={"anatole-shopping_categoryCta__"}>
-                    {pick(language, "Commencer", "Start")}{" "}
+                    {words.start}{" "}
                     <ArrowRight size={13} />
                   </span>
                 </button>
@@ -567,7 +570,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
             <div className={"anatole-shopping_progressBlock__"}>
               <div>
                 <span>
-                  {pick(language, "Progression", "Progress")}
+                  {words.progress}
                 </span>
                 <strong>{progress}%</strong>
               </div>
@@ -640,7 +643,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 onClick={previous}
               >
                 <ChevronLeft size={15} />
-                {pick(language, "Retour", "Back")}
+                {words.back}
               </button>
               <button
                 type="button"
@@ -655,7 +658,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                       "Voir mes propositions",
                       "See my suggestions",
                     )
-                  : pick(language, "Continuer", "Continue")}
+                  : words.continue}
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -699,7 +702,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 }}
               >
                 <ArrowLeft size={14} />
-                {pick(language, "Modifier mes réponses", "Edit my answers")}
+                {words.edit_my_answers}
               </button>
               <button
                 type="button"
@@ -707,7 +710,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 onClick={restartQuiz}
               >
                 <RotateCcw size={14} />
-                {pick(language, "Recommencer", "Restart")}
+                {words.restart}
               </button>
             </div>
           </div>
@@ -715,8 +718,8 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           {category === "banking" ? <ShoppingBankRecommendations answers={answers} language={language} /> : null}
           {category === "credit_card" ? <ShoppingPublishedRecommendations key="credit_card" category="credit_card" answers={answers} language={language} /> : null}
           {category === "personal_loan" ? <>
-            <label>{pick(language, "Type de financement", "Financing type")} <select value={answers.repayment_style === "revolving" ? "revolving" : "fixed"} onChange={event => setAnswers(old => ({ ...old, repayment_style: event.target.value }))}>
-              <option value="fixed">{pick(language, "Prêt personnel", "Personal loan")}</option><option value="revolving">{pick(language, "Marge de crédit", "Credit line")}</option>
+            <label>{words.financing_type} <select value={answers.repayment_style === "revolving" ? "revolving" : "fixed"} onChange={event => setAnswers(old => ({ ...old, repayment_style: event.target.value }))}>
+              <option value="fixed">{words.personal_loan}</option><option value="revolving">{words.credit_line}</option>
             </select></label>
             <ShoppingPublishedRecommendations key={answers.repayment_style === "revolving" ? "credit_line" : "personal_loan"} category={answers.repayment_style === "revolving" ? "credit_line" : "personal_loan"} answers={answers} language={language} />
           </> : null}
@@ -745,7 +748,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           </div>
 
           <CatalogContainer>
-          {publishedCategory && category !== "mortgage" ? <summary>{pick(language, "Explorer le catalogue historique — tarifs à reconfirmer", "Explore the historical catalogue — reconfirm pricing")}</summary> : null}
+          {publishedCategory && category !== "mortgage" ? <summary>{words.explore_the_historical}</summary> : null}
           {category === "mortgage" ? <ShoppingMortgageRecommendations answers={answers} language={language} /> : productMatches.length ? (
             <ShoppingProductRecommendations
               category={category}
@@ -757,13 +760,13 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
             />
           ) : null}
           </CatalogContainer>
-          {category !== "mortgage" && category && !catalogs[category] ? <p role="status">{catalogError === category ? <>{pick(language, "Catalogue indisponible temporairement.", "Catalog temporarily unavailable.")} <button type="button" onClick={() => setCatalogError(null)}>{pick(language, "Réessayer", "Retry")}</button></> : pick(language, "Chargement des produits…", "Loading products…")}</p> : null}
+          {category !== "mortgage" && category && !catalogs[category] ? <p role="status">{catalogError === category ? <>{words.catalog_temporarily_unavailable} <button type="button" onClick={() => setCatalogError(null)}>{words.retry}</button></> : words.loading_products}</p> : null}
 
           <div className={"anatole-shopping_stageHeading__"}>
             <span>↳</span>
             <div>
               <h2>
-                {category === "mortgage" ? pick(language, "Comprendre les types de prêt", "Understand mortgage types") : pick(language, "Lecture Anatole de ton profil", "Anatole's read of your profile")}
+                {category === "mortgage" ? words.understand_mortgage_types : words.anatole_s_read}
               </h2>
               <p>
                 {pick(
@@ -776,7 +779,7 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
           </div>
 
           <div className={"anatole-shopping_suggestionGrid__"}>
-            {guideError ? <p role="alert">{pick(language, "Guides indisponibles.", "Guides unavailable.")} <button type="button" onClick={() => setGuideError(false)}>{pick(language, "Réessayer", "Retry")}</button></p> : !guides ? <p role="status">{pick(language, "Chargement des explications…", "Loading explanations…")}</p> : null}
+            {guideError ? <p role="alert">{words.guides_unavailable} <button type="button" onClick={() => setGuideError(false)}>{words.retry}</button></p> : !guides ? <p role="status">{words.loading_explanations}</p> : null}
             {suggestions.slice(0, 3).map((suggestion, index) => {
               const source = suggestion.sourceIds
                 .map(shoppingSourceById)
@@ -790,14 +793,14 @@ export function ShoppingClient({ embedded = false, onCategoryChange, categoryReq
                 >
                   <header>
                     <span className={"anatole-shopping_rankTag__"}>
-                      {publishedCategory ? pick(language, "FAMILLE DE PRODUITS", "PRODUCT FAMILY") : index === 0
-                        ? pick(language, "MEILLEURE CORRESPONDANCE", "TOP MATCH")
+                      {publishedCategory ? words.product_family : index === 0
+                        ? words.top_match_1
                         : `#${index + 1}`}
                     </span>
                     {!publishedCategory ? <div className={"anatole-shopping_matchScore__"}>
                       <strong>{suggestion.matchScore}%</strong>
                       <span>
-                        {pick(language, "match", "match")}
+                        {words.match}
                       </span>
                     </div> : null}
                   </header>

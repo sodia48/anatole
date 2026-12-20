@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useCallback,
+  lazy, Suspense,
   useEffect,
   useMemo,
   useReducer,
@@ -14,6 +15,7 @@ import { useAssistantContext } from "@/components/assistant/AssistantContextProv
 import { CompanyEcosystem } from "@/components/company-network/CompanyEcosystem";
 import { FocusRangeChart } from "@/components/chart/FocusRangeChart";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
+import { selectResearch } from "@/lib/research";
 import { FocusFundamentals, type FundamentalView } from "@/components/stock/FocusFundamentals";
 import { FocusDiagnostic } from "@/components/stock/FocusDiagnostic";
 import { FocusPeers } from "@/components/stock/FocusPeers";
@@ -79,6 +81,10 @@ import type {
 } from "./types";
 import { createDefaultFocusLayout, TIMEFRAMES } from "./types";
 import "./FocusPro.css";
+import {createLink,paneSettings,savePanes,type ChartMode} from "./chart/linked";
+const Replay=lazy(()=>import("./FocusReplay"));
+const views:FocusChartType[]=["line","area","bars","candles"];
+const empty: never[]=[];
 
 
 type Panel = "indicators" | "compare" | "alerts" | "layouts" | "strategy" | "paper" | null;
@@ -99,24 +105,31 @@ const RESEARCH_SPACES = [
   { id: "financials", fr: "Explorer", en: "Explore" },
 ] as const;
 
-export function FocusWorkspace({ initialSnapshot, embedded = false, initialFundamentalView, initialDiagnosticSection }: { initialSnapshot: FocusSnapshot; embedded?: boolean; initialFundamentalView?: "diagnostic" | "peers" | "scenarios" | "documents" | "capital" | "financials" | "analysts"; initialDiagnosticSection?: "sector" }) {
+export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem, embedded = false, initialFundamentalView, initialDiagnosticSection }: { initialSnapshot: FocusSnapshot; initialChart?:boolean; initialEcosystem?:boolean; embedded?: boolean; initialFundamentalView?: "diagnostic" | "peers" | "scenarios" | "documents" | "capital" | "financials" | "analysts"; initialDiagnosticSection?: "sector" }) {
   const { preferences, updatePreferences } = usePreferences();
   const { user, refreshAccount } = useAccount();
   const { publish, openAssistant } = useAssistantContext();
   const language = preferences.language;
   const ticker = initialSnapshot.quote.ticker.replace(/\.TO$/, "");
+  const t=(fr:string,en:string)=>pick(language,fr,en);
+  const listed=initialSnapshot.quote.ticker;
+  const route=/\.(TO|NE|CN|V)$/.test(listed)||/^TSX/.test(initialSnapshot.quote.exchange)||/^\^|:/.test(listed)?ticker:(listed.includes(".")?"INTL:":"US:")+listed;
+  const [replay,setReplay]=useState(false);
+  const [mobile,selectPane]=useState(0);
+  const [mode,setMode]=useState<ChartMode>("one");
+  const [link,setLink]=useState(()=>createLink());
   const companyName = initialSnapshot.profile.name ?? ticker;
-  const [section, setSection] = useState<Section>(embedded ? "chart" : initialFundamentalView ? "fundamentals" : "overview");
+  const [section, setSection] = useState<Section>(embedded || initialChart ? "chart" : initialEcosystem ? "ecosystem" : initialFundamentalView ? "fundamentals" : "overview");
   const [fundamentalView, setFundamentalView] = useState<Exclude<FundamentalView, "valuation"> | "diagnostic" | "peers" | "scenarios" | "documents" | "capital">(initialFundamentalView === "analysts" ? "capital" : initialFundamentalView ?? "diagnostic");
-  const focusAssistantContext = useMemo(() => ({ surface: "stock" as const, symbol: ticker, symbols: [ticker],
+  const focusAssistantContext = useMemo(() => ({ surface: "stock" as const, symbol: route, symbols: [route],
     instrument_type: "stock" as const, metadata: { company: companyName.slice(0, 120),
       focus_section: section === "fundamentals" ? "fundamentals" : section,
       focus_module: section === "fundamentals" ? fundamentalView : "" } }),
-  [ticker, companyName, section, fundamentalView]);
+  [route, companyName, section, fundamentalView]);
   useEffect(() => { publish(focusAssistantContext); }, [publish, focusAssistantContext]);
   const diagnosticSection = initialDiagnosticSection;
   const [clientReady, setClientReady] = useState(false);
-  const [layout, setLayout] = useState(() => createDefaultFocusLayout(ticker));
+  const [layout, setLayout] = useState(() => createDefaultFocusLayout(route));
   const [layouts, setLayouts] = useState<FocusLayout[]>([]);
   const [scripts, setScripts] = useState<FocusScript[]>([]);
   const [snapshot, setSnapshot] = useState(initialSnapshot);
@@ -129,9 +142,12 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
   const [activeTool, setActiveTool] = useState<DrawingTool>("cursor");
   const [snapMode, setSnapMode] = useState<SnapMode>("ohlc");
   const [drawingState, dispatchDrawing] = useReducer(drawingReducer, INITIAL_DRAWING_STATE);
-  const [comparisons, setComparisons] = useState<ComparisonSeries[]>([]);
+  const [loaded, setComparisons] = useState<Array<ComparisonSeries & {frame:FocusTimeframe}>>([]);
+  const comparisons=useMemo(()=>loaded.filter(c=>layout.comparisons.some(i=>i.symbol===c.symbol)
+    && c.frame===layout.timeframe),[loaded,layout.comparisons,layout.timeframe]);
   const [fundamentals, setFundamentals] = useState<FocusFundamentalOverlaySnapshot | null>(null);
   const [fundamentalsLoading, setFundamentalsLoading] = useState(false);
+  const [published,publications]=useState<FundamentalMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<FundamentalMarker | null>(null);
   const [paperAccount, setPaperAccount] = useState<PaperAccount | null>(null);
   const postNative = useCallback((payload: object) => {
@@ -166,16 +182,24 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
     [snapshot.history, timeframe.aggregate],
   );
 
+  const restore=useCallback((item:FocusLayout)=>{
+    const pane=paneSettings(item);
+    setMode(pane.mode);selectPane(0);setSnapMode(pane.snap);
+    setLink(createLink(pane.range));setLayout(item);
+    dispatchDrawing({type:"replace",items:item.drawings});
+  },[]);
   const hydrateWorkspace = useCallback(() => {
     const local = readLocalWorkspace().data;
     setLayouts(local.focus_layouts);
     setScripts(local.focus_scripts);
-    const saved = local.focus_layouts.find((item) => item.ticker === ticker);
+    const saved = local.focus_layouts.find((item) => item.ticker === route);
     if (saved) {
-      setLayout(saved);
-      dispatchDrawing({ type: "replace", items: saved.drawings });
+      restore(saved);
     }
-  }, [ticker]);
+    const horizon = new URLSearchParams(window.location.search).get("period");
+    const frame = TIMEFRAMES.find(item => item.range === horizon);
+    if (frame) setLayout(old => ({...old, timeframe:frame.id}));
+  }, [route,restore]);
   useEffect(() => {
     const timer = window.setTimeout(() => setClientReady(true), 0);
     return () => window.clearTimeout(timer);
@@ -237,13 +261,14 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
   }, [clientReady, embedded, postNative, refreshAccount, ticker, updatePreferences]);
 
   useEffect(() => {
+    if(replay)return;
     let stopped = false;
     let socket: WebSocket | null = null;
     let retry: ReturnType<typeof setTimeout> | null = null;
     const connect = () => {
       if (stopped) return;
       setLiveState("connecting");
-      socket = new WebSocket(quoteWebSocketUrl(ticker));
+      socket = new WebSocket(quoteWebSocketUrl(route));
       socket.onopen = () => setLiveState("live");
       socket.onmessage = (event) => {
         try { setQuote(JSON.parse(event.data) as Quote); } catch { /* Ignore malformed ticks. */ }
@@ -261,10 +286,10 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
       if (retry) clearTimeout(retry);
       socket?.close();
     };
-  }, [ticker]);
+  }, [route,replay]);
 
   useEffect(() => {
-    if (section !== "chart") return;
+    if (replay || section !== "chart") return;
     const controller = new AbortController();
     let active = true;
     const load = async (silent: boolean) => {
@@ -272,7 +297,7 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
       else setLoading(true);
       try {
         const next = await getFocusSnapshotForRange(
-          ticker,
+          route,
           timeframe.range,
           timeframe.providerInterval,
           controller.signal,
@@ -295,11 +320,11 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
       controller.abort();
       if (interval) window.clearInterval(interval);
     };
-  }, [initialSnapshot, layout.timeframe, section, ticker, timeframe.providerInterval, timeframe.range, timeframe.refreshMs]);
+  }, [initialSnapshot, layout.timeframe, section, route,replay, timeframe.providerInterval, timeframe.range, timeframe.refreshMs]);
 
   useEffect(() => {
     const controller = new AbortController();
-    if (section !== "chart") return () => controller.abort();
+    if (replay || section !== "chart") return () => controller.abort();
     if (!layout.comparisons.length) {
       const timer = window.setTimeout(() => setComparisons([]), 0);
       return () => {
@@ -307,27 +332,24 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
         controller.abort();
       };
     }
-    void Promise.all(layout.comparisons.map(async (item) => {
-      const history = await getStockHistory(item.symbol, timeframe.range, timeframe.providerInterval, controller.signal);
-      return {
-        ...item,
-        name: item.symbol,
-        candles: timeframe.aggregate ? aggregateIntraday(history.candles, timeframe.aggregate) : history.candles,
-      } satisfies ComparisonSeries;
-    })).then(setComparisons).catch((reason: unknown) => {
-      if (!(reason instanceof DOMException && reason.name === "AbortError")) setError(reason instanceof Error ? reason.message : "Comparison unavailable");
+    void Promise.allSettled(layout.comparisons.map(async item=>{
+      const {candles}=await getStockHistory(item.symbol,timeframe.range,timeframe.providerInterval,controller.signal);
+      return {...item,name:item.symbol,frame:timeframe.id,candles:timeframe.aggregate?aggregateIntraday(candles,timeframe.aggregate):candles};
+    })).then(results=>{
+      if(!controller.signal.aborted)setComparisons(results.flatMap(r=>r.status==="fulfilled"?[r.value]:[]));
     });
     return () => controller.abort();
-  }, [layout.comparisons, section, timeframe.aggregate, timeframe.providerInterval, timeframe.range]);
+  }, [layout.comparisons, section,replay, timeframe.id, timeframe.aggregate, timeframe.providerInterval, timeframe.range]);
 
   useEffect(() => {
-    if (section !== "chart" || !layout.fundamentals_visible) return;
+    if (replay || section !== "chart" || !layout.fundamentals_visible) return;
     const controller = new AbortController();
     let active = true;
     const timer = window.setTimeout(() => {
       if (!active) return;
       setFundamentalsLoading(true);
-      void getFocusFundamentalOverlay(ticker, controller.signal)
+      void import("./chart/events").then(m=>{if(active)m.loadEvents(route,companyName,language,controller.signal,publications);});
+      void getFocusFundamentalOverlay(route, controller.signal)
         .then((value) => { if (active) setFundamentals(value); })
         .catch((reason: unknown) => {
           if (active && !(reason instanceof DOMException && reason.name === "AbortError")) {
@@ -341,12 +363,13 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [layout.fundamentals_visible, section, ticker]);
+  }, [layout.fundamentals_visible, section, route,replay,language,companyName]);
 
-  const saveLayout = useCallback((candidate = layout) => {
+  const saveLayout = useCallback((candidate=layout,drawings=drawingState.items) => {
     const next = {
       ...candidate,
-      drawings: drawingState.items,
+      drawings,
+      panes:savePanes(candidate,mode,snapMode,link.visible()),
       updated_at: new Date().toISOString(),
     };
     const workspace = readLocalWorkspace().data;
@@ -355,7 +378,7 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
     setLayout(next);
     setLayouts(nextLayouts);
     postNative({ type: "layoutSaved" });
-  }, [drawingState.items, layout, postNative]);
+  }, [drawingState.items, layout, postNative,link,mode,snapMode]);
 
   const saveAlert = (rule: AlertRule) => {
     const workspace = readLocalWorkspace().data;
@@ -394,10 +417,16 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
   };
   const togglePanel = (next: Exclude<Panel, null>) => setPanel((current) => current === next ? null : next);
   const selectedDrawing = drawingState.items.find((item) => item.id === drawingState.selectedId) ?? null;
+  function edit(update:Partial<FocusLayout["drawings"][number]>){
+    if(!selectedDrawing)return;
+    const id=selectedDrawing.id;
+    dispatchDrawing({type:"update",id,update});
+    if(update.text!==undefined)saveLayout(layout,drawingState.items.map(d=>d.id===id?{...d,...update}:d));
+  }
   const timeframeDrawings = drawingState.items.filter(
     (item) => !item.timeframe || item.timeframe === layout.timeframe,
   );
-  const markers = layout.fundamentals_visible ? buildFundamentalMarkers(fundamentals) : [];
+  const markers=layout.fundamentals_visible?[...buildFundamentalMarkers(fundamentals,language),...published].sort((a,b)=>a.time-b.time):[];
   const paperMarkers: FundamentalMarker[] = (paperAccount?.trades ?? [])
     .filter((trade) => trade.ticker === ticker)
     .map((trade) => ({
@@ -410,6 +439,10 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
     }));
   const activeResearchSpace = fundamentalView === "diagnostic" || fundamentalView === "peers" || fundamentalView === "scenarios" ? fundamentalView : "financials";
 
+  if(replay)return <Suspense fallback={<p>{t("Chargement…","Loading…")}</p>}><Replay key={route+user?.id} symbol={route} account={user?.id??"local"} language={language} close={()=>setReplay(false)}/></Suspense>;
+  const count=mode==="one"?1:mode==="three"?3:mode==="four"?4:2;
+  const secondary=views.filter(v=>v!==layout.chart_type).slice(0,count-1);
+  const a=selectedDrawing?.anchors;
   return (
     <div className="focus-page" data-focus-embedded={embedded ? "true" : "false"} data-focus-ready={clientReady ? "true" : "false"}>
       {!embedded ? <QuoteHeader quote={quote} liveState={liveState} /> : null}
@@ -417,7 +450,7 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
       {section === "overview" || section === "fundamentals" ? (
         <>
           {section === "overview" ? (
-            <FocusRangeChart ticker={ticker} initialSnapshot={initialSnapshot} language={language} />
+            <FocusRangeChart ticker={route} initialSnapshot={initialSnapshot} language={language} />
           ) : null}
           {section === "fundamentals" ? <>
             <nav aria-label={pick(language, "Vues fondamentales", "Fundamental views")} className="fp-fundamentalSubtabs">
@@ -435,13 +468,13 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
             </label> : null}
             <div className="fp-inlineActions"><Link className="fp-button" href={`/alertes?symbol=${encodeURIComponent(ticker)}`}>{pick(language, "Créer une alerte", "Create an alert")}</Link><button className="fp-button" type="button" onClick={() => openAssistant(focusAssistantContext)}>{pick(language, "Interroger Anatole", "Ask Anatole")}</button></div>
           </> : null}
-          {section === "fundamentals" && fundamentalView === "diagnostic" ? <FocusDiagnostic ticker={ticker} focusSection={diagnosticSection} />
-            : section === "fundamentals" && fundamentalView === "peers" ? <FocusPeers key={ticker} ticker={ticker} />
-              : section === "fundamentals" && fundamentalView === "scenarios" ? <FocusScenarios key={ticker} ticker={ticker} company={companyName} />
-                : section === "fundamentals" && fundamentalView === "documents" ? <FocusDocuments key={ticker} ticker={ticker} />
-                  : section === "fundamentals" && fundamentalView === "capital" ? <FocusCapital key={ticker} ticker={ticker} /> : <FocusFundamentals
-            key={ticker}
-            ticker={ticker}
+          {section === "fundamentals" && fundamentalView === "diagnostic" ? <FocusDiagnostic ticker={route} focusSection={diagnosticSection} />
+            : section === "fundamentals" && fundamentalView === "peers" ? <FocusPeers key={route} ticker={route} />
+              : section === "fundamentals" && fundamentalView === "scenarios" ? <FocusScenarios key={route} ticker={route} company={companyName} />
+                : section === "fundamentals" && fundamentalView === "documents" ? <FocusDocuments key={route} ticker={route} />
+                  : section === "fundamentals" && fundamentalView === "capital" ? <FocusCapital key={route} ticker={route} /> : <FocusFundamentals
+            key={route}
+            ticker={route}
             view={section === "overview" ? "valuation" : fundamentalView as FundamentalView}
           />}
           {section === "overview" ? (
@@ -460,17 +493,37 @@ export function FocusWorkspace({ initialSnapshot, embedded = false, initialFunda
             />
           ) : null}
         </>
-      ) : section === "ecosystem" ? <CompanyEcosystem key={ticker} ticker={ticker} language={language} /> : (
+      ) : section === "ecosystem" ? <CompanyEcosystem key={route} ticker={route} language={language} /> : (
         <div className="fp-workspace">
-          <FocusToolbar ticker={ticker} timeframe={layout.timeframe} chartType={layout.chart_type} language={language} onTimeframe={(value) => setLayout({ ...layout, timeframe: value })} onChartType={(value) => setLayout({ ...layout, chart_type: value })} onToggleIndicators={() => togglePanel("indicators")} onToggleCompare={() => togglePanel("compare")} onCreateAlert={() => togglePanel("alerts")} onToggleLayouts={() => togglePanel("layouts")} onToggleStrategy={() => togglePanel("strategy")} onTogglePaper={() => togglePanel("paper")} onSaveLayout={() => saveLayout()} />
+          <FocusToolbar ticker={route} timeframe={layout.timeframe} chartType={layout.chart_type} language={language} onTimeframe={(value) => {setLink(createLink());setLayout({ ...layout, timeframe: value });selectResearch({period:TIMEFRAMES.find(t=>t.id===value)?.range});}} onChartType={(value) => setLayout({ ...layout, chart_type: value })} onToggleIndicators={() => togglePanel("indicators")} onToggleCompare={() => togglePanel("compare")} onCreateAlert={() => togglePanel("alerts")} onToggleLayouts={() => togglePanel("layouts")} onToggleStrategy={() => togglePanel("strategy")} onTogglePaper={() => togglePanel("paper")} onSaveLayout={() => saveLayout()} />
+          <div className="fp-desk">
+            <label>{t("Disposition","Arrangement")} <select disabled={!clientReady} className="fp-select" value={mode} onChange={e=>{setMode(e.target.value as ChartMode);selectPane(0);}}>
+              <option value="one">1</option><option value="row">2 ↔</option><option value="column">2 ↕</option>
+              <option value="three">3 · 1 + 2</option><option value="four">4 · 2 × 2</option>
+            </select></label>
+            <button disabled={!clientReady} type="button" className="fp-button" onClick={()=>setReplay(true)}>{t("Relecture historique","Historical replay")}</button>
+            {count>1&&<><span>{t("Ajoutez des symboles avec Comparer.","Add symbols with Compare.")}</span>
+              {Array.from({length:count},(_,i)=><button key={i} className="fp-swap" aria-pressed={mobile===i} onClick={()=>selectPane(i)}>{i+1}</button>)}</>}
+            {a&&a.length===2&&<output>{(a[1].price-a[0].price).toLocaleString(language+"-CA",{maximumFractionDigits:6})} {quote.currency} · {a[0].price?(100*(a[1].price/a[0].price-1)).toLocaleString(language+"-CA",{maximumFractionDigits:4})+" %":"—"} · {Math.floor(Math.abs(a[1].time-a[0].time)/86400)} {t("j","d")} {Math.round(Math.abs(a[1].time-a[0].time)%86400/60)} min</output>}
+          </div>
           <div className={`fp-mainGrid ${panel ? "" : "fp-mainGridNoSide"}`}>
-            <FocusDrawingToolbar activeTool={activeTool} snapMode={snapMode} drawingsCount={timeframeDrawings.length} selected={selectedDrawing?.timeframe && selectedDrawing.timeframe !== layout.timeframe ? null : selectedDrawing} canUndo={drawingState.past.length > 0} canRedo={drawingState.future.length > 0} language={language} onTool={setActiveTool} onSnap={setSnapMode} onUndo={() => dispatchDrawing({ type: "undo" })} onRedo={() => dispatchDrawing({ type: "redo" })} onDuplicate={() => selectedDrawing && dispatchDrawing({ type: "duplicate", id: selectedDrawing.id })} onToggleLock={() => selectedDrawing && dispatchDrawing({ type: "update", id: selectedDrawing.id, update: { locked: !selectedDrawing.locked } })} onToggleHidden={() => selectedDrawing && dispatchDrawing({ type: "update", id: selectedDrawing.id, update: { hidden: !selectedDrawing.hidden } })} onDelete={() => selectedDrawing && dispatchDrawing({ type: "delete", id: selectedDrawing.id })} onFibLevels={(fib_levels) => selectedDrawing && dispatchDrawing({ type: "update", id: selectedDrawing.id, update: { fib_levels } })} onText={(text) => selectedDrawing && dispatchDrawing({ type: "update", id: selectedDrawing.id, update: { text } })} />
-            <FocusChart candles={candles} quote={quote} technicals={snapshot.technicals} chartType={layout.chart_type} timeframe={layout.timeframe} indicators={layout.indicators} drawings={timeframeDrawings} comparisons={comparisons} fundamentalMarkers={[...markers, ...paperMarkers]} activeDrawingTool={activeTool} snapMode={snapMode} language={language} loading={loading} refreshing={refreshing} error={error} onAddDrawing={(drawing) => dispatchDrawing({ type: "add", drawing: { ...drawing, timeframe: layout.timeframe } })} onUpdateDrawing={(id, update) => dispatchDrawing({ type: "update", id, update })} onSelectDrawing={(id) => dispatchDrawing({ type: "select", id })} selectedDrawingId={drawingState.selectedId} onSelectMarker={setSelectedMarker} />
+            <FocusDrawingToolbar activeTool={activeTool} snapMode={snapMode} drawingsCount={timeframeDrawings.length} selected={selectedDrawing?.timeframe && selectedDrawing.timeframe !== layout.timeframe ? null : selectedDrawing} canUndo={drawingState.past.length > 0} canRedo={drawingState.future.length > 0} language={language} onTool={setActiveTool} onSnap={setSnapMode} onUndo={() => dispatchDrawing({ type: "undo" })} onRedo={() => dispatchDrawing({ type: "redo" })} onDuplicate={() => selectedDrawing && dispatchDrawing({ type: "duplicate", id: selectedDrawing.id })} onToggleLock={()=>edit({locked:!selectedDrawing?.locked})} onToggleHidden={()=>edit({hidden:!selectedDrawing?.hidden})} onDelete={() => selectedDrawing && dispatchDrawing({ type: "delete", id: selectedDrawing.id })} onFibLevels={fib_levels=>edit({fib_levels})} onText={text=>edit({text})} />
+            <div className={"fp-linked fp-"+mode} data-pane={mobile}>
+            <FocusChart link={link} candles={candles} quote={quote} technicals={snapshot.technicals} chartType={layout.chart_type} timeframe={layout.timeframe} indicators={layout.indicators} drawings={timeframeDrawings} comparisons={comparisons} fundamentalMarkers={[...markers, ...paperMarkers]} activeDrawingTool={activeTool} snapMode={snapMode} language={language} loading={loading} refreshing={refreshing} error={error} onAddDrawing={(drawing) => dispatchDrawing({ type: "add", drawing: { ...drawing, timeframe: layout.timeframe } })} onUpdateDrawing={(id, update) => dispatchDrawing({ type: "update", id, update })} onSelectDrawing={(id) => dispatchDrawing({ type: "select", id })} selectedDrawingId={drawingState.selectedId} onSelectMarker={setSelectedMarker} />
+              {secondary.map((style,i)=>{
+                const target=layout.comparisons[i],c=comparisons.find(s=>s.symbol===target?.symbol);
+                if(target&&!c)return <p key={i}>{target.symbol} · {t("En attente de données","Awaiting data")}</p>;
+                return <FocusChart key={i} link={link} candles={c?.candles??candles}
+                  quote={c?{symbol:c.symbol,currency:c.symbol.startsWith("^")?"pts":/[:=]/.test(c.symbol)?"FX ?":"CAD",source:t("Historique","History"),delayed:true}:quote}
+                  chartType={c?layout.chart_type:style} timeframe={layout.timeframe} indicators={empty} fundamentalMarkers={empty}
+                  language={language} loading={loading} refreshing={refreshing} error={null}/>;
+              })}
+            </div>
             {panel ? <aside className="fp-sidePanel">
               {panel === "indicators" ? <FocusIndicatorPanel indicators={layout.indicators} language={language} onChange={(items) => setLayout({ ...layout, indicators: items })} onClose={() => setPanel(null)} /> : null}
               {panel === "compare" ? <FocusComparePanel ticker={ticker} comparisons={layout.comparisons} language={language} onChange={(items) => setLayout({ ...layout, comparisons: items })} onClose={() => setPanel(null)} /> : null}
               {panel === "alerts" ? <FocusAlertPanel ticker={ticker} price={quote.price} drawings={timeframeDrawings} language={language} onSave={saveAlert} onClose={() => setPanel(null)} /> : null}
-              {panel === "layouts" ? <FocusLayoutsPanel language={language} layouts={layouts} currentId={layout.id} onLoad={(item) => { setLayout(item); dispatchDrawing({ type: "replace", items: item.drawings }); }} onCreate={() => { const item = { ...createDefaultFocusLayout(ticker), id: `layout-${crypto.randomUUID()}`, name: `Focus ${layouts.length + 1}` }; setLayout(item); dispatchDrawing({ type: "replace", items: [] }); }} onDelete={(id) => { const workspace = readLocalWorkspace().data; const next = workspace.focus_layouts.filter((item) => item.id !== id); writeLocalWorkspace({ ...workspace, focus_layouts: next }); setLayouts(next); }} onClose={() => setPanel(null)} /> : null}
+              {panel === "layouts" ? <FocusLayoutsPanel language={language} layouts={layouts.filter(l=>l.ticker===route)} currentId={layout.id} onLoad={restore} onCreate={() => { const item = { ...createDefaultFocusLayout(route), id: `layout-${crypto.randomUUID()}`, name: `Focus ${layouts.length + 1}` }; restore(item); }} onDelete={(id) => { const workspace = readLocalWorkspace().data; const next = workspace.focus_layouts.filter((item) => item.id !== id); writeLocalWorkspace({ ...workspace, focus_layouts: next }); setLayouts(next); }} onClose={() => setPanel(null)} /> : null}
               {panel === "strategy" ? <FocusStrategyPanel language={language} strategy={backtestRequest.strategy} parameters={backtestRequest.strategy_parameters} script={backtestRequest.script ?? ""} scripts={scripts} validation={scriptValidation} validating={validating} onStrategy={(strategy) => setBacktestRequest({ ...backtestRequest, strategy })} onParameters={(strategy_parameters) => setBacktestRequest({ ...backtestRequest, strategy_parameters })} onScript={(script) => { setBacktestRequest({ ...backtestRequest, script }); setScriptValidation(null); }} onValidate={validateScript} onSaveScript={saveScript} onLoadScript={(item) => setBacktestRequest({ ...backtestRequest, strategy: "anatole_script", script: item.source })} onRun={runBacktest} onClose={() => setPanel(null)} /> : null}
               {panel === "paper" ? <FocusPaperTrading ticker={ticker} language={language} authenticated={Boolean(user)} account={paperAccount} onAccount={onPaperAccount} /> : null}
             </aside> : null}
