@@ -76,3 +76,15 @@ def test_inventory_scope_and_bilingual_identity():
     mine = next(p for p in fr if p["id"] == "2093")
     assert mine["cost"] == 480.8 and mine["company_id"] == "sec-0001649752"
     assert engine.inventory("fr", company={"id": mine["company_id"], "name": "Other"})["rows"] == []
+
+
+def test_company_facts(snapshot):
+    with closing(idx.connect(snapshot)) as db:
+        market = Markets(db, Filters())
+        shop = market.company("ca-shopify")["company"]
+        assert shop["employees_at"] == "2025-12-31" and shop["employees"] == 7600
+        assert "abonnements" in shop["activities"][0] and "Vantage" in shop["links"][0][1]
+        cohere = market.company("ca-cohere")["company"]
+        assert cohere["founded"] == 2019 and len(cohere["people"]) == 3
+        assert market.company("ca-vention")["company"]["links"][0][1] == "NVIDIA"
+        assert "subscriptions" in _Answer(db, "What does Shopify do?", "en").answer()["answer"]

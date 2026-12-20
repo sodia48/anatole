@@ -18,7 +18,7 @@ export function intelligence(c,d,summary,history,pairs){
  const code=join([sector,e(x.subsector),x.family&&t('Famille SCIAN indicative ','Indicative NAICS family ')+e(x.family),x.sic&&'SIC '+e(x.sic),proof(x.sic_source,'SEC')]);
  const intro='<div class="pm-hero"><b>'+e(x.name.split(/\s+/).slice(0,2).map(k=>k[0]).join('').toUpperCase())+'</b><div><strong>'+e(x.name)+'</strong><p>'+nav+'</p>'+code+'</div></div>';
  const score=small(t('Champs documentés sur 8','Documented fields out of 8')+' · '+x.coverage+' · '+t('secteur, description, site, direction, financement, projets, liens, ville','industry, description, site, leadership, funding, projects, links, city'));
- tab(t('Vue d’ensemble','Overview'),box(title,summary+score+proof(x.evidence||x.website)));
+ tab(t('Vue d’ensemble','Overview'),box(title,summary+facts([[t('Fondation','Founded'),x.founded&&join([e(x.founded),proof(x.governance)])],[t('Effectif mondial estimé','Approximate global headcount'),x.employees&&join([fmt(x.employees),date(x.employees_at),proof(x.source_url)])]])+score+proof(x.evidence||x.website)));
  const documents=new Set([x.source_url,x.evidence,x.governance,x.identity,x.status_url,x.listing_source_url]);
  const groups={},byYear={},byInvestor={},relations=[...(x.links||[])];
  const add=(o,k,v)=>{if(finite(v))o[k]=(o[k]||0)+v};
@@ -62,10 +62,10 @@ export function intelligence(c,d,summary,history,pairs){
  const graph=list(relations.slice(0,8),([,name],i)=>'<button data-edge="'+i+'">'+e(name)+'</button>');
  const path=list(relations,([id,name,fr,en,url,day,inv])=>{
   documents.add(url);
-  return '<details><summary>'+e(name)+'</summary><div>'+join([e(x.name),'↔',id?entity({id,name},inv):e(name),inv&&name==='CPP Investments'&&link('/institutions/0001283718','Institutions')])+'</div><p>'+join([e(t(fr,en)),date(day),proof(url)])+'</p>'+small(t('Lien documenté à cette date. Situation actuelle à vérifier.','Documented on this date. Current standing unconfirmed.'))+'</details>';
+  return '<details><summary>'+e(name)+'</summary><div>'+join([e(x.name),'↔',id?entity({id,name},inv):e(name),inv&&name==='CPP Investments'&&link('/institutions/0001283718','Institutions')])+'</div><p>'+join([e(t(fr,en)),date(day)||t("Date non publiée","Undated"),proof(url)])+'</p>'+small(t('Lien documenté à cette date. Situation actuelle à vérifier.','Documented on this date. Current standing unconfirmed.'))+'</details>';
  });
  tab(label,path&&box(label,'<div class="pm-network"><strong>'+e(x.name)+'</strong><div>'+graph+'</div></div><div class="pm-tree"><input type="search" aria-label="'+t('Filtrer les chemins','Filter paths')+'" placeholder="'+t('Filtrer les chemins','Filter paths')+'">'+path+'</div>'));
- tab(t('Direction','Leadership'),x.people?box(date(x.appointed),facts(x.people.map(([name,fr,en])=>[e(name),e(t(fr,en))]))+proof(x.governance)):x.leaders?.length?box(t('Équipe','Team'),e(x.leaders.join(', '))+small(proof(x.profile_url||x.source_url))):'');
+ tab(t('Direction','Leadership'),x.people?box(date(x.appointed)||t('Direction et fondateurs','Leadership and founders'),facts(x.people.map(([name,fr,en])=>[e(name),e(t(fr,en))]))+proof(x.governance)):x.leaders?.length?box(t('Équipe','Team'),e(x.leaders.join(', '))+small(proof(x.profile_url||x.source_url))):'');
  const country=region=>region.endsWith('QC')?'CA':region.slice(-2);
  const projects=list(x.projects,([name,region,fr,en,url])=>{
   documents.add(url);

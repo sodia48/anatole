@@ -254,7 +254,95 @@
       "evidence": "https://bombardier.com/en/media/2003921/download?attachment=#page=2",
       "symbol": "BBD.B",
       "exchange": "TSX",
-      "status_url": "https://money.tmx.com/quote/BBD.B"
+      "status_url": "https://money.tmx.com/quote/BBD.B",
+      "links": [
+        [
+          null,
+          "GE Aerospace",
+          "Motorisation GE Passport · Global 7500",
+          "GE Passport engines · Global 7500",
+          "https://careers.bombardier.com/en/Bombardier--EPD-Global7500--en.pdf",
+          null
+        ]
+      ]
+    },
+    "ca-shopify": {
+      "expected": "Shopify",
+      "activities": [
+        "Commerce électronique et points de vente. Les revenus proviennent des abonnements et des services aux marchands, dont les paiements.",
+        "E-commerce and point of sale. Revenue comes from subscriptions and merchant services, including payments."
+      ],
+      "evidence": "https://www.sec.gov/Archives/edgar/data/1594805/000159480526000047/shop-20260630.htm",
+      "employees": 7600,
+      "employees_at": "2025-12-31",
+      "links": [
+        [
+          null,
+          "Vantage Discovery Inc.",
+          "Acquisition de 100 % en mars 2025 · rapport trimestriel",
+          "100% acquired in March 2025 · quarterly report",
+          "https://www.sec.gov/Archives/edgar/data/1594805/000159480525000089/shop-20250930.htm",
+          "2025-09-30"
+        ]
+      ]
+    },
+    "ca-cohere": {
+      "expected": "Cohere",
+      "founded": 2019,
+      "people": [
+        [
+          "Aidan Gomez",
+          "Cofondateur",
+          "Co-founder"
+        ],
+        [
+          "Nick Frosst",
+          "Cofondateur",
+          "Co-founder"
+        ],
+        [
+          "Ivan Zhang",
+          "Cofondateur",
+          "Co-founder"
+        ]
+      ],
+      "governance": "https://cohere.com/blog/blog/cohere-university-of-toronto-announcement",
+      "links": [
+        [
+          null,
+          "University of Toronto",
+          "Partenariat de recherche en IA responsable",
+          "Responsible AI research partnership",
+          "https://cohere.com/blog/blog/cohere-university-of-toronto-announcement",
+          "2026-07-16"
+        ]
+      ]
+    },
+    "ca-vention": {
+      "expected": "Vention",
+      "people": [
+        [
+          "Etienne Lacroix",
+          "Fondateur et chef de la direction en 2024",
+          "Founder and CEO in 2024"
+        ]
+      ],
+      "governance": "https://vention.com/blogs/industry/vention_nvidia_collaboration-805",
+      "activities": [
+        "Conception et automatisation d’installations industrielles pour les fabricants, notamment les PME.",
+        "Industrial design and automation for manufacturers, including small and medium businesses."
+      ],
+      "evidence": "https://vention.com/blogs/industry/vention_nvidia_collaboration-805",
+      "links": [
+        [
+          null,
+          "NVIDIA",
+          "Collaboration en automatisation industrielle",
+          "Industrial automation collaboration",
+          "https://vention.com/blogs/industry/vention_nvidia_collaboration-805",
+          "2024-06-03"
+        ]
+      ]
     }
   },
   "placements": {

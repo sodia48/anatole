@@ -35,7 +35,7 @@ def _norm(message: str) -> str:
 
 def _topic(text: str) -> str | None:
     """Keep broad public-market, government-benefit and personal advice prompts in their own routes."""
-    if re.search(r"\b(?:que fait|what does|ecosysteme|ecosystem|projets de|projects of|partenaires de|partners of|relation entre|relationship between|fiche entreprise|company profile)\b", text):
+    if re.search(r"\b(?:que fait|what does|ecosysteme|ecosystem|projets de|projects of|partenaires de|partners of|relation entre|relationship between|fiche entreprise|company profile|modele economique de|business model of|investisseurs de|investors in)\b", text):
         from app.services.pm_intelligence import named
         if named(text):
             return "profile"
@@ -331,6 +331,8 @@ class _Answer:
             return self.none()
         x = result["company"]
         parts = [x["name"], x.get("description"), x.get("sector")]
+        if x.get("activities"):
+            parts.append(self.t(*x["activities"]))
         for url in (x.get("source_url"), x.get("evidence"), x.get("website")):
             if url:
                 self.sources[url] = x["name"]
@@ -339,7 +341,7 @@ class _Answer:
             self.sources[url] = name
         for key, name, fr, en, url, day in x.get("links", []):
             if len(keys) == 1 or key in keys:
-                parts.append(f"{name} · {self.t(fr, en)} · {day}")
+                parts.append(f"{name} · {self.t(fr, en)}" + (f" · {day}" if day else ""))
                 self.sources[url] = x["name"]
         if len(keys) > 1 and not any(r[0] in keys for r in x.get("links", [])):
             parts.append(self.t("Aucun lien direct vérifié.", "No verified direct relationship."))
