@@ -17,7 +17,7 @@ export async function mount(root,{api,t,fmt,lang}){
  const columns=[t('Administration','Jurisdiction'),t('Indicateurs','Indicators'),t('Dernière année','Latest year'),t('Échéancier','Maturities'),t('Séries anciennes','Stale series'),t('État','Status')];
  const series=Object.entries(geo).map(([k,g])=>[names[k]||k,g.indicators+' / 15',g.latest_year||'—',
   g.schedules.map(s=>s==='maturities'?t('Titres','Issues'):t('Plan publié','Published plan')).join(' + ')||'—',g.stale,status(g.series,g.indicators<15||g.stale)]);
- const groups={federal:t('Fédéral','Federal'),provincial:t('Provinces','Provincial'),municipal:t('Municipalités','Municipal'),corporate:t('Sociétés','Corporate')};
+ const groups={federal:t('Fédéral','Federal'),provincial:t('Provinces','Provincial'),municipal:t('Municipalités','Municipal'),corporate:t('Sociétés','Corporate'),territorial:t('Territoires','Territorial'),territorial_agency:t('Organismes territoriaux','Territorial agencies')};
  const metrics={nav:t('VL','NAV'),price:t('Cours','Price'),duration:'Duration',effective_duration:t('Duration effective','Effective duration'),mer:t('RFG','MER'),aum:t('Actif géré','Assets under management'),distribution:t('Taux de distribution','Distribution yield'),performance:t('Rendement','Performance'),management_fee:t('Frais de gestion','Management fee'),ytm:t('Rendement à échéance','Yield to maturity'),quality:t('Crédit','Credit'),distributions:'Distributions',maturity:t('Échéance','Maturity'),coupon:'Coupon',holdings:t('Positions','Holdings'),sectors:t('Secteur','Sector'),geography:t('Géographie','Geography')};
  const sourcesHead=[t('Source ou série','Source or series'),t('Observation','Observation'),t('Vérification','Checked'),t('État','Status')];
  const rows=sources.map(x=>[e(x.name),e(x.date||'—'),when(x.checked),status(x.status!=='unavailable',isOld(x))]);
@@ -32,7 +32,7 @@ export async function mount(root,{api,t,fmt,lang}){
  ${stat(t('Fiches anciennes','Stale records'),fmtCount(data.old_issues))}</div>
  ${r?.uncertain_maturities?'<p>'+fmtCount(r.uncertain_maturities)+' '+t('échéances de l’année en cours sans jour confirmé, exclues des simulations.','maturities this year with no confirmed day, excluded from simulations.')+'</p>':''}
  <p>${t('Une fiche complète du registre courant réunit émetteur, identifiant, devise, coupon, date d’échéance, encours et source. Le dénominateur est le catalogue suivi. La part du marché canadien couverte est inconnue.','A complete current record has an issuer, identifier, currency, coupon, maturity date, outstanding amount and source. The denominator is the tracked catalogue. Canadian market share is unknown.')}</p>
- <div class="stats">${Object.entries(groups).map(([k,title])=>stat(title,fmtCount(data.unexpired[k]),t('Registre courant','Current register'))).join('')}</div>
+ <div class="stats">${Object.entries(groups).map(([k,title])=>stat(title,r?fmtCount(data.unexpired[k]??0):'—',t('Registre courant','Current register'))).join('')}</div>
  <a href="/taux-obligations/marches?view=registry">${t('Explorer les titres','Explore securities')} →</a></section>
  <section class="panel"><h2>${t('Finances publiques','Public finances')}</h2>
  <div class="stats">${stat(t('Indicateurs conjoncturels','Economic series'),count(data.economic,9))}
@@ -52,5 +52,11 @@ export async function mount(root,{api,t,fmt,lang}){
  ${signal?.observation?`<small>${t('Contrôle serveur du seuil public','Public server rule')} · ${e(signal.condition)} · ${fmt(signal.observation.x,3)} % · ${e(signal.observation.date)} · ${when(updates.rates.at)}</small>`:''}
  <a href="/canada/observatoire?view=alerts">${t('Mes alertes','My alerts')} →</a>
  <details><summary>${t('Sources et dates du registre, des taux et de la conjoncture','Registry, rates and economic source dates')}</summary>${table(sourcesHead,rows)}</details></section>`;
+ for(const grid of root.querySelectorAll('table')){
+  const labels=Array.from(grid.rows[0].cells,cell=>cell.textContent);
+  for(const row of grid.tBodies[0].rows){
+   for(const cell of row.cells)cell.dataset.column=labels[cell.cellIndex];
+  }
+ }
  root.querySelector('[data-csv]').onclick=()=>download([columns,...series],'Anatole-Qualite');
 }

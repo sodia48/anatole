@@ -76,5 +76,11 @@ test("coverage stays readable with missing sources and a separate territorial sc
   await expect(panel).toContainText("🟠");
   await expect(panel).toContainText("🔴");
   await expect(panel.locator("[data-csv]")).toBeVisible();
+  await page.setViewportSize({width:320,height:760});
+  const mobileCell=panel.locator('tbody tr').first().locator('td').nth(1);
+  await expect(mobileCell).toHaveAttribute("data-column",/Indicat/);
+  await expect(mobileCell).toHaveCSS("display","grid");
+  expect(await mobileCell.evaluate(cell=>parseFloat(getComputedStyle(cell).fontSize))).toBeGreaterThanOrEqual(13);
+  expect(await mobileCell.evaluate(cell=>cell.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
 });
