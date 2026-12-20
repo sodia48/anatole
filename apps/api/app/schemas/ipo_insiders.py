@@ -58,6 +58,7 @@ class IpoSummary(BaseModel):
 
 class IpoSnapshot(BaseModel):
     items: list[IpoItem] = Field(default_factory=list)
+    total_available: int | None = None
     summary: IpoSummary
     sources: list[IpoSourceStatus] = Field(default_factory=list)
     generated_at: datetime
@@ -128,9 +129,9 @@ class InsiderSummary(BaseModel):
     buys: int = Field(ge=0)
     sells: int = Field(ge=0)
     grants_and_exercises: int = Field(ge=0)
-    buy_value: float = 0
-    sell_value: float = 0
-    net_value: float = 0
+    buy_value: float | None = 0
+    sell_value: float | None = 0
+    net_value: float | None = 0
     buy_value_currency: str | None = None
     sell_value_currency: str | None = None
     net_value_currency: str | None = None
