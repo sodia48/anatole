@@ -685,7 +685,7 @@ class AccountService:
             # This also serializes deletion against the option reminder worker.
             inspector = inspect(connection)
             for name in (
-                "macro_alert_rules", "macro_alert_preferences", "macro_alert_devices", "macro_alert_history",
+                "macro_alert_rules", "macro_alert_preferences", "macro_alert_devices", "macro_alert_history", "private_market_watch",
                 "option_expiry_reminders", "notification_events", "notification_preferences",
             ):
                 if inspector.has_table(name):
@@ -1131,4 +1131,3 @@ class AccountService:
 
 
 account_service = AccountService()
-

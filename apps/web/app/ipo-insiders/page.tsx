@@ -1,5 +1,6 @@
+import { Explore } from "@/components/EconomicLab";
 import { IpoInsidersClient } from "../../components/ipo-insiders/IpoInsidersClient";
 
 export default function IpoInsidersPage() {
-  return <IpoInsidersClient initialTab="ipo" />;
+  return <><Explore links={[]} markets="radar" /><IpoInsidersClient initialTab="ipo" /></>;
 }

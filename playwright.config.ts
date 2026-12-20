@@ -78,6 +78,7 @@ export default defineConfig({
           timeout: 120_000,
           env: {
             MARKET_DATA_PROVIDER: "demo",
+            PRIVATE_MARKETS_ENABLED: "1",
             CORS_ORIGINS: baseURL,
             PYTHONUNBUFFERED: "1",
             ACCOUNT_DATABASE_URL: accountDatabaseURL,

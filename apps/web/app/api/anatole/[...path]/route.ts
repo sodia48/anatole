@@ -147,8 +147,12 @@ async function proxy(
           headers: responseHeaders(contentType, ttl),
         });
 
+    if (upstreamUrl.pathname === "/api/v1/private-markets/companies.csv" && contentType.startsWith("text/csv")) {
+      response.headers.set("Content-Disposition", 'attachment; filename="anatole-companies.csv"');
+    }
     for (const name of [
       "X-Request-ID",
+      "Retry-After",
       "X-Anatole-Version",
       "X-Anatole-Stale",
       "X-Anatole-Origin-Status",

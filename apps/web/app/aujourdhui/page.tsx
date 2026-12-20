@@ -715,6 +715,7 @@ export default function TodayPage() {
     <main className={styles.page}>
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
+          <Link prefetch={false} href="/marches-prives?view=news">{pick(language, "Bulletin des marchés privés", "Private markets digest")}</Link>
           <span className={styles.eyebrow}>ANATOLE {pick(language, "AUJOURD’HUI", "TODAY")} · {ANATOLE_VERSION_LABEL}</span>
           <h1>{displayName ? pick(language, `Bonjour ${displayName}`, `Hello ${displayName}`) : pick(language, "Aujourd’hui sur les marchés", "Today in the markets")}</h1>
           <p>{pick(language, "Une lecture quotidienne claire du marché canadien et de ton espace, sans recommandation de placement.", "A clear daily view of the Canadian market and your workspace, without investment recommendations.")}</p>
