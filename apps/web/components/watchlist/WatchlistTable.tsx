@@ -85,7 +85,12 @@ export function WatchlistTable({ words,snapshot, details, dates, onRemove }: {
             <div className="watch-tools">
               {earnings&&<a href={earnings.url} target="_blank" rel="noreferrer">{words.confirmedResults} · {new Date(earnings.starts_at).toLocaleDateString(localeFor(language),{timeZone:"America/Toronto"})} ↗</a>}
               <a href={"/alertes?symbol="+encodeURIComponent(id)}>{words.createAlert}</a>
-              {hydrated && <details>
+              {hydrated && <details onToggle={e=>{
+                const editor=e.currentTarget;
+                if (editor.open && window.matchMedia("(max-width:900px)").matches) {
+                  editor.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+                }
+              }}>
                 <summary><i style={{backgroundColor:entry?.color}}/>{entry?.label||words.listsAndNote}{entry?.note?" •":""}</summary>
                 <form key={JSON.stringify(entry)} onSubmit={e=>{e.preventDefault();saveNote(id,e.currentTarget);}}>
                   <label>{words.listTagsSeparated}

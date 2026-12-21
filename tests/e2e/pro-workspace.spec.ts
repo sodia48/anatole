@@ -65,6 +65,13 @@ test("watchlist groups, notes, small charts and confirmed dates",async({page})=>
   await tool.locator("summary").click();
   await tool.locator("[name=label]").fill("Banques");
   await tool.locator("[name=note]").fill("Suivre la publication");
+  const save = tool.getByRole("button",{name:"Enregistrer"});
+  await expect.poll(()=>save.evaluate(button=>{
+    const nav = document.querySelector(".mobile-bottom-nav")?.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left+rect.width/2, rect.top+rect.height/2);
+    return button.contains(hit) && (!nav?.height || rect.bottom <= nav.top);
+  })).toBe(true);
   await tool.getByRole("button",{name:"Enregistrer"}).click();
   await page.reload();
   await expect(tool.locator("summary")).toContainText("Banques");

@@ -53,11 +53,16 @@
 .watchlist-page :focus-visible { outline:3px solid var(--accent-text); outline-offset:2px; }
 .watchlist-page .watchlist-row .watchlist-remove { min-height:44px; min-width:44px; }
 @media (max-width:900px) {
+  /* Leave the editor clear of the fixed navigation and the device safe area. */
+  .watch-tools details, .watch-tools :is(input,textarea,button) {
+    scroll-margin-block: 80px calc(112px + env(safe-area-inset-bottom, 0px));
+  }
+  .watch-tools form label { min-width:0; overflow-wrap:anywhere; }
   .watch-tools form { grid-template-columns:minmax(0,1fr) 84px; }
   .watch-tools label:last-of-type,.watch-tools button { grid-column:1/-1; }
 }
 @media (max-width:520px) {
-  .watch-tools form { grid-template-columns:minmax(0,1fr); }
+  .watch-tools form { grid-template-columns:minmax(0,1fr) 68px; }
   .watch-daily,.watch-group { padding:12px; }
   .watch-daily label { flex:1 1 100%; }
   .watch-tools { padding-inline:12px; }
