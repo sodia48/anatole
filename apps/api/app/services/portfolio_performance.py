@@ -12,7 +12,7 @@ from app.schemas.workspace import (
 )
 from app.services.market_data import market_data_service
 from app.services.currency_conversion import currency_conversion_service
-from app.services.portfolio_symbols import portfolio_provider_ticker
+from app.services.portfolio_symbols import distinguish_listings, portfolio_provider_ticker
 
 
 _RANGE_LABELS = {
@@ -146,6 +146,7 @@ class PortfolioPerformanceService:
         self,
         request: PortfolioPerformanceRequest,
     ) -> PortfolioPerformanceView:
+        request = request.model_copy(update={"positions": distinguish_listings(request.positions)})
         total_weight = sum(item.weight_percent for item in request.positions)
         weights = {
             item.symbol: item.weight_percent / total_weight

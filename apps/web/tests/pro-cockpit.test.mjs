@@ -81,3 +81,33 @@ test("an older workspace response cannot overwrite new edits, even in the same m
   assert.deepEqual(stored.notes.ENB,note);
   assert.equal(stored.active,1);
 });
+
+test("Portfolio ownership, account and exchange survive reload and sync without truncation",()=>{
+  for(const count of [11,30,31,100]){
+    const {api,localStorage}=localBrowser();
+    const rows=Array.from({length:count},(_,i)=>({
+      account:i===1?"RRSP":"TFSA",symbol:i<3?"ABC":"P"+i,quantity:1,
+      average_cost:80,market:i===2?"US":"CA",statement:{currency:"CAD",price:100}
+    }));
+    api.switchPortfolio("A");
+    const data={...api.emptyWorkspace(),portfolio:rows};
+    api.writeLocalWorkspace(data,"A");
+    const snapshot=api.readLocalWorkspace("A");
+    assert.deepEqual(snapshot.data.portfolio,rows);
+    assert.equal(api.mergeWorkspace(data,snapshot).portfolio.length,count);
+    assert.equal(snapshot.data.portfolio.reduce((s,x)=>s+x.statement.price*x.quantity,0),count*100);
+    assert.equal(api.readLocalWorkspace("B").data.portfolio.length,0);
+    api.switchPortfolio();
+    assert.equal(api.readLocalWorkspace().data.portfolio.length,0);
+    api.switchPortfolio("B");
+    api.writeLocalWorkspace(data,"A");
+    assert.equal(api.readLocalWorkspace("B").data.portfolio.length,0);
+    api.switchPortfolio("A");
+    assert.deepEqual(JSON.parse(localStorage.getItem("anatole:portfolio:v1")),rows);
+    if(count===100){
+      const extra={...rows[0],symbol:"MORE"};
+      assert.throws(()=>api.writeLocalWorkspace({...data,portfolio:[...rows,extra]},"A"),RangeError);
+      assert.equal(api.readLocalWorkspace("A").data.portfolio.length,100);
+    }
+  }
+});

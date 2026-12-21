@@ -126,11 +126,12 @@ function portfolio(value: unknown): PortfolioPositionInput[] {
     const market = item.market === "US" || item.market === "INTL" ? item.market : "CA";
     const quantity = Number(item.quantity);
     const averageCost = Number(item.average_cost);
-    if (!symbol || seen.has(symbol) || quantity <= 0 || averageCost < 0) continue;
-    seen.add(symbol);
-    output.push({ symbol, quantity, average_cost: averageCost, market });
+    const key = portfolioIdentity({ ...item, market, symbol, quantity, average_cost: averageCost });
+    if (!symbol || seen.has(key) || !Number.isFinite(quantity) || !Number.isFinite(averageCost) || quantity <= 0 || averageCost < 0) continue;
+    seen.add(key);
+    output.push({ ...item, symbol, quantity, average_cost: averageCost, market });
   }
-  return output.slice(0, 30);
+  return checkedPortfolio(output);
 }
 
 function alerts(value: unknown): AlertRule[] {
@@ -312,6 +313,8 @@ export function readLocalWorkspace(owner?: string): LocalWorkspaceSnapshot {
     Object.entries(KEYS).map(([key, storageKey]) => [key, window.localStorage.getItem(key === "pro_cockpit" ? cockpitKey(owner) : storageKey)]),
   ) as Record<keyof typeof KEYS, string | null>;
 
+  const activeOwner = window.localStorage.getItem("anatole:portfolio:owner");
+  if (activeOwner && activeOwner !== owner) raw.portfolio = null;
   const universe = raw.cockpit_universe === "composite" || raw.cockpit_universe === "tsxv"
     ? raw.cockpit_universe
     : "tsx60";
@@ -336,8 +339,13 @@ export function readLocalWorkspace(owner?: string): LocalWorkspaceSnapshot {
   };
 }
 
+function checkedPortfolio(items: PortfolioPositionInput[]) {
+  if (items.length > 100) throw new RangeError("Portefeuille · 100 positions maximum");
+  return items;
+}
+
 function portfolioIdentity(item: PortfolioPositionInput): string {
-  return `${item.market ?? "CA"}:${item.symbol}`;
+  return `${item.account ?? ""}:${item.market ?? "CA"}:${item.symbol}`;
 }
 
 function mergeBySymbol(
@@ -347,7 +355,7 @@ function mergeBySymbol(
   const values = new Map<string, PortfolioPositionInput>();
   for (const item of remote) values.set(portfolioIdentity(item), item);
   for (const item of local) values.set(portfolioIdentity(item), item);
-  return [...values.values()].slice(0, 30);
+  return checkedPortfolio([...values.values()]);
 }
 
 function mergeAlerts(remote: AlertRule[], local: AlertRule[]): AlertRule[] {
@@ -410,6 +418,9 @@ function mergeById<T extends { id: string }>(
 
 export function writeLocalWorkspace(data: SyncedWorkspaceData, owner?: string): void {
   if (typeof window === "undefined") return;
+  const active = window.localStorage.getItem("anatole:portfolio:owner");
+  if (owner && active !== null && active !== owner) return;
+  checkedPortfolio(data.portfolio);
   window.localStorage.setItem(KEYS.watchlist, JSON.stringify(data.watchlist));
   window.localStorage.setItem(KEYS.portfolio, JSON.stringify(data.portfolio));
   window.localStorage.setItem(KEYS.alerts, JSON.stringify(data.alerts));
@@ -444,4 +455,21 @@ export function writeLocalWorkspace(data: SyncedWorkspaceData, owner?: string): 
 
 export function workspaceFingerprint(data: SyncedWorkspaceData): string {
   return JSON.stringify(data);
+}
+
+// The legacy active key is also consumed by Focus and the economic simulator.
+// Park unsent edits under their owner before switching the active workspace.
+export function switchPortfolio(owner = "") {
+  const storage = window.localStorage;
+  const marker = "anatole:portfolio:owner";
+  const previous = storage.getItem(marker) ?? "";
+  if (previous === owner) return;
+  const key = KEYS.portfolio;
+  const saved = storage.getItem(key);
+  if (previous && saved) storage.setItem(key + ":" + previous, saved);
+  const next = owner ? storage.getItem(key + ":" + owner) : null;
+  if (previous || next) storage.setItem(key, next || "[]");
+  storage.setItem(marker, owner);
+  for (const name of ["snapshot:v2", "history:v1", "snapshot:v3", "history:v2"]) storage.removeItem("anatole:portfolio:" + name);
+  window.dispatchEvent(new CustomEvent(WORKSPACE_SYNC_EVENT));
 }

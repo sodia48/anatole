@@ -1,6 +1,13 @@
 import type { AlertRule, PortfolioPositionInput, SyncedWorkspaceData } from "./api/types";
 import { normalizeTicker } from "./ticker";
 
+export const positionKey = (item: PortfolioPositionInput) =>
+  [item.account ?? "", item.market ?? "CA", normalizeTicker(item.symbol)].join(":");
+export function bounded(items: PortfolioPositionInput[]) {
+  if (items.length > 100) throw new RangeError("100 positions maximum");
+  return items;
+}
+
 function mergeBy<T>(remote: T[], local: T[], key: (item: T) => string, max: number): T[] {
   const values = new Map<string, T>();
   for (const item of remote) values.set(key(item), item);
@@ -10,7 +17,7 @@ function mergeBy<T>(remote: T[], local: T[], key: (item: T) => string, max: numb
 
 export function mergeWorkspaceData(remote: SyncedWorkspaceData, local: SyncedWorkspaceData): SyncedWorkspaceData {
   const watchlist = [...new Set([...remote.watchlist, ...local.watchlist].map(normalizeTicker).filter(Boolean))].slice(0, 30);
-  const portfolio = mergeBy<PortfolioPositionInput>(remote.portfolio, local.portfolio, (item) => normalizeTicker(item.symbol), 30);
+  const portfolio = bounded(mergeBy<PortfolioPositionInput>(remote.portfolio, local.portfolio, positionKey, Infinity));
   const alerts = mergeBy<AlertRule>(remote.alerts, local.alerts, (item) => item.id, 50);
   const preferences = (local.preferences.onboarding_version ?? 0) > (remote.preferences.onboarding_version ?? 0)
     ? { ...remote.preferences, ...local.preferences }

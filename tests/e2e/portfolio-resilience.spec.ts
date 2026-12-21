@@ -501,7 +501,7 @@ test.describe("Portfolio progressive degradation", () => {
     await page.getByLabel(/Quantité|Quantity/).fill("3");
     await page.getByLabel(/Coût moyen|Average cost/).fill("190");
 
-    await page.getByRole("button", { name: /Ajouter|Add/, exact: true }).click();
+    await page.getByRole("button", { name: /^(Ajouter|Add)$/, exact: true }).click();
 
     await expect.poll(() => page.evaluate(() => {
       const raw = localStorage.getItem("anatole:portfolio:v1");

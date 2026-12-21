@@ -9,6 +9,7 @@ from datetime import datetime
 
 from pydantic import ValidationError
 
+from app.services.portfolio_sectors import EXCLUDED
 from app.schemas.stocks import Candle
 from app.schemas.workspace import (
     PortfolioAttributionHorizon, PortfolioCorrelationCluster, PortfolioCorrelationMatrix,
@@ -22,7 +23,7 @@ from app.services.portfolio_intelligence import (
 )
 
 FACTOR_HISTORY = {"tsx": "^GSPTSE", "wti": "CL=F", "cad_usd": "CAD=X"}
-_UNKNOWN = {"autres", "other", "unknown", "n/a", "non classé", "indisponible"}
+_UNKNOWN = EXCLUDED
 
 
 def _coverage(expected: int, available: int, weight: float) -> PortfolioCoverage:

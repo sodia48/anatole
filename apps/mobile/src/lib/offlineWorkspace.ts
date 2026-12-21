@@ -1,3 +1,4 @@
+import { bounded, positionKey } from "./workspaceMerge";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { AlertRule, PortfolioPositionInput, SyncedWorkspaceData, WorkspaceSnapshot } from "./api/types";
@@ -31,10 +32,10 @@ export function deriveWorkspaceActions(previous: SyncedWorkspaceData, next: Sync
   for (const symbol of afterSymbols) if (symbol && !beforeSymbols.has(symbol)) actions.push({ ...actionMeta(), kind: "watchlist:add", symbol });
   for (const symbol of beforeSymbols) if (symbol && !afterSymbols.has(symbol)) actions.push({ ...actionMeta(), kind: "watchlist:remove", symbol });
 
-  const beforePositions = new Map(previous.portfolio.map((item) => [normalizeTicker(item.symbol), item]));
-  const afterPositions = new Map(next.portfolio.map((item) => [normalizeTicker(item.symbol), item]));
+  const beforePositions = new Map(previous.portfolio.map((item) => [positionKey(item), item]));
+  const afterPositions = new Map(next.portfolio.map((item) => [positionKey(item), item]));
   for (const [symbol, position] of afterPositions) {
-    if (symbol && !same(beforePositions.get(symbol), position)) actions.push({ ...actionMeta(), kind: "portfolio:upsert", position: { ...position, symbol } });
+    if (symbol && !same(beforePositions.get(symbol), position)) actions.push({ ...actionMeta(), kind: "portfolio:upsert", position });
   }
   for (const symbol of beforePositions.keys()) if (symbol && !afterPositions.has(symbol)) actions.push({ ...actionMeta(), kind: "portfolio:remove", symbol });
 
@@ -70,9 +71,9 @@ export function applyWorkspaceActions(base: SyncedWorkspaceData, actions: Worksp
       case "watchlist:remove":
         return { ...current, watchlist: current.watchlist.filter((item) => normalizeTicker(item) !== action.symbol) };
       case "portfolio:upsert":
-        return { ...current, portfolio: [...current.portfolio.filter((item) => normalizeTicker(item.symbol) !== action.position.symbol), action.position].slice(0, 30) };
+        return { ...current, portfolio: bounded([...current.portfolio.filter((item) => positionKey(item) !== positionKey(action.position)), action.position]) };
       case "portfolio:remove":
-        return { ...current, portfolio: current.portfolio.filter((item) => normalizeTicker(item.symbol) !== action.symbol) };
+        return { ...current, portfolio: current.portfolio.filter((item) => positionKey(item) !== action.symbol && (item.account || (item.market ?? "CA") !== "CA" || normalizeTicker(item.symbol) !== action.symbol)) };
       case "alert:upsert":
         return { ...current, alerts: [...current.alerts.filter((item) => item.id !== action.rule.id), action.rule].slice(0, 50) };
       case "alert:remove":

@@ -591,6 +591,8 @@
   width: 145px;
   height: 145px;
   display: grid;
+  align-content: center;
+  gap: 2px;
   place-items: center;
   border-radius: 50%;
   position: relative;
@@ -630,16 +632,15 @@
 
 .anatole-ws_allocationRow__ {
   display: grid;
-  grid-template-columns: minmax(110px, 0.8fr) minmax(100px, 1fr) 55px;
+  grid-template-columns: minmax(90px, 1.3fr) minmax(30px, 1fr) 60px;
   align-items: center;
   gap: 10px;
   font-size: 10px;
 }
 
 .anatole-ws_allocationRow__ span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .anatole-ws_progress__,

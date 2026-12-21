@@ -4,6 +4,7 @@ import math
 import statistics
 from datetime import UTC, datetime
 
+from app.services.portfolio_sectors import EXCLUDED
 from app.schemas.stocks import Candle
 from app.schemas.workspace import (
     PortfolioContributionResult,
@@ -114,8 +115,10 @@ def build_horizon_results(
 def _pearson(left: list[float], right: list[float]) -> float | None:
     if len(left) < MINIMUM_OBSERVATIONS or len(left) != len(right):
         return None
-    left_deviation = [value - statistics.mean(left) for value in left]
-    right_deviation = [value - statistics.mean(right) for value in right]
+    left_mean = statistics.mean(left)
+    right_mean = statistics.mean(right)
+    left_deviation = [value - left_mean for value in left]
+    right_deviation = [value - right_mean for value in right]
     denominator = math.sqrt(sum(value * value for value in left_deviation) * sum(value * value for value in right_deviation))
     if denominator <= 1e-12:
         return None
@@ -132,6 +135,11 @@ def build_correlation_matrix(positions: list[PortfolioPositionSnapshot], histori
         row: list[float | None] = []
         counts: list[int] = []
         for column_index, right in enumerate(symbols):
+            # Pearson correlation and the number of shared dates are symmetric.
+            if column_index < row_index:
+                row.append(values[column_index][row_index])
+                counts.append(observations[column_index][row_index])
+                continue
             shared = sorted(set(returns[left]) & set(returns[right]))
             counts.append(len(shared))
             if row_index == column_index:
@@ -164,7 +172,9 @@ def factor_sensitivity(security: dict[int, float], factor: dict[int, float]) -> 
     variance = statistics.variance(x)
     if variance <= 1e-12:
         return None, len(shared)
-    covariance = sum((a - statistics.mean(x)) * (b - statistics.mean(y)) for a, b in zip(x, y, strict=False)) / (len(shared) - 1)
+    x_mean = statistics.mean(x)
+    y_mean = statistics.mean(y)
+    covariance = sum((a - x_mean) * (b - y_mean) for a, b in zip(x, y, strict=False)) / (len(shared) - 1)
     return covariance / variance, len(shared)
 
 
@@ -215,8 +225,9 @@ def build_portfolio_risk_reading(
     if not positions:
         return []
     reading: list[str] = []
-    if sector_weights:
-        sector, weight = max(sector_weights, key=lambda item: item[1])
+    known = [pair for pair in sector_weights if pair[0].casefold() not in EXCLUDED]
+    if known:
+        sector, weight = max(known, key=lambda item: item[1])
         reading.append(f"{weight:.1f} % du portefeuille est concentré dans le secteur {sector}.")
     reading.append(f"Les trois principales positions représentent {sum(item.weight_percent for item in positions[:3]):.1f} %.")
     if correlation.highest_pair is not None:
