@@ -18,6 +18,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -319,6 +320,7 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
   const tr=useCopy(language);
   const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<InstitutionFlow | null>(null);
+  const request = useRef(0);
   const [searchedQuery, setSearchedQuery] = useState("");
   const [positions, setPositions] = useState<InstitutionSecuritySearch | null>(null);
   const [positionsLoading, setPositionsLoading] = useState(false);
@@ -327,20 +329,24 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
 
   const search = useCallback(async (value: string, signal?: AbortSignal) => {
     if (!value.trim()) return;
+    const ticket = ++request.current;
+    setPositionsLoading(false);
     setLoading(true);
     setSearchedQuery(value.trim());
     setResult(null);
     setError(null);
     setPositions(null);
     try {
-      setResult(await getInstitutionSecurityActivity(value, signal));
+      const activity = await getInstitutionSecurityActivity(value, signal);
+      if (ticket !== request.current || signal?.aborted) return;
+      setResult(activity);
       setSearchedQuery(value.trim());
     } catch (caught) {
-      if (signal?.aborted) return;
+      if (ticket !== request.current || signal?.aborted) return;
       setError(caught instanceof Error ? caught.message : tr.searchunavailable);
       setResult(null);
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (ticket === request.current && !signal?.aborted) setLoading(false);
     }
   }, [tr]);
 
@@ -358,13 +364,15 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
 
   async function loadPositions(offset = 0) {
     if (!searchedQuery || positionsLoading) return;
+    const ticket = request.current;
     setPositionsLoading(true);
     try {
-      setPositions(await getInstitutionSecurityHoldings(searchedQuery, 20, offset));
+      const page = await getInstitutionSecurityHoldings(searchedQuery, 20, offset);
+      if (ticket === request.current) setPositions(page);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : tr.holdingsunavailable);
+      if (ticket === request.current) setError(caught instanceof Error ? caught.message : tr.holdingsunavailable);
     } finally {
-      setPositionsLoading(false);
+      if (ticket === request.current) setPositionsLoading(false);
     }
   }
 
@@ -389,6 +397,7 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
           <p className={styles.emptyInline}>{tr.noholdinginthe}</p>
         ) : (
           <div className={styles.activityResult}>
+            <small>{tr.all13}</small>
             <div className={styles.activityTitle}>
               <div><strong>{result.ticker ?? result.issuer}</strong><span>{result.issuer || `CUSIP ${result.cusip}`}</span></div>
               {result.ticker && <Link href={`/focus/${encodeURIComponent(result.ticker)}`}>{tr.openFocus} <ArrowUpRight aria-hidden="true" size={14} /></Link>}
@@ -494,15 +503,15 @@ export function InstitutionsClient() {
   const totalNew = snapshot?.institutions.reduce((sum, institution) => sum + institution.new_positions_count, 0) ?? 0;
 
   if (loading && snapshot === null) {
-    return <main className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loadinginstitutions}</h1><p>SEC EDGAR — Form 13F</p></div></section></main>;
+    return <main data-institutions="" className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loadinginstitutions}</h1><p>SEC EDGAR — Form 13F</p></div></section></main>;
   }
 
   if (snapshot === null) {
-    return <main className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error ?? tr.text13Fdataunavailable}</p><button type="button" onClick={() => void load()}>{tr.tryagain}</button></section></main>;
+    return <main data-institutions="" className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error ?? tr.text13Fdataunavailable}</p><button type="button" onClick={() => void load()}>{tr.tryagain}</button></section></main>;
   }
 
   return (
-    <main className={styles.page}>
+    <main data-institutions="" className={styles.page}>
       {(snapshot.stale || error) && <div className={styles.staleBanner}><strong>STALE</strong><span>{snapshot.message ?? error ?? tr.lastreliablesnapshotsh}</span></div>}
       <section className={`${styles.hero} ${styles.overviewHero}`}>
         <div>
@@ -632,8 +641,8 @@ export function InstitutionDetailClient() {
   }, [detail?.holdings, detail?.holdings_total, filter, query, sort]);
   const holdingsTotal = typeof detail?.holdings_total === "number" ? detail.holdings_total : holdings.length;
 
-  if (loading && detail === null) return <main className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loading13Fholdings}</h1><p>SEC EDGAR</p></div></section></main>;
-  if (detail === null) return <main className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error}</p><Link href="/institutions">{tr.backtoinstitutions}</Link></section></main>;
+  if (loading && detail === null) return <main data-institutions="" className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loading13Fholdings}</h1><p>SEC EDGAR</p></div></section></main>;
+  if (detail === null) return <main data-institutions="" className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error}</p><Link href="/institutions">{tr.backtoinstitutions}</Link></section></main>;
 
   const institution = detail.institution;
   const metrics: Array<[string, React.ReactNode]> = [
@@ -647,7 +656,7 @@ export function InstitutionDetailClient() {
   ];
 
   return (
-    <main className={styles.page}>
+    <main data-institutions="" className={styles.page}>
       {(detail.stale || detail.message || error) && <div className={styles.staleBanner}><strong>{detail.stale ? "STALE" : tr.cOLLECTING}</strong><span>{detail.message ?? error ?? tr.lastreliablesnapshotsh}</span></div>}
       <Link className={styles.backLink} href="/institutions"><ArrowLeft aria-hidden="true" size={16} />{tr.allinstitutions}</Link>
       <section className={`${styles.hero} ${styles.detailHero}`}>

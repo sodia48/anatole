@@ -190,7 +190,7 @@ def main() -> int:
     finally:
         try:
             if args.if_new and args.current_zip is None and args.current_url is None:
-                asyncio.run(refresh(store))
+                print("N-PORT", json.dumps(asyncio.run(refresh(store))), flush=True)
         except Exception as exc:
             print(f"N-PORT refresh failed: {type(exc).__name__}", file=sys.stderr)
         finally:

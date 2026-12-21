@@ -28,3 +28,8 @@
 @media (max-width: 600px) { .page { padding: 18px 14px 110px; } .intro, .chart { padding: 17px; } }
 
 .page{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;padding-bottom:165px}.bars small{font-size:14px}.bars li{min-width:138px}.bars strong{padding:9px 0;font-size:15px}.details summary{min-height:44px}.details dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+
+.bars .gap { display:grid; place-items:center; align-self:stretch; border:1px dashed currentColor; padding:12px; font-size:14px; }
+.bars strong, .bars small, .chart p { color:var(--text); }
+.bars { padding:12px 6px; scroll-snap-type:x proximity; }
+.bars li { scroll-snap-align:center; }
