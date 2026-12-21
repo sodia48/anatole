@@ -328,7 +328,12 @@ test("Les relevés alimentent le marché et l’Assistant seulement après accor
   await page.getByRole("button", { name: "Autoriser pour cette conversation" }).click();
   await expect(page.getByText("Les deux positions sont consolidées.")).toBeVisible();
   expect(calls[0].portfolio_positions).toEqual([]);
-  expect(calls[1].portfolio_positions).toEqual(analysis[0].positions);
+  expect(calls[1].portfolio_positions).toMatchObject([
+    { symbol: "RY", quantity: 2, statement: { cost_known: false } },
+    { symbol: "RY", quantity: 3, statement: { cost_known: false } },
+  ]);
+  expect(analysis[0].positions).toMatchObject(calls[1].portfolio_positions);
+  expect(JSON.stringify(calls[1].portfolio_positions)).not.toContain("broker");
   expect(calls[1].portfolio_positions).toHaveLength(2);
   expect(JSON.stringify([calls, analysis])).not.toMatch(/PrivatePosition|PrivateBroker|PrivateSector|9876/);
 });

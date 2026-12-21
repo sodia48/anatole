@@ -47,7 +47,7 @@ import { renderAssistantRichText } from "/assistant-rich-text.mjs";
           event.data?.type !== "anatole:portfolio-response" || event.data.id !== id) return;
       clearTimeout(timer);
       window.removeEventListener("message", onMessage);
-      resolve(Array.isArray(event.data.positions) ? event.data.positions.slice(0, 30) : []);
+      resolve(Array.isArray(event.data.positions) && event.data.positions.length <= 100 ? event.data.positions : []);
     };
     window.addEventListener("message", onMessage);
     window.parent.postMessage({ type: "anatole:portfolio-request", id }, location.origin);
@@ -243,7 +243,7 @@ import { renderAssistantRichText } from "/assistant-rich-text.mjs";
     const box = text("div", "", "permission");
     box.setAttribute("role", "group");
     box.setAttribute("aria-live", "polite");
-    box.append(text("strong", fr ? "Autoriser Anatole Assistant à analyser les positions de ce portefeuille pour cette conversation ?" : "Allow Anatole Assistant to analyze this portfolio's positions for this conversation?"));
+    box.append(text("strong", fr ? "Autoriser Anatole Assistant à analyser les positions de ce portefeuille pour cette conversation ? Les relevés importés sont inclus." : "Allow Anatole Assistant to analyze this portfolio's positions for this conversation? Includes imported holdings."));
     const allow = text("button", fr ? "Autoriser pour cette conversation" : "Allow for this conversation");
     allow.type = "button";
     allow.addEventListener("click", async () => {

@@ -122,6 +122,6 @@ export function readAssistantPortfolio(): PortfolioPositionInput[] {
       return typeof item.symbol === "string" && (item.statement ? /^[A-Z0-9][A-Z0-9.-]{0,23}$/ : SYMBOL).test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
         && typeof item.quantity === "number" && item.quantity > 0 && item.quantity <= 1_000_000_000
         && typeof item.average_cost === "number" && item.average_cost >= 0 && item.average_cost <= 10_000_000;
-    }));
+    }), true);
   } catch { return []; }
 }

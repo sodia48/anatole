@@ -17,13 +17,13 @@ export function quotedLine({ statement }: Line) {
 // Keep a distinct, request-local slot for each account line until the server
 // groups by listing. Neither broker, account alias, file nor statement price
 // belongs in the quote service or in the assistant conversation.
-export function analysisLines(lines: Line[]) {
+export function analysisLines(lines: Line[], assistant = false) {
   return lines.map(({ symbol, market, quantity, average_cost, statement }, index) => ({
     symbol, market, quantity, average_cost,
     ...(statement && {
       account: String(index),
       statement: {
-        broker: "", sector: "", kind: statement.kind,
+        ...(!assistant && { broker: "", sector: "" }), kind: statement.kind,
         currency: statement.currency, cost_known: statement.cost_known,
       },
     }),

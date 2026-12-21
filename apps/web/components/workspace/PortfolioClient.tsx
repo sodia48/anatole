@@ -268,19 +268,6 @@ function loadPositions(): PortfolioPositionInput[] {
   }
 }
 
-function sectorLabel(label: string, language: AnatoleLanguage) {
-  const fr: Record<string, string> = {
-    Financials: "Services financiers", "Information Technology": "Technologies",
-    Industrials: "Industrie", Energy: "Énergie", Materials: "Matériaux",
-    "Consumer Staples": "Consommation de base", "Consumer Discretionary": "Consommation discrétionnaire",
-    "Real Estate": "Immobilier", Utilities: "Services publics", Communication: "Communications",
-  };
-  const en: Record<string, string> = {
-    "Non classé": "Unclassified", "FNB non ventilé": "ETF assets not broken down", Autres: "Unclassified",
-  };
-  return (language === "fr" ? fr : en)[label] ?? label;
-}
-
 type PortfolioClientProps = {
   initialIntelligenceTab?:
     | "performance"
@@ -298,6 +285,7 @@ export function PortfolioClient({
   const language = preferences.language;
   const words = usePageCopy("PortfolioClient", language);
   const labels = usePageCopy("PortfolioPanel", language);
+  const sectors: Record<string, string> = usePageCopy("PortfolioSectors", language);
   const searchParams = useSearchParams();
   const panel = useRef<HTMLDivElement>(null);
   const refreshControllerRef = useRef<AbortController | null>(null);
@@ -751,6 +739,10 @@ export function PortfolioClient({
     : pick(language, "N/D", "N/A");
   const partial = liveCount < new Set(positions.map(listingKey)).size;
   const imported = all.some(x => x.statement);
+  // Old quote servers can still echo a missing cost as zero during a rolling release.
+  const gain = positions.some(x => x.statement && (!x.statement.cost_known ||
+    x.statement.currency !== (snapshotBySymbol.get(listingKey(x))?.native_currency ?? snapshotBySymbol.get(listingKey(x))?.currency)))
+    ? null : snapshot?.total_unrealized_pnl;
 
   return (
     <div id="pf" className="anatole-ws_page__" data-pf-ready={hasCompleteHistory(snapshot)}>
@@ -758,7 +750,7 @@ export function PortfolioClient({
         <div className={"anatole-ws_heroCopy__"}>
           <span className="eyebrow">{words.my_workspace} · 2.0</span>
           <h1>{words.portfolio}</h1>
-          <p>{pick(language, "Saisie manuelle et relevés • Dollars canadiens", "Manual holdings and statements • Canadian dollars")}</p>
+          <p>{labels.headline}</p>
         </div>
         <div className="pf-balance" aria-live="polite" />
         <div className={"anatole-ws_heroMetric__"}>
@@ -771,10 +763,10 @@ export function PortfolioClient({
       {imported && <p>{labels.marketScope}</p>}
       {positions.length > 0 ? (
           <section id="pf-live" className={"anatole-ws_kpiGrid__"}>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{partial ? pick(language,"Valeur partielle","Partial value") : words.current_value}</span><strong>{snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue}</strong><small>CAD</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.unrealized_p_l}</span><strong className={snapshot ? tone(snapshot.total_unrealized_pnl) : ""}>{snapshot?.positions.length ? money(snapshot.total_unrealized_pnl, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.positions.length ? percent(snapshot.total_unrealized_pnl_percent) : pendingValue}</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{partial ? pick(language,"Valeur partielle","Partial value") : imported ? labels.marketValue : words.current_value}</span><strong>{snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue}</strong><small>CAD</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.unrealized_p_l}</span><strong className={gain == null ? "" : tone(gain)}>{gain != null && snapshot?.positions.length ? money(gain, snapshot.base_currency, language) : pendingValue}</strong><small>{gain != null && snapshot?.positions.length ? percent(snapshot.total_unrealized_pnl_percent) : pendingValue}</small></article>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.session}</span><strong className={snapshot ? tone(snapshot.total_day_pnl) : ""}>{snapshot?.positions.length ? money(snapshot.total_day_pnl, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.positions.length ? percent(snapshot.total_day_change_percent) : pendingValue}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{pick(language,"Simulation • 1 an","Simulation • 1 year")}</span><strong className={performanceReturn === null ? "" : tone(performanceReturn)}>{snapshot ? (performanceReturn === null ? analyticsValue : percent(performanceReturn)) : pendingValue}</strong><small>{analyticsPending ? words.historical_analysis_in : words.portfolio_reconstructed_using}</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{labels.year}</span><strong className={performanceReturn === null ? "" : tone(performanceReturn)}>{snapshot ? (performanceReturn === null ? analyticsValue : percent(performanceReturn)) : pendingValue}</strong><small>{analyticsPending ? words.historical_analysis_in : words.portfolio_reconstructed_using}</small></article>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.risk}</span><strong>{snapshot ? (snapshot.risk?.risk_level ? riskLabel(snapshot.risk.risk_level, language) : analyticsValue) : pendingValue}</strong><small>{snapshot ? `${words.diversification} ${snapshot.risk?.diversification_score == null ? pick(language, "N/D", "N/A") : `${snapshot.risk.diversification_score.toFixed(1)}/100`}` : pendingValue}</small></article>
           </section>
       ) : null}
@@ -842,7 +834,7 @@ export function PortfolioClient({
             <div className={"anatole-ws_sectionHeading__"}><div><span className="eyebrow">POSITIONS</span><h2>{words.portfolio_details}</h2><p>{words.edit_quantities_or}</p></div><button className={"anatole-ws_secondaryButton__"} type="button" disabled={loading} onClick={() => void refresh(positions, { fullOnly: true })}><RefreshCw size={15} /> {loading ? words.refreshing : words.refresh}</button></div>
             <div className={"anatole-ws_tableWrap__"}>
               <table id="pf-positions" className={"anatole-ws_table__"} data-mobile-cards="portfolio">
-                <thead><tr><th>{words.security}</th><th>{words.quantity}</th><th>{words.average_cost}</th><th>{words.price}</th><th>{words.value}</th><th>{words.weight}</th><th>P&amp;L</th><th>{words.day}</th><th>Score</th><th /></tr></thead>
+                <thead><tr><th>{words.security}</th><th>{words.quantity}</th><th>{words.average_cost}</th><th>{words.price}</th><th>{words.value}</th><th>{words.weight}</th><th>P&amp;L</th><th>{words.day}</th><th>Score</th><th>Action</th></tr></thead>
                 <tbody>
                   {positions.map((position, index) => {
                     const quote = snapshotBySymbol.get(listingKey(position));
@@ -854,12 +846,12 @@ export function PortfolioClient({
                     const pnl = quote && basis != null ? quote.market_value * share - basis : null;
                     const result = quote && {
                       ...quote, market_value: quote.market_value * share,
-                      unrealized_pnl: share === 1 ? quote.unrealized_pnl : pnl,
-                      unrealized_pnl_percent: share === 1 ? quote.unrealized_pnl_percent : basis && pnl != null ? pnl / basis * 100 : null,
+                      unrealized_pnl: basis == null ? null : share === 1 ? quote.unrealized_pnl : pnl,
+                      unrealized_pnl_percent: basis == null ? null : share === 1 ? quote.unrealized_pnl_percent : basis && pnl != null ? pnl / basis * 100 : null,
                       weight_percent: quote.weight_percent * share, day_pnl: quote.day_pnl * share,
                     };
                     return <tr key={listingKey(position) + ":" + index} className={searchParams.get("security") === (position.market === "US" ? "US:"+position.symbol : position.symbol.includes(".") ? position.symbol : position.symbol+".TO") ? "research-held" : undefined}>
-                      <td data-label={words.security}><div className={"anatole-ws_instrument__"}><span className={"anatole-ws_symbolBadge__"}>{position.symbol}</span><span>{position.statement && <small>{position.account}</small>}<b>{result?.name ?? position.symbol}</b><small>{portfolioMarketLabel(position.market ?? "CA", language)} · {result?.native_currency ?? result?.currency ?? "—"} · {result?.sector ? sectorLabel(result.sector, language) : (loading && !snapshot ? words.loading_2 : words.data_temporarily_unavailable)}</small></span></div></td>
+                      <td data-label={words.security}><div className={"anatole-ws_instrument__"}><span className={"anatole-ws_symbolBadge__"}>{position.symbol}</span><span>{position.statement && <small>{position.account}</small>}<b>{result?.name ?? position.symbol}</b><small>{portfolioMarketLabel(position.market ?? "CA", language)} · {result?.native_currency ?? result?.currency ?? "—"} · {result?.sector ? sectors[result.sector] ?? result.sector : (loading && !snapshot ? words.loading_2 : words.data_temporarily_unavailable)}</small></span></div></td>
                       <td data-label={words.quantity}>{position.statement ? position.quantity : <input aria-label={pick(language, `Quantité de ${position.symbol}`, `${position.symbol} quantity`)} style={{ width: 82, background: "transparent", border: "1px solid var(--border)", borderRadius: 8, color: "inherit", padding: "7px 8px", textAlign: "right" }} value={position.quantity} onChange={(event) => updatePosition(index, { quantity: Math.max(0.0001, Number(event.target.value) || 0.0001) })} />}</td>
                       <td data-label={words.average_cost}>{position.statement ? position.statement.cost_known ? money(position.average_cost, position.statement.currency, language) : "—" : <input aria-label={pick(language, `Coût moyen de ${position.symbol}`, `${position.symbol} average cost`)} style={{ width: 96, background: "transparent", border: "1px solid var(--border)", borderRadius: 8, color: "inherit", padding: "7px 8px", textAlign: "right" }} value={position.average_cost} onChange={(event) => updatePosition(index, { average_cost: Math.max(0, Number(event.target.value) || 0) })} />}</td>
                       <td data-label={words.price}>{result ? money(result.native_price ?? result.price, result.native_currency ?? result.currency, language) : pendingValue}</td>

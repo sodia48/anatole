@@ -11,7 +11,7 @@ PortfolioMarket = Literal["CA", "US", "INTL"]
 
 class StatementLine(BaseModel):
     """Optional statement metadata, never used as a current quote."""
-    broker: str = Field(max_length=32)
+    broker: str = Field(default="", max_length=32)
     date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     currency: str = Field(pattern=r"^[A-Z]{3}$")

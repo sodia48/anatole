@@ -1,5 +1,16 @@
 // Localized page content supplied by the server. No client-side catalog import.
 export const holdingsCopy = {
+  PortfolioSectors: {
+    Financials: ["Services financiers","Financials"],
+    "Information Technology": ["Technologies","Information Technology"],
+    Industrials: ["Industrie","Industrials"], Energy: ["Énergie","Energy"],
+    Materials: ["Matériaux","Materials"], "Consumer Staples": ["Consommation de base","Consumer Staples"],
+    "Consumer Discretionary": ["Consommation discrétionnaire","Consumer Discretionary"],
+    "Real Estate": ["Immobilier","Real Estate"], Utilities: ["Services publics","Utilities"],
+    Communication: ["Communications","Communication"], "Health Care": ["Santé","Health Care"],
+    "Non classé": ["Non classé","Unclassified"], "FNB non ventilé": ["FNB non ventilé","ETF assets not broken down"],
+    Autres: ["Non classé","Unclassified"],
+  },
   PortfolioPanel: {
     intro: ["Ajouter un compte","Add account"],
     manual: ["Saisie manuelle","Manual entry"],
@@ -84,6 +95,10 @@ export const holdingsCopy = {
     reconcile: ["Écart de quantité avec le registre","Quantity difference from ledger"],
     reset: ["Réinitialiser le filtre","Clear filter"],
     limit: ["Limite dépassée","Limit exceeded"],
+    headline: ["Saisie manuelle et relevés • Dollars canadiens", "Manual holdings and statements • Canadian dollars"],
+    year: ["Simulation • 1 an","Simulation • 1 year"],
+    mixedBalance: ["Solde avec prix des relevés","Balance with statement prices"],
+    marketValue: ["Marché • Titres cotés","Market • Quoted holdings"],
     marketScope: ["Actions et FNB aux cours disponibles de tous les comptes. Liquidités et obligations au relevé uniquement. Gain latent indisponible si le coût est inconnu.","Stocks and ETFs at available quotes across accounts. Cash and bonds use statement values only. Unknown cost leaves unrealized gains unavailable."],
     manualTitle: ["Marché • Actions et FNB, relevés inclus","Market • Stocks and ETFs, including imports"],
     exportTitle: ["Exporter les positions","Export positions"],
@@ -148,7 +163,7 @@ export const holdingsCopy = {
     risk: ["Risque", "Risk"],
     diversification: ["Diversification", "Diversification"],
     portfolio_details: ["Détail du portefeuille", "Portfolio details"],
-    edit_quantities_or: ["Modifie les quantités ou coûts moyens directement dans le tableau.", "Edit quantities or average costs directly in the table."],
+    edit_quantities_or: ["Modifiez les saisies manuelles ici. Pour corriger un relevé, réimportez le compte.", "Edit manual entries here. To correct a statement, import the account again."],
     refreshing: ["Actualisation…", "Refreshing…"],
     refresh: ["Actualiser", "Refresh"],
     security: ["Titre", "Security"],

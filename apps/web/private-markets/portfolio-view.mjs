@@ -61,7 +61,7 @@ export function mount(root,lang,w,owner,commit,manual){
     const rows=visible(), imported=rows.filter(x=>x.statement), active=events.filter(scope).filter(x=>(!begin||x.date>=begin)&&(!end||x.date<=end));
     const a=allocation(rows,funds,({fxTitle:"currency",listing:"market"})[mode]||mode);
     const balance=root.closest("#pf").querySelector(".pf-balance");
-    if(balance)balance.innerHTML=imported.length?'<small>'+(a.priced===rows.length?w.valuation:w.partial)+'</small><strong>'+(a.priced?cash(a.total):"—")+'</strong>':"";
+    if(balance)balance.innerHTML=imported.length?'<small>'+(a.priced===rows.length?w.mixedBalance:w.partial)+'</small><strong>'+(a.priced?cash(a.total):"—")+'</strong>':"";
     const data=ledger(active),received=data.income.filter(x=>["dividend","drip"].includes(x.action));
     const metrics=entries=>'<div class="pf-grid">'+list(entries,([title,value])=>`<article><small>${title}</small><b>${value}</b></article>`)+"</div>";
     const period=`<div class="pf-actions">${input("begin",w.start,"date",begin)+input("end",w.end,"date",end)+select("period",w.range,pairs(["—",fr?"1J":"1D","1M","3M",fr?"Cumul annuel":"YTD",fr?"1A":"1Y",fr?"3A":"3Y",fr?"5A":"5Y",w.since]))}</div>`;

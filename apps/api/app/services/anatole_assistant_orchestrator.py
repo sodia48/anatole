@@ -436,8 +436,12 @@ class AnatoleAssistantOrchestrator:
         bundle = build_portfolio_research_bundle(snapshot, requested_count=count)
         if imported:
             scope_note = (
-                f"{len(imported)} ligne(s) importée(s) · {len(excluded)} hors marché actions et FNB. "
-                "Comptes consolidés par cotation. Les cours du marché remplacent les prix du relevé pour cette analyse."
+                f"Sur {len(imported)} positions importées, {len(imported) - len(excluded)} sont des actions ou FNB. "
+                "Les comptes sont regroupés par cotation. Les calculs utilisent les cours disponibles. "
+                "Les liquidités et obligations restent au relevé."
+            ) if request.context.language == "fr" else (
+                f"Of {len(imported)} imported positions, {len(imported) - len(excluded)} are stocks or ETFs. "
+                "Accounts are grouped by listing using available market quotes. Cash and bonds remain on the statement."
             )
         text = request.message.casefold()
         focus = portfolio_focus_from_question(request.message, state.portfolio_focus)

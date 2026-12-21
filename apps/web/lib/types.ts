@@ -812,8 +812,8 @@ export type PortfolioMarket = "CA" | "US" | "INTL";
 export type PortfolioPositionInput = {
   account?: string;
   statement?: {
-    broker: string; date?: string | null; price?: number | null; currency: string;
-    fx?: number | null; fx_date?: string | null; sector: string;
+    broker?: string; date?: string | null; price?: number | null; currency: string;
+    fx?: number | null; fx_date?: string | null; sector?: string;
     kind: "stock" | "fund" | "cash" | "bond"; cost_known: boolean;
   } | null;
 

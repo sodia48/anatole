@@ -131,8 +131,12 @@ class Questrade:
         rows = []
         seen = set()
         with self._lock:
-            accounts = self.positions(owner, selected)
-            for index, alias in enumerate(dict.fromkeys(selected), 1):
+            chosen = tuple(dict.fromkeys(selected))
+            accounts = self.positions(owner, chosen)
+            all_accounts = json.loads(self._box.decrypt(self._sealed))["accounts"]
+            for index, alias in enumerate(all_accounts, 1):
+                if alias not in accounts:
+                    continue
                 for item in accounts[alias]:
                     listing = listings.get(item.get("symbolId"))
                     if not listing or len(rows) >= 100:
