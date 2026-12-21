@@ -12,7 +12,7 @@ import time
 
 from sqlalchemy import select, text
 
-from app.services import pm_index as idx, pm_watch as state, private_deals, private_directory, pm_fx, pm_culture
+from app.services import pm_index as idx, pm_watch as state, private_deals, private_directory, pm_fx, pm_culture, pm_nsff
 
 LOG = logging.getLogger(__name__)
 KEY = "private-markets-v1"
@@ -92,7 +92,53 @@ def publish(source, rates, initial=False, production=None):
 
 
 def archive(cache):
-    return cache.get("culture") or json.loads(pm_culture.SEED.read_text("utf8"))
+    culture = cache.get("culture") or json.loads(pm_culture.SEED.read_text("utf8"))
+    return {**culture, "nsff": pm_nsff.snapshot(cache)}
+
+
+def check_portfolio(engine, ready=False):
+    """Weekly, under the publication lock. An unavailable source cannot delay other feeds."""
+    with exclusive(engine) as acquired:
+        if not acquired:
+            return
+        cache = read(engine)
+        now = datetime.now(UTC)
+        if cache.get("portfolio_next") and now < datetime.fromisoformat(cache["portfolio_next"]):
+            return
+        note = {"at": idx.iso_now(), "feed": "nsff", "warnings": []}
+        try:
+            before = pm_nsff.snapshot(cache)
+            current = pm_nsff.collect(before)
+            note.update(status="ok", entries=sum(map(len, current["years"].values())),
+                        revision=current["revision"], corrections=len(current["changes"]))
+            if ready and before["years"] != current["years"]:
+                publish(SOURCE, RATES, production={**archive(cache), "nsff": current})
+            cache["nsff"] = current
+        except Exception as exc:
+            note.update(status="partial", warnings=["nsff-" + type(exc).__name__])
+        cache["portfolio_next"] = (now + timedelta(hours=6 if note["warnings"] else 168)).isoformat()
+        cache["runs"] = [note, *cache.get("runs", [])[:44]]
+        save(engine, cache)
+        LOG.info("pm_portfolio status=%s entries=%s", note["status"], note.get("entries"))
+
+
+def audit_monthly(engine, cache, now):
+    month = now.strftime("%Y-%m")
+    if cache.get("audit") == month:
+        return
+    db = idx.connect(idx.INDEX)
+    try:
+        metrics = idx.audit(db)
+        meta = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
+        if meta.get("initializing") or metrics != meta.get("non_production"):
+            raise ValueError("Public counts mismatch")
+    finally:
+        db.close()
+    cache["audit"] = month
+    note = {"at": idx.iso_now(), "feed": "audit", "status": "ok", "warnings": [], **metrics}
+    cache["runs"] = [note, *cache.get("runs", [])[:44]]
+    save(engine, cache)
+    LOG.info("pm_monthly_audit linked=%s priced=%s", metrics["linked"], metrics["priced"])
 
 
 def bootstrap(engine):
@@ -118,6 +164,8 @@ def scheduled(engine, *, check_versions=False):
             return
         cache = read(engine)
         now = datetime.now(UTC)
+        if check_versions:
+            audit_monthly(engine, cache, now)
         if cache.get("next") and datetime.fromisoformat(cache["next"]) > now:
             return
         note = {"at": idx.iso_now(), "warnings": []}
@@ -148,6 +196,7 @@ def scheduled(engine, *, check_versions=False):
             fx.write_bytes(RATES.read_bytes())
             note["warnings"].append("fx-" + type(exc).__name__)
         previous = archive(cache)
+        previous.pop("nsff")
         productions = previous
         if check_versions:
             try:
@@ -158,7 +207,7 @@ def scheduled(engine, *, check_versions=False):
                 note["warnings"].append("culture-" + type(exc).__name__)
         try:
             if changed:
-                publish(candidate, fx, production=productions)
+                publish(candidate, fx, production={**productions, "nsff": pm_nsff.snapshot(cache)})
                 os.replace(candidate, SOURCE)
                 os.replace(fx, RATES)
             cache["culture"] = productions
@@ -190,6 +239,11 @@ async def worker(engine, production):
     tick = 0
     while True:
         try:
+            if production and tick % 12 == 0:
+                try:
+                    await asyncio.to_thread(check_portfolio, engine, ready)
+                except Exception as exc:
+                    LOG.warning("pm_portfolio_unavailable reason=%s", type(exc).__name__)
             if not ready:
                 await asyncio.to_thread(bootstrap, engine)
                 ready = True

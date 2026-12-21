@@ -22,7 +22,7 @@ export const enums={
  kind:'private listed cooperative nonprofit unknown',
  status:'active dissolved inactive unknown',
  radar:'watch signals preparation filed confirmed completed',
- deals:'equity debt growth pe merger acquisition production',
+ deals:'equity debt growth pe merger acquisition production mixed',
  support:'grant loan guarantee equity repayable contribution other',
  progress:'announced closed cancelled unconfirmed sold',
  paid:'announced committed paid', alert:'funding acquisition support leadership ipo'
@@ -40,7 +40,7 @@ export function context(lang){
   [enums.kind]:t('Privée|Cotée|Coopérative|Sans but lucratif|À confirmer','Private|Listed|Cooperative|Nonprofit|Unconfirmed'),
   [enums.status]:t('Active|Dissoute|Inactive|À confirmer','Active|Dissolved|Inactive|Unconfirmed'),
   [enums.radar]:t('Surveillance|Signaux émergents|Préparation documentée|Dépôt officiel|Introduction confirmée|Introduction réalisée','Watching|Emerging signals|Documented preparation|Official filing|IPO confirmed|IPO completed'),
-  [enums.deals]:t('Participation|Dette privée|Croissance|Capital-investissement|Fusion|Acquisition|Investissement de production','Equity|Private debt|Growth|Private equity|Merger|Acquisition|Production investment'),
+  [enums.deals]:t('Participation|Dette privée|Croissance|Capital-investissement|Fusion|Acquisition|Investissement de production|Actions et dette','Equity|Private debt|Growth|Private equity|Merger|Acquisition|Production investment|Equity and debt'),
   [enums.support]:t('Subvention|Prêt|Garantie|Participation|Remboursable|Contribution|Autre','Grant|Loan|Guarantee|Equity|Repayable|Contribution|Other'),
   'ipo_filing ipo_statement ipo_confirmed ipo_completed leadership partnership funding ipo':t('Dépôt réglementaire|Déclaration pré-IPO|Introduction confirmée|Introduction réalisée|Direction|Partenariat|Financement|Pré-IPO','Regulatory filing|IPO statement|IPO confirmed|IPO completed|Leadership|Partnership|Funding|Pre-IPO'),
   [enums.progress]:t('Annoncée|Clôturée|Annulée|Non confirmée|Vente déclarée','Announced|Closed|Cancelled|Unconfirmed|Reported sold'),
