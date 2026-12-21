@@ -320,10 +320,16 @@
 }
 @container markets (max-width:520px) {
  [data-pm] .iv-kpis {grid-template-columns:1fr}
- [data-pm] .iv-kpis a.pm-card {grid-template-columns:1fr auto;align-items:center;gap:2px 8px;padding:13px}
+ [data-pm] .iv-kpis a.pm-card {grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px;padding:13px 58px 13px 13px}
  [data-pm] .iv-kpis small {grid-column:1/-1}
  [data-pm] .iv-form {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  [data-pm] .iv-form :is(input,select) {min-height:44px;font-size:16px;padding-inline:6px}
- [data-pm] .iv-bars {gap:5px}
+ [data-pm] .iv-bars {gap:3px;scroll-snap-type:x proximity}
+ [data-pm] .iv-bars a {flex-basis:32px;scroll-snap-align:start;font-size:12px}
+ [data-pm] .iv-row {padding-inline-end:40px}
  [data-pm] .iv-row {grid-template-columns:1fr 31% 3ch}
+}
+@container markets (max-width:335px) {
+ [data-pm] .iv-bars {gap:2px}
+ [data-pm] .iv-bars a {flex-basis:28px}
 }
