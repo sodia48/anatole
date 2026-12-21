@@ -1,5 +1,5 @@
 "use client";
-import {ArrowUp,ArrowDown,Filter} from "@/components/layout/AppIcons";
+import {ArrowUp,ArrowDown} from "@/components/layout/AppIcons";
 import Link from "next/link";
 import {useState,useEffect} from "react";
 import {display} from "@/components/institutions/display";
@@ -99,7 +99,6 @@ export function ResearchTable({rows,fr}:{rows:Row[];fr:boolean}){
               <span className={`signal-badge ${item.signal ? `signal-${item.signal.toLowerCase().replaceAll(" ", "-")}` : ""}`}>{item.signal ? signalLabel(item.signal) : (fr?"N/D":"N/A")}</span>
             </Link>
           ))}
-          {!rows.length ? <div className="empty-filter"><Filter size={24} /><strong>{fr?"Aucun titre ne correspond aux filtres.":"No securities match these filters."}</strong><span>{fr?"Réduis le score minimum ou élargis les critères.":"Lower the minimum score or broaden the criteria."}</span></div> : null}
         </div>
       </section>:<div className="pro-panel"><div className="pro-matrix"><table><thead><tr><th>{fr?"Titre":"Security"}</th>{cols.map(k=><th key={k}>{label(k)}</th>)}</tr></thead>
  <tbody>{rows.slice(0,count).map(r=><tr key={r.ticker}><th><Link prefetch={false} href={hr(r)}><b>{r.symbol}</b> {r.name}<small>{r.sector} · {r.source}</small>{points(r)}</Link></th>

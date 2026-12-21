@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 
 import { useEffect, useMemo, useState } from "react";
 import { Filter, Search, Sparkles } from "@/components/layout/AppIcons";
@@ -18,6 +20,7 @@ import {ResearchTable} from "./ResearchTable";
 export function ScreenerClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words = usePageCopy("ScreenerClient", language);
   const [universe, setUniverse] =
     useState<ScreenerUniverse>(
       "composite",
@@ -80,7 +83,7 @@ export function ScreenerClient() {
           setError(
             caught instanceof Error
               ? caught.message
-              : pick(language, "Le screener n’a pas pu récupérer les données.", "The screener could not retrieve data."),
+              : words.the_screener_could_not,
           );
         }
       } finally {
@@ -110,7 +113,7 @@ export function ScreenerClient() {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [language, universe]);
+  }, [words, universe]);
 
   const signals = useMemo(() => Array.from(new Set(data?.items.map((item) => item.signal).filter((item): item is string => item !== null) ?? [])).sort(), [data]);
   const filtered = useMemo(() => {
@@ -133,13 +136,13 @@ export function ScreenerClient() {
         <span className="live-dot" />
         <div>
           <h1>
-            {pick(language, "Préparation du Screener", "Preparing the Screener")}{" "}
+            {words.preparing_the_screener}{" "}
             {universe === "composite"
               ? "TSX Composite"
               : "TSX 60"}
           </h1>
           <p>
-            {pick(language, "Calcul du momentum, du RSI et des volumes relatifs.", "Calculating momentum, RSI, and relative volume.")}
+            {words.calculating_momentum_rsi_and}
           </p>
         </div>
       </section>
@@ -151,7 +154,7 @@ export function ScreenerClient() {
       <header className="panel discovery-hero">
         <div>
           <span className="eyebrow">
-            {pick(language, "MARCHÉS", "MARKETS")} · {ANATOLE_VERSION_LABEL.toUpperCase()}
+            {words.markets} · {ANATOLE_VERSION_LABEL.toUpperCase()}
           </span>
           <h1>
             Screener{" "}
@@ -161,19 +164,19 @@ export function ScreenerClient() {
           </h1>
           <p>
             {universe === "composite"
-              ? pick(language, "Classement élargi des sociétés canadiennes selon le momentum, la tendance, le RSI et l’activité du volume.", "Broader ranking of Canadian companies by momentum, trend, RSI, and volume activity.")
-              : pick(language, "Vue concentrée des 60 grandes capitalisations canadiennes selon les mêmes critères Anatole.", "Focused view of 60 Canadian large caps using the same Anatole criteria.")}
+              ? words.broader_ranking_of_canadian
+              : words.focused_view_of_60}
           </p>
         </div>
         <div className="discovery-score">
           <Sparkles size={20} />
           <strong>{filtered.length}</strong>
-          <span>{pick(language, "titres visibles", "securities shown")}</span>
+          <span>{words.securities_shown}</span>
           <small>
-            {data?.live_items ?? 0} {pick(language, "données publiques", "public data points")} ·{" "}
-            {data?.fallback_items ?? 0} {pick(language, "secours", "fallback")}
+            {data?.live_items ?? 0} {words.public_data_points} ·{" "}
+            {data?.fallback_items ?? 0} {words.fallback}
             {loading
-              ? pick(language, " · actualisation…", " · refreshing…")
+              ? words.refreshing
               : ""}
           </small>
         </div>
@@ -183,7 +186,7 @@ export function ScreenerClient() {
 
       <section className="panel filter-bar">
         <label>
-          <span>{pick(language, "Univers", "Universe")}</span>
+          <span>{words.universe}</span>
           <select
             value={universe}
             onChange={(event) => {
@@ -206,14 +209,14 @@ export function ScreenerClient() {
             </option>
           </select>
         </label>
-        <label className="filter-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={pick(language, "Ticker ou entreprise", "Ticker or company")} /></label>
-        <label><span>{pick(language, "Secteur", "Sector")}</span><select value={sector} onChange={(event) => setSector(event.target.value)}><option value="Tous">{pick(language, "Tous", "All")}</option>{data?.sectors.map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label><span>{pick(language, "Signal", "Signal")}</span><select value={signal} onChange={(event) => setSignal(event.target.value)}><option value="Tous">{pick(language, "Tous", "All")}</option>{signals.map((item) => <option key={item} value={item}>{language==="fr"?item:({"Constructif":"Constructive","Fragile":"Fragile","Neutre":"Neutral","Momentum fort":"Strong momentum"} as Record<string,string>)[item]||item}</option>)}</select></label>
-        <label><span>{pick(language, "Score minimum", "Minimum score")}</span><input aria-label={pick(language, `Score minimum ${minimumScore}`, `Minimum score ${minimumScore}`)} type="range" min="0" max="90" step="5" value={minimumScore} onChange={(event) => setMinimumScore(Number(event.target.value))} /><em>{minimumScore}</em></label>
-        <label><span>{pick(language, "Trier", "Sort")}</span><select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="score">Score Anatole</option><option value="change">{pick(language, "Variation du jour", "Daily change")}</option><option value="momentum">{pick(language, "Momentum 20 jours", "20-day momentum")}</option><option value="volume">{pick(language, "Volume relatif", "Relative volume")}</option></select></label>
+        <label className="filter-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={words.ticker_or_company} /></label>
+        <label><span>{words.sector}</span><select value={sector} onChange={(event) => setSector(event.target.value)}><option value="Tous">{words.all}</option>{data?.sectors.map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label><span>{words.signal}</span><select value={signal} onChange={(event) => setSignal(event.target.value)}><option value="Tous">{words.all}</option>{signals.map((item) => <option key={item} value={item}>{language==="fr"?item:({"Constructif":"Constructive","Fragile":"Fragile","Neutre":"Neutral","Momentum fort":"Strong momentum"} as Record<string,string>)[item]||item}</option>)}</select></label>
+        <label><span>{words.minimum_score}</span><input aria-label={pick(language, `Score minimum ${minimumScore}`, `Minimum score ${minimumScore}`)} type="range" min="0" max="90" step="5" value={minimumScore} onChange={(event) => setMinimumScore(Number(event.target.value))} /><em>{minimumScore}</em></label>
+        <label><span>{words.sort}</span><select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="score">Score Anatole</option><option value="change">{words.daily_change}</option><option value="momentum">{words.momentum_20d}</option><option value="volume">{words.relative_volume}</option></select></label>
       </section>
 
-      {filtered.length?<ResearchTable rows={filtered} fr={language==="fr"}/>:<div className="empty-filter"><Filter size={24}/><strong>{pick(language,"Aucun titre ne correspond aux filtres.","No securities match these filters.")}</strong><span>{pick(language,"Réduis le score minimum ou élargis les critères.","Lower the minimum score or broaden the criteria.")}</span></div>}
+      {filtered.length?<ResearchTable rows={filtered} fr={language==="fr"}/>:<div className="empty-filter"><Filter size={24}/><strong>{words.no_securities_match_these}</strong><span>{words.lower_the_minimum_score}</span></div>}
     </div>
   );
 }
