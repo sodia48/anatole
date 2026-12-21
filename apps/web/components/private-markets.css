@@ -277,6 +277,10 @@
 [data-pm] .iv-kpis a:hover {text-decoration:none;border-color:var(--accent-text)}
 [data-pm] .iv-kpis small {font-size:13px}
 [data-pm] :is(#deals,#activity) {scroll-margin-top:96px}
+/* These investor tables already reflow. Override the generic mobile.css table fallback. */
+@media (max-width:820px) {
+ [data-pm] :is(#deals,#activity) table :is(th,td) {font-size:14px!important}
+}
 [data-pm] #activity {grid-template-columns:minmax(0,1.52fr) minmax(0,1fr);align-items:stretch}
 [data-pm] #activity .pm-card {align-content:start;gap:8px}
 [data-pm] .iv-bars {display:flex;gap:8px;align-items:end;margin-block:8px;height:180px;overflow-x:auto;background:repeating-linear-gradient(0deg,transparent,transparent 34px,var(--border) 35px) 0 -8px}
