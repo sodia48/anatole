@@ -68,6 +68,26 @@ test('National directory, instant search and permanent company and investor link
   await expect(main.locator('a[href$="/entreprise/ca-vention"]').first()).toBeVisible();
 });
 
+test('Investor tables keep 14px cells on phones and tablets',async({page,isMobile})=>{
+  if (!isMobile) await page.setViewportSize({width:768,height:1024});
+  const main=await open(page,'?view=investors&market=canada');
+  const checkCells=async(selector:string)=>{
+    const table=main.locator(selector);
+    await expect(table.locator('tbody td').first()).toBeVisible();
+    const sizes=await table.locator('th,td').evaluateAll(cells=>
+      [...new Set(cells.map(cell=>getComputedStyle(cell).fontSize))]);
+    expect(sizes).toEqual(['14px']);
+    expect(await main.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+  };
+  await checkCells('#deals table');
+  await main.locator('#deals a[href*="/investisseur/"]').first().click();
+  await expect(page).toHaveURL(/\/investisseur\/inv-/);
+  await ready(page);
+  await checkCells('.iv-table table');
+  await main.locator('#activity summary').first().click();
+  await checkCells('#activity table');
+});
+
 test('The screener combines geography, sector, amount and date and exports a scoped CSV',async({page})=>{
   const main=await open(page,'?view=screener');
   const form=page.locator(root+' [data-filter]');
