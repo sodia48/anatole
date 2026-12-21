@@ -3,6 +3,8 @@ import {test,expect} from "@playwright/test";
 const chartURL="/focus/RY?view=chart";
 
 test("Linked workstation restores four panes, synchronizes pointer and time",async({page})=>{
+  const pageErrors:string[]=[];
+  page.on("pageerror",error=>pageErrors.push(error.message));
   await page.goto(chartURL);
   const choice=page.getByRole("combobox",{name:/Disposition|Arrangement/});
   await choice.selectOption("four");
@@ -26,11 +28,19 @@ test("Linked workstation restores four panes, synchronizes pointer and time",asy
     await expect(page.locator(".fp-linked .fp-chartPanel:visible")).toHaveCount(1);
     await page.locator(".fp-swap").last().click();
     await expect(charts.last()).toBeVisible();
+    for(const i of [2,1,0]) await page.locator(".fp-swap").nth(i).click();
+    const period=page.getByLabel(/Unité de temps|Timeframe/i);
+    for(const frame of ["1W","1D"]){
+      await period.selectOption(frame);
+      await expect(page.locator(".fp-linked .fp-chartPanel h2")).toHaveText(Array(4).fill(new RegExp(frame)));
+      await expect(charts.first()).toBeVisible();
+    }
   }
   await page.getByRole("button",{name:/Sauvegarder le layout|Save layout/}).click();
   await page.reload();
   await expect(choice).toHaveValue("four");
   await expect(charts).toHaveCount(4);
+  expect(pageErrors).toEqual([]);
 });
 
 test("Replay conceals future prices and removes future fills after a rewind",async({page})=>{

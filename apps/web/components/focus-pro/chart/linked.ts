@@ -59,8 +59,12 @@ export function createLink(initial: Range|null=null) {
         for(const p of peers){
           const bar=typeof time==="number"?p.bars.get(key(time)):undefined;
           p.view.dataset.cursor=bar?String(bar.time):"";
-          if(p!==self){
-            if(bar)p.chart.setCrosshairPosition(bar.close,bar.time as Time,p.series);
+          // A hidden mobile pane has no first visible price. Remember its
+          // timestamp but never project a crosshair until its scale is ready.
+          if(p!==self && p.view.clientWidth && p.view.clientHeight){
+            if(bar && p.series.priceToCoordinate(bar.close)!==null &&
+                p.chart.timeScale().timeToIndex(bar.time as Time)!==null)
+              p.chart.setCrosshairPosition(bar.close,bar.time as Time,p.series);
             else p.chart.clearCrosshairPosition();
           }
         }
