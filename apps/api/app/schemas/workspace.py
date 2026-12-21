@@ -11,7 +11,7 @@ PortfolioMarket = Literal["CA", "US", "INTL"]
 
 class StatementLine(BaseModel):
     """Optional statement metadata, never used as a current quote."""
-    broker: str = Field(max_length=32)
+    broker: str = Field(default="", max_length=32)
     date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     currency: str = Field(pattern=r"^[A-Z]{3}$")
@@ -53,6 +53,9 @@ class PortfolioAnalyzeRequest(BaseModel):
         seen = set()
         grouped: dict[tuple[str, str], PortfolioPositionInput] = {}
         for item in values:
+            # Cash and fixed income in a statement have no equity quote identity.
+            if item.statement and item.statement.kind not in {"stock", "fund"}:
+                continue
             key = item.market, item.symbol
             if (item.account, key) in seen:
                 raise ValueError(
@@ -63,7 +66,14 @@ class PortfolioAnalyzeRequest(BaseModel):
             if previous:
                 qty = previous.quantity + item.quantity
                 cost = (previous.quantity * previous.average_cost + item.quantity * item.average_cost) / qty
-                item = previous.model_copy(update={"quantity": qty, "average_cost": cost})
+                statements = [s for s in (previous.statement, item.statement) if s]
+                statement = None
+                if statements:
+                    known = all(s.cost_known and s.currency == statements[0].currency for s in statements)
+                    statement = statements[0].model_copy(update={"cost_known": known})
+                item = previous.model_copy(update={
+                    "quantity": qty, "average_cost": cost, "statement": statement,
+                })
             grouped[key] = item
         return list(grouped.values())
 
@@ -83,12 +93,12 @@ class PortfolioPositionSnapshot(BaseModel):
     native_currency: str | None = None
     native_price: float | None = None
     quantity: float
-    average_cost: float
+    average_cost: float | None
     price: float
     fx_rate: float
-    cost_basis: float
+    cost_basis: float | None
     market_value: float
-    unrealized_pnl: float
+    unrealized_pnl: float | None
     unrealized_pnl_percent: float | None = None
     day_pnl: float
     day_change_percent: float
@@ -333,8 +343,8 @@ class PortfolioSnapshot(BaseModel):
     benchmark: str
     benchmark_name: str
     total_market_value: float
-    total_cost_basis: float
-    total_unrealized_pnl: float
+    total_cost_basis: float | None
+    total_unrealized_pnl: float | None
     total_unrealized_pnl_percent: float | None = None
     total_day_pnl: float
     total_day_change_percent: float

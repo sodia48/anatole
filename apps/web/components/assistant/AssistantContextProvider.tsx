@@ -2,6 +2,7 @@
 
 import { createContext, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useAccount } from "@/components/providers/AccountProvider";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { assistantContextLabel, deriveAssistantContext, type AssistantContext } from "@/lib/assistant-context";
 import { GlobalAssistant } from "./GlobalAssistant";
@@ -32,6 +33,7 @@ function AssistantQueryObserver({ onChange }: { onChange: (search: string) => vo
 
 export function AssistantContextProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { user } = useAccount();
   const { preferences } = usePreferences();
   const route = pathname ?? "/";
   const [searchString, setSearchString] = useState("");
@@ -52,6 +54,6 @@ export function AssistantContextProvider({ children }: { children: ReactNode }) 
   return <BridgeContext.Provider value={value}>
     {children}
     <Suspense fallback={null}><AssistantQueryObserver onChange={setSearchString} /></Suspense>
-    <GlobalAssistant />
+    <GlobalAssistant key={user?.id} />
   </BridgeContext.Provider>;
 }

@@ -40,7 +40,7 @@ function PortfolioPositionSummary({ evidence }: { evidence: UnifiedAssistantResp
       {rows.slice(0, 10).map((row) => <div className={styles.position} key={row.symbol}>
         <strong>{row.symbol}</strong><span>{row.weight_percent.toFixed(1)} %</span>
         <small>{money(row.market_value, row.base_currency)}</small>
-        <small>P&amp;L latent {money(row.unrealized_pnl, row.base_currency)}</small>
+        <small>P&amp;L latent {row.unrealized_pnl == null ? "—" : money(row.unrealized_pnl, row.base_currency)}</small>
       </div>)}
     </div>
     {rows.length > 10 && <small>+ {rows.length - 10} autres positions dans Portefeuille</small>}
@@ -205,7 +205,7 @@ export function GlobalAssistant() {
           </article>)}
           {loading && <p className={styles.pending}>Anatole analyse les données…</p>}
           {pendingPermission && <div className={styles.permission}>
-            <strong>Autoriser Anatole Assistant à analyser les positions de ce portefeuille pour cette conversation ?</strong>
+            <strong>{context.language === "en" ? "Allow Anatole to analyze manual and imported positions for this conversation?" : "Autoriser Anatole Assistant à analyser les positions de ce portefeuille pour cette conversation ? Les relevés importés sont inclus."}</strong>
             <div><button type="button" onClick={() => void allowPortfolio()}>Autoriser pour cette conversation</button><button type="button" onClick={declinePortfolio}>Pas maintenant</button></div>
           </div>}
           {error && <p className={styles.error} role="alert">{error}</p>}

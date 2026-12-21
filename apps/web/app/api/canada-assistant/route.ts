@@ -120,7 +120,7 @@ async function renderUnified(request: NextRequest, params: URLSearchParams, ques
   if (consent && typeof form.get("portfolio_positions") === "string") {
     try {
       const parsed: unknown = JSON.parse(String(form.get("portfolio_positions")));
-      if (Array.isArray(parsed) && parsed.length <= 30) positions = parsed;
+      if (Array.isArray(parsed) && parsed.length <= 100) positions = parsed;
     } catch { /* Invalid positions are rejected by the API if sent. */ }
   }
   let failed = false;

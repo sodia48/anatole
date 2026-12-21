@@ -343,3 +343,41 @@ async def test_portfolio_reuses_history_batch_for_identical_positions(
     # history batches while refreshing current quotes.
     assert histories.await_count == 2
 
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reverse", [True, False])
+async def test_imported_positions_share_live_quote_and_risk_without_inventing_cost(monkeypatch, reverse):
+    manual = dict(symbol="RY", quantity=2, average_cost=50)
+    imported = dict(symbol="RY.TO", quantity=3, average_cost=0, account="A",
+                    statement=dict(broker="", price=72, currency="CAD", cost_known=False))
+    cash = dict(symbol="CASH", quantity=20, average_cost=0, account="B",
+                statement=dict(broker="", kind="cash", currency="CAD"))
+    rows = [imported, manual, cash] if reverse else [manual, imported, cash]
+    payload = PortfolioAnalyzeRequest(positions=rows)
+    assert len(payload.positions) == 1
+    quotes = AsyncMock(return_value=[quote("RY", 100)])
+    monkeypatch.setattr(market_data_service, "get_quotes", quotes)
+    monkeypatch.setattr(market_data_service, "get_history_many_strict",
+                        AsyncMock(return_value={"RY.TO": candles(count=260), "^GSPTSE": candles(count=260)}))
+    monkeypatch.setattr(bank_of_canada_valet_service, "yields", AsyncMock(return_value={}))
+    service = PortfolioService()
+    for fast in (True, False):
+        result = await service.analyze(payload, fast=fast)
+        assert quotes.await_args.args[0] == ["RY"]
+        assert result.total_market_value == 500
+        assert result.total_day_pnl == 5
+        assert result.positions[0].average_cost is result.positions[0].cost_basis is None
+        assert result.total_unrealized_pnl is result.total_cost_basis is None
+        assert result.total_unrealized_pnl_percent is result.positions[0].unrealized_pnl is None
+        assert result.risk.top_position_percent == 100
+    assert result.portfolio_score is not None
+    assert result.performance and result.risk.history_coverage_percent == 100
+    assert imported["statement"]["price"] == 72
+    imported.update(average_cost=60)
+    imported["statement"]["cost_known"] = True
+    priced = await service.analyze(PortfolioAnalyzeRequest(positions=rows), fast=True)
+    assert priced.total_cost_basis == 280 and priced.total_unrealized_pnl == 220
+    imported["statement"]["currency"] = "USD"
+    mismatch = await service.analyze(PortfolioAnalyzeRequest(positions=rows), fast=True)
+    assert mismatch.total_market_value == 500 and mismatch.total_unrealized_pnl is None

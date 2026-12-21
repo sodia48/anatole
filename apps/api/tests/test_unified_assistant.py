@@ -532,3 +532,45 @@ def test_endpoint_v2_and_legacy_still_exist():
     assert response.json()["permission_required"] is True
     paths = client.get("/openapi.json").json()["paths"]
     assert "/api/v1/workspace/assistant" in paths
+
+
+@pytest.mark.asyncio
+async def test_statement_permission_consolidation_and_internal_analysis(unit, monkeypatch):
+    from unittest.mock import AsyncMock
+    from test_portfolio_history_integrity import quote
+    from app.services.portfolio import PortfolioService
+
+    lines = [dict(symbol="RY", quantity=n, account=str(n), average_cost=0,
+                  statement=dict(currency="CAD", cost_known=False))
+             for n in (2, 3)]
+    external = AsyncMock(side_effect=AssertionError("No external synthesis for statement data"))
+    monkeypatch.setattr(provider_router, "generate_internal_evidence", external)
+    quotes = AsyncMock(return_value=[quote("RY", 100)])
+    monkeypatch.setattr(market_data_service, "get_quotes", quotes)
+    service = PortfolioService()
+
+    async def analyze(payload):
+        return await service.analyze(payload, fast=True)
+
+    monkeypatch.setattr(portfolio_service, "analyze", analyze)
+    question = "Analyse les positions de mon portefeuille"
+    prompt = await unit.answer(request(question, surface="portfolio", positions=lines))
+    assert prompt.permission_required and not quotes.called
+    answer = await unit.answer(request(question, surface="portfolio", consent=True, positions=lines))
+    assert answer.intent == "portfolio_analysis" and not answer.permission_required
+    assert "2 positions importées" in answer.answer and "sans cotation" not in answer.answer
+    evidence = answer.evidence[0]
+    assert len(evidence.position_rows) == 1
+    assert evidence.position_rows[0].market_value == 500
+    assert evidence.position_rows[0].unrealized_pnl is None
+    assert not external.called
+
+
+def test_assistant_accepts_100_imported_lines_without_broker_name():
+    rows = [dict(symbol="RY", market="CA", account=str(n), average_cost=2,
+                 quantity=1, statement=dict(currency="CAD", kind="stock", cost_known=True))
+            for n in range(100)]
+    authorized = request("Mon portefeuille", surface="portfolio", consent=True, positions=rows)
+    assert len(authorized.portfolio_positions) == 100
+    with pytest.raises(ValidationError):
+        request("Mon portefeuille", surface="portfolio", consent=True, positions=rows + [rows[0]])

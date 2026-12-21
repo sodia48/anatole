@@ -424,8 +424,25 @@ class AnatoleAssistantOrchestrator:
     async def _portfolio(self, request: UnifiedAssistantRequest, symbols: list[str],
                          state: _Session) -> tuple[AssistantResponse, AnatoleEvidenceBundle]:
         logger.info("assistant_tool_started skill=portfolio_analysis tool=portfolio")
-        snapshot = await portfolio_service.analyze(PortfolioAnalyzeRequest(positions=request.portfolio_positions))
-        bundle = build_portfolio_research_bundle(snapshot, requested_count=len(request.portfolio_positions))
+        analysis = PortfolioAnalyzeRequest(positions=request.portfolio_positions)
+        imported = [item for item in request.portfolio_positions if item.statement]
+        excluded = [item for item in imported if item.statement.kind in {"cash", "bond"}]
+        count = len(analysis.positions)
+        if not count:
+            base = self._simple("portfolio_analysis", "Relevé",
+                                "Liquidités et obligations du relevé hors analyse boursière. Consultez les valeurs datées dans Portefeuille.")
+            return base, _bundle_from_response("portfolio_analysis", base, [])
+        snapshot = await portfolio_service.analyze(analysis)
+        bundle = build_portfolio_research_bundle(snapshot, requested_count=count)
+        if imported:
+            scope_note = (
+                f"Sur {len(imported)} positions importées, {len(imported) - len(excluded)} sont des actions ou FNB. "
+                "Les comptes sont regroupés par cotation. Les calculs utilisent les cours disponibles. "
+                "Les liquidités et obligations restent au relevé."
+            ) if request.context.language == "fr" else (
+                f"Of {len(imported)} imported positions, {len(imported) - len(excluded)} are stocks or ETFs. "
+                "Accounts are grouped by listing using available market quotes. Cash and bonds remain on the statement."
+            )
         text = request.message.casefold()
         focus = portfolio_focus_from_question(request.message, state.portfolio_focus)
         bundle.portfolio_focus = focus
@@ -452,7 +469,7 @@ class AnatoleAssistantOrchestrator:
                     add_etf_lookthrough(bundle, symbol, weight, result, direct)
         bundle.lookthrough = build_lookthrough_summary(snapshot.positions, _ETF_SYMBOLS, holdings_snapshots)
         bundle.macro_exposures = build_macro_exposures(snapshot)
-        bundle.portfolio_xray = build_portfolio_xray(snapshot, len(request.portfolio_positions), bundle.lookthrough)
+        bundle.portfolio_xray = build_portfolio_xray(snapshot, count, bundle.lookthrough)
         bundle.concentration_map = build_concentration_map(snapshot, bundle.lookthrough, bundle.macro_exposures)
         custom = scenario_request_from_question(request.message)
         if custom:
@@ -499,6 +516,8 @@ class AnatoleAssistantOrchestrator:
                                                            for row in snapshot.stress_tests):
             bundle.missing_data.append("Sensibilité au pétrole indisponible")
         answer = format_portfolio_research(bundle, snapshot, question=request.message)
+        if imported:
+            answer = scope_note + "\n\n" + answer
         if custom and custom.canada_10y_bps is not None:
             curve = await bank_of_canada_valet_service.curve()
             ten = next((point for point in curve.points if point.tenor == "10Y"), None)
@@ -995,7 +1014,9 @@ class AnatoleAssistantOrchestrator:
         base.intent = skill
         synthesis = None
         structured_topic = finance_topic(request.message) if skill == "fixed_income" else None
-        if skill not in {"canada360", "guardrail", "options_education"} and structured_topic not in {"mortgage", "risk"} and not scenario_context_applied and not (skill == "stock_analysis" and fundamental_question_kind(request.message)):
+        # Permission to use a statement in Anatole does not grant external AI access.
+        has_statement = any(row.statement for row in request.portfolio_positions)
+        if not has_statement and skill not in {"canada360", "guardrail", "options_education"} and structured_topic not in {"mortgage", "risk"} and not scenario_context_applied and not (skill == "stock_analysis" and fundamental_question_kind(request.message)):
             macro_suffix = ("\n\n## Contexte macro Canada 360" +
                             base.answer.split("\n\n## Contexte macro Canada 360", 1)[1]
                             if mixed_macro and skill == "portfolio_analysis"

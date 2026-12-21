@@ -1,5 +1,6 @@
 "use client";
 
+import { analysisLines, quotedLine } from "@anatole/shared/portfolio";
 import { analyzePortfolio } from "@/lib/api";
 import type {
   PortfolioPositionInput,
@@ -22,7 +23,7 @@ const requests = new Map<string, Promise<PortfolioSnapshot>>();
 
 export function positionsFingerprint(positions: PortfolioPositionInput[]): string {
   return JSON.stringify([localStorage.getItem("anatole:portfolio:owner") || "", "CAD",
-    positions.map(x => [x.symbol, x.market ?? "CA", x.quantity, x.average_cost, x.account ?? ""])]);
+    positions.map(x => [x.symbol, x.market ?? "CA", x.quantity, x.average_cost, x.account ?? "", x.statement])]);
 }
 
 export function sharedAnalysis(positions: PortfolioPositionInput[], signal?: AbortSignal, fast = false) {
@@ -32,7 +33,7 @@ export function sharedAnalysis(positions: PortfolioPositionInput[], signal?: Abo
   if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
   const pending = requests.get(key);
   if (pending) return pending;
-  const task = analyzePortfolio(positions, undefined, fast).finally(() => requests.delete(key));
+  const task = analyzePortfolio(analysisLines(positions), undefined, fast).finally(() => requests.delete(key));
   requests.set(key, task);
   return task;
 }
@@ -44,7 +45,7 @@ function readPositions(): PortfolioPositionInput[] {
     const parsed = raw ? JSON.parse(raw) as PortfolioPositionInput[] : [];
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item) =>
-      item && !item.statement
+      item && quotedLine(item)
       && typeof item.symbol === "string"
       && Number(item.quantity) > 0
       && Number(item.average_cost) >= 0,

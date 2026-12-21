@@ -20,6 +20,11 @@ const prompts = [
 ] as const;
 
 export function AssistantContextScreen() {
+  const { user } = useMobileAccount();
+  return <AssistantConversation key={user?.id} />;
+}
+
+function AssistantConversation() {
   useMobileTheme();
   const { symbol, surface } = useLocalSearchParams<{ symbol?: string; surface?: string }>();
   const { workspace } = useMobileAccount();
@@ -70,7 +75,7 @@ export function AssistantContextScreen() {
   }
 
   function approve() {
-    const positions = workspace.data.portfolio.filter(item => !item.statement);
+    const positions = workspace.data.portfolio;
     if (!pendingPermission || !positions.length) { setError(pick("Aucune position disponible.", "No positions available.")); return; }
     setAuthorized(true);
     void ask(pendingPermission, true, positions);
@@ -88,8 +93,8 @@ export function AssistantContextScreen() {
     {cleanSymbol ? <Text style={styles.chip}>{selectedSurface === "etf" ? "ETF" : "Focus"} · {cleanSymbol}</Text> : null}
     <View style={styles.prompts}>{prompts.map(([fr, en]) => <Pressable key={fr} onPress={() => setMessage(pick(fr, en))} style={styles.prompt}><Text style={styles.promptText}>{pick(fr, en)}</Text></Pressable>)}</View>
     <Field label={pick("Question", "Question")} multiline onChangeText={setMessage} value={message} />
-    <Button disabled={!message.trim() || loading} label={loading ? pick("Analyse…", "Analyzing…") : pick("Interroger Anatole", "Ask Anatole")} onPress={() => void ask(message, authorized, authorized && (selectedSurface === "portfolio" && /risqu|secteur|concentr|performance|nouvell|positions/i.test(message) || /portefeuille|positions|allocation|chevauch|overlap|(?:mon|mes|my).{0,30}risqu|my portfolio|my risk/i.test(message)) ? workspace.data.portfolio.filter(item => !item.statement) : [])} />
-    {pendingPermission ? <Card title={pick("Autorisation du portefeuille", "Portfolio permission")}><Text style={styles.answer}>{pick("Autoriser Anatole Assistant à analyser les positions de ce portefeuille pour cette conversation ?", "Allow Anatole Assistant to analyze this portfolio's positions for this conversation?")}</Text><Button label={pick("Autoriser pour cette conversation", "Allow for this conversation")} onPress={approve} /><Button label={pick("Pas maintenant", "Not now")} onPress={decline} /></Card> : null}
+    <Button disabled={!message.trim() || loading} label={loading ? pick("Analyse…", "Analyzing…") : pick("Interroger Anatole", "Ask Anatole")} onPress={() => void ask(message, authorized, authorized && (selectedSurface === "portfolio" && /risqu|secteur|concentr|performance|nouvell|positions/i.test(message) || /portefeuille|positions|allocation|chevauch|overlap|(?:mon|mes|my).{0,30}risqu|my portfolio|my risk/i.test(message)) ? workspace.data.portfolio : [])} />
+    {pendingPermission ? <Card title={pick("Autorisation du portefeuille", "Portfolio permission")}><Text style={styles.answer}>{pick("Autoriser Anatole Assistant à analyser les positions de ce portefeuille pour cette conversation ? Les relevés importés sont inclus.", "Allow Anatole Assistant to analyze this portfolio's positions for this conversation? Includes imported holdings.")}</Text><Button label={pick("Autoriser pour cette conversation", "Allow for this conversation")} onPress={approve} /><Button label={pick("Pas maintenant", "Not now")} onPress={decline} /></Card> : null}
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {response ? <Card title={response.title}><Text style={styles.answer}>{response.answer.replaceAll("**", "")}</Text>
       {response.facts.map((item) => <Text key={item.label} style={styles.fact}>{item.label} · {item.value}</Text>)}

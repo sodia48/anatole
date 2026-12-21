@@ -84,6 +84,13 @@ def normalize(text):
         currency = field("currencyprimary", "currency").upper()
         group = field("clientaccountid", "accountid")
         sym = field("symbol").upper()
+        exchange = field("listingexchange", "exchange").upper()
+        market = {"TSE": "CA", "TSX": "CA", "TSXV": "CA", "VENTURE": "CA",
+                  "NYSE": "US", "ARCA": "US", "AMEX": "US", "NASDAQ": "US", "BATS": "US"}.get(exchange, "")
+        if exchange and not market:
+            raise ValueError
+        if exchange in {"TSXV", "VENTURE"} and not sym.endswith(".V"):
+            sym += ".V"
         day = field("reportdate")
         kind = field("assetcategory", "assetclass").upper()
         qty = num(field("quantity", "position"))
@@ -95,17 +102,17 @@ def normalize(text):
                 or field("levelofdetail").upper() != "SUMMARY" or num(field("multiplier")) != 1
                 or field("side").upper() != "LONG" or qty <= 0 or price <= 0
                 or not re.fullmatch(r"[A-Z0-9][A-Z0-9.:-]{0,24}", sym)
-                or not re.fullmatch(r"[0-9]{8}", day) or (group, sym, currency) in seen):
+                or not re.fullmatch(r"[0-9]{8}", day) or (group, market, sym) in seen):
             raise ValueError
         dates.add(dt.datetime.strptime(day, "%Y%m%d").date())
-        seen.add((group, sym, currency))
+        seen.add((group, market, sym))
         alias = accounts.setdefault(group, "Compte "+str(len(accounts)+1))
-        rows.append([alias, sym, str(qty), str(price), currency, cost, kind, day])
+        rows.append([alias, sym, str(qty), str(price), currency, cost, kind, day, market])
     if not 0 < len(rows) <= 100 or len(dates) != 1:
         raise ValueError
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Compte", "Symbole", "Quantité", "Prix", "Devise", "Coût moyen", "Type", "Date"])
+    writer.writerow(["Compte", "Symbole", "Quantité", "Prix", "Devise", "Coût moyen", "Type", "Date", "Marché"])
     writer.writerows(rows)
     return output.getvalue(), next(iter(dates))
 
@@ -127,12 +134,14 @@ def main():
     else:
         raise ValueError
     csv_text, day = normalize(raw)
+    if any(not row[-1] for row in list(csv.reader(io.StringIO(csv_text)))[1:]):
+        print("Place absente. Complète la colonne Marché avant import. La devise seule ne suffit pas.")
     path = Path("Anatole-positions-" + day.isoformat() + "-" + dt.datetime.now().strftime("%H%M%S") + ".csv")
     with open(path, "x", encoding="utf-8-sig", newline="",
               opener=lambda name, flags: os.open(name, flags, 0o600)) as file:
         file.write(csv_text)
     print("Relevé local créé dans le dossier courant.", path.name)
-    print("Dans Anatole-Portfolio.html, choisis Importer un relevé. Vérifie la date, le taux et le total.")
+    print("Sur /portefeuille, choisis Ajouter un compte puis IBKR. Vérifie la place, la date, le taux et le total.")
 
 
 if __name__ == "__main__":

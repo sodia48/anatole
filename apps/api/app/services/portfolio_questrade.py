@@ -6,6 +6,7 @@ URI before exposing any route. Never serialize the instance or log callbacks.
 """
 import http.client
 import json
+import math
 import re
 import secrets
 import time
@@ -13,6 +14,8 @@ from threading import RLock
 from urllib.parse import urlencode, urlsplit
 
 from cryptography.fernet import Fernet, MultiFernet
+
+from app.schemas.workspace import PortfolioPositionInput
 
 LOGIN = "login.questrade.com"
 
@@ -118,6 +121,51 @@ class Questrade:
             except PermissionError:
                 self.status = "expired"
                 raise
+
+    def preview(self, owner, selected, listings):
+        """Convert only verified listings. No symbol lookup or extra OAuth scope.
+
+        A trusted instrument directory must supply (ticker, market, currency, kind)
+        for each symbolId. Missing information invalidates the entire preview.
+        """
+        rows = []
+        seen = set()
+        with self._lock:
+            chosen = tuple(dict.fromkeys(selected))
+            accounts = self.positions(owner, chosen)
+            all_accounts = json.loads(self._box.decrypt(self._sealed))["accounts"]
+            for index, alias in enumerate(all_accounts, 1):
+                if alias not in accounts:
+                    continue
+                for item in accounts[alias]:
+                    listing = listings.get(item.get("symbolId"))
+                    if not listing or len(rows) >= 100:
+                        raise ValueError("Incomplete statement")
+                    symbol, market, currency, kind = listing
+                    if (symbol != item.get("symbol") or kind not in {"stock", "fund"}
+                            or not re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,23}", symbol)
+                            or (symbol.endswith((".TO", ".V")) and market != "CA")):
+                        raise ValueError("Unverified listing")
+                    qty, price = item.get("openQuantity"), item.get("currentPrice")
+                    value, cost = item.get("currentMarketValue"), item.get("averageEntryPrice")
+                    for amount in (qty, price, value, cost):
+                        if amount is not None and (type(amount) not in (float, int)
+                                                   or not math.isfinite(amount) or amount < 0):
+                            raise ValueError("Unsupported position")
+                    if not qty or (value is not None and (price is None or abs(price * qty - value) > .011)):
+                        raise ValueError("Incomplete statement")
+                    row = PortfolioPositionInput(
+                        account=f"Questrade · A{index}", symbol=symbol, market=market, quantity=qty,
+                        average_cost=cost if cost is not None else 0,
+                        statement=dict(broker="Questrade", currency=currency, kind=kind,
+                                       price=price, cost_known=cost is not None),
+                    )
+                    key = (alias, row.market, row.symbol)
+                    if key in seen:
+                        raise ValueError("Duplicate listing")
+                    seen.add(key)
+                    rows.append(row)
+        return rows
 
     def revoke(self, owner):
         with self._lock:

@@ -1,4 +1,4 @@
-import {parseCSV,number,mapping,fields,preview,csv,identity,valueRows,sectors,allocation,ledger,performance} from "./portfolio-core.mjs?v=2";
+import {parseCSV,number,mapping,fields,preview,csv,identity,valueRows,sectors,allocation,ledger,performance} from "./portfolio-core.mjs?v=3";
 import {escape as esc} from "./eco-utils.mjs";
 const safe=x=>esc(String(x??""));
 const listing=row=>row.symbol?safe((row.market??"CA")+":"+row.symbol):"—";
@@ -25,13 +25,18 @@ export function mount(root,lang,w,owner,commit,manual){
   const key="anatole:portfolio:ledger:v1:"+owner;
   let positions=[],quotes=[],events=JSON.parse(localStorage.getItem(key)||"[]"),undo,choice="",mode="direct",tab="overview",begin="",end="",hidden=false,source,map,review,alive=true;
   const funds={},controller=new AbortController();
+  const guidance=details(w.read,w.disabled+`<p>
+    <a href="https://www.interactivebrokers.com/docs/web-api/flex-web-service/using-flex-web-service/generate-the-report" target="_blank" rel="noopener noreferrer">IBKR Flex ↗</a> ·
+    <a href="https://help.wealthsimple.com/hc/en-ca/articles/35654428540571-Request-a-custom-statement" target="_blank" rel="noopener noreferrer">Wealthsimple CSV ↗</a> ·
+    <a href="https://www.questrade.com/api/documentation/getting-started" target="_blank" rel="noopener noreferrer">Questrade API ↗</a>
+  </p>`);
   const tabs=["overview","positions","Performance","income",fr?"Risque":"Risk","tx","accounts"];
   root.innerHTML=`<div class="pf-actions"><select name="filter" aria-label="${w.accounts}"></select>${btn("intro","+ "+w.intro)+btn("hide",w.hide)+btn("out",w.exportTitle)}<button data-pf="undo" hidden>${w.undo}</button></div>
     <div class="pf-nav">${select("tabs",w.overview,tabs.map((k,i)=>[i,w[k]||k]))}</div>
     <nav>${list(tabs,(x,i)=>btn("t"+i,w[x]||x))}</nav>
     <div role="status"></div><div class="pf-body"></div>
     <dialog aria-label="${w.intro}"><div class="pf-actions"><h2>${w.intro}</h2>${btn("cancel",w.cancel)}</div>
-    <p>${w.privacy}</p>${btn("manual",w.manual)}${details(w.read,w.disabled)}
+    <p>${w.privacy}</p>${btn("manual",w.manual)}${guidance}
     <h3>${w.import}</h3><div class="pf-actions">
     ${select("broker",w.broker,pairs(brokers))+select("account",w.account,pairs(["CELI","REER","CELIAPP","REEE",fr?"Non enregistré":"Non-registered",fr?"Autre":"Other"]))+select("slot",w.slot,pairs(["","1","2","3","4","5"]))}
     ${select("market",w.market,pairs(["CA","US","INTL"]))+select("currency",w.currency,pairs(["","CAD","USD","EUR","GBP"]))+input("day",w.day,"date")+input("fx",w.fx)+input("fxDay",w.fxDay,"date")}
@@ -56,7 +61,7 @@ export function mount(root,lang,w,owner,commit,manual){
     const rows=visible(), imported=rows.filter(x=>x.statement), active=events.filter(scope).filter(x=>(!begin||x.date>=begin)&&(!end||x.date<=end));
     const a=allocation(rows,funds,({fxTitle:"currency",listing:"market"})[mode]||mode);
     const balance=root.closest("#pf").querySelector(".pf-balance");
-    if(balance)balance.innerHTML=imported.length?'<small>'+(a.priced===rows.length?w.valuation:w.partial)+'</small><strong>'+(a.priced?cash(a.total):"—")+'</strong>':"";
+    if(balance)balance.innerHTML=imported.length?'<small>'+(a.priced===rows.length?w.mixedBalance:w.partial)+'</small><strong>'+(a.priced?cash(a.total):"—")+'</strong>':"";
     const data=ledger(active),received=data.income.filter(x=>["dividend","drip"].includes(x.action));
     const metrics=entries=>'<div class="pf-grid">'+list(entries,([title,value])=>`<article><small>${title}</small><b>${value}</b></article>`)+"</div>";
     const period=`<div class="pf-actions">${input("begin",w.start,"date",begin)+input("end",w.end,"date",end)+select("period",w.range,pairs(["—",fr?"1J":"1D","1M","3M",fr?"Cumul annuel":"YTD",fr?"1A":"1Y",fr?"3A":"3Y",fr?"5A":"5Y",w.since]))}</div>`;
@@ -86,7 +91,7 @@ export function mount(root,lang,w,owner,commit,manual){
         if(mode==="look"||mode==="issuer")loadFunds(rows);
       }
     }else if(tab==="accounts"){
-      html+=details(w.read,w.disabled)+table([w.accounts,w.report,w.positions,"CAD"],accounts.filter(account=>scope({account})).map(account=>{
+      html+=guidance+table([w.accounts,w.report,w.positions,"CAD"],accounts.filter(account=>scope({account})).map(account=>{
         const lines=rows.filter(x=>x.account===account),dates=[...new Set(lines.map(x=>x.statement?.date))];
         return [safe(account),list(dates,d=>!d?w.noDate:safe(d)+(Date.now()-Date.parse(d)>30*864e5?" · "+w.stale:"")),lines.length,cash(total(lines.map(x=>x.value)))];
       }));
