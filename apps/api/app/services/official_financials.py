@@ -484,12 +484,25 @@ class OfficialFinancialsService:
         *,
         upstream_failed: bool = False,
     ) -> FundamentalSnapshot:
-        ticker = snapshot.symbol
-        try:
-            async with asyncio.timeout(2):
-                constituent = await tsx_composite_universe_service.find(ticker)
-        except Exception:
-            constituent = None
+        # snapshot.symbol is a display label. snapshot.ticker is the provider
+        # listing, retaining the exchange suffix for Canadian securities.
+        listing = snapshot.ticker.strip().upper()
+        ticker = listing
+        constituent = None
+        if listing.endswith(".TO"):
+            ticker = snapshot.symbol
+            try:
+                async with asyncio.timeout(2):
+                    constituent = await tsx_composite_universe_service.find(ticker)
+            except Exception:
+                pass
+        elif not listing.endswith((".V", ".CN", ".NE")) and not listing.startswith(("US:", "INTL:")):
+            # Passing a bare US ticker back to the statement provider would
+            # silently append .TO and may select a different issuer.
+            ticker = ("INTL:" if "." in listing else "US:") + listing
+        issuer_name = snapshot.name
+        if constituent and issuer_name in {snapshot.symbol, snapshot.ticker}:
+            issuer_name = constituent.name
         is_composite = constituent is not None
         local_annual, local_quarterly = await asyncio.to_thread(self.local.get, ticker)
 
@@ -502,7 +515,9 @@ class OfficialFinancialsService:
             nonlocal sec_result
             try:
                 sec_result = await asyncio.wait_for(
-                    sec_edgar_financials_provider.get_financials(ticker),
+                    sec_edgar_financials_provider.get_financials(
+                        listing if listing.endswith(".TO") else ticker, issuer_name
+                    ),
                     self.source_budget_seconds,
                 )
             except Exception:  # noqa: BLE001
@@ -790,7 +805,7 @@ class OfficialFinancialsService:
             try:
                 resolved = await (
                     sec_edgar_financials_provider
-                    .resolve_cik(constituent.ticker)
+                    .resolve_cik(constituent.ticker, constituent.name)
                 )
             except Exception:  # noqa: BLE001
                 resolved = None

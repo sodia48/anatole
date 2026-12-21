@@ -74,7 +74,7 @@ test("Midnight dates align with their session and never the previous trading day
 });
 
 function chart(){
-  const events={},view={dataset:{},addEventListener(k,v){events[k]=v},removeEventListener(k){delete events[k]}};
+  const events={},view={clientWidth:480,clientHeight:320,dataset:{},addEventListener(k,v){events[k]=v},removeEventListener(k){delete events[k]}};
   const scale={subscribeVisibleTimeRangeChange(f){events.zoom=f},unsubscribeVisibleTimeRangeChange(){delete events.zoom},
     timeToIndex(t){const i=prices.findIndex(c=>c.time===t);return i<0?null:i;},
     setVisibleLogicalRange({from,to}){
@@ -87,7 +87,7 @@ function chart(){
 }
 test("All four panes synchronize without feedback, skip absent dates and dispose subscriptions",()=>{
   const link=createLink(), peers=Array.from({length:4},chart);
-  const cleanup=peers.map((p,i)=>link.connect(p,{},p.view,i===3?prices.slice(2):prices,true));
+  const cleanup=peers.map((p,i)=>link.connect(p,{priceToCoordinate:x=>x},p.view,i===3?prices.slice(2):prices,true));
   peers[0].events.pointerdown();
   peers[0].events.move({time:stamp(1),sourceEvent:{}});
   assert.deepEqual(peers[1].cursor,[stamp(1),15]);
@@ -99,4 +99,24 @@ test("All four panes synchronize without feedback, skip absent dates and dispose
   assert.deepEqual(paneSettings({panes}),{mode:"four",snap:"high_low",range});
   for(const stop of cleanup)stop();
   for(const peer of peers)assert.deepEqual(peer.events,{});
+});
+
+test("Hidden and uninitialized panes defer projection until the next visible cursor",()=>{
+  const link=createLink(), source=chart(), target=chart();
+  let ready=false;
+  const series={priceToCoordinate:x=>ready?x:null};
+  const stopA=link.connect(source,series,source.view,prices,true);
+  const stopB=link.connect(target,series,target.view,prices,true);
+  const move=()=>source.events.move({time:stamp(1),sourceEvent:{}});
+  target.view.clientWidth=0;
+  move();
+  assert.equal(target.cursor,undefined);
+  assert.equal(target.view.dataset.cursor,String(stamp(1)));
+  target.view.clientWidth=320;
+  move();
+  assert.equal(target.cursor,null);
+  ready=true;
+  move();
+  assert.deepEqual(target.cursor,[stamp(1),15]);
+  stopA();stopB();
 });

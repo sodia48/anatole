@@ -561,7 +561,7 @@ class OfficialRelationshipProvider:
                 detail_en="The company has no resolvable SEC ticker.",
             ))
         try:
-            resolved = await sec_edgar_financials_provider.resolve_cik(center.ticker)
+            resolved = await sec_edgar_financials_provider.resolve_cik(center.ticker, center.name)
             if not resolved:
                 return ProviderResult([], [], CompanyNetworkSourceStatus(
                     source="SEC",
