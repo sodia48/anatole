@@ -41,7 +41,7 @@ def main():
     parser.add_argument("--output", type=Path, help="Create a NEW local review directory")
     args = parser.parse_args()
     base = list(records())
-    rows, changes = merge(base, records(args.input) if args.input else [])
+    rows, changes = merge(base, records(args.input) if args.input else [], correct=args.correct)
     data, digest = snapshot(rows)
     print(encode(dict(before=len(base), after=len(rows), changes=len(changes), sha256=digest,
                       review=[x["id"] for x in changes])))

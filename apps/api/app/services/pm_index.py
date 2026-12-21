@@ -141,6 +141,7 @@ CREATE TABLE transitions AS SELECT province,incorporated date,0 closed,COUNT(*) 
  WHERE incorporation_year IS NOT NULL AND incorporated IS NOT NULL GROUP BY province,incorporated
  UNION ALL SELECT province,status_date,1,COUNT(*) FROM c
  WHERE status='dissolved' AND status_date IS NOT NULL GROUP BY province,status_date;
+CREATE INDEX multiple_sellers ON events(id) WHERE json_extract(info,'$.exit_ids') IS NOT NULL;
 CREATE INDEX pinv ON participants(investor_id,company_id);
 CREATE INDEX pc ON participants(company_id);
 CREATE VIRTUAL TABLE lookup USING fts5(search,content='c',content_rowid='rowid',tokenize='unicode61 remove_diacritics 2');

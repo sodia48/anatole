@@ -2,9 +2,9 @@
 
 ## Périmètre et résultats
 
-Campagne du 20 décembre 2016 au 20 décembre 2026, heure de Toronto. Couverture partielle. Les opérations sont comptées par date d'annonce. Les années civiles du site couvrent toute l'année sélectionnée. Pour reproduire la première ligne, filtrer aussi avec `since=2016-12-20`.
+Campagne du 20 décembre 2016 au 21 décembre 2026 à 0 h, heure de Toronto. Couverture partielle. Les opérations sont comptées par date d'annonce. Les années civiles du site couvrent toute l'année sélectionnée. Pour reproduire la première ligne, filtrer aussi avec `since=2016-12-20`.
 
-L'inventaire SQLite et son équivalent HTML concordent sur 71 opérations, 66 bénéficiaires, 125 participations dont 23 chiffrées et 77 références. Contrôles d'intégrité SQLite, clés étrangères et rapprochement des enregistrements par identifiant. Sur la référence `dface32`, 65 annonces étaient déjà représentées dans Marchés privés. Les six autres rejoignent 355 opérations supplémentaires. Les 361 ajouts pointent vers 481 URL distinctes. SmartD conserve son identifiant après correction de la devise avec la publication de l'émetteur.
+L'inventaire SQLite et son équivalent HTML concordent sur 71 opérations, 66 bénéficiaires, 125 participations dont 23 chiffrées et 77 références. Contrôles d'intégrité SQLite, clés étrangères et rapprochement des enregistrements par identifiant. Sur la référence `dface32`, 65 annonces étaient déjà représentées dans Marchés privés. Les six autres rejoignent 355 opérations supplémentaires. Les 361 ajouts pointent vers 482 URL distinctes. SmartD conserve son identifiant après correction de la devise avec la publication de l'émetteur.
 
 |Groupe|Inventaire|Après|Au-delà de l'inventaire|Ajouts à main|Participations chiffrées du groupe|Total absent ou devise incertaine|Bénéficiaires|
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ L'inventaire SQLite et son équivalent HTML concordent sur 71 opérations, 66 b�
 |La Caisse|10|91|81|83|20|70|88|
 |Total|71|426|355|361|62|305|392|
 
-Les 567 présences par groupe représentent 426 opérations distinctes après rapprochement. Un véhicule peut co-investir avec un autre du même groupe. Le fichier `apps/api/app/data/pm_families.json` sert à compter les présences, sans attribuer les montants à la maison mère. Les fiches du site présentent les entités nommées séparément. Les 732 participations incluent les autres co-investisseurs identifiés, pour 152 noms distincts et 68 montants individuels connus. Pour 121 opérations le total est chiffré et la devise confirmée. Les 305 autres comprennent les prix absents, les limites, les enveloppes d'une autre portée et les dollars sans devise établie. Aucune répartition au prorata.
+Les 567 présences par groupe représentent 426 opérations distinctes après rapprochement. Un véhicule peut co-investir avec un autre du même groupe. Le fichier `apps/api/app/data/pm_families.json` sert à compter les présences, sans attribuer les montants à la maison mère. Les fiches du site présentent les entités nommées séparément. Les 751 participations incluent les autres co-investisseurs identifiés, pour 161 noms distincts et 68 montants individuels connus. Pour 121 opérations le total est chiffré et la devise confirmée. Les 305 autres comprennent les prix absents, les limites, les enveloppes d'une autre portée et les dollars sans devise établie. Aucune répartition au prorata.
 
 ## Matrice annuelle
 

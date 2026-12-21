@@ -20,7 +20,7 @@ AMOUNTS = {"amount", "initial", "valuation", "approximate_usd", "floor_cad", "fu
 FIELDS = JSON_COLUMNS | AMOUNTS | {
     "id", "legacy_id", "company", "date", "category", "stage", "issuer_id", "announced_name",
     "country", "province", "sector", "sector_en", "currency", "stake_percent", "valuation_currency",
-    "scope", "effective_date", "closed_at", "secondary_included", "status", "reviewed", "rights",
+    "scope", "follow_on", "effective_date", "closed_at", "secondary_included", "status", "reviewed", "rights",
 }
 
 
@@ -31,7 +31,7 @@ def records(path=LEDGER):
             yield from json.load(src)
         elif path.suffix == ".csv":
             for row in csv.DictReader(src):
-                yield {k: json.loads(v) if k in JSON_COLUMNS | AMOUNTS | {"secondary_included", "stake_percent"} else v
+                yield {k: json.loads(v) if k in JSON_COLUMNS | AMOUNTS | {"secondary_included", "stake_percent", "follow_on"} else v
                        for k, v in row.items() if v}
         elif path.suffix == ".jsonl":
             for line in src:
@@ -66,8 +66,8 @@ def validate(rows):
             legacy.add(r["legacy_id"])
         if "stake_percent" in r and not 0 < (money(r["stake_percent"]) or 0) <= 100:
             raise ValueError("Invalid stake")
-        if "secondary_included" in r and not isinstance(r["secondary_included"], bool):
-            raise ValueError("Invalid secondary flag")
+        if any(not isinstance(r[k], bool) for k in {"secondary_included", "follow_on"} & r.keys()):
+            raise ValueError("Invalid transaction flag")
         key, name, stamp = r["id"], norm(r["company"]), day(r["date"])
         if (not name or not SLUG.fullmatch(key) or not key.startswith("pmh-") or key in keys
                 or (name, stamp) in events or stamp < "2016-12-20" or day(r["reviewed"]) < stamp):
@@ -174,6 +174,9 @@ def publish(db, fx):
         if r.get("secondary_included"):
             r.update(title="Capital primaire et secondaire · hors levées",
                      title_en="Primary and secondary capital · excluded from funding totals")
+        if r.get("scope") == "first_close":
+            r.update(title="Première clôture · montant du tour annoncé",
+                     title_en="First closing · announced round size")
         if r.get("announced_name") and not r.get("title"):
             r.update(title=r["announced_name"], title_en=r["announced_name"])
         if r.get("departures"):

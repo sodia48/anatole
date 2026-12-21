@@ -401,7 +401,9 @@ class Markets:
             "SELECT e.company_id,c.name,e.date,coalesce(json_extract(e.info,'$.exit_source'),"
             "json_extract(e.info,'$.source_url')) source_url,coalesce(json_extract(e.info,'$.exit_published'),"
             "e.date) published_at FROM events e JOIN c ON c.id=e.company_id "
-            "WHERE (json_extract(e.info,'$.seller_id')=? OR ? IN (SELECT value FROM json_each(e.info,'$.exit_ids'))) "
+            "WHERE e.id IN (SELECT id FROM events WHERE json_extract(info,'$.seller_id')=? "
+            "UNION ALL SELECT id FROM events WHERE json_extract(info,'$.exit_ids') IS NOT NULL "
+            "AND ? IN (SELECT value FROM json_each(events.info,'$.exit_ids'))) "
             "AND e.date BETWEEN ? AND ? ORDER BY e.date DESC", [key, *args])
         values = [r[0] for r in self.db.execute("SELECT p.cad" + base + " AND p.cad IS NOT NULL", args)]
         if len(values) >= 3:
