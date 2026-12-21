@@ -164,3 +164,23 @@ test('Only authenticated account requests are sent and no personal data is cache
  assert.equal(requests[1].init.cache,'no-store');
  assert.equal(requests[1].init.method,'GET');
 });
+
+test('Fiscal amounts have no artificial date or round, even without investor matches',async()=>{
+ const fiscal={url:'https://example.org',license:'https://example.org/license',retrieved:'2026-12-20',
+  years:[{year:'2022-2023',total:208,items:[['A < B',208]]}]};
+ const html=await browse(c('investors','en'),{items:[],page:1,limit:20,total:0,fiscal});
+ assert.match(html,/2022-2023/);
+ assert.match(html,/208 CAD/);
+ assert.match(html,/A &lt; B/);
+ assert.match(html,/excluded from deal counts/);
+ assert.doesNotMatch(html,/2023-03-31|2023-12-31/);
+});
+
+test('Seller disclosure is separate from co-investors and links to the company',()=>{
+ const exits=[{company_id:'qc-123',name:'Company',source_url:'https://example.org/exit',published_at:'2025-07-01'}];
+ const html=profile(c('investor','en'),{investor:{...vc,exits},events:[],partners:[]});
+ assert.match(html,/Documented exits/);
+ assert.match(html,/entreprise\/qc-123/);
+ assert.match(html,/example.org\/exit/);
+ assert.doesNotMatch(html,/Co-investors/);
+});

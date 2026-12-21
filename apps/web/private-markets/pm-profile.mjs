@@ -73,11 +73,12 @@ export function render(c,d){
  if(view==='method')return method(c,d);
  if(view==='compare')return compare(c,d);
  const inv=view==='investor',x=inv?d.investor:d.company;
+ const breakdown=k=>x[k+'_counts']?.map(y=>e(y.name)+' × '+fmt(y.count)).join(', ')||e(x[k]?.join(', '));
  const rows=inv?[
-  [l('count'),finite(x.count)?fmt(x.count):''],[l('sector'),e(x.sectors?.join(', '))],[l('region'),e(x.regions?.join(', '))],
+  [l('count'),finite(x.count)?fmt(x.count):''],[l('sector'),breakdown('sectors')],[l('region'),breakdown('regions')],
   [t('Entreprises distinctes','Distinct companies'),fmt(x.beneficiaries)],
   [t('Montants connus','Known amounts'),x.known+'/'+x.count],
-  [t('Capital attribué documenté','Documented capital'),cash(x.amount)||t('Non disponible','Unavailable')],
+  [t('Capital attribué documenté','Documented capital'),cash(x.amount)||(x.known?t('Conversion indisponible','FX unavailable'):t('Non disponible','Unavailable'))],
   [t('Montants en CAD','Amounts in CAD'),fmt(x.converted)],
   [t('Médiane · 3 montants minimum','Median · 3 amounts minimum'),cash(x.median)],
   [t('Période','Period'),join([date(x.first),date(x.last)])],
@@ -95,13 +96,13 @@ export function render(c,d){
  const summary=(inv?small(t('Seules les parts individuelles documentées et convertibles figurent dans le capital. La chronologie indique les montants globaux, sauf les engagements de production qui sont distincts du capital social.','Capital includes only documented, convertible individual amounts. The timeline shows deal sizes except for production commitments, which are not corporate equity.')):'')+(x.description?'<p>'+e(x.description)+'</p>':'')+facts(rows)+(!activity.length?small(t('Historique des opérations non documenté.','Deal history not documented.')):'');
  const entities=(xs,isInvestor)=>list(xs,y=>`<article>${entity(y,isInvestor)}${small(join([e(y.sector),e(y.province),y.count>0?fmt(y.count)+' '+l('count'):'']))}</article>`);
  const paging=inv&&x.count>d.limit?'<div class="pm-row">'+join([d.page>1&&link('?page='+(d.page-1),'← '+t('Précédent','Previous')),d.page+' / '+Math.ceil(x.count/d.limit),d.page*d.limit<x.count&&link('?page='+(d.page+1),t('Suivant','Next')+' →')])+'</div>':'';
- const pairs=inv?box(t('Entreprises de cette page','Companies on this page'),entities(d.companies,false))+box(t('Co-investisseurs','Co-investors'),entities(d.partners,true)):
+ const pairs=inv?(x.exits?.length?box(t('Sorties documentées','Documented exits'),list(x.exits,y=>'<article>'+entity({id:y.company_id,name:y.name})+small(source(y.source_url,t('Publication du ','Published ')+date(y.published_at)))+'</article>')):'')+box(t('Entreprises de cette page','Companies on this page'),entities(d.companies,false))+box(t('Co-investisseurs','Co-investors'),entities(d.partners,true)):
  box(l('investors'),entities(d.investors,true))+box(t('Entreprises similaires','Similar companies'),entities(d.similar,false));
  if(!inv&&x.coverage!=null){
   const history='<div data-events>'+box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)+box(l('support'),timeline(c,d.support,false))+'</div>';
   return intelligence(c,d,summary+'<div data-follow></div>'+more('compare',{ids:x.id}),history,pairs);
  }
- return box(introduce,summary+'<div data-follow></div>',inv?more('network'):more('compare',{ids:x.id}))+
+ return box(introduce,summary+'<div data-follow></div>',inv?more('network',{investor:x.id}):more('compare',{ids:x.id}))+
  `<div class="pm-wide"><div data-events>${box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)}${box(l('support'),timeline(c,d.support,false))}</div><div>${pairs}</div></div>`;
 }
 

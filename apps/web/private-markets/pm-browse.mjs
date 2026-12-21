@@ -35,8 +35,8 @@ export function filters({lang,t,l,opts,stage,p,view:v,more},m){
 
 export function timeline({l,t,stage,date,cash,ref,view},rows=[],show=true){
  return rows.length?'<div class="pm-line">'+list(rows,x=>{
-  const title=join([l(x.kind),e(stage(x.stage))]),money=x.kind==='production'?cash(x.participants[0]?.amount):cash(x.amount,x.currency);
-  const people=(x.participants||[]).map(y=>join([entity(y,true),cash(y.amount,y.currency)||t("Part non documentée","Share undocumented")]));
+  const title=join([l(x.kind),e(stage(x.stage))]),money=x.kind==='production'?cash(x.participants[0]?.amount):cash(x.amount,x.currency)||(x.announcement_only?t('Total non précisé','No exact total'):'');
+  const people=(x.participants||[]).map(y=>join([entity(y,true),x.roles?.[y.name]==='credit'?t('Prêteur','Lender'):x.roles?.[y.name]==='preferred'?t('Actions privilégiées','Preferred shares'):'',cash(y.amount,y.currency)||t("Part non documentée","Share undocumented")]));
   const direct=show&&view==='investor'&&x.company_id;
   return `<details><summary><time>${date(x.date)}</time><span>${direct?company(x):show?e(x.company):title}${small(show?title:e(x.title))}</span>
   <span>${chip(l(x.status))}</span><b>${money}</b></summary>
@@ -46,12 +46,12 @@ export function timeline({l,t,stage,date,cash,ref,view},rows=[],show=true){
   ${x.program||x.agency?'<b>'+join([e(x.agency),e(x.program),e(x.reference)])+'</b>':''}${e(x.purpose)}
   ${people.length?'<p>'+l('investors')+' · '+people.join(', ')+'</p>':''}
   ${small(join([cash(x.kind==='production'?x.participants[0]?.amount:x.amount,x.currency,false),ref(x),...(x.other_sources||[]).map((url,i)=>source(url,'Source '+(i+2)))]))}
-  ${small(join([x.extension&&t('Extension comprise','Extension included')+' · '+cash(x.extension,x.currency),x.initial&&t('Première clôture comprise','First closing included')+' · '+cash(x.initial,x.currency),x.secondary&&t('Secondaire exclu','Secondary excluded')+' · '+cash(x.secondary,x.currency),x.leads&&t("Chefs de file","Leads")+" · "+e(x.leads.join(", ")),x.announcement_date&&t("Annonce","Announcement")+" · "+date(x.announcement_date),x.parent&&e(x.parent),x.also_support&&t('Même engagement dans les aides publiques','Same commitment in public support'),x.subordinated&&t('Dette subordonnée','Subordinated debt'),x.stake&&t('Minoritaire','Minority'),x.follow_on&&t('Suivi','Follow-on')]))}</div></details>`;
+  ${small(join([x.extension&&t('Extension comprise','Extension included')+' · '+cash(x.extension,x.currency),x.initial&&t('Première clôture comprise','First closing included')+' · '+cash(x.initial,x.currency),x.secondary&&t('Secondaire exclu','Secondary excluded')+' · '+cash(x.secondary,x.currency),x.ipo_closed&&source(x.ipo_source,t('Avant le PAPE · clôture TSX ','Before IPO · TSX closing ')+date(x.ipo_closed)),x.closed_at&&t('Clôture','Closing')+' · '+date(x.closed_at),x.unresolved_currency&&t('Devise à vérifier','Currency unconfirmed'),x.former_names&&e(Object.values(x.former_names).join(', ')),x.leads&&t("Chefs de file","Leads")+" · "+e(x.leads.join(", ")),x.announcement_date&&t("Annonce","Announcement")+" · "+date(x.announcement_date),x.parent&&e(x.parent),x.also_support&&t('Même engagement dans les aides publiques','Same commitment in public support'),x.subordinated&&t('Dette subordonnée','Subordinated debt'),x.stake==='majority'?t('Majoritaire','Majority'):x.stake&&t('Minoritaire','Minority'),x.convertible&&t('Débentures convertibles','Convertible debentures'),x.exit_source&&source(x.exit_source,t('Sortie de ','Exit by ')+e(x.seller)),x.fund_manager&&e(x.fund_manager),x.follow_on&&t('Suivi','Follow-on')]))}</div></details>`;
  })+'</div>':'';
 }
 
 function directory({l,t,cash,date,fmt,more},xs,inv){
- return inv?grid([l('investor'),l('count'),l('sector'),l('region'),t('Bénéficiaires','Recipients'),t('Montants connus','Known amounts'),'<span tabindex="0" title="'+t('Uniquement les apports individuels documentés et convertibles en CAD','Only documented individual amounts convertible to CAD')+'">'+t('Capital attribué documenté','Documented capital')+' ⓘ</span>',t('Période','Period'),t('Vérifié le','Checked')],xs.map(x=>[entity(x,true),finite(x.count)?fmt(x.count):'',e(x.sectors?.join(', ')),e(x.regions?.join(', ')),fmt(x.beneficiaries),x.known+'/'+x.count,cash(x.amount)||t('Non disponible','Unavailable'),join([date(x.first),date(x.last)]),date(x.verified)])):
+ return inv?grid([l('investor'),l('count'),l('sector'),l('region'),t('Bénéficiaires','Recipients'),t('Montants connus','Known amounts'),'<span tabindex="0" title="'+t('Uniquement les apports individuels documentés et convertibles en CAD','Only documented individual amounts convertible to CAD')+'">'+t('Capital attribué documenté','Documented capital')+' ⓘ</span>',t('Période','Period'),t('Vérifié le','Checked')],xs.map(x=>[entity(x,true),finite(x.count)?fmt(x.count):'',e(x.sectors?.join(', ')),e(x.regions?.join(', ')),fmt(x.beneficiaries),x.known+'/'+x.count,cash(x.amount)||(x.known?t('Conversion indisponible','FX unavailable'):t('Non documenté','Undocumented')),join([date(x.first),date(x.last)]),date(x.verified)])):
  grid([l('company'),l('kind'),l('region'),l('funding'),l('investors'),l('activity'),l('incorporated'),l('compare')],xs.map(x=>[
  entity(x)+small(join([e(x.sector),e(x.subsector),x.enriched===0?t('Registre seul','Registry only'):''])),chip(l(x.kind))+small(x.status!=='unknown'&&l(x.status)),join([e(x.city),e(x.province)]),cash(x.amount),
  x.investor_count>0?fmt(x.investor_count):'',date(x.last_activity),x.date_basis==='anniversary'?'':date(x.incorporated)||e(x.incorporation_year),more('compare',{ids:x.id})
@@ -65,6 +65,13 @@ export async function render(c,d){
  let extra='',body='',action='';
  if(dir||inv){
   body=directory(c,xs,inv);
+  const f=d.fiscal;
+  if(inv&&f)extra=box('Invest Nova Scotia · Nova Scotia First Fund',
+   '<details><summary>'+t('Portefeuille par exercice · hors décompte des opérations','Fiscal portfolio · excluded from deal counts')+'</summary>'+
+   small(t('Montants investis par exercice, sans date de transaction.','Amounts invested by fiscal year, transaction dates unavailable.'))+
+   list(f.years,y=>'<details><summary>'+e(y.year)+' · '+fmt(y.items.length)+' '+t('lignes','entries')+' · '+cash(y.total,'CAD',false)+'</summary>'+
+   list(y.items,([name,amount])=>'<p>'+e(name)+' · '+cash(amount,'CAD',false)+'</p>')+'</details>')+
+   small(join([source(f.url,'Invest Nova Scotia'),date(f.retrieved),source(f.license,'Contains information licensed under the Open Government Licence – Nova Scotia')]))+'</details>');
   action=more(inv?'network':'compare');
   if(v==='screener'){
    const csv='/api/anatole/api/v1/private-markets/companies.csv?'+e(new URLSearchParams({...p,lang,page:1,limit:5000}));
