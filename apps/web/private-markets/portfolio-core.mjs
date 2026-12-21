@@ -215,9 +215,10 @@ export function allocation(rows,funds={},mode="direct"){
     for(const part of parts){
       const v=value*part.weight_percent/100;
       const symbol=String(part.symbol||part.display_symbol||"").toUpperCase();
-      const sub=symbol.endsWith(".TO")?"CA:"+symbol.slice(0,-3):symbol.endsWith(".V")?"CA:"+symbol:"US:"+symbol;
+      const sub=symbol.endsWith(".TO")?"CA:"+symbol.slice(0,-3):symbol.endsWith(".V")?"CA:"+symbol:
+        part.region==="Canada"?"CA:"+symbol:part.region==="United States"||part.region==="US"?"US:"+symbol:"?:"+symbol;
       if(!bySector && part.instrument_type==="etf") expand(sub,v,[...path,id]);
-      else if(mode==="issuer")add(symbol?sub:"fund",id,v);
+      else if(mode==="issuer")add(symbol&&!sub.startsWith("?")?sub:"fund",id,v);
       else{
         const k=sector(bySector?part.label:part.sector);
         add(k==="unknown"?"fund":k,id,v);
@@ -235,7 +236,7 @@ export function allocation(rows,funds={},mode="direct"){
 }
 export function performance(events){
   // End-of-day balances, external flows at close. Never interpolate a missing flow date.
-  const byDay=new Map(), accounts=new Set(events.map(e=>e.account));
+  const byDay=new Map(), accounts=new Set(events.filter(e=>!["declared","estimate"].includes(e.action)).map(e=>e.account));
   for(const e of events){
     if(!["deposit","withdrawal","transfer","balance"].includes(e.action))continue;
     if(!byDay.has(e.date))byDay.set(e.date,{values:new Map(),flow:0});
@@ -249,6 +250,7 @@ export function performance(events){
   const days=[...byDay].sort(([a],[b])=>a.localeCompare(b)).filter(([,r])=>r.flow||r.values.size);
   if(days.length<2||days[0][1].flow || days.some(([,r])=>r.values.size!==accounts.size))return null;
   const start=days[0][0],end=days.at(-1)[0],v=d=>sum([...d.values.values()]);
+  if(events.some(e=>!["declared","estimate"].includes(e.action)&&(e.date<start||e.date>end)))return null;
   let previous=v(days[0][1]),initial=previous,factor=1,net=0;
   if(initial<=0)return null;
   for(const [,d] of days.slice(1)){

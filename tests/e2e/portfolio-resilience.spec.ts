@@ -180,6 +180,9 @@ test.describe("Portfolio progressive degradation", () => {
     });
     await expect(portfolioAlert).toBeVisible();
     await expect(page.getByText("5 200,00 $", { exact: false })).toBeVisible();
+    const firstHolding = page.locator("#pf-positions tbody tr").first();
+    await expect(firstHolding.locator("td").nth(3)).toContainText("200,00 $");
+    await expect(firstHolding.locator("td").nth(4)).toContainText("2 400,00 $");
     await expect(page.getByText("N/D", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Historique du portefeuille temporairement indisponible.")).toBeVisible();
     await expect(portfolioAlert).not.toContainText("technical-reference");

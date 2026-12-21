@@ -106,7 +106,7 @@ export function mount(root,lang,w,owner,commit,manual){
         const months=[...new Set(data.income.map(x=>x.date.slice(0,7)))];
         html+=list(months,m=>details(m,table(["Date",w.account,w.positions,w.income,"CAD"],data.income.filter(e=>e.date.startsWith(m)).map(e=>[safe(e.date),safe(e.account),safe(e.symbol),w[e.action]||w.received,cash(e.cad)])),true));
       }else{
-        html+=table(["Date",w.account,w.positions,w.tx,w.currency,"±",w.fees],active.map(e=>[safe(e.date),safe(e.account),safe(e.symbol),safe(e.action),safe(e.currency),fmt(e.amount),fmt(e.fee)]));
+        html+=table(["Date",w.account,w.positions,w.tx,fr?"Qté":"Qty",w.currency,"±",w.fees],active.map(e=>[safe(e.date),safe(e.account),safe(e.symbol),safe(e.action),fmt(e.quantity,8),safe(e.currency),fmt(e.amount),fmt(e.fee)]));
         html+=details(w.sales,table(["Date",w.positions,fr?"Coût total":"Total cost",w.realized],data.sales.map(s=>[safe(s.date),safe(s.symbol),cash(s.basis),cash(s.gain)])),true);
         html+=details(w.reconcile,table([w.account,w.positions,"Δ"],rows.map(x=>[safe(x.account),safe(x.symbol),fmt(x.quantity-data.lots.get(identity(x))?.q,8)])));
       }
