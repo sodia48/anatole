@@ -30,6 +30,7 @@ import {
   readLocalWorkspace,
   workspaceFingerprint,
   writeLocalWorkspace,
+  switchPortfolio,
 } from "@/lib/workspace-sync";
 
 export type AccountSyncState =
@@ -165,6 +166,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [rememberWorkspace, saveWorkspace, user]);
 
   const activateSession = useCallback(async (session: AccountSession) => {
+    switchPortfolio(session.user.id);
     setUser(session.user);
     revisionRef.current = session.workspace.revision;
     setWorkspaceRevision(session.workspace.revision);
@@ -210,7 +212,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
             if (cancelled) return;
 
             if (isMissingSession(reason)) {
-              setUser(null);
+              switchPortfolio();
+    setUser(null);
               setWorkspaceRevision(0);
               setLastSyncedAt(null);
               setError(null);
@@ -236,6 +239,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (cancelled) return;
+        switchPortfolio(status.user.id);
         setUser(status.user);
         setError(null);
 
@@ -246,7 +250,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
         try {
           const remote = await getRemoteWorkspace();
-          if (cancelled) return;
+          if (cancelled || localStorage.getItem("anatole:portfolio:owner") !== status.user.id) return;
           revisionRef.current = remote.revision;
           setWorkspaceRevision(remote.revision);
 
@@ -329,6 +333,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [pushLocal, rememberWorkspace, user]);
 
   const clearAccountState = useCallback(() => {
+    switchPortfolio();
     setUser(null);
     setWorkspaceRevision(0);
     setLastSyncedAt(null);

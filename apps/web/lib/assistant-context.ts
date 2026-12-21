@@ -115,10 +115,10 @@ export function readAssistantPortfolio(): PortfolioPositionInput[] {
   try {
     const raw = JSON.parse(window.localStorage.getItem("anatole:portfolio:v1") ?? "[]") as unknown;
     if (!Array.isArray(raw)) return [];
-    return raw.slice(0, 30).filter((row): row is PortfolioPositionInput => {
+    return raw.filter((row): row is PortfolioPositionInput => {
       if (!row || typeof row !== "object") return false;
       const item = row as Record<string, unknown>;
-      return typeof item.symbol === "string" && SYMBOL.test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
+      return !item.statement && typeof item.symbol === "string" && SYMBOL.test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
         && typeof item.quantity === "number" && item.quantity > 0 && item.quantity <= 1_000_000_000
         && typeof item.average_cost === "number" && item.average_cost >= 0 && item.average_cost <= 10_000_000;
     });

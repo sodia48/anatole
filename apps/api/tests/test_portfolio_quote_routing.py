@@ -103,3 +103,26 @@ async def test_market_data_canadian_default_still_matches_tsx_quote(
     result = await market_data_service.get_quotes(["RY"])
 
     assert result == [quote]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("currency", "price"), [("USD", 100.0), ("CAD", 135.0)])
+async def test_two_markets_same_symbol_and_exactly_one_conversion(monkeypatch, currency, price):
+    from app.schemas.workspace import PortfolioAnalyzeRequest
+    from app.services.portfolio import PortfolioService
+
+    service = PortfolioService()
+    monkeypatch.setattr(service, "_fx_rates", AsyncMock(return_value=({"USD": 1.35, "CAD": 1}, [])))
+    monkeypatch.setattr(market_data_service, "get_quotes", AsyncMock(return_value=[
+        make_quote(ticker="ABC.TO", symbol="ABC", exchange="TSX", price=30, currency="CAD", native_currency="CAD"),
+        make_quote(ticker="ABC", symbol="ABC", exchange="NYSE", price=price, currency=currency, native_currency="USD")
+    ]))
+    result = await service.analyze(PortfolioAnalyzeRequest(positions=[
+        dict(symbol="ABC", market=market, quantity=1, average_cost=10) for market in ("CA", "US")
+    ]), fast=True)
+    listings = {x.market: x for x in result.positions}
+    assert listings["US"].native_price == 100
+    assert listings["US"].market_value == 135
+    assert listings["CA"].market_value == 30
+    assert result.total_market_value == 165
+    assert sum(x.value for x in result.currency_allocation) == 165

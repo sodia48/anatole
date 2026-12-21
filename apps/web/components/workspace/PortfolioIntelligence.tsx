@@ -69,7 +69,7 @@ function riskReading(snapshot: PortfolioSnapshot, language: AnatoleLanguage): st
   }
 
   const rows: string[] = [];
-  const topSector = snapshot.sector_allocation[0];
+  const topSector = snapshot.sector_allocation.find(row => !["FNB non ventilé", "Non classé", "Autres"].includes(row.label));
   if (topSector) {
     rows.push(
       `${topSector.weight_percent.toFixed(1)}% of the portfolio is allocated to ${topSector.label}.`,

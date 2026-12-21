@@ -316,7 +316,7 @@ class CockpitPreferences(BaseModel):
 
 class SyncedWorkspaceData(BaseModel):
     watchlist: list[str] = Field(default_factory=list, max_length=30)
-    portfolio: list[PortfolioPositionInput] = Field(default_factory=list, max_length=30)
+    portfolio: list[PortfolioPositionInput] = Field(default_factory=list, max_length=100)
     alerts: list[AlertRule] = Field(default_factory=list, max_length=50)
     preferences: SyncedPreferences = Field(default_factory=SyncedPreferences)
     advisor_profile: AdvisorProfile | None = None

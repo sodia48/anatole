@@ -225,7 +225,7 @@ function loadPortfolio(): PortfolioPositionInput[] {
   try {
     const raw = window.localStorage.getItem(PORTFOLIO_KEY);
     const parsed = raw ? (JSON.parse(raw) as PortfolioPositionInput[]) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.filter(item => !item.statement) : [];
   } catch {
     return [];
   }

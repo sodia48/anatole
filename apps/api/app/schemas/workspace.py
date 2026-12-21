@@ -9,7 +9,22 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 PortfolioMarket = Literal["CA", "US", "INTL"]
 
 
+class StatementLine(BaseModel):
+    """Optional statement metadata, never used as a current quote."""
+    broker: str = Field(max_length=32)
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    fx: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    fx_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    sector: str = Field(default="", max_length=60)
+    kind: Literal["stock", "fund", "cash", "bond"] = "stock"
+    cost_known: bool = True
+
+
 class PortfolioPositionInput(BaseModel):
+    account: str = Field(default="", max_length=48)
+    statement: StatementLine | None = None
     symbol: str
     quantity: float = Field(gt=0, le=1_000_000_000)
     average_cost: float = Field(ge=0, le=10_000_000)
@@ -25,7 +40,7 @@ class PortfolioPositionInput(BaseModel):
 
 
 class PortfolioAnalyzeRequest(BaseModel):
-    positions: list[PortfolioPositionInput] = Field(min_length=1, max_length=30)
+    positions: list[PortfolioPositionInput] = Field(min_length=1, max_length=100)
     base_currency: Literal["CAD", "USD"] = "CAD"
     benchmark: str = "^GSPTSE"
 
@@ -35,16 +50,22 @@ class PortfolioAnalyzeRequest(BaseModel):
         cls,
         values: list[PortfolioPositionInput],
     ) -> list[PortfolioPositionInput]:
-        seen: set[str] = set()
-        output: list[PortfolioPositionInput] = []
+        seen = set()
+        grouped: dict[tuple[str, str], PortfolioPositionInput] = {}
         for item in values:
-            if item.symbol in seen:
+            key = item.market, item.symbol
+            if (item.account, key) in seen:
                 raise ValueError(
                     f"Le symbole {item.symbol} apparaît plusieurs fois."
                 )
-            seen.add(item.symbol)
-            output.append(item)
-        return output
+            seen.add((item.account, key))
+            previous = grouped.get(key)
+            if previous:
+                qty = previous.quantity + item.quantity
+                cost = (previous.quantity * previous.average_cost + item.quantity * item.average_cost) / qty
+                item = previous.model_copy(update={"quantity": qty, "average_cost": cost})
+            grouped[key] = item
+        return list(grouped.values())
 
     @field_validator("benchmark")
     @classmethod
@@ -121,7 +142,7 @@ class PortfolioPerformanceWeight(BaseModel):
 
 
 class PortfolioPerformanceRequest(BaseModel):
-    positions: list[PortfolioPerformanceWeight] = Field(min_length=1, max_length=30)
+    positions: list[PortfolioPerformanceWeight] = Field(min_length=1, max_length=100)
     benchmark: str = "^GSPTSE"
     range: PortfolioPerformanceRange = "1y"
 
@@ -132,7 +153,7 @@ class PortfolioPerformanceRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_weights(self) -> "PortfolioPerformanceRequest":
-        symbols = [item.symbol for item in self.positions]
+        symbols = [(item.market, item.symbol) for item in self.positions]
         if len(symbols) != len(set(symbols)):
             raise ValueError("Les poids de performance doivent être uniques par symbole.")
         if sum(item.weight_percent for item in self.positions) <= 0:
@@ -561,7 +582,7 @@ class AdvisorStressTest(BaseModel):
 
 class AdvisorPlanRequest(BaseModel):
     profile: AdvisorProfile
-    portfolio_positions: list[PortfolioPositionInput] = Field(default_factory=list, max_length=30)
+    portfolio_positions: list[PortfolioPositionInput] = Field(default_factory=list, max_length=100)
 
     def to_portfolio_request(self) -> PortfolioAnalyzeRequest:
         return PortfolioAnalyzeRequest(
@@ -618,7 +639,7 @@ class AssistantRequest(BaseModel):
     context_symbol: str | None = None
     portfolio_positions: list[PortfolioPositionInput] = Field(
         default_factory=list,
-        max_length=30,
+        max_length=100,
     )
     advisor_profile: AdvisorProfile | None = None
     advisor_context: AdvisorAssistantContext | None = None

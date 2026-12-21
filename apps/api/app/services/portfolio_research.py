@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC
 
+from app.services.portfolio_sectors import EXCLUDED
 from app.schemas.assistant_context import (
     AnatoleEvidenceBundle, EvidenceFact, EvidenceSource, PortfolioEvidencePosition,
     PortfolioLookThroughSummary,
@@ -15,7 +16,7 @@ from app.services.portfolio_research_v12 import (
 
 
 SOURCE = "Portefeuille Anatole"
-UNKNOWN_SECTORS = {"autres", "other", "unknown", "n/a", "non classé", "non classe", "indisponible"}
+UNKNOWN_SECTORS = EXCLUDED
 HORIZON_LABELS = {"1d": "1D", "1w": "1S", "1m": "1M", "3m": "3M", "ytd": "YTD", "1y": "1A"}
 GROUPS = (
     ("overview", "Vue d’ensemble"), ("allocation", "Répartition du portefeuille"),
@@ -147,7 +148,7 @@ def build_portfolio_research_bundle(snapshot: PortfolioSnapshot,
                      f"{_percent(row.weight_percent)} · {_money(value, currency)}" if value is not None
                      else _percent(row.weight_percent))
         if unknown:
-            bundle.limitations.append(f"Couverture sectorielle partielle : {_percent(unknown)} classés Autres/Unknown, sans exposition économique déterminée")
+            bundle.limitations.append(f"Couverture sectorielle partielle : {_percent(unknown)} non ventilés ou non classés, sans exposition économique déterminée")
         known = [row for row in sectors if row.label.casefold() not in UNKNOWN_SECTORS]
         if known:
             dominant = max(known, key=lambda row: row.weight_percent)

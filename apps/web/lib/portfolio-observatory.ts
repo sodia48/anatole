@@ -63,7 +63,7 @@ export function formatPortfolioMs(value: number | null): string {
 export function portfolioSpeedGrade(
   observation: PortfolioObservation,
 ): "instant" | "fast" | "slow" | "pending" {
-  const visible = observation.display_ms ?? observation.price_ms;
+  const visible = observation.analysis_ms;
   if (visible === null) return "pending";
   if (visible <= 250) return "instant";
   if (visible <= 800) return "fast";

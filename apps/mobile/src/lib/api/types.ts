@@ -76,7 +76,14 @@ export type AccountUser = {
 };
 
 export type PortfolioMarket = "CA" | "US" | "INTL";
-export type PortfolioPositionInput = { symbol: string; quantity: number; average_cost: number; market?: PortfolioMarket };
+export type PortfolioPositionInput = {
+  account?: string;
+  statement?: {
+    broker: string; date?: string | null; price?: number | null; currency: string;
+    fx?: number | null; fx_date?: string | null; sector: string;
+    kind: "stock" | "fund" | "cash" | "bond"; cost_known: boolean;
+  } | null;
+ symbol: string; quantity: number; average_cost: number; market?: PortfolioMarket };
 export type AlertRule = {
   id: string;
   symbol: string;

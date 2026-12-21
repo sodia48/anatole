@@ -24,7 +24,7 @@ CONTEXT_ROUTE_RE = re.compile(r"^/(?:[A-Za-z0-9^][A-Za-z0-9.^-]{0,29}(?:/[A-Za-z
 
 class PortfolioScope(BaseModel):
     authorized: bool = False
-    position_count: int = Field(default=0, ge=0, le=30)
+    position_count: int = Field(default=0, ge=0, le=100)
 
 
 class AssistantContext(BaseModel):
@@ -291,7 +291,7 @@ class UnifiedAssistantRequest(BaseModel):
     conversation_id: UUID | None = None
     government_conversation_id: UUID | None = None
     portfolio_consent: bool = False
-    portfolio_positions: list[PortfolioPositionInput] = Field(default_factory=list, max_length=30)
+    portfolio_positions: list[PortfolioPositionInput] = Field(default_factory=list, max_length=100)
 
     @field_validator("portfolio_positions")
     @classmethod
