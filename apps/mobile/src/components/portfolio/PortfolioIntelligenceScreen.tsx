@@ -42,7 +42,7 @@ export function PortfolioIntelligenceScreen() {
   }, [queryClient]);
   const fastQuery = useQuery({ queryKey: ["portfolio", "fast", positions], queryFn: ({ signal }) => workspaceApi.portfolio(positions, signal, true), enabled: appActive && positions.length > 0, staleTime: 60_000 });
   const fullQuery = useQuery({ queryKey: ["portfolio", "full", positions], queryFn: ({ signal }) => workspaceApi.portfolio(positions, signal), enabled: appActive && positions.length > 0 && Boolean(fastQuery.data), staleTime: 300_000 });
-  const snapshot = fullQuery.data ?? fastQuery.data;
+  const snapshot = positions.length ? fullQuery.data ?? fastQuery.data : undefined;
   const save = async (next: PortfolioPositionInput[]) => saveWorkspace({ ...workspace.data, portfolio: next });
   return <Screen onRefresh={positions.length ? () => void Promise.allSettled([fastQuery.refetch(), fullQuery.refetch()]) : undefined} refreshing={fastQuery.isRefetching || fullQuery.isRefetching} testID="portfolio-screen"><ScreenHeader action={<IntelligenceActions surface="portfolio" />} eyebrow={pick("PORTFOLIO INTELLIGENCE", "PORTFOLIO INTELLIGENCE")} title={pick("Portefeuille 2.0", "Portfolio 2.0")} subtitle={pick("Mesures observées, reconstitutions couvertes et scénarios historiques — sans recommandation.", "Observed metrics, coverage-aware reconstructions and historical scenarios — without recommendations.")} />
     {state !== "authenticated" ? <Card><Text style={styles.muted}>{pick("Mode local. Connectez-vous pour synchroniser votre portefeuille.", "Local mode. Sign in to sync your portfolio.")}</Text><Button label={pick("Se connecter", "Sign in")} onPress={() => router.push("/(auth)/login")} /></Card> : null}

@@ -14,7 +14,7 @@ export function PortfolioOverview({ snapshot }: { snapshot: PortfolioSnapshot })
   const bottom = topPortfolioMover(snapshot.positions, "bottom");
   return <Card title={pick("Vue d’ensemble", "Overview")} testID="portfolio-value">
     <View style={styles.grid}>
-      <View><Text style={uiStyles.label}>{pick("Valeur totale", "Total value")}</Text><Text style={uiStyles.value}>{formatPortfolioMoney(snapshot.total_market_value, language, snapshot.base_currency)}</Text></View>
+      <View><Text style={uiStyles.label}>{pick("Valeur des titres cotés", "Value of quoted securities")}</Text><Text style={uiStyles.value}>{formatPortfolioMoney(snapshot.positions.length ? snapshot.total_market_value : null, language, snapshot.base_currency)}</Text></View>
       <View><Text style={uiStyles.label}>{pick("Variation du jour", "Day change")}</Text><Change value={snapshot.total_day_change_percent} /></View>
       <View><Text style={uiStyles.label}>{pick("P/L du jour", "Day P/L")}</Text><Text style={styles.value}>{formatPortfolioMoney(snapshot.total_day_pnl, language, snapshot.base_currency)}</Text></View>
       <View><Text style={uiStyles.label}>{pick("P/L latent", "Unrealized P/L")}</Text><Text style={styles.value}>{formatPortfolioMoney(snapshot.total_unrealized_pnl, language, snapshot.base_currency)} · {formatPortfolioNumber(snapshot.total_unrealized_pnl_percent, language, " %")}</Text></View>
