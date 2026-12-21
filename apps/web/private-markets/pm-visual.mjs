@@ -81,6 +81,12 @@ export async function map(c,d,boundaries){
  return `<div class="pm-grid"><div>${box(t('Capitaux recensés','Recorded capital'),svg+small('Natural Earth · 1:50m'),boundaries?more('map',p):link('/canada/observatoire?view=map&amp;layer=private','Canada 360 ↗'))}${detail}</div>${box(t('Répartition géographique','Geographic breakdown'),links,more('map'))}</div>`+inventory(c,d.inventory);
 }
 
+export function filters({view,p,t,l},m){
+ if(view!=='network')return '';
+ const pick=(k,xs)=>select(k,l(k),{'':t('Tous','All'),...Object.fromEntries(xs.map(x=>[x,x]))},p[k]);
+ return '<form data-filter class="pm-card"><div class="pm-fields">'+pick('province',m.regions)+pick('sector',m.sectors)+link(href(view),t('Effacer','Clear'))+'</div></form>';
+}
+
 export function network({t,l,more,fmt,empty},d,id=''){
  const nodes=new Map((d.nodes||[]).map(x=>[x.id,x]));
  const edges=(d.edges||[]).filter(x=>nodes.has(x.source)&&nodes.has(x.target)&&(!id||id===x.source||id===x.target)).sort((a,b)=>b.count-a.count);
@@ -106,7 +112,7 @@ export function network({t,l,more,fmt,empty},d,id=''){
  small(t('Jusqu’à neuf noms par côté. Le trait s’épaissit avec le nombre d’opérations.','Up to nine names per side. Line weight reflects deal count.')),active?entity(active,active.kind==='investor'):more('investors'));
 }
 
-export const render=(c,d)=>c.view==='overview'?overview(c,d):c.view==='map'?map(c,d):'<div data-net>'+network(c,d)+'</div>';
+export const render=(c,d)=>c.view==='overview'?overview(c,d):c.view==='map'?map(c,d):'<div data-net>'+network(c,d,c.p?.investor&&d.nodes?.some(x=>x.id===c.p.investor)?c.p.investor:'')+'</div>';
 export function bind(root,c,d){
  const chart=root.querySelector('.pm-bars,.pm-geo'),tip=root.querySelector('.pm-tip');
  if(chart&&tip){

@@ -25,7 +25,7 @@ _files = tempfile.TemporaryDirectory(prefix="anatole-public-pm-", ignore_cleanup
 ROOT = Path(_files.name)
 INDEX = ROOT / "markets.sqlite"
 BUILD = threading.Lock()
-FINANCING = {"equity", "debt", "pe", "growth"}
+FINANCING = {"equity", "debt", "pe", "growth", "mixed"}
 DEALS = FINANCING | {"production", "merger", "acquisition"}
 REGIONS = set("AB BC MB NB NL NS NT NU ON PE QC SK YT".split())
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,149}")
@@ -125,6 +125,7 @@ CREATE INDEX cr ON c(radar) WHERE radar IS NOT NULL;
 CREATE INDEX cf ON c(amount DESC) WHERE amount IS NOT NULL;
 CREATE INDEX ev1 ON events(company_id,date);
 CREATE INDEX ev2 ON events(date,kind);
+CREATE INDEX seller ON events(json_extract(info,'$.seller_id')) WHERE json_extract(info,'$.seller_id') IS NOT NULL;
 CREATE INDEX su1 ON support(company_id,date);
 CREATE INDEX su2 ON support(date DESC,id);
 CREATE INDEX su3 ON support(cad DESC,id);
@@ -302,6 +303,28 @@ def attach_participants(conn, item, cid, day, participants, fx):
         )
 
 
+def audit(db):
+    """Reconcile linked operations without scanning the entire corporate registry."""
+    broken = db.execute("""
+        SELECT 1 FROM participants p LEFT JOIN investors i ON i.id=p.investor_id
+        LEFT JOIN events e ON e.id=p.event_id LEFT JOIN c ON c.id=p.company_id
+        WHERE c.id IS NULL OR i.id IS NULL OR e.id IS NULL OR e.company_id!=p.company_id
+        OR e.deal!=1 OR (p.amount IS NOT NULL AND (p.amount<=0 OR p.currency IS NULL)) LIMIT 1
+    """).fetchone()
+    excessive = db.execute("""
+        SELECT 1 FROM participants p JOIN events e ON e.id=p.event_id
+        GROUP BY p.event_id HAVING sum(p.cad)>max(e.cad)+0.01 LIMIT 1
+    """).fetchone()
+    if broken or excessive:
+        raise ValueError("Inconsistent investment ledger")
+    result = db.execute("""
+        SELECT count(DISTINCT p.event_id),count(*),count(p.amount),count(DISTINCT p.company_id),
+               count(DISTINCT p.investor_id),count(p.cad)
+        FROM participants p JOIN events e ON e.id=p.event_id WHERE e.kind!='production'
+    """).fetchone()
+    return dict(zip(("linked", "participations", "priced", "beneficiaries", "investors", "converted"), result))
+
+
 def load_index(conn, companies, events, support, rates, sources, production=None):
     fx = FX(rates)
     conn.executescript(SCHEMA)
@@ -357,7 +380,12 @@ def load_index(conn, companies, events, support, rates, sources, production=None
     )
     if production:
         from app.services.pm_rounds import populate
+        from app.services import pm_nsff
         ingestion = populate(conn, fx, production, sources)
+        portfolio = pm_nsff.portfolio(pm_nsff.snapshot(production))
+        conn.execute("CREATE TABLE fiscal (payload TEXT NOT NULL)")
+        conn.execute("INSERT INTO fiscal VALUES(?)", (encode(portfolio),))
+        ingestion["fiscal_entries"] = sum(len(y["items"]) for y in portfolio["years"])
     conn.executescript(INDEXES)
     if conn.execute(
         "SELECT 1 FROM support s LEFT JOIN c ON c.id=s.company_id WHERE c.id IS NULL LIMIT 1"
@@ -399,6 +427,7 @@ def load_index(conn, companies, events, support, rates, sources, production=None
     }
     if production:
         counts["ingestion"] = ingestion
+        counts["non_production"] = audit(conn)
     counts["earliest"] = conn.execute("SELECT MIN(date) FROM events WHERE deal=1").fetchone()[0]
     counts["regions"] = [
         r[0] for r in conn.execute("SELECT DISTINCT province FROM c WHERE province IS NOT NULL ORDER BY 1")

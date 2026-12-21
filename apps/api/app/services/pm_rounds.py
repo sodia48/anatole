@@ -5,27 +5,55 @@ import json
 from app.services import pm_culture as culture
 
 PUBLIC = "SODEC"
-STAGES = {"Seed", "Pre-A", "A", "B", "C", "D", "E", "F"}
-ALIASES = {"CDPQ": "La Caisse", "iNovia Capital": "Inovia Capital",
+STAGES = {"seed", "pre-seed", "Seed", "Pre-A", "A", "B", "C", "D", "E", "F"}
+ALIASES = {"SoftTech VC": "Uncork Capital", "CDPQ": "La Caisse", "iNovia Capital": "Inovia Capital",
            "Exportation et développement Canada": "Export Development Canada"}
+
+
+def investor_name(text):
+    from app.services.pm_index import norm
+    folded = norm(text)
+    return next((target for alias, target in ALIASES.items() if norm(alias) == folded), text)
 
 
 def validate(item, name):
     from app.services.pm_index import money, norm, today
     if date.fromisoformat(item["date"]) > today():
         raise ValueError("Future announcement")
+    if item.get("closed_at") and date.fromisoformat(item["closed_at"]) > today():
+        raise ValueError("Future closing")
+    if item.get("seller"):
+        if (not item["exit_source"].startswith("https://") or
+                not item["date"] <= item["exit_published"] <= today().isoformat()):
+            raise ValueError("Unverified exit")
+    if not item["participants"]:
+        raise ValueError("Empty announcement")
+    if item.get("ipo_closed") and not (
+        item["date"] < item["ipo_closed"] <= today().isoformat() and item["ipo_source"].startswith("https://")
+    ):
+        raise ValueError("Unverified pre-IPO date")
     names = set()
     known = 0
     for part in item["participants"]:
         part["name"] = ALIASES.get(part["name"], part["name"])
         key = norm(part["name"])
-        if not key or key in names or key == norm(name):
+        if not key or key in names or key in (norm(name), norm(item.get("seller"))):
             raise ValueError("Check participant identity")
         names.add(key)
         if part.get("amount") is not None:
             if part["currency"] != item["currency"]:
                 raise ValueError("Check currency")
             known += round(money(part["amount"])*100)
+    if not {norm(x) for x in item.get("leads", ())} <= names:
+        raise ValueError("Missing lead")
+    if tranches := item.get("tranches"):
+        if (sum(t["amount"] for t in tranches) != item["amount"] or
+                any(sum(t["parts"]) != t["amount"] or len(t["parts"]) != len(names) for t in tranches) or
+                [sum(parts) for parts in zip(*(t["parts"] for t in tranches))] !=
+                [p["amount"] for p in item["participants"]]):
+            raise ValueError("Unbalanced tranches")
+    if item.get("extension") and money(item["extension"]) > money(item["amount"]):
+        raise ValueError("Extension exceeds total")
     if item["amount"] is not None and known > round(money(item["amount"])*100):
         raise ValueError("Allocation exceeds transaction")
 
@@ -52,6 +80,45 @@ def reconcile(db, row, fx):
     attach_participants(db, dict(row, id=key), row["company_id"], day, row["participants"], fx)
 
 
+def combine_disclosures(rows):
+    """Only pool notices with an explicit, reviewed common key, never by name similarity."""
+    from app.services.pm_index import norm
+    groups = {}
+    for row in rows:
+        for participant in row["participants"]:
+            participant["name"] = ALIASES.get(participant["name"], participant["name"])
+        group = row.get("common_id")
+        if not group:
+            yield row
+            continue
+        if not row["source_url"].startswith("https://"):
+            raise ValueError("Invalid notice URL")
+        if group not in groups:
+            groups[group] = row
+            continue
+        first = groups[group]
+        for key in ("company", "stage", "currency", "status"):
+            if first.get(key) != row.get(key):
+                raise ValueError("Incompatible disclosures")
+        if first.get("amount") is None:
+            first["amount"] = row["amount"]
+        if row["amount"] not in (None, first["amount"]):
+            raise ValueError("Disputed transaction total")
+        first.setdefault("disclosures", []).append([row["source_url"], row["date"], row["retrieved_at"]])
+        first["other_sources"] = sorted(set(first.get("other_sources", []) + [row["source_url"]]) - {first["source_url"]})
+        known = {norm(p["name"]): p for p in first["participants"]}
+        for part in row["participants"]:
+            name = norm(part["name"])
+            if name not in known:
+                first["participants"].append(part)
+                known[name] = part
+            elif part.get("amount") is not None:
+                if known[name].get("amount") not in (None, part["amount"]):
+                    raise ValueError("Disputed individual amount")
+                known[name].update(part)
+    yield from groups.values()
+
+
 def populate(db, fx, bundle, sources):
     from app.services.pm_index import DATA, add_events, company_values, norm
     db.execute("CREATE INDEX reconciliation ON c(sort_name,province)")
@@ -76,13 +143,15 @@ def populate(db, fx, bundle, sources):
                              (key,)).fetchall()
         if len(matches) == 1:
             return matches[0]
-        if len(matches) > 1 and row["id"].startswith("prod-"):
+        if len(matches) > 1 and row.get("id", "").startswith("prod-"):
             return None, name
         if len(matches) > 1:
             raise ValueError("Ambiguous legal name: " + name)
         cid = "qc-" + culture.key(name.casefold(), "QC")
         company = {k: v for k, v in row.items() if k.startswith("source_") or k in ("retrieved_at", "license_url")}
-        company.update(id=cid, province="QC", city=city, name=name, kind="unknown", status="unknown")
+        company.update(id=cid, province="QC", city=city, name=name, kind=row.get("company_kind", "unknown"), status="unknown")
+        if row.get("sector"):
+            company.update(sector=row["sector"], sector_en=row["sector_en"])
         if city:
             company.update(sector="Production culturelle", sector_en="Cultural production")
         db.execute("INSERT INTO c(id,name,province,city,region,sector,sector_en,kind,status,incorporated,"
@@ -92,18 +161,32 @@ def populate(db, fx, bundle, sources):
         return cid, name
 
     reconciled = 0
-    for row in reviewed:
+    sales = []
+    links = set()
+    for row in combine_disclosures(reviewed):
         row.update(source_license="facts-links", published_at=row["date"], verification_status="declared",
                    coverage_status="partial")
         cid, name = resolve(row.pop("company"), row)
         validate(row, name)
+        if db.execute("SELECT 1 FROM c WHERE id=? AND incorporated>?", (cid, row["date"])).fetchone():
+            raise ValueError("Review company identity " + cid)
+        row["announcement_only"] = True
+        row["roles"] = {p["name"]: p["role"] for p in row["participants"] if p.get("role")}
+        if not row["roles"]:
+            del row["roles"]
+        if row.get("seller"):
+            from app.services.pm_index import slug
+            row["seller_id"] = slug(row["seller"])
+            sales.append((cid, row["seller_id"], row["date"]))
         stage = row.pop("stage")
-        kind = "equity" if stage in STAGES else stage
+        kind = "mixed" if row.get("mixed") else "equity" if stage in STAGES else stage
         identity = culture.key(cid, stage, row["date"])
-        if identity in seen:
+        proof = (cid, row["source_url"], kind)
+        if identity in seen or proof in links:
             raise ValueError("Duplicate round")
         seen.add(identity)
-        row.update(id="notice-"+identity, company_id=cid, kind=kind, stage=stage if stage in STAGES else None,
+        links.add(proof)
+        row.update(id="notice-"+identity, company_id=cid, kind=kind, stage=("seed" if stage == "Seed" else stage) if stage in STAGES else None,
                    status=row.get("status","announced"), round_id=identity)
         if row.get("placement_id"):
             reconcile(db, row, fx)
@@ -152,5 +235,12 @@ def populate(db, fx, bundle, sources):
         events.append(row)
     db.execute("DROP INDEX reconciliation")
     add_events(db, events, fx, sources)
-    return {"unresolved": skipped, "linked_support": linked, "reviewed": len(reviewed), "reconciled": reconciled,
+    for company_id, seller_id, day in sales:
+        if not db.execute(
+            "SELECT 1 FROM participants p JOIN events e ON e.id=p.event_id "
+            "WHERE p.company_id=? AND p.investor_id=? AND e.date<?", (company_id, seller_id, day)
+        ).fetchone():
+            raise ValueError("Exit without documented entry")
+    return {"exits": len(sales), "merged_notices": len(reviewed)-announcements-reconciled,
+            "unresolved": skipped, "linked_support": linked, "reviewed": len(reviewed), "reconciled": reconciled,
             "production": len(events)-announcements}

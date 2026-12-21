@@ -850,7 +850,9 @@
     "source_url": "https://www.prnewswire.com/news-releases/lightspeed-pos-announces-us-166-million-of-investment-led-by-caisse-de-depot-et-placement-du-quebec-651413293.html",
     "source_name": "prnewswire.com",
     "retrieved_at": "2026-12-20",
-    "status": "closed"
+    "status": "closed",
+    "ipo_closed": "2019-03-15",
+    "ipo_source": "https://investors.lightspeedhq.com/English/resources/investor-faq/default.aspx"
   },
   {
     "company": "sec-0001765159",
@@ -1173,5 +1175,914 @@
     "source_url": "https://www.newswire.ca/news-releases/talent-com-raises-120-million-us-series-b-to-accelerate-the-growth-of-its-next-generation-job-search-platform-837664100.html",
     "source_name": "newswire.ca",
     "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Scopia Surgical",
+    "date": "2026-09-01",
+    "stage": "pre-seed",
+    "amount": 2650000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Linearis Ventures"
+      },
+      {
+        "name": "Anges Québec"
+      },
+      {
+        "name": "Fonds Impulsion"
+      },
+      {
+        "name": "HaloHealth"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/scopia-surgical-cloture-une-ronde-de-financement-de-preamorcage-sursouscrite-afin-d-accelerer-la-navigation-en-chirurgie-robotique-847727759.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "Linearis Ventures",
+      "Anges Québec"
+    ],
+    "sector": "Technologies médicales",
+    "sector_en": "Medical technology"
+  },
+  {
+    "company": "Workstaff",
+    "date": "2024-07-23",
+    "stage": "seed",
+    "amount": 1600000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Gouvernement du Québec"
+      },
+      {
+        "name": "Anges Québec"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/workstaff-closes-1-6m-cad-in-seed-funding-for-the-next-phase-of-its-workforce-management-software-822491693.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "fund_manager": "Impulsion PME · Investissement Québec",
+    "sector": "Logiciels",
+    "sector_en": "Software"
+  },
+  {
+    "company": "cc-8181527",
+    "date": "2021-08-11",
+    "stage": "seed",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Anges Québec"
+      },
+      {
+        "name": "Gouvernement du Québec"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/one-step-closer-to-better-ocular-health-zilia-secures-4-million-in-seed-funding-811184470.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "fund_manager": "Impulsion PME · Investissement Québec",
+    "leads": [
+      "Anges Québec"
+    ],
+    "sector": "Technologies médicales",
+    "sector_en": "Medical technology"
+  },
+  {
+    "company": "org-09f46fe48b18d4cf14ec",
+    "date": "2016-07-07",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Anges Québec Capital"
+      },
+      {
+        "name": "Cycle Capital Management"
+      },
+      {
+        "name": "BDC Capital"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/polystyvert-annonce-une-ronde-de-financement-de-49-millions-de-dollars-585831171.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "sector": "Recyclage",
+    "sector_en": "Recycling"
+  },
+  {
+    "company": "Poka",
+    "date": "2015-01-21",
+    "stage": "equity",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Inovia Capital"
+      },
+      {
+        "name": "SoftTech VC"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/poka-raises-25m-in-funding-to-launch-a-social-industrial-revolution-516559031.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "Inovia Capital"
+    ],
+    "sector": "Logiciels",
+    "sector_en": "Software",
+    "former_names": {
+      "Uncork Capital": "SoftTech VC"
+    },
+    "other_sources": [
+      "https://uncorkcapital.com/blog/hello-uncork-capital-farewell-softtech-vc-804f34f1d2a8"
+    ]
+  },
+  {
+    "company": "Poka",
+    "date": "2018-03-07",
+    "stage": "A",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Espace CDPQ"
+      },
+      {
+        "name": "Robert Bosch Venture Capital GmbH"
+      },
+      {
+        "name": "Inovia Capital"
+      },
+      {
+        "name": "Uncork Capital"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/poka-announces-a-10-million-investment-led-by-caisse-de-depot-et-placement-du-quebec-and-bosch-676140703.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "follow_on": true,
+    "fund_manager": "Espace CDPQ · La Caisse",
+    "sector": "Logiciels",
+    "sector_en": "Software"
+  },
+  {
+    "company": "Poka",
+    "date": "2020-06-02",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "SE Ventures"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/connected-workforce-app-innovator-poka-adds-schneider-electric-as-investor-and-strategic-partner-in-6-4-million-expansion-round-877295178.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "SE Ventures"
+    ],
+    "parent": "Schneider Electric",
+    "sector": "Logiciels",
+    "sector_en": "Software"
+  },
+  {
+    "company": "Poka",
+    "date": "2023-06-20",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "IFS"
+      }
+    ],
+    "source_url": "https://www.ifs.com/es/insights/news/ifs-acquires-poka",
+    "source_name": "ifs.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "seller": "Inovia Capital",
+    "exit_published": "2023-07-05",
+    "exit_source": "https://www.inovia.vc/inovia-conversations/2-exits-3-new-portfolio-companies-2-follow-on-investments-8-new-colleagues-and-an-in-person-agm-and-ceo-summit/",
+    "sector": "Logiciels",
+    "sector_en": "Software"
+  },
+  {
+    "company": "cc-12975432",
+    "date": "2021-05-12",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Novacap"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Fondaction"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/novacap-acquires-interest-in-globe-electric-company-805022833.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "stake": "majority"
+  },
+  {
+    "company": "Foliot Furniture",
+    "date": "2019-11-05",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Novacap"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/novacap-acquires-interest-in-foliot-furniture-888858244.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "stake": "majority",
+    "sector": "Meubles",
+    "sector_en": "Furniture"
+  },
+  {
+    "company": "Otodata Holdings Inc.",
+    "date": "2026-09-01",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "GI Partners"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/gi-partners-acquiert-une-participation-majoritaire-dans-otodata-holdings-inc-et-s-associe-a-l-investisseur-existant-renovo-capital-847787525.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "stake": "majority"
+  },
+  {
+    "company": "org-fe23bddb62f115700cd7",
+    "date": "2023-05-03",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "NCP Puissance Électrique S.E.C."
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/ncp-capital-partners-acquiert-une-participation-majoritaire-du-manufacturier-wr-transformateurs-inc--800280733.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "stake": "majority",
+    "fund_manager": "NCP Capital Partners"
+  },
+  {
+    "company": "cc-11985540",
+    "date": "2024-09-16",
+    "stage": "debt",
+    "amount": 11000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "CTI Life Sciences Fund"
+      },
+      {
+        "name": "adMare BioInnovations"
+      }
+    ],
+    "source_url": "https://prod.cf.investquebec.com/fr/salle-de-presse/find-therapeutiques-annonce-la-cloture-dun-financement-par-debentures-convertibles-avec",
+    "source_name": "prod.cf.investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "convertible": true,
+    "leads": [
+      "Investissement Québec"
+    ],
+    "common_id": "find-2024-convertible"
+  },
+  {
+    "company": "Groupe Induspac",
+    "date": "2025-12-03",
+    "stage": "pe",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Corporation Financière Champlain"
+      },
+      {
+        "name": "Fondaction"
+      },
+      {
+        "name": "Desjardins Capital"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/le-groupe-induspac-induspac-un-leader-dans-la-conception-et-la-fabrication-d-emballages-industriels-sur-mesure-annonce-un-partenariat-financier-avec-un-consortium-d-investisseurs-quebecois-dirige-par-la-corporation-financiere-champlain-835924226.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced",
+    "leads": [
+      "Corporation Financière Champlain"
+    ]
+  },
+  {
+    "company": "Groupe RCM",
+    "date": "2023-06-05",
+    "stage": "pe",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Fondaction"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/rcm-modulaire-entame-son-plan-de-releve-avec-l-appui-de-desjardins-et-fondaction-844259556.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced"
+  },
+  {
+    "company": "G2MC",
+    "date": "2022-06-27",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Gestion d’Actifs Saturnia"
+      },
+      {
+        "name": "Corporation Financière Champlain"
+      },
+      {
+        "name": "Fondaction"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/de-nouveaux-investisseurs-se-joignent-a-l-actionnariat-du-groupe-g2mc--822380548.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced",
+    "leads": [
+      "Corporation Financière Champlain"
+    ]
+  },
+  {
+    "company": "cc-11276298",
+    "date": "2022-02-08",
+    "stage": "seed",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "BDC Capital"
+      },
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Real Ventures"
+      },
+      {
+        "name": "Ecofuel"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/e-procurement-software-axya-raises-5-4m-to-propel-its-next-phase-of-growth-863497063.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "BDC Capital"
+    ],
+    "sector": "Logiciels",
+    "sector_en": "Software"
+  },
+  {
+    "company": "cc-6037551",
+    "date": "2018-03-12",
+    "stage": "growth",
+    "amount": 12000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Cycle Capital Management"
+      },
+      {
+        "name": "BDC Capital"
+      },
+      {
+        "name": "Lune Rouge"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/desjardins-capital-joins-current-investors-in-12m-round-in-agrisoma-676583803.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "Cycle Capital Management"
+    ]
+  },
+  {
+    "company": "Element AI",
+    "date": "2019-09-13",
+    "stage": "B",
+    "amount": 200000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "La Caisse"
+      },
+      {
+        "name": "McKinsey & Company"
+      },
+      {
+        "name": "Gouvernement du Québec"
+      },
+      {
+        "name": "DCVC"
+      },
+      {
+        "name": "Hanwha Asset Management"
+      },
+      {
+        "name": "BDC Capital"
+      },
+      {
+        "name": "Real Ventures"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/element-ai-raises-cad-200m-us-151-4m-series-b-round-to-transform-commercial-operations-of-company-860575942.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "sector": "Intelligence artificielle",
+    "sector_en": "Artificial intelligence"
+  },
+  {
+    "company": "cc-1517562",
+    "date": "2016-06-02",
+    "stage": "debt",
+    "amount": 5000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Gouvernement du Québec",
+        "amount": 5000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/investissement-quebec-accorde-un-financement-par-dette-a-technologies-orbite-inc-581657711.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "fund_manager": "Investissement Québec",
+    "convertible": true,
+    "closed_at": "2016-06-01"
+  },
+  {
+    "company": "cc-11985540",
+    "date": "2024-09-16",
+    "stage": "debt",
+    "amount": 11000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "CTI Life Sciences Fund"
+      },
+      {
+        "name": "adMare BioInnovations"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/find-therapeutics-announces-the-closing-of-a-convertible-note-financing-with-investissement-quebec-809797621.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "common_id": "find-2024-convertible"
+  },
+  {
+    "company": "cc-11276298",
+    "date": "2026-09-24",
+    "stage": "A",
+    "amount": 17000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "McRock Capital"
+      },
+      {
+        "name": "Yamaha Motor Ventures"
+      },
+      {
+        "name": "BDC Industrial Innovation Venture Fund"
+      },
+      {
+        "name": "Real Ventures"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/axya-secures-17-million-cad-in-funding-to-help-manufacturers-modernize-procurement-with-ai-817292266.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced",
+    "leads": [
+      "McRock Capital"
+    ],
+    "sector": "Logiciels",
+    "sector_en": "Software",
+    "follow_on": true
+  },
+  {
+    "company": "org-ea698c1394d3ddcd2a1a",
+    "date": "2019-08-27",
+    "stage": "pe",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "BDC Capital"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/teraxion-concretise-son-plan-de-releve-avec-l-appui-de-bdc-capital-et-de-la-banque-cibc-878930140.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced",
+    "stake": "minority"
+  },
+  {
+    "company": "Taiga Motors Corporation",
+    "date": "2023-04-27",
+    "stage": "debt",
+    "amount": 46750000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Northern Private Capital et fonds affiliés",
+        "amount": 28450000,
+        "currency": "CAD"
+      },
+      {
+        "name": "Investissement Québec",
+        "amount": 18300000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/taiga-motors-announces-option-exercised-on-private-placement-of-secured-convertible-debentures-and-raises-an-additional-6-6-million-816993392.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "convertible": true,
+    "initial": 40150000,
+    "extension": 6600000,
+    "other_sources": [
+      "https://www.newswire.ca/news-releases/taiga-announces-closing-of-private-placement-of-40-15-million-of-secured-convertible-debentures-880403539.html",
+      "https://www.newswire.ca/fr/news-releases/investissement-quebec-souscrit-une-debenture-convertible-de-corporation-moteurs-taiga-881738841.html",
+      "https://www.newswire.ca/fr/news-releases/taiga-announces-first-quarter-2023-results-841719887.html"
+    ],
+    "tranches": [
+      {
+        "date": "2023-03-24",
+        "amount": 40150000,
+        "parts": [
+          25150000,
+          15000000
+        ]
+      },
+      {
+        "date": "2023-04-27",
+        "amount": 6600000,
+        "parts": [
+          3300000,
+          3300000
+        ]
+      }
+    ],
+    "title": "Placement privé · TSX TAIG à la date du placement",
+    "title_en": "Private placement · TSX TAIG at placement date"
+  },
+  {
+    "company": "Trustii Technologies",
+    "date": "2024-10-16",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "AQC Capital"
+      },
+      {
+        "name": "Accelia Capital"
+      },
+      {
+        "name": "Boréal Venture"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/trustii-technologies-cloture-un-financement-de-2-8-millions-de-dollars-pour-accelerer-sa-croissance-dans-le-secteur-de-la-gestion-de-risque-liee-aux-personnes-878020784.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "AQC Capital",
+      "Accelia Capital"
+    ]
+  },
+  {
+    "company": "sec-0001787078",
+    "date": "2022-06-21",
+    "stage": "B",
+    "amount": 35000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "First Ascent Ventures"
+      },
+      {
+        "name": "Brightspark Ventures"
+      },
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Cap Horn"
+      },
+      {
+        "name": "Ecofuel"
+      },
+      {
+        "name": "BDC Capital – Seed Fund"
+      },
+      {
+        "name": "CIBC Innovation Banking",
+        "role": "credit"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/potloc-closes-cad-35m-series-b-round-to-drive-global-growth-with-its-game-changing-research-technology-870978155.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "Investissement Québec"
+    ],
+    "other_sources": [
+      "https://www.newswire.ca/fr/news-releases/potloc-conclut-une-ronde-de-financement-de-serie-b-de-35-m-ca-visant-a-accelerer-la-croissance-de-sa-technologie-d-etude-de-marche-qui-change-la-donne-a-l-echelle-mondiale-861360948.html"
+    ],
+    "title": "Financement mixte · actions et dette",
+    "title_en": "Mixed financing · equity and debt",
+    "sector": "Études de marché",
+    "sector_en": "Market research",
+    "mixed": true
+  },
+  {
+    "company": "cc-4363507",
+    "date": "2018-10-03",
+    "stage": "D",
+    "amount": 100000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "OMERS Ventures"
+      },
+      {
+        "name": "La Caisse"
+      },
+      {
+        "name": "Accomplice"
+      },
+      {
+        "name": "Brightspark Ventures"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "BDC Capital IT Venture Fund"
+      },
+      {
+        "name": "Citi Ventures"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/hopper-announces-us-100-million-in-series-d-funding-led-by-omers-ventures-695006491.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "OMERS Ventures"
+    ],
+    "follow_on": true
+  },
+  {
+    "company": "cc-4363507",
+    "date": "2016-12-15",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "La Caisse"
+      },
+      {
+        "name": "Brightspark Ventures"
+      },
+      {
+        "name": "Accomplice"
+      },
+      {
+        "name": "OMERS Ventures"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "BDC Capital IT Venture Fund"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/hopper-receives-82-million-financing-led-by-la-caisse-606783116.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced",
+    "leads": [
+      "La Caisse"
+    ],
+    "unresolved_currency": true
+  },
+  {
+    "company": "Congruence Therapeutics",
+    "date": "2023-03-06",
+    "stage": "A",
+    "amount": null,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "BDC Capital – Thrive Venture Fund"
+      },
+      {
+        "name": "Amplitude Ventures"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "OrbiMed"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "SilverArc"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/congruence-therapeutics-announces-close-of-series-a-extension-bringing-total-round-to-over-us-65-million-815960217.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "BDC Capital – Thrive Venture Fund"
+    ],
+    "title": "Extension · total supérieur à 65 M$ US",
+    "title_en": "Extension · cumulative total above US$65M",
+    "sector": "Biotechnologie",
+    "sector_en": "Biotechnology",
+    "province": "QC"
+  },
+  {
+    "company": "cc-15071062",
+    "date": "2026-10-15",
+    "stage": "seed",
+    "amount": 3550000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "BDC Capital – Thrive Venture Fund"
+      },
+      {
+        "name": "Accelia Capital"
+      },
+      {
+        "name": "MaRS Investment Accelerator Fund"
+      },
+      {
+        "name": "StandUp Ventures"
+      },
+      {
+        "name": "The51"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/sprout-family-closes-3-55m-cad-oversubscribed-seed-round-to-build-canada-s-infrastructure-for-family-building-benefits--832880352.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "leads": [
+      "BDC Capital – Thrive Venture Fund"
+    ]
+  },
+  {
+    "company": "Norbec Inc.",
+    "date": "2023-10-11",
+    "stage": "equity",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Sagard Private Equity Canada"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/norbec-announces-significant-investment-by-sagard-private-equity-canada-882718298.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "announced"
+  },
+  {
+    "company": "La Coop fédérée",
+    "date": "2017-06-28",
+    "stage": "equity",
+    "amount": 100000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Banque Nationale du Canada",
+        "amount": 45000000,
+        "currency": "CAD"
+      },
+      {
+        "name": "Fonds de solidarité FTQ",
+        "amount": 22500000,
+        "currency": "CAD"
+      },
+      {
+        "name": "Fondaction",
+        "amount": 17500000,
+        "currency": "CAD"
+      },
+      {
+        "name": "Capital régional et coopératif Desjardins",
+        "amount": 15000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/fr/news-releases/investissement-de-200-millions-dans-la-coop-federee-par-la-banque-nationale-le-fonds-de-solidarite-ftq-fondaction-et-capital-regional-et-cooperatif-desjardins-631329273.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "title": "Actions privilégiées · première tranche souscrite, tranche conditionnelle exclue",
+    "title_en": "Preferred shares · subscribed tranche only, conditional tranche excluded",
+    "company_kind": "cooperative"
+  },
+  {
+    "company": "Mylo Financial Technologies Inc.",
+    "date": "2018-01-09",
+    "stage": "seed",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Ferst Capital Partners"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/mylo-lapplication-qui-investit-la-petite-monnaie-des-canadiens-beneficiera-de-capitaux-de-demarrage-de-25-m-668443123.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
   }
 ]

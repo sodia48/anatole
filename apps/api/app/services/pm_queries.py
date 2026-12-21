@@ -71,7 +71,7 @@ def fields(row, lang, sources):
             }
         )
     record.update(raw)
-    if record.get("date"):
+    if record.get("date") and not record.get("announcement_only"):
         record.setdefault("effective_date", record["date"])
     for k in list(record):
         if k.endswith("_en"):
@@ -200,6 +200,7 @@ class Markets:
         if f.radar:
             add("c.radar=?", f.radar)
         if entity and f.investor:
+            from app.services.pm_rounds import investor_name
             select = (
                 "e.id IN (SELECT p.event_id" if events and not support else "c.id IN (SELECT p.company_id"
             )
@@ -208,7 +209,7 @@ class Markets:
                 if f.investor.startswith("inv-")
                 else select
                 + " FROM participants p JOIN investors i ON i.id=p.investor_id WHERE fold(i.name) LIKE ?)",
-                f.investor if f.investor.startswith("inv-") else "%" + norm(f.investor) + "%",
+                f.investor if f.investor.startswith("inv-") else "%" + norm(investor_name(f.investor)) + "%",
             )
         if f.kind:
             add(("e" if events else "c") + ".kind=?", f.kind)
@@ -377,9 +378,16 @@ class Markets:
             "MAX(json_extract(e.info,'$.retrieved_at')) verified" + base, [key]
         )[0]
         investor.update(metrics)
-        for field, label in (("regions", "c.province"), ("sectors", self.sector)):
-            investor[field] = [r[0] for r in self.db.execute(
-                "SELECT DISTINCT " + label + base + " AND " + label + " IS NOT NULL ORDER BY 1", [key])]
+        for field, column in (("regions", "province"), ("sectors", "sector")):
+            label = self.at_event(column)
+            groups = self.all("SELECT " + label + " name,COUNT(*) count" + base +
+                              " AND " + label + " IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", [key])
+            investor[field] = [g["name"] for g in groups]
+            investor[field + "_counts"] = groups
+        investor["exits"] = self.all(
+            "SELECT e.company_id,c.name,e.date,json_extract(e.info,'$.exit_source') source_url,"
+            "json_extract(e.info,'$.exit_published') published_at FROM events e JOIN c ON c.id=e.company_id "
+            "WHERE json_extract(e.info,'$.seller_id')=? ORDER BY e.date DESC", [key])
         values = [r[0] for r in self.db.execute("SELECT p.cad" + base + " AND p.cad IS NOT NULL", [key])]
         if len(values) >= 3:
             investor["median"] = median(values)
@@ -404,8 +412,9 @@ class Markets:
         where = "e.date BETWEEN ? AND ?"
         args = [self.low, self.end]
         if self.f.q:
+            from app.services.pm_rounds import investor_name
             where += " AND fold(i.name) LIKE ?"
-            args.append("%" + norm(self.f.q) + "%")
+            args.append("%" + norm(investor_name(self.f.q)) + "%")
         if self.f.province:
             where += " AND " + self.at_event("province") + "=?"
             args.append(self.f.province)
@@ -442,7 +451,13 @@ class Markets:
             for k in ("regions", "sectors"):
                 r[k] = r[k].split(",") if r[k] else []
             out.append(self.read(r))
-        return dict(meta=self.meta, items=out, page=self.f.page, total=total, limit=n)
+        result = dict(meta=self.meta, items=out, page=self.f.page, total=total, limit=n)
+        if (not scope and not start and self.meta.get("ingestion", {}).get("fiscal_entries")
+                and not any((self.f.province, self.f.city, self.f.sector, self.f.since))
+                and self.f.period == "MAX"
+                and (not self.f.q or norm(self.f.q) in ("invest nova scotia", "nova scotia", "nova scotia first fund", "nsff", "innovacorp"))):
+            result["fiscal"] = json.loads(self.db.execute("SELECT payload FROM fiscal").fetchone()[0])
+        return result
 
     def rollup(self, base, args, group):
         return self.all(
