@@ -1,3 +1,4 @@
+import { analysisLines } from "@anatole/shared/portfolio";
 import type { AssistantResponse, PortfolioPositionInput } from "./types";
 
 export type AssistantSurface = "stock" | "etf" | "portfolio" | "market" | "news" | "canada360" | "fixed_income" | "private_markets" | "compare" | "options" | "other";
@@ -14,7 +15,7 @@ export type AssistantContext = {
 export type AssistantAction = { label: string; href: string; kind: "navigate" };
 export type AssistantPortfolioPosition = {
   symbol: string; name: string; market_value: number; weight_percent: number;
-  unrealized_pnl: number; unrealized_pnl_percent: number | null;
+  unrealized_pnl: number | null; unrealized_pnl_percent: number | null;
   base_currency: string; freshness: string;
 };
 export type PortfolioCoverage = { symbols_expected: number; symbols_available: number; coverage_percent: number };
@@ -115,12 +116,12 @@ export function readAssistantPortfolio(): PortfolioPositionInput[] {
   try {
     const raw = JSON.parse(window.localStorage.getItem("anatole:portfolio:v1") ?? "[]") as unknown;
     if (!Array.isArray(raw)) return [];
-    return raw.filter((row): row is PortfolioPositionInput => {
+    return analysisLines(raw.filter((row): row is PortfolioPositionInput => {
       if (!row || typeof row !== "object") return false;
       const item = row as Record<string, unknown>;
-      return !item.statement && typeof item.symbol === "string" && SYMBOL.test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
+      return typeof item.symbol === "string" && (item.statement ? /^[A-Z0-9][A-Z0-9.-]{0,23}$/ : SYMBOL).test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
         && typeof item.quantity === "number" && item.quantity > 0 && item.quantity <= 1_000_000_000
         && typeof item.average_cost === "number" && item.average_cost >= 0 && item.average_cost <= 10_000_000;
-    });
+    }));
   } catch { return []; }
 }

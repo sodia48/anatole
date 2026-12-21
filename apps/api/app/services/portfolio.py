@@ -530,9 +530,14 @@ class PortfolioService:
             )
             if market_fx_rate is None or cost_fx_rate is None:
                 continue
-            cost_basis = item.quantity * item.average_cost * cost_fx_rate
+            known = not item.statement or (
+                item.statement.cost_known and item.statement.currency == cost_currency
+            )
+            if not known:
+                notes.append(f"{item.symbol} · Coût inconnu ou devise différente. Gain latent non calculé.")
+            cost_basis = item.quantity * item.average_cost * cost_fx_rate if known else None
             market_value = item.quantity * quote.price * market_fx_rate
-            pnl = market_value - cost_basis
+            pnl = market_value - cost_basis if cost_basis is not None else None
             raw_positions.append(
                 {
                     "input": item,
@@ -554,10 +559,8 @@ class PortfolioService:
             float(item["market_value"])
             for item in raw_positions
         )
-        total_cost_basis = sum(
-            float(item["cost_basis"])
-            for item in raw_positions
-        )
+        complete_costs = bool(raw_positions) and all(row["cost_basis"] is not None for row in raw_positions)
+        total_cost_basis = sum(float(row["cost_basis"]) for row in raw_positions) if complete_costs else None
         positions: list[PortfolioPositionSnapshot] = []
 
         for raw in raw_positions:
@@ -567,8 +570,8 @@ class PortfolioService:
             assert hasattr(item, "symbol")
             assert isinstance(quote, Quote)
             market_value = float(raw["market_value"])
-            cost_basis = float(raw["cost_basis"])
-            pnl = float(raw["pnl"])
+            cost_basis = float(raw["cost_basis"]) if raw["cost_basis"] is not None else None
+            pnl = float(raw["pnl"]) if raw["pnl"] is not None else None
             weight = (
                 market_value / total_market_value * 100
                 if total_market_value
@@ -595,13 +598,13 @@ class PortfolioService:
                         4,
                     ) if quote.fx_rate_to_cad and quote.currency == "CAD" else round(quote.price, 4),
                     quantity=item.quantity,
-                    average_cost=item.average_cost,
+                    average_cost=item.average_cost if cost_basis is not None else None,
                     price=round(quote.price, 4),
                     fx_rate=round(float(raw["cost_fx_rate"]), 6),
-                    cost_basis=round(cost_basis, 2),
+                    cost_basis=round(cost_basis, 2) if cost_basis is not None else None,
                     market_value=round(market_value, 2),
-                    unrealized_pnl=round(pnl, 2),
-                    unrealized_pnl_percent=(round(value, 2) if (value := _pnl_percent(pnl, cost_basis)) is not None else None),
+                    unrealized_pnl=round(pnl, 2) if pnl is not None else None,
+                    unrealized_pnl_percent=(round(value, 2) if pnl is not None and (value := _pnl_percent(pnl, cost_basis)) is not None else None),
                     day_pnl=round(
                         item.quantity * quote.change * float(raw["fx_rate"]),
                         2,
@@ -619,7 +622,7 @@ class PortfolioService:
             )
 
         positions.sort(key=lambda item: item.market_value, reverse=True)
-        total_pnl = sum(item.unrealized_pnl for item in positions)
+        total_pnl = sum(item.unrealized_pnl for item in positions) if complete_costs else None
         total_day_pnl = sum(item.day_pnl for item in positions)
 
         weights = {
@@ -732,9 +735,9 @@ class PortfolioService:
             benchmark=request.benchmark,
             benchmark_name="S&P/TSX Composite",
             total_market_value=round(total_market_value, 2),
-            total_cost_basis=round(total_cost_basis, 2),
-            total_unrealized_pnl=round(total_pnl, 2),
-            total_unrealized_pnl_percent=(round(value, 2) if (value := _pnl_percent(total_pnl, total_cost_basis)) is not None else None),
+            total_cost_basis=round(total_cost_basis, 2) if complete_costs else None,
+            total_unrealized_pnl=round(total_pnl, 2) if complete_costs else None,
+            total_unrealized_pnl_percent=(round(value, 2) if complete_costs and (value := _pnl_percent(total_pnl, total_cost_basis)) is not None else None),
             total_day_pnl=round(total_day_pnl, 2),
             total_day_change_percent=round(
                 total_day_pnl / max(total_market_value - total_day_pnl, 1) * 100,

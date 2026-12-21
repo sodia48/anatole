@@ -108,11 +108,11 @@ class PortfolioEvidencePosition(BaseModel):
     symbol: str
     name: str
     quantity: float
-    average_cost: float
+    average_cost: float | None
     price: float
     market_value: float
     weight_percent: float
-    unrealized_pnl: float
+    unrealized_pnl: float | None
     unrealized_pnl_percent: float | None = None
     day_change_percent: float
     sector: str
@@ -296,7 +296,7 @@ class UnifiedAssistantRequest(BaseModel):
     @field_validator("portfolio_positions")
     @classmethod
     def bounded_portfolio_symbols(cls, value: list[PortfolioPositionInput]) -> list[PortfolioPositionInput]:
-        if any(not SYMBOL_RE.fullmatch(item.symbol) for item in value):
+        if any(not SYMBOL_RE.fullmatch(item.symbol) and not (item.statement and re.fullmatch(r"[A-Z0-9][A-Z0-9.-]{0,23}", item.symbol)) for item in value):
             raise ValueError("Invalid portfolio symbol")
         return value
 

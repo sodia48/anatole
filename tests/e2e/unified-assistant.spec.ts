@@ -296,3 +296,39 @@ test("Refus du portefeuille et Canada 360 gardent leurs contextes", async ({ pag
   await openGlobalAssistant(page);
   await expect(page.getByText("Canada 360", { exact: true }).last()).toBeVisible();
 });
+
+
+test("Les relevés alimentent le marché et l’Assistant seulement après accord pour la conversation", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("anatole:portfolio:v1", JSON.stringify([2, 3].map(quantity => ({
+      symbol: "RY", market: "CA", account: "PrivatePosition" + quantity, quantity, average_cost: 0,
+      statement: { broker: "PrivateBroker", sector: "PrivateSector", currency: "CAD", kind: "stock", cost_known: false, price: 9876 },
+    }))));
+  });
+  const calls: { portfolio_consent: boolean; portfolio_positions: unknown[] }[] = [];
+  const analysis: { positions: unknown[] }[] = [];
+  await page.route("**/api/anatole/api/v1/workspace/portfolio**", async route => {
+    analysis.push(route.request().postDataJSON());
+    await route.fulfill({ status: 503, body: "{}" });
+  });
+  await page.route("**/api/anatole/api/v1/assistant/chat", async route => {
+    const body = route.request().postDataJSON();
+    calls.push(body);
+    await route.fulfill({ json: body.portfolio_consent
+      ? reply("portfolio_analysis", "Positions", "Les deux positions sont consolidées.")
+      : reply("portfolio_analysis", "Accord", "Analyser les positions ?", [], true) });
+  });
+  await page.goto("/portefeuille", { waitUntil: "domcontentloaded" });
+  await expect.poll(() => analysis.length).toBeGreaterThan(0);
+  await expect(page.locator("#pf-positions tbody tr")).toHaveCount(2);
+  await expect(page.locator(".pf-balance")).toContainText(/49.380/);
+  await openGlobalAssistant(page);
+  await page.getByLabel("Votre question").fill("Analyse les positions de mon portefeuille");
+  await page.getByRole("button", { name: "Envoyer la question" }).click();
+  await page.getByRole("button", { name: "Autoriser pour cette conversation" }).click();
+  await expect(page.getByText("Les deux positions sont consolidées.")).toBeVisible();
+  expect(calls[0].portfolio_positions).toEqual([]);
+  expect(calls[1].portfolio_positions).toEqual(analysis[0].positions);
+  expect(calls[1].portfolio_positions).toHaveLength(2);
+  expect(JSON.stringify([calls, analysis])).not.toMatch(/PrivatePosition|PrivateBroker|PrivateSector|9876/);
+});

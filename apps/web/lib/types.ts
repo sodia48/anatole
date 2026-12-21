@@ -833,12 +833,12 @@ export type PortfolioPositionSnapshot = {
   native_currency?: string | null;
   native_price?: number | null;
   quantity: number;
-  average_cost: number;
+  average_cost: number | null;
   price: number;
   fx_rate: number;
-  cost_basis: number;
+  cost_basis: number | null;
   market_value: number;
-  unrealized_pnl: number;
+  unrealized_pnl: number | null;
   unrealized_pnl_percent: number | null;
   day_pnl: number;
   day_change_percent: number;
@@ -962,8 +962,8 @@ export type PortfolioSnapshot = {
   benchmark: string;
   benchmark_name: string;
   total_market_value: number;
-  total_cost_basis: number;
-  total_unrealized_pnl: number;
+  total_cost_basis: number | null;
+  total_unrealized_pnl: number | null;
   total_unrealized_pnl_percent: number | null;
   total_day_pnl: number;
   total_day_change_percent: number;

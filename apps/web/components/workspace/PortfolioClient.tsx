@@ -1,5 +1,6 @@
 "use client";
 
+import { quotedLine } from "@anatole/shared/portfolio";
 import { usePageCopy } from "@/components/workspace/PageCopy";
 
 import Link from "next/link";
@@ -57,7 +58,8 @@ const HISTORY_SNAPSHOT_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const PORTFOLIO_FAST_HEAD_START_MS = 900;
 const MONEY_FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-function money(value: number, currency = "CAD", language: AnatoleLanguage = "fr"): string {
+function money(value: number | null, currency = "CAD", language: AnatoleLanguage = "fr"): string {
+  if (value == null) return "—";
   const key = `${language}:${currency}`;
   let formatter = MONEY_FORMATTERS.get(key);
   if (!formatter) {
@@ -75,7 +77,8 @@ function percent(value: number | null, digits = 1): string {
   return value === null ? "N/D" : `${value >= 0 ? "+" : ""}${value.toFixed(digits)} %`;
 }
 
-function tone(value: number): string {
+function tone(value: number | null): string {
+  if (value == null) return "";
   return value > 0.001 ? "anatole-ws_positive__" : value < -0.001 ? "anatole-ws_negative__" : "";
 }
 
@@ -299,7 +302,7 @@ export function PortfolioClient({
   const panel = useRef<HTMLDivElement>(null);
   const refreshControllerRef = useRef<AbortController | null>(null);
   const [all, setAll] = useState<PortfolioPositionInput[]>([]);
-  const positions = useMemo(() => all.filter(row => !row.statement), [all]);
+  const positions = useMemo(() => all.filter(quotedLine), [all]);
   const [owner, setOwner] = useState("");
   const [symbol, setSymbol] = useState("");
   const [market, setMarket] = useState<PortfolioMarket>("CA");
@@ -333,7 +336,7 @@ export function PortfolioClient({
     const nextRows = saved.length < 100 && add && !saved.some((item) => item.symbol === add)
       ? [...saved, { symbol: add, quantity: 1, average_cost: 0 }]
       : saved;
-    const nextPositions = nextRows.filter(row => !row.statement);
+    const nextPositions = nextRows.filter(quotedLine);
     const cached = loadCachedPortfolioSnapshot(nextPositions);
     let cancelled = false;
 
@@ -394,7 +397,7 @@ export function PortfolioClient({
 
   useEffect(() => {
     const applyPrewarmedSnapshot = () => {
-      const currentPositions = loadPositions().filter(x => !x.statement);
+      const currentPositions = loadPositions().filter(quotedLine);
       const cached = loadCachedPortfolioSnapshot(currentPositions);
       if (!cached) return;
       const fingerprint = positionsFingerprint(currentPositions);
@@ -659,7 +662,7 @@ export function PortfolioClient({
     if (all.length >= 100) { setError("100 positions maximum"); return; }
     if (positions.some(
       (item) =>
-        item.symbol === clean
+        !item.statement && item.symbol === clean
         && (item.market ?? "CA") === market,
     )) {
       setError(pick(
@@ -706,12 +709,16 @@ export function PortfolioClient({
     if (!host || !hydrated || owner !== (localStorage.getItem("anatole:portfolio:owner") || "")) return;
     let disposed = false;
     let release: (() => void) | undefined;
-    const url = "/portfolio-view.mjs?v=2";
+    const url = "/portfolio-view.mjs?v=3";
     import(/* webpackIgnore: true */ url).then(({ mount }) => {
       if (disposed) return;
       const view = mount(host, language, labels, owner, (next: PortfolioPositionInput[]) => {
         if (owner !== (localStorage.getItem("anatole:portfolio:owner") || "") || next.length > 100) throw Error();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        refreshControllerRef.current?.abort();
+        snapshotRef.current = null;
+        setSnapshot(null);
+        setLoading(false);
         setAll(next);
         setBuilderOpen(false);
       }, () => setBuilderOpen(true));
@@ -742,7 +749,8 @@ export function PortfolioClient({
   const analyticsValue = analyticsPending
     ? words.analyzing
     : pick(language, "N/D", "N/A");
-  const partial = liveCount < positions.length;
+  const partial = liveCount < new Set(positions.map(listingKey)).size;
+  const imported = all.some(x => x.statement);
 
   return (
     <div id="pf" className="anatole-ws_page__" data-pf-ready={hasCompleteHistory(snapshot)}>
@@ -760,7 +768,8 @@ export function PortfolioClient({
         </div>
       </section>
 
-      {positions.length > 0 && !all.some(x => x.statement) ? (
+      {imported && <p>{labels.marketScope}</p>}
+      {positions.length > 0 ? (
           <section id="pf-live" className={"anatole-ws_kpiGrid__"}>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{partial ? pick(language,"Valeur partielle","Partial value") : words.current_value}</span><strong>{snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue}</strong><small>CAD</small></article>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.unrealized_p_l}</span><strong className={snapshot ? tone(snapshot.total_unrealized_pnl) : ""}>{snapshot?.positions.length ? money(snapshot.total_unrealized_pnl, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.positions.length ? percent(snapshot.total_unrealized_pnl_percent) : pendingValue}</small></article>
@@ -785,7 +794,7 @@ export function PortfolioClient({
         </>
       ) : null}
 
-      {all.some(x => x.statement) && positions.length > 0 && <h2>{labels.manualTitle}</h2>}
+      {imported && positions.length > 0 && <h2>{labels.manualTitle}</h2>}
       <section id="pf-manual" className={`panel ${"anatole-ws_toolbar__"}`}>
         <div className={"anatole-ws_toolbarTop__"}>
           <div><span className="eyebrow">{words.build}</span><h2>{words.add_or_import}</h2><p>{words.average_cost_is}</p></div>
@@ -836,15 +845,27 @@ export function PortfolioClient({
                 <thead><tr><th>{words.security}</th><th>{words.quantity}</th><th>{words.average_cost}</th><th>{words.price}</th><th>{words.value}</th><th>{words.weight}</th><th>P&amp;L</th><th>{words.day}</th><th>Score</th><th /></tr></thead>
                 <tbody>
                   {positions.map((position, index) => {
-                    const result = snapshotBySymbol.get(listingKey(position));
-                    return <tr key={(position.market || "CA") + position.symbol} className={searchParams.get("security") === (position.market === "US" ? "US:"+position.symbol : position.symbol.includes(".") ? position.symbol : position.symbol+".TO") ? "research-held" : undefined}>
-                      <td data-label={words.security}><div className={"anatole-ws_instrument__"}><span className={"anatole-ws_symbolBadge__"}>{position.symbol}</span><span><b>{result?.name ?? position.symbol}</b><small>{portfolioMarketLabel(position.market ?? "CA", language)} · {result?.native_currency ?? result?.currency ?? "—"} · {result?.sector ? sectorLabel(result.sector, language) : (loading && !snapshot ? words.loading_2 : words.data_temporarily_unavailable)}</small></span></div></td>
-                      <td data-label={words.quantity}><input aria-label={pick(language, `Quantité de ${position.symbol}`, `${position.symbol} quantity`)} style={{ width: 82, background: "transparent", border: "1px solid var(--border)", borderRadius: 8, color: "inherit", padding: "7px 8px", textAlign: "right" }} value={position.quantity} onChange={(event) => updatePosition(index, { quantity: Math.max(0.0001, Number(event.target.value) || 0.0001) })} /></td>
-                      <td data-label={words.average_cost}><input aria-label={pick(language, `Coût moyen de ${position.symbol}`, `${position.symbol} average cost`)} style={{ width: 96, background: "transparent", border: "1px solid var(--border)", borderRadius: 8, color: "inherit", padding: "7px 8px", textAlign: "right" }} value={position.average_cost} onChange={(event) => updatePosition(index, { average_cost: Math.max(0, Number(event.target.value) || 0) })} /></td>
+                    const quote = snapshotBySymbol.get(listingKey(position));
+                    // Analytics consolidate listings. The editor still describes one account.
+                    const share = quote ? position.quantity / quote.quantity : 0;
+                    const basis = quote && position.statement?.cost_known !== false &&
+                      (!position.statement || position.statement.currency === (quote.native_currency || quote.currency))
+                      ? position.average_cost * position.quantity * quote.fx_rate : null;
+                    const pnl = quote && basis != null ? quote.market_value * share - basis : null;
+                    const result = quote && {
+                      ...quote, market_value: quote.market_value * share,
+                      unrealized_pnl: share === 1 ? quote.unrealized_pnl : pnl,
+                      unrealized_pnl_percent: share === 1 ? quote.unrealized_pnl_percent : basis && pnl != null ? pnl / basis * 100 : null,
+                      weight_percent: quote.weight_percent * share, day_pnl: quote.day_pnl * share,
+                    };
+                    return <tr key={listingKey(position) + ":" + index} className={searchParams.get("security") === (position.market === "US" ? "US:"+position.symbol : position.symbol.includes(".") ? position.symbol : position.symbol+".TO") ? "research-held" : undefined}>
+                      <td data-label={words.security}><div className={"anatole-ws_instrument__"}><span className={"anatole-ws_symbolBadge__"}>{position.symbol}</span><span>{position.statement && <small>{position.account}</small>}<b>{result?.name ?? position.symbol}</b><small>{portfolioMarketLabel(position.market ?? "CA", language)} · {result?.native_currency ?? result?.currency ?? "—"} · {result?.sector ? sectorLabel(result.sector, language) : (loading && !snapshot ? words.loading_2 : words.data_temporarily_unavailable)}</small></span></div></td>
+                      <td data-label={words.quantity}>{position.statement ? position.quantity : <input aria-label={pick(language, `Quantité de ${position.symbol}`, `${position.symbol} quantity`)} style={{ width: 82, background: "transparent", border: "1px solid var(--border)", borderRadius: 8, color: "inherit", padding: "7px 8px", textAlign: "right" }} value={position.quantity} onChange={(event) => updatePosition(index, { quantity: Math.max(0.0001, Number(event.target.value) || 0.0001) })} />}</td>
+                      <td data-label={words.average_cost}>{position.statement ? position.statement.cost_known ? money(position.average_cost, position.statement.currency, language) : "—" : <input aria-label={pick(language, `Coût moyen de ${position.symbol}`, `${position.symbol} average cost`)} style={{ width: 96, background: "transparent", border: "1px solid var(--border)", borderRadius: 8, color: "inherit", padding: "7px 8px", textAlign: "right" }} value={position.average_cost} onChange={(event) => updatePosition(index, { average_cost: Math.max(0, Number(event.target.value) || 0) })} />}</td>
                       <td data-label={words.price}>{result ? money(result.native_price ?? result.price, result.native_currency ?? result.currency, language) : pendingValue}</td>
                       <td data-label={words.value}>{result ? money(result.market_value, snapshot?.base_currency, language) : pendingValue}</td>
                       <td data-label={words.weight}>{result ? `${result.weight_percent.toFixed(1)} %` : pendingValue}</td>
-                      <td data-label={words.unrealized_p_l} className={result ? tone(result.unrealized_pnl) : ""}>{result ? `${money(result.unrealized_pnl, snapshot?.base_currency, language)} · ${percent(result.unrealized_pnl_percent)}` : pendingValue}</td>
+                      <td data-label={words.unrealized_p_l} className={result ? tone(result.unrealized_pnl) : ""}>{result && result.unrealized_pnl != null ? `${money(result.unrealized_pnl, snapshot?.base_currency, language)} · ${percent(result.unrealized_pnl_percent)}` : pendingValue}</td>
                       <td data-label={words.session} className={result ? tone(result.day_pnl) : ""}>{result ? `${money(result.day_pnl, snapshot?.base_currency, language)} · ${percent(result.day_change_percent)}` : pendingValue}</td>
                       <td data-label="Score">{result?.score !== null && result?.score !== undefined ? <span className={"anatole-ws_scorePill__"}>{result.score.toFixed(0)}</span> : analyticsPending ? analyticsValue : pendingValue}</td>
                       <td data-label="Action"><button className={"anatole-ws_iconButton__"} type="button" aria-label={pick(language, `Supprimer ${position.symbol}`, `Delete ${position.symbol}`)} onClick={() => { setSnapshot(null); snapshotRef.current = null; setAll((current) => current.filter(item => item !== position)); }}><Trash2 size={14} /></button></td>
@@ -858,7 +879,7 @@ export function PortfolioClient({
           {snapshot ? (
             <>
               <div id="pf-performance" className={"anatole-ws_gridTwo__"}>
-                <PortfolioPerformancePanel language={language} snapshot={snapshot} />
+                <PortfolioPerformancePanel key={positionsFingerprint(positions)} language={language} snapshot={snapshot} />
                 <section className={`panel ${"anatole-ws_panel__"}`}>
                   <div className={"anatole-ws_cardHeader__"}><div><span className="eyebrow">{words.risk_3}</span><h3>{words.assessment}</h3><p>{words.concentration_volatility_and}</p></div><span className={`${"anatole-ws_statusPill__"} ${snapshot.risk?.risk_level === "Faible" ? "anatole-ws_statusHealthy__" : snapshot.risk?.risk_level === "Modéré" ? "anatole-ws_statusMonitoring__" : snapshot.risk?.risk_level ? "anatole-ws_statusDegraded__" : ""}`}>{riskLabel(snapshot.risk?.risk_level ?? null, language)}</span></div>
                   {snapshot.risk ? <div className={"anatole-ws_riskGrid__"}>

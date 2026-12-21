@@ -34,7 +34,9 @@ def _number(value: float, digits: int = 1) -> str:
     return f"{value:,.{digits}f}".replace(",", " ")
 
 
-def _money(value: float, currency: str) -> str:
+def _money(value: float | None, currency: str) -> str:
+    if value is None:
+        return "N/D"
     return f"{_number(value, 2)} {currency}"
 
 
@@ -229,7 +231,7 @@ def build_portfolio_research_bundle(snapshot: PortfolioSnapshot,
             bundle.limitations.append(note)
     if not positions:
         bundle.missing_data.append("Aucune position valorisable; aucune allocation chiffrée ne peut être présentée")
-    if getattr(snapshot, "total_unrealized_pnl", 0) > 0:
+    if (getattr(snapshot, "total_unrealized_pnl", None) or 0) > 0:
         _add(bundle, "strengths", "Gain latent observé", _money(snapshot.total_unrealized_pnl, currency))
     if correlation and correlation.lowest_pair and correlation.lowest_pair[2] < 0.3:
         _add(bundle, "strengths", "Paire à faible corrélation observée",
@@ -279,7 +281,9 @@ def format_portfolio_research(bundle: AnatoleEvidenceBundle, snapshot: Portfolio
     currency = getattr(snapshot, "base_currency", "CAD")
     value = getattr(snapshot, "total_market_value", None)
     cost = getattr(snapshot, "total_cost_basis", None)
-    if value is not None and cost is not None:
+    if value is not None and cost is None and getattr(snapshot, "positions", None):
+        opening = f"Les positions valorisées représentent {_money(value, currency)}. Le coût total et le gain latent sont incomplets."
+    elif value is not None and cost is not None:
         opening = f"Votre portefeuille vaut {_money(value, currency)} pour un coût d’achat de {_money(cost, currency)}. Les poids ci-dessous reposent sur la valeur de marché actuelle."
     else:
         opening = "Voici une lecture descriptive des données de portefeuille disponibles; certaines valorisations restent indisponibles."

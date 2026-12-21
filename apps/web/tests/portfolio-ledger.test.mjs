@@ -92,3 +92,19 @@ test("Explicit broker references remain unique within an account, independent of
   assert.deepEqual(run([us],prior).issues,[[2,"conflict"]]);
   assert.equal(run([us.replace("CELI","REER")],prior).next.length,2);
 });
+
+test("a mixed listing never attributes the imported units to the manual line", () => {
+  const manual={symbol:"RY",quantity:2,average_cost:60};
+  const imported={...manual,quantity:3,account:"A",statement:{kind:"stock",currency:"CAD",price:75,cost_known:false}};
+  const rows=valueRows([manual,imported],[{symbol:"RY",quantity:5,market_value:500,day_pnl:10,fx_rate:1}]);
+  assert.deepEqual(rows.map(x=>[x.value,x.basis,x.day]),[[200,120,4],[225,null,null]]);
+});
+
+test("explicit listing exchanges distinguish cross-listed imports even in one currency", () => {
+  const input="account,symbol,listingExchange,openQuantity,currentPrice,averageEntryPrice,currentMarketValue,currency\n"+
+    "CELI,NA,TSE,2,100,95,200,CAD\nCELI,NA,NYSE,3,98,,294,CAD\nCELI,TEST,TSXV,1,10,,10,CAD";
+  const result=load(input);
+  assert.equal(result.valid,true);
+  assert.deepEqual(result.items.map(x=>[x.market,x.symbol,x.statement.cost_known]),[["CA","NA",true],["US","NA",false],["CA","TEST.V",false]]);
+  assert.equal(load(input.replace("NYSE","unknown")).valid,false);
+});

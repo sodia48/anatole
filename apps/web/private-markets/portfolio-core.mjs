@@ -47,11 +47,11 @@ function date(v){
 export const fields={
   account:"account|compte|accounttype|typecompte|clientaccountid|accountid|accountname",
   symbol:"symbol|symbole|ticker|securitysymbol|symboledutitre",
-  market:"market|marche|exchange|bourse",quantity:"quantity|quantite|position|shares|units|netquantity",
+  market:"market|marche|exchange|bourse|listingexchange",quantity:"quantity|quantite|position|shares|units|netquantity|openquantity",
   price:"prix|cours|price|markprice|marketprice|prixunitaire|currentprice",
-  cost:"coutmoyen|coutunitaire|averagecost|averageprice|costbasisprice|avgcost|avgprice|averagecostperunit",
+  cost:"coutmoyen|coutunitaire|averagecost|averageprice|costbasisprice|avgcost|avgprice|averagecostperunit|averageentryprice",
   basis:"couttotal|totalcost|bookvalue|costbasis|bookcost|valeurcomptable",
-  total:"valeurmarchande|marketvalue|currentvalue|marketvaluecurrency|valeurdemarche",
+  total:"valeurmarchande|marketvalue|currentvalue|marketvaluecurrency|valeurdemarche|currentmarketvalue",
   currency:"currency|devise|currencyprimary|accountcurrency|marketvaluecurrencycode",
   fx:"fx|fxrate|tauxdechange|exchangerate",fx_date:"fxdate|dateduchange",
   date:"date|transactiondate|reportdate|asof|tradedate|activitydate",
@@ -109,9 +109,11 @@ export function preview(rows,map,opt){
       if(!/^[A-Z]{3}$/.test(currency))throw Error();
       const fx=currency==="CAD"?null:number(get("fx")||opt.fx), fx_date=fx?date(get("fx_date")||opt.fxDay||day):null;
       if(fx!=null && (!(fx>0)||!fx_date))throw Error();
-      const symbol=get("symbol").toUpperCase().replace(/\.TO$/,"");
+      let symbol=get("symbol").toUpperCase().replace(/\.TO$/,"");
       let quantity=number(get("quantity")), price=number(get("price")),cost=number(get("cost"));
-      const market=({TSX:"CA",TSXV:"CA",NYSE:"US",NASDAQ:"US"})[get("market").toUpperCase()]||get("market").toUpperCase()||opt.market;
+      const exchange=get("market").toUpperCase();
+      const market=({TSX:"CA",TSE:"CA",TSXV:"CA",VENTURE:"CA",NYSE:"US",NASDAQ:"US",ARCA:"US",AMEX:"US",BATS:"US"})[exchange]||exchange||opt.market;
+      if(!ledger && ["TSXV","VENTURE"].includes(exchange)&&!symbol.endsWith(".V"))symbol+=".V";
       const meta={account,date:day,currency,fx,fx_date};
       if(!["US","CA","INTL"].includes(market))throw Error();
       let item;
@@ -189,9 +191,10 @@ export function valueRows(all,quotes){
     const s=p.statement;
     const kind=s?.kind||(q?.sector==="FNB non ventilé"?"fund":"stock");
     const price=s?s.price:q?.native_price??q?.price;
-    const value=s?cad(s,price==null?null:p.quantity*price):q?.market_value??null;
-    const basis=s?s.cost_known?cad(s,p.average_cost*p.quantity):null:q?.cost_basis??null;
-    return {...p,id,kind,market:m,price,value,basis,day:s?null:q?.day_pnl,currency:s?.currency||q?.native_currency||q?.currency,
+    const share=q?.quantity?p.quantity/q.quantity:1;
+    const value=s?cad(s,price==null?null:p.quantity*price):q?q.market_value*share:null;
+    const basis=s?s.cost_known?cad(s,p.average_cost*p.quantity):null:q?.quantity&&q.fx_rate?p.average_cost*p.quantity*q.fx_rate:q?.cost_basis??null;
+    return {...p,id,kind,market:m,price,value,basis,day:s||q?.day_pnl==null?null:q.day_pnl*share,currency:s?.currency||q?.native_currency||q?.currency,
       category:kind==="stock"?sector(s?.sector||q?.sector):kind};
   });
 }

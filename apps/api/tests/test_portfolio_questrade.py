@@ -50,3 +50,37 @@ def test_broker_consent_isolation_rotation_and_disconnect():
         link.positions("a", [alias])
     assert calls == ["/oauth2/token", "/v1/accounts", "/oauth2/token",
                      "/v1/accounts/12345/positions", "/oauth2/revoke"]
+
+
+def test_preview_needs_verified_instrument_and_does_not_expose_account():
+    position = dict(symbol="RY.TO", symbolId=4242, openQuantity=2.5,
+                    currentPrice=100, currentMarketValue=250, averageEntryPrice=None)
+
+    def send(host, path, *, form=None, bearer=None):
+        if path == "/oauth2/token":
+            return dict(scope="read_acc", api_server="https://api01.iq.questrade.com/v1",
+                        refresh_token="sim", expires_in=3600, access_token="test")
+        if path == "/v1/accounts":
+            return {"accounts": [{"number": "5555555"}]}
+        if path == "/oauth2/revoke":
+            return {}
+        assert path == "/v1/accounts/5555555/positions"
+        return {"positions": [position]}
+
+    link = Questrade("user", "app", "https://example.org/callback",
+                     [Fernet.generate_key()], enabled=True, send=send)
+    url = urlsplit(link.authorize("user", consent=True))
+    [alias] = link.callback("user", parse_qs(url.query)["state"][0], "code")
+    reference = {4242: ("RY.TO", "CA", "CAD", "stock")}
+    with pytest.raises(ValueError):
+        link.preview("user", [alias], {})
+    [row] = link.preview("user", [alias], reference)
+    assert row.symbol == "RY" and row.quantity == 2.5 and row.statement.price == 100
+    assert not row.statement.cost_known and row.statement.date is None
+    assert "5555555" not in row.model_dump_json()
+    position["currentMarketValue"] = 260
+    with pytest.raises(ValueError):
+        link.preview("user", [alias], reference)
+    link.revoke("user")
+    with pytest.raises(PermissionError):
+        link.preview("user", [alias], reference)

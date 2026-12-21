@@ -1,5 +1,6 @@
 "use client";
 
+import { analysisLines, quotedLine } from "@anatole/shared/portfolio";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -225,7 +226,7 @@ function loadPortfolio(): PortfolioPositionInput[] {
   try {
     const raw = window.localStorage.getItem(PORTFOLIO_KEY);
     const parsed = raw ? (JSON.parse(raw) as PortfolioPositionInput[]) : [];
-    return Array.isArray(parsed) ? parsed.filter(item => !item.statement) : [];
+    return Array.isArray(parsed) ? analysisLines(parsed.filter(quotedLine)) : [];
   } catch {
     return [];
   }

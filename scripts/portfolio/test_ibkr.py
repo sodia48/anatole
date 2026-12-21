@@ -31,6 +31,17 @@ class TestFlex(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize(CSV.replace("U123TEST", "U999TEST"))
 
+    def test_market_survives_transport(self):
+        header, first, second = CSV.splitlines()
+        mixed = "\n".join([header + ",ListingExchange", first + ",TSE",
+                           second.replace("U123TEST", "U999TEST") + ",NYSE"])
+        text, _ = normalize(mixed)
+        self.assertIn(",CA", text)
+        self.assertIn(",US", text)
+        self.assertNotIn("U999TEST", text)
+        with self.assertRaises(ValueError):
+            normalize(mixed.replace("NYSE", "UNKNOWN"))
+
     def test_errors(self):
         with self.assertRaises(ValueError):
             download("TEST", "123", lambda *_: "<R><Status>Fail</Status></R>")
