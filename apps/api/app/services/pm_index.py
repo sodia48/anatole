@@ -274,6 +274,12 @@ def add_events(conn, rows, fx, references):
         if fx_day:
             r.update(fx_date=fx_day, fx_rate=rate)
         participants = r.pop("participants", [])
+        # A disclosed stake may have no corresponding round amount (or rate).
+        for part in participants:
+            if isinstance(part, dict) and part.get("amount") and part.get("currency") != "CAD":
+                _, value_date, value_rate = fx.cad(part["amount"], part.get("currency"), day)
+                if value_date:
+                    r.setdefault("stake_fx", {})[part["name"]] = dict(fx_date=value_date, fx_rate=value_rate)
         ok = status not in ("cancelled", "unconfirmed")
         keys = ("id", "company_id", "date", "kind", "stage", "status", "amount", "currency")
         r["company_id"] = cid
@@ -292,6 +298,17 @@ def add_events(conn, rows, fx, references):
         attach_participants(conn, item, cid, day, participants, fx)
 
 
+def investor_metadata():
+    families = json.loads((DATA / "pm_families.json").read_text(encoding="utf8"))
+    origins = json.loads((DATA / "pm_origins.json").read_text(encoding="utf8"))
+    # Family membership never supplies an undocumented domicile.
+    return {name: {"origin": origins.get(name), "family": families.get(name) or origins.get(name, {}).get("family")}
+            for name in families.keys() | origins.keys()}
+
+
+INVESTOR_METADATA = investor_metadata()
+
+
 def attach_participants(conn, item, cid, day, participants, fx):
     for x in participants:
         name = x["name"] if isinstance(x, dict) else x
@@ -303,6 +320,7 @@ def attach_participants(conn, item, cid, day, participants, fx):
             k: item.get(k)
             for k in ("source_name", "source_url", "source_license", "retrieved_at", "published_at")
         }
+        info.update(INVESTOR_METADATA.get(name, {}))
         conn.execute("INSERT OR IGNORE INTO investors VALUES(?,?,?)", (slug(name), name, encode(info)))
         conn.execute(
             "INSERT OR IGNORE INTO participants VALUES(?,?,?,?,?,?)",

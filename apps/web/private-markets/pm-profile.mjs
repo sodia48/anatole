@@ -69,24 +69,14 @@ function lookup(root,{t,l,lang,empty},d){
 }
 
 export function render(c,d){
- const {view,t,l,cash,fmt,date,ref,more}=c;
+ const {view,t,l,cash,fmt,date,more}=c;
  if(view==='method')return method(c,d);
  if(view==='compare')return compare(c,d);
  const inv=view==='investor',x=inv?d.investor:d.company;
- const breakdown=k=>x[k+'_counts']?.map(y=>e(y.name)+' × '+fmt(y.count)).join(', ')||e(x[k]?.join(', '));
  const rows=inv?[
-  [l('count'),finite(x.count)?fmt(x.count):''],[l('sector'),breakdown('sectors')],[l('region'),breakdown('regions')],
-  [t('Entreprises distinctes','Distinct companies'),fmt(x.beneficiaries)],
-  [t('Montants connus','Known amounts'),x.known+'/'+x.count],
-  [t('Capital attribué documenté','Documented capital'),cash(x.amount)||(x.known?t('Conversion indisponible','FX unavailable'):t('Non disponible','Unavailable'))],
-  [t('Montants en CAD','Amounts in CAD'),fmt(x.converted)],
-  [t('Médiane · 3 montants minimum','Median · 3 amounts minimum'),cash(x.median)],
-  [t('Période','Period'),join([date(x.first),date(x.last)])],
-  [t('Vérifié le','Checked'),date(x.verified)],
-  [l('stage'),join((x.stages||[]).map(y=>e(c.stage(y.stage))+' × '+y.count))],
-  [t('Années disponibles','Available years'),join([link('?period=MAX','MAX'),...(x.years||[]).map(y=>link('?period='+y.year,e(y.year)+' × '+y.count))])],
-  [l('kind'),join(x.categories?.map(y=>l(y.name)+' × '+y.count)||[])],
-  [t('Trimestres','Quarters'),join(x.quarters?.map(y=>y.year+t(' T',' Q')+y.quarter+' × '+y.count)||[])],['Source',ref(x)]
+  [l('count'),finite(x.count)?fmt(x.count):''],
+  [t('Capital attribué documenté','Documented capital'),cash(x.amount)||t('Non disponible','Unavailable')],
+  [l('period'),join([date(x.first),date(x.last)])]
  ]:[...metrics(c).map(([label,fn])=>[label,fn(x)]),
  [l('status'),x.status!=='unknown'&&l(x.status)],
  [t('Numéro au registre','Registry number'),e(x.registry_number)],

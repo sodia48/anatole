@@ -59,13 +59,13 @@ function directory({l,t,cash,date,fmt,more},xs,inv){
  ]));
 }
 
-export async function render(c,d){
+export async function render(c,d,panel){
  const {t,view:v,p,lang,l,more,cash,fmt,date,empty,src,ref}=c;
- const {items:xs=[],page,limit,total}=d;
+ const {items:xs=[],total}=d;
  const inv=v==='investors',dir=['companies','screener'].includes(v);
  let extra='',body='',action='';
  if(dir||inv){
-  body=directory(c,xs,inv);
+  body=panel||directory(c,xs,inv);
   const f=d.fiscal;
   if(inv&&f)extra=box('Invest Nova Scotia · Nova Scotia First Fund',
    '<details><summary>'+t('Portefeuille par exercice · hors décompte des opérations','Fiscal portfolio · excluded from deal counts')+'</summary>'+
@@ -73,6 +73,7 @@ export async function render(c,d){
    list(f.years,y=>'<details><summary>'+e(y.year)+' · '+fmt(y.items.length)+' '+t('lignes','entries')+' · '+cash(y.total,'CAD',false)+'</summary>'+
    list(y.items,([name,amount])=>'<p>'+e(name)+' · '+cash(amount,'CAD',false)+'</p>')+'</details>')+
    small(join([source(f.url,'Invest Nova Scotia'),date(f.retrieved),source(f.license,'Contains information licensed under the Open Government Licence – Nova Scotia')]))+'</details>');
+  if(panel)return panel+extra;
   action=more(inv?'network':'compare');
   if(v==='screener'){
    const csv='/api/anatole/api/v1/private-markets/companies.csv?'+e(new URLSearchParams({...p,lang,page:1,limit:5000}));

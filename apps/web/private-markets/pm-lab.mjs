@@ -3,7 +3,7 @@ import {base,context,href,link,icon,list,join} from './pm-ui.mjs';
 
 const tabs='overview companies deals investors support radar news'.split(' ');
 const tools=['screener','compare','network','map'];
-const keys='period q province city region sector subsector year stage min_amount max_amount min_total min_valuation min_investors investor aid since radar kind status sort page ids'.split(' ');
+const keys='period q province city region sector subsector year stage min_amount max_amount min_total min_valuation min_investors investor aid since radar kind status sort page ids scope market origin asset country investor_type business instrument quarter share partner direction back'.split(' ');
 
 export function params(search){
  return Object.fromEntries([...new URLSearchParams(search)].filter(([k,v])=>keys.includes(k)&&v&&v.length<=(k==='ids'?760:140)));
@@ -61,7 +61,7 @@ function boot(){
   }
   out.setAttribute('aria-busy','true');
   try{
-   const [module,r]=await Promise.all([import('./pm-'+part+'.mjs'),v==='watch'?null:fetch('/api/anatole/api/v1/private-markets/'+path+'?'+new URLSearchParams(args),{signal})]);
+   const [module,r,investors]=await Promise.all([import('./pm-'+part+'.mjs'),v==='watch'?null:fetch('/api/anatole/api/v1/private-markets/'+path+'?'+new URLSearchParams(args),{signal}),['investor','investors'].includes(v)&&import('./pm-investors.mjs')]);
    signal.throwIfAborted();
    if(r?.status===503&&tries<12){
     const ms=retryDelay(r.headers.get('Retry-After'));
@@ -73,16 +73,19 @@ function boot(){
    const d=r?await r.json():{};
    signal.throwIfAborted();
    if(!root.isConnected)return;
-   if(first&&module.filters)root.querySelector('[data-fields]').innerHTML=module.filters(ctx,d.meta);
+   const modern=investors&&(d.origins||d.investor?.members);
+   if(first&&!modern&&module.filters)root.querySelector('[data-fields]').innerHTML=module.filters(ctx,d.meta);
    if(d[v]?.name)root.querySelector('h1').textContent=d[v].name;
    const m=d.meta;
-   const stamp=m?`<div class="pm-row pm-stamp"><span>${join([m.start&&m.end?date(m.start)+' – '+date(m.end):'',t('Couverture partielle','Partial coverage')])}</span>
+   const stamp=m?`<div class="pm-row pm-stamp"><span>${join([m.start&&m.end?(modern?t('Fenêtre de recherche · ','Search window · '):'')+date(m.start)+' – '+date(m.end):'',t('Couverture partielle','Partial coverage')])}</span>
     <span>${icon('Clock3')}${t('Index actualisé','Index updated')} ${date(m.updated_at||m.as_of)||'—'}</span></div>`:'';
-   const html=await module.render(ctx,d);
+   const panel=modern&&investors.render({...ctx,e},d);
+   const html=v==='investor'&&panel||await module.render(ctx,d,panel);
    signal.throwIfAborted();
    if(!root.isConnected)return;
    out.innerHTML=stamp+(m?.initializing?`<p role="status">${loadingIndex} ${link(e(location.pathname+location.search),t('Actualiser','Refresh'))}</p>`:'')+html;
    module.bind?.(out,ctx,d);
+   if(modern&&['#activity','#deals'].includes(location.hash))out.querySelector(location.hash)?.scrollIntoView();
    out.setAttribute('aria-busy','false');
   }catch{
    if(signal.reason?.name==='AbortError')return;

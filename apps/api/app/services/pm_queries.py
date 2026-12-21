@@ -7,6 +7,7 @@ from statistics import median
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.services import pm_investors
 from app.services.pm_index import SLUG, norm, today
 from app.services.pm_sources import methodology
 
@@ -27,6 +28,18 @@ class Filters(BaseModel):
     stage: str = ""
     radar: str = ""
     investor: str = ""
+    market: str = Field("", pattern="^(canada|abroad|unknown|production)?$")
+    scope: str = Field("entity", pattern="^(entity|group)$")
+    direction: str = Field("desc", pattern="^(asc|desc)$")
+    origin: str = Field("", pattern="^(CA|US|other|unknown)?$")
+    country: str = Field("", pattern="^([A-Z]{2})?$")
+    asset: str = Field("", pattern="^([A-Z]{2})?$")
+    investor_type: str = ""
+    partner: str = ""
+    business: str = ""
+    instrument: str = ""
+    quarter: int | None = Field(None, ge=1, le=4)
+    share: str = Field("", pattern="^(known|unknown|unconverted)?$")
     aid: str = ""
     since: date | None = None
     year: int | None = Field(None, ge=1500, le=2200)
@@ -301,7 +314,11 @@ class Markets:
                 + ") ORDER BY i.name",
                 list(by_id),
             ):
-                by_id[row.pop("event_id")]["participants"].append(row)
+                event = by_id[row.pop("event_id")]
+                row.update(event.get("stake_fx", {}).get(row["name"], {}))
+                if value := event.get("uncertain_stakes", {}).get(row["name"]):
+                    row["unresolved_dollars"] = value
+                event["participants"].append(row)
         return items
 
     def events_for(self, cid, signals=False, aid=False, inv=False):
@@ -371,74 +388,13 @@ class Markets:
         )
 
     def investor(self, key):
-        match = self.all("SELECT * FROM investors WHERE id=?", [key])
-        if not match:
-            return None
-        investor = self.read(match[0])
-        base = " FROM participants p JOIN events e ON e.id=p.event_id JOIN c ON c.id=p.company_id WHERE p.investor_id=?"
-        investor["years"] = self.all("SELECT substr(e.date,1,4) year, COUNT(*) count" + base +
-                                     " GROUP BY 1 ORDER BY 1 DESC", [key])
-        base += " AND e.date BETWEEN ? AND ?"
-        args = [key, self.low, self.end]
-        investor["quarters"] = self.all(
-            "SELECT substr(e.date,1,4) year, (CAST(substr(e.date,6,2) AS INT)+2)/3 quarter, COUNT(*) count"
-            + base + " GROUP BY 1,2 ORDER BY 1 DESC,2", args)
-        investor["categories"] = self.all(
-            "SELECT e.kind name, COUNT(*) count" + base + " GROUP BY 1 ORDER BY 2 DESC,1", args)
-        metrics = self.all(
-            "SELECT COUNT(*) count, COUNT(DISTINCT p.company_id) beneficiaries, COUNT(p.amount) known,"
-            "COUNT(p.cad) converted, SUM(p.cad) amount, MIN(e.date) first, MAX(e.date) last,"
-            "MAX(json_extract(e.info,'$.retrieved_at')) verified" + base, args
-        )[0]
-        investor.update(metrics)
-        for field, column in (("regions", "province"), ("sectors", "sector")):
-            label = self.at_event(column)
-            groups = self.all("SELECT " + label + " name,COUNT(*) count" + base +
-                              " AND " + label + " IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", args)
-            investor[field] = [g["name"] for g in groups]
-            investor[field + "_counts"] = groups
-        investor["exits"] = self.all(
-            "SELECT e.company_id,c.name,e.date,coalesce(json_extract(e.info,'$.exit_source'),"
-            "json_extract(e.info,'$.source_url')) source_url,coalesce(json_extract(e.info,'$.exit_published'),"
-            "e.date) published_at FROM events e JOIN c ON c.id=e.company_id "
-            "WHERE e.id IN (SELECT id FROM events WHERE json_extract(info,'$.seller_id')=? "
-            "UNION ALL SELECT id FROM events WHERE json_extract(info,'$.exit_ids') IS NOT NULL "
-            "AND ? IN (SELECT value FROM json_each(events.info,'$.exit_ids'))) "
-            "AND e.date BETWEEN ? AND ? ORDER BY e.date DESC", [key, *args])
-        values = [r[0] for r in self.db.execute("SELECT p.cad" + base + " AND p.cad IS NOT NULL", args)]
-        if len(values) >= 3:
-            investor["median"] = median(values)
-        investor["stages"] = self.all("SELECT e.stage stage, COUNT(*) count" + base +
-                                      " AND e.stage IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", args)
-        rows = self.all("SELECT " + self.event_fields() + base + " ORDER BY e.date DESC,e.id LIMIT ? OFFSET ?",
-                        [*args,self.f.limit,(self.f.page-1)*self.f.limit])
-        events = self.enrich([self.read(row) for row in rows])
-        holdings = [dict(id=row["company_id"], name=row["company"], province=row["province"], sector=row["sector"])
-                    for row in {x["company_id"]:x for x in rows}.values()]
-        partners = self.all(
-            "SELECT i.id,i.name,COUNT(DISTINCT p.event_id) count FROM investors i JOIN participants p "
-            "ON p.investor_id=i.id WHERE p.event_id IN (SELECT e.id" + base + ") "
-            "AND i.id<>? GROUP BY i.id ORDER BY count DESC,i.name",
-            [*args, key],
-        )
-        return dict(meta=self.meta, investor=investor, page=self.f.page, limit=self.f.limit, events=events, companies=holdings, partners=partners)
+        return pm_investors.profile(self, key)
 
     def investors(self, limit=None, scope=None):
-        where = "e.date BETWEEN ? AND ?"
-        args = [self.low, self.end]
-        if self.f.q:
-            from app.services.pm_rounds import investor_name
-            where += " AND fold(i.name) LIKE ?"
-            args.append("%" + norm(investor_name(self.f.q)) + "%")
-        if self.f.province:
-            where += " AND " + self.at_event("province") + "=?"
-            args.append(self.f.province)
-        if self.f.city:
-            where += " AND fold(" + self.at_event("city") + ") LIKE ?"
-            args.append(norm(self.f.city) + "%")
-        if self.f.sector:
-            where += " AND " + self.at_event("sector") + "=?"
-            args.append(self.f.sector)
+        period, args = pm_investors.dates(self)
+        conditions, extra = pm_investors.criteria(self, directory=True)
+        where = "1" + period + conditions
+        args += extra
         if scope:
             where, args = scope
         n = limit or self.f.limit
@@ -467,7 +423,12 @@ class Markets:
                 r[k] = r[k].split(",") if r[k] else []
             out.append(self.read(r))
         result = dict(meta=self.meta, items=out, page=self.f.page, total=total, limit=n)
-        if (not scope and not start and self.meta.get("ingestion", {}).get("fiscal_entries")
+        if not scope:
+            result.update(pm_investors.directory_meta(self, where, args))
+        if (not scope and not start
+                and not any((self.f.market, self.f.origin, self.f.country, self.f.partner, self.f.share,
+                             self.f.investor_type, self.f.instrument, self.f.stage, self.f.quarter, self.f.asset, self.f.business))
+                and self.meta.get("ingestion", {}).get("fiscal_entries")
                 and not any((self.f.province, self.f.city, self.f.sector, self.f.since))
                 and self.f.period == "MAX"
                 and (not self.f.q or norm(self.f.q) in ("invest nova scotia", "nova scotia", "nova scotia first fund", "nsff", "innovacorp"))):
