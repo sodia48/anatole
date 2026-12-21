@@ -369,29 +369,36 @@ class Markets:
         match = self.all("SELECT * FROM investors WHERE id=?", [key])
         if not match:
             return None
-        holdings = [
-            self.read(row)
-            for row in self.all(
-                "SELECT * FROM c WHERE id IN (SELECT company_id FROM participants "
-                "WHERE investor_id=?) ORDER BY last_activity DESC",
-                [key],
-            )
-        ]
         investor = self.read(match[0])
-        events = self.events_for(key, inv=True)
-        investor.update(
-            count=len(events),
-            regions=sorted({x["province"] for x in holdings if x.get("province")}),
-            sectors=sorted({x["sector"] for x in holdings if x.get("sector")}),
-            amount=self.count("SELECT SUM(cad) FROM participants WHERE investor_id=?", [key]),
-        )
+        base = " FROM participants p JOIN events e ON e.id=p.event_id JOIN c ON c.id=p.company_id WHERE p.investor_id=?"
+        metrics = self.all(
+            "SELECT COUNT(*) count, COUNT(DISTINCT p.company_id) beneficiaries, COUNT(p.amount) known,"
+            "COUNT(p.cad) converted, SUM(p.cad) amount, MIN(e.date) first, MAX(e.date) last,"
+            "MAX(json_extract(e.info,'$.retrieved_at')) verified" + base, [key]
+        )[0]
+        investor.update(metrics)
+        for field, label in (("regions", "c.province"), ("sectors", self.sector)):
+            investor[field] = [r[0] for r in self.db.execute(
+                "SELECT DISTINCT " + label + base + " AND " + label + " IS NOT NULL ORDER BY 1", [key])]
+        values = [r[0] for r in self.db.execute("SELECT p.cad" + base + " AND p.cad IS NOT NULL", [key])]
+        if len(values) >= 3:
+            investor["median"] = median(values)
+        investor["years"] = self.all("SELECT substr(e.date,1,4) year, COUNT(*) count" + base +
+                                     " GROUP BY 1 ORDER BY 1 DESC", [key])
+        investor["stages"] = self.all("SELECT e.stage stage, COUNT(*) count" + base +
+                                      " AND e.stage IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", [key])
+        rows = self.all("SELECT " + self.event_fields() + base + " ORDER BY e.date DESC,e.id LIMIT ? OFFSET ?",
+                        [key,self.f.limit,(self.f.page-1)*self.f.limit])
+        events = self.enrich([self.read(row) for row in rows])
+        holdings = [dict(id=row["company_id"], name=row["company"], province=row["province"], sector=row["sector"])
+                    for row in {x["company_id"]:x for x in rows}.values()]
         partners = self.all(
             "SELECT i.id,i.name,COUNT(DISTINCT p.event_id) count FROM investors i JOIN participants p "
             "ON p.investor_id=i.id WHERE p.event_id IN (SELECT event_id FROM participants WHERE investor_id=?) "
             "AND i.id<>? GROUP BY i.id ORDER BY count DESC,i.name",
             [key, key],
         )
-        return dict(meta=self.meta, investor=investor, events=events, companies=holdings, partners=partners)
+        return dict(meta=self.meta, investor=investor, page=self.f.page, limit=self.f.limit, events=events, companies=holdings, partners=partners)
 
     def investors(self, limit=None, scope=None):
         where = "e.date BETWEEN ? AND ?"
@@ -410,8 +417,15 @@ class Markets:
             args.append(self.f.sector)
         if scope:
             where, args = scope
+        n = limit or self.f.limit
+        start = 0 if limit else (self.f.page - 1) * n
+        total = self.count(
+            "SELECT COUNT(DISTINCT p.investor_id) FROM investors i JOIN participants p ON p.investor_id=i.id "
+            "JOIN events e ON e.id=p.event_id JOIN c ON c.id=e.company_id WHERE " + where, args)
         rows = self.all(
-            "SELECT i.*,COUNT(DISTINCT p.event_id) count,SUM(p.cad) amount, GROUP_CONCAT(DISTINCT "
+            "SELECT i.*,COUNT(DISTINCT p.event_id) count,SUM(p.cad) amount, COUNT(p.amount) known, "
+            "COUNT(p.cad) converted,COUNT(DISTINCT p.company_id) beneficiaries,MIN(e.date) first, MAX(e.date) last, "
+            "MAX(json_extract(e.info,'$.retrieved_at')) verified, GROUP_CONCAT(DISTINCT "
             + self.at_event("sector")
             + ") sectors, GROUP_CONCAT(DISTINCT "
             + self.at_event("province")
@@ -420,17 +434,15 @@ class Markets:
             "WHERE "
             + where
             + " GROUP BY i.id ORDER BY "
-            + ("i.name" if self.f.sort == "name" else "count DESC,i.name"),
-            args,
+            + ("i.name" if self.f.sort == "name" else "count DESC,i.name") + ",i.id LIMIT ? OFFSET ?",
+            [*args,n,start],
         )
-        n = limit or self.f.limit
-        start = 0 if limit else (self.f.page - 1) * n
         out = []
-        for r in rows[start : start + n]:
+        for r in rows:
             for k in ("regions", "sectors"):
                 r[k] = r[k].split(",") if r[k] else []
             out.append(self.read(r))
-        return dict(meta=self.meta, items=out, page=self.f.page, total=len(rows), limit=n)
+        return dict(meta=self.meta, items=out, page=self.f.page, total=total, limit=n)
 
     def rollup(self, base, args, group):
         return self.all(
@@ -540,7 +552,7 @@ class Markets:
             return dict(meta=self.meta, regions=regions,
                         inventory=inventory(self.lang, self.f.project_region or self.f.province or 'Multi'))
         if view == "deals":
-            base += " AND e.kind IN ('equity','debt','merger','acquisition','growth','pe')"
+            base += " AND e.kind IN ('equity','debt','merger','acquisition','growth','pe','production')"
         order = "e.cad DESC,e.id" if self.f.sort == "amount" else "e.date DESC,e.id"
         if aid and not any(
             (

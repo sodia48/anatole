@@ -12,7 +12,7 @@ import time
 
 from sqlalchemy import select, text
 
-from app.services import pm_index as idx, pm_watch as state, private_deals, private_directory, pm_fx
+from app.services import pm_index as idx, pm_watch as state, private_deals, private_directory, pm_fx, pm_culture
 
 LOG = logging.getLogger(__name__)
 KEY = "private-markets-v1"
@@ -73,10 +73,10 @@ def pack(path, default):
     }
 
 
-def publish(source, rates, initial=False):
+def publish(source, rates, initial=False, production=None):
     start = time.monotonic()
     counts = idx.build(
-        idx.INDEX, directory=None if initial else private_directory, deals_path=source, fx_path=rates
+        idx.INDEX, directory=None if initial else private_directory, deals_path=source, fx_path=rates, production=production
     )
     if not counts:
         raise RuntimeError("Concurrent index build")
@@ -91,7 +91,12 @@ def publish(source, rates, initial=False):
     )
 
 
+def archive(cache):
+    return cache.get("culture") or json.loads(pm_culture.SEED.read_text("utf8"))
+
+
 def bootstrap(engine):
+    cache = {}
     try:
         cache = read(engine)
         SOURCE.write_bytes(unpack(cache.get("sec"), private_deals.BUNDLE))
@@ -104,7 +109,7 @@ def bootstrap(engine):
         RATES.write_bytes(pm_fx.OUT.read_bytes())
         if not idx.INDEX.exists():
             publish(SOURCE, RATES, initial=True)
-    publish(SOURCE, RATES)
+    publish(SOURCE, RATES, production=archive(cache))
 
 
 def scheduled(engine, *, check_versions=False):
@@ -142,11 +147,21 @@ def scheduled(engine, *, check_versions=False):
         except Exception as exc:
             fx.write_bytes(RATES.read_bytes())
             note["warnings"].append("fx-" + type(exc).__name__)
+        previous = archive(cache)
+        productions = previous
+        if check_versions:
+            try:
+                productions = pm_culture.collect(previous)
+                changed |= productions["sources"] != previous["sources"]
+                note["culture"] = len(productions["sources"])
+            except Exception as exc:
+                note["warnings"].append("culture-" + type(exc).__name__)
         try:
             if changed:
-                publish(candidate, fx)
+                publish(candidate, fx, production=productions)
                 os.replace(candidate, SOURCE)
                 os.replace(fx, RATES)
+            cache["culture"] = productions
             cache.update(sec=pack(SOURCE, private_deals.BUNDLE), fx=pack(RATES, pm_fx.OUT))
             note["status"] = "partial" if note["warnings"] else "ok"
         except Exception as exc:

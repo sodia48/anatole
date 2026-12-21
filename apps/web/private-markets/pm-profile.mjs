@@ -75,7 +75,15 @@ export function render(c,d){
  const inv=view==='investor',x=inv?d.investor:d.company;
  const rows=inv?[
   [l('count'),finite(x.count)?fmt(x.count):''],[l('sector'),e(x.sectors?.join(', '))],[l('region'),e(x.regions?.join(', '))],
-  [t('Montants attribués','Attributed amounts'),cash(x.amount)],['Source',ref(x)]
+  [t('Entreprises distinctes','Distinct companies'),fmt(x.beneficiaries)],
+  [t('Montants connus','Known amounts'),x.known+'/'+x.count],
+  [t('Capital attribué documenté','Documented capital'),cash(x.amount)||t('Non disponible','Unavailable')],
+  [t('Montants en CAD','Amounts in CAD'),fmt(x.converted)],
+  [t('Médiane · 3 montants minimum','Median · 3 amounts minimum'),cash(x.median)],
+  [t('Période','Period'),join([date(x.first),date(x.last)])],
+  [t('Vérifié le','Checked'),date(x.verified)],
+  [l('stage'),join((x.stages||[]).map(y=>e(c.stage(y.stage))+' × '+y.count))],
+  [t('Par année','By year'),join((x.years||[]).map(y=>e(y.year)+' × '+y.count))],['Source',ref(x)]
  ]:[...metrics(c).map(([label,fn])=>[label,fn(x)]),
  [l('status'),x.status!=='unknown'&&l(x.status)],
  [t('Numéro au registre','Registry number'),e(x.registry_number)],
@@ -84,16 +92,17 @@ export function render(c,d){
  const introduce=inv?t('Profil de l’investisseur','Investor profile'):t('Profil de l’entreprise','Company profile');
  const activity=d.events||[];
  const filters=activity.length>1?select('event',l('kind'),{'':t('Tous','All'),...Object.fromEntries(activity.map(y=>[y.kind,l(y.kind)]))}):'';
- const summary=(inv?small(t('La chronologie indique les montants globaux des opérations. Seule la part explicitement attribuée figure au profil.','The timeline shows total deal sizes. Only explicitly attributed investments appear on this profile.')):'')+(x.description?'<p>'+e(x.description)+'</p>':'')+facts(rows)+(!activity.length?small(t('Historique des opérations non documenté.','Deal history not documented.')):'');
+ const summary=(inv?small(t('Seules les parts individuelles documentées et convertibles figurent dans le capital. La chronologie indique les montants globaux, sauf les engagements de production qui sont distincts du capital social.','Capital includes only documented, convertible individual amounts. The timeline shows deal sizes except for production commitments, which are not corporate equity.')):'')+(x.description?'<p>'+e(x.description)+'</p>':'')+facts(rows)+(!activity.length?small(t('Historique des opérations non documenté.','Deal history not documented.')):'');
  const entities=(xs,isInvestor)=>list(xs,y=>`<article>${entity(y,isInvestor)}${small(join([e(y.sector),e(y.province),y.count>0?fmt(y.count)+' '+l('count'):'']))}</article>`);
- const pairs=inv?box(t('Participations connues','Known investments'),entities(d.companies,false))+box(t('Co-investisseurs','Co-investors'),entities(d.partners,true)):
+ const paging=inv&&x.count>d.limit?'<div class="pm-row">'+join([d.page>1&&link('?page='+(d.page-1),'← '+t('Précédent','Previous')),d.page+' / '+Math.ceil(x.count/d.limit),d.page*d.limit<x.count&&link('?page='+(d.page+1),t('Suivant','Next')+' →')])+'</div>':'';
+ const pairs=inv?box(t('Entreprises de cette page','Companies on this page'),entities(d.companies,false))+box(t('Co-investisseurs','Co-investors'),entities(d.partners,true)):
  box(l('investors'),entities(d.investors,true))+box(t('Entreprises similaires','Similar companies'),entities(d.similar,false));
  if(!inv&&x.coverage!=null){
-  const history='<div data-events>'+box(t('Chronologie','Timeline'),timeline(c,activity,inv),filters)+box(l('support'),timeline(c,d.support,false))+'</div>';
+  const history='<div data-events>'+box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)+box(l('support'),timeline(c,d.support,false))+'</div>';
   return intelligence(c,d,summary+'<div data-follow></div>'+more('compare',{ids:x.id}),history,pairs);
  }
  return box(introduce,summary+'<div data-follow></div>',inv?more('network'):more('compare',{ids:x.id}))+
- `<div class="pm-wide"><div data-events>${box(t('Chronologie','Timeline'),timeline(c,activity,inv),filters)}${box(l('support'),timeline(c,d.support,false))}</div><div>${pairs}</div></div>`;
+ `<div class="pm-wide"><div data-events>${box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)}${box(l('support'),timeline(c,d.support,false))}</div><div>${pairs}</div></div>`;
 }
 
 export function bind(root,c,d){

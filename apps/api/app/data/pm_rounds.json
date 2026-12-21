@@ -1,0 +1,1177 @@
+[
+  {
+    "company": "org-169da2b2d8dbbf551af9",
+    "date": "2025-12-01",
+    "stage": "A",
+    "amount": 50000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "CDP Ventures Capital"
+      },
+      {
+        "name": "Genson Capital"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/morphocell-technologies-finalise-son-financement-de-serie-de-50-millions-us",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "extension": 10000000,
+    "leads": [
+      "Investissement Québec",
+      "CDP Ventures Capital"
+    ]
+  },
+  {
+    "company": "Germain Hôtels",
+    "date": "2025-05-08",
+    "stage": "growth",
+    "amount": 160000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "La Caisse"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/germain-hotels-annonce-un-investissement-de-160-m-pour-accelerer-son-expansion",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Les Industries Amisco Ltée",
+    "date": "2024-01-10",
+    "stage": "pe",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Corporation Financière Champlain"
+      },
+      {
+        "name": "Fondaction"
+      },
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/amisco-annonce-un-partenariat-financier-dirige-par-la-corporation-financiere-champlain",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Exterra Solutions Carbone",
+    "date": "2025-05-06",
+    "stage": "A",
+    "amount": 20000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Clean Energy Ventures"
+      },
+      {
+        "name": "BDC Capital"
+      },
+      {
+        "name": "Gouvernement du Québec"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "MOL Switch"
+      },
+      {
+        "name": "Kinetics"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/exterra-solutions-carbone-obtient-20-m-pour-transformer-les-residus-miniers-en-mineraux-critiques-et",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "Aquatech BM",
+    "date": "2024-01-16",
+    "stage": "growth",
+    "amount": 1700000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/aquatech-bm-17m-pour-leconomie-circulaire",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Kainova Thérapeutiques",
+    "date": "2026-02-10",
+    "stage": "B",
+    "amount": 32000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "CTI Life Sciences"
+      },
+      {
+        "name": "Panacea Venture"
+      },
+      {
+        "name": "3B Future Health Fund"
+      },
+      {
+        "name": "Seventure Partners"
+      },
+      {
+        "name": "Viva BioInnovator"
+      },
+      {
+        "name": "Turenne Capital"
+      },
+      {
+        "name": "Schroders Capital"
+      },
+      {
+        "name": "adMare BioInnovations"
+      },
+      {
+        "name": "Seido Capital"
+      }
+    ],
+    "source_url": "https://prod.cf.investquebec.com/fr/salle-de-presse/kainova-therapeutiques-securise-32-m",
+    "source_name": "prod.cf.investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "UgoWork",
+    "date": "2024-07-31",
+    "stage": "C",
+    "amount": 51000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "Export Development Canada"
+      },
+      {
+        "name": "Desjardins Tech & Innovation",
+        "role": "credit"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/ugowork-obtient-un-financement-de-51m-pour-transformer-lindustrie-de-la-manutention",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "UgoWork",
+    "date": "2022-11-22",
+    "stage": "B",
+    "amount": 22800000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Export Development Canada"
+      },
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/archives/liste-communiques-de-presse/communique?nom=20221122-ugowork",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "InnovMetric",
+    "date": "2024-06-13",
+    "stage": "equity",
+    "amount": 45000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Fonds régionaux de solidarité FTQ-Québec"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2024/20240613-45m-entreprise-innovmetric",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "ca-vention",
+    "date": "2023-10-10",
+    "stage": "growth",
+    "amount": 15000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ",
+        "amount": 15000000,
+        "currency": "USD"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2023/20231010-vention",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20",
+    "follow_on": true
+  },
+  {
+    "company": "Loki Box Design",
+    "date": "2019-11-05",
+    "stage": "growth",
+    "amount": 1100000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction",
+        "amount": 1100000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/?p=6829",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Lavergne Industries inc.",
+    "date": "2023-04-04",
+    "stage": "growth",
+    "amount": 20000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction",
+        "amount": 20000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/?p=23544",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Epitopea",
+    "date": "2024-10-24",
+    "stage": "Pre-A",
+    "amount": 31000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "adMare BioInnovations"
+      },
+      {
+        "name": "Advent Life Sciences"
+      },
+      {
+        "name": "CTI Life Sciences"
+      },
+      {
+        "name": "Cambridge Innovation Capital"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Harrington Discovery Institute"
+      },
+      {
+        "name": "IRICoR"
+      },
+      {
+        "name": "Novateur Ventures"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/epitopea-conclut-des-ententes-de-financement",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Ability Biologics",
+    "date": "2024-06-18",
+    "stage": "Seed",
+    "amount": 18000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Amplitude Ventures"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "Charles River Laboratories"
+      },
+      {
+        "name": "Theodorus"
+      },
+      {
+        "name": "Alexandria Venture Investments"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/ability-biologics-annonce-un-financement-de-18-m-us-pour-la-generation-de-nouveaux-immunomodulateurs",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "Oligon Therapeutiques",
+    "date": "2025-09-24",
+    "stage": "equity",
+    "amount": 14000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "CTI Life Sciences"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://prod.cf.investquebec.com/fr/salle-de-presse/le-fonds-cti-life-sciences-lance-oligon-therapeutiques",
+    "source_name": "prod.cf.investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "SmartD Technologies",
+    "date": "2026-04-02",
+    "stage": "equity",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Desjardins Capital"
+      },
+      {
+        "name": "Hammond Power Solutions"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "Boreal"
+      },
+      {
+        "name": "SE Ventures"
+      }
+    ],
+    "source_url": "https://prod.cf.investquebec.com/fr/salle-de-presse/smartd-technologies-annonce-une-nouvelle-ronde-de-financement",
+    "source_name": "prod.cf.investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "Cultures Gen V",
+    "date": "2024-01-22",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/investissement-quebec-et-fondaction-soutiennent-lexpansion-de-cultures-gen-v-4919 ; rewritten summary of https://www.investquebec.com/fr/salle-de-presse/investissement-quebec-et-fondaction-soutiennent-lexpansion-de-cultures-gen-v",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Logistik Unicorp",
+    "date": "2026-12-02",
+    "stage": "equity",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/tout-sur-nous/salle-de-presse/logistik-unicorp-accueille-deux-nouveaux-actionnaires",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Groupe Somavrac",
+    "date": "2026-01-07",
+    "stage": "equity",
+    "amount": 113180000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds du développement économique",
+        "amount": 70000000,
+        "currency": "CAD",
+        "role": "preferred"
+      },
+      {
+        "name": "Fonds pour la croissance des entreprises québécoises",
+        "amount": 10000000,
+        "currency": "CAD"
+      },
+      {
+        "name": "Investissement Québec",
+        "amount": 33180000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/quebec-investit-dans-le-groupe-somavrac-pour-preserver-ses-activites-au-quebec",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Sirix",
+    "date": "2026-11-09",
+    "stage": "growth",
+    "amount": 3691000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Investissement Québec",
+        "amount": 3691000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://prod.cf.investquebec.com/fr/salle-de-presse/sirix-obtient-3-69-m-pour-accelerer-le-developpement-de-ses-technologies-d-ia",
+    "source_name": "prod.cf.investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Sofistic.AI",
+    "date": "2026-02-12",
+    "stage": "Seed",
+    "amount": 6800000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds Impulsion"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/sofisticai-sallie-au-fonds-impulsion",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "PixMob",
+    "date": "2026-06-08",
+    "stage": "equity",
+    "amount": 45000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "MontClerc Capital"
+      },
+      {
+        "name": "Investissement Québec"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/pixmob-lentree-de-montclerc-capital-et-dinvestissement-quebec-son-capital",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Prevu3D",
+    "date": "2026-03-09",
+    "stage": "growth",
+    "amount": 5000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ",
+        "amount": 5000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2026/20260309-investissements-5-millions-prevu3d",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "SMT Hautes Technologies",
+    "date": "2023-11-03",
+    "stage": "equity",
+    "amount": 68000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ",
+        "amount": 68000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2023/20231103-smt-haute-technologies",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20",
+    "stake": "minority"
+  },
+  {
+    "company": "Nord Quantique",
+    "date": "2026-12-07",
+    "stage": "A",
+    "amount": 64000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "BDC"
+      },
+      {
+        "name": "Bell Ventures"
+      },
+      {
+        "name": "Cadenza"
+      },
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Fonds gérés par Fidelity Investments Canada"
+      },
+      {
+        "name": "Plug and Play Ventures"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2026/20261207-nord-quantique-investissement",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "initial": 30000000
+  },
+  {
+    "company": "Groupe Blais Synergie",
+    "date": "2023-10-24",
+    "stage": "equity",
+    "amount": 11000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Fonds régionaux de solidarité FTQ Abitibi-Témiscamingue"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2023/20231024-groupe-blais-synergie",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20",
+    "stake": "minority"
+  },
+  {
+    "company": "Qohash",
+    "date": "2024-04-24",
+    "stage": "B",
+    "amount": 17400000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Export Development Canada"
+      },
+      {
+        "name": "Desjardins Capital"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2024/20240425-qohash-financement-serie-b-17m",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "Pultrall inc.",
+    "date": "2024-03-06",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fonds de solidarité FTQ"
+      },
+      {
+        "name": "Export Development Canada"
+      }
+    ],
+    "source_url": "https://www.fondsftq.com/fr-ca/salle-de-presse/communiques/2024/20240306-le-fonds-devient-actionnaire-minoritaire-de-pultrall",
+    "source_name": "fondsftq.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Big Bang ERP",
+    "date": "2018-07-06",
+    "stage": "growth",
+    "amount": 1000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction",
+        "amount": 1000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/?p=26941",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Icentia",
+    "date": "2026-08-18",
+    "stage": "growth",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction"
+      },
+      {
+        "name": "BDC"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "CIC Capital"
+      },
+      {
+        "name": "Theodorus"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/nouvelles/fondaction-et-la-bdc-investissent-dans-icentia-pour-accelerer-le-deploiement-dune-innovation-quebecoise-en-diagnostic-cardiovasculaire",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "GRYB",
+    "date": "2019-03-18",
+    "stage": "growth",
+    "amount": 5000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction",
+        "amount": 5000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/nouvelles/investissement-gryb",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "LB Laser inc.",
+    "date": "2019-02-19",
+    "stage": "growth",
+    "amount": 500000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Fondaction",
+        "amount": 500000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/nouvelles/fondaction-investissement-lblaser",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "org-9208a1b9d5d67cb51a94",
+    "date": "2021-06-15",
+    "stage": "D",
+    "amount": 375000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Ontario Teachers’ Pension Plan"
+      },
+      {
+        "name": "Fidelity Management & Research Company"
+      },
+      {
+        "name": "BDC"
+      },
+      {
+        "name": "Harmonic"
+      },
+      {
+        "name": "Index Ventures"
+      },
+      {
+        "name": "Garage Capital"
+      },
+      {
+        "name": "Blue Cloud Ventures"
+      }
+    ],
+    "source_url": "https://www.applyboard.com/blog/applyboard-series-d-funding",
+    "source_name": "applyboard.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "org-5410dbe93e61946c90b6",
+    "date": "2021-05-07",
+    "stage": "C",
+    "amount": 130000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Spark Capital"
+      },
+      {
+        "name": "Tiger Global"
+      },
+      {
+        "name": "Accel"
+      },
+      {
+        "name": "Bessemer Venture Partners"
+      },
+      {
+        "name": "FirstMark Capital"
+      },
+      {
+        "name": "Version One Ventures"
+      },
+      {
+        "name": "Burst Capital"
+      }
+    ],
+    "source_url": "https://www.prweb.com/releases/ada-raises-130m-series-c-round-at-a-1-2b-valuation-to-revolutionize-the-automated-customer-experience-acx--844630468.html",
+    "source_name": "prweb.com",
+    "retrieved_at": "2026-12-20",
+    "other_sources": [
+      "https://www.ada.cx/blog/we-ve-joined-the-unicorn-club-usd130m-raised-in-series-c-round-at-a-usd1-2b-valuation/"
+    ]
+  },
+  {
+    "company": "org-360863bbebebcec7f5f3",
+    "date": "2022-01-06",
+    "stage": "growth",
+    "amount": 350000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Vista Equity Partners"
+      }
+    ],
+    "source_url": "https://www.assent.com/blog/assent-compliance-announces-350-million-usd-investment-to-expand-global-footprint-in-supply-chain-sustainability-management-achieves-unicorn-status/",
+    "source_name": "assent.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "cc-4363507",
+    "date": "2022-11-07",
+    "stage": "growth",
+    "amount": 96000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Capital One",
+        "amount": 96000000,
+        "currency": "USD"
+      }
+    ],
+    "source_url": "https://media.hopper.com/news/hopper-secures-usd96-million-from-capital-one-and-announces-long-term",
+    "source_name": "media.hopper.com",
+    "retrieved_at": "2026-12-20",
+    "follow_on": true
+  },
+  {
+    "company": "cc-4292901",
+    "date": "2017-10-18",
+    "stage": "D",
+    "amount": 166000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "La Caisse",
+        "amount": 136000000,
+        "currency": "USD"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "Inovia Capital"
+      },
+      {
+        "name": "Silicon Valley Bank",
+        "role": "credit"
+      }
+    ],
+    "source_url": "https://www.prnewswire.com/news-releases/lightspeed-pos-announces-us-166-million-of-investment-led-by-caisse-de-depot-et-placement-du-quebec-651413293.html",
+    "source_name": "prnewswire.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "sec-0001765159",
+    "date": "2024-11-15",
+    "stage": "acquisition",
+    "amount": null,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Neon Maple Purchaser Inc."
+      }
+    ],
+    "source_url": "https://www.nuvei.com/posts/nuvei-announces-completion-of-going-private-transaction",
+    "source_name": "nuvei.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "parent": "Advent International",
+    "other_sources": [
+      "https://www.adventinternational.com/news/nuvei-enters-into-agreement-to-be-taken-private-by-advent-international-alongside-existing-canadian-shareholders-philip-fayer-novacap-and-cdpq-at-a-price-of-us34-00-per-share/"
+    ]
+  },
+  {
+    "company": "ca-clio",
+    "date": "2024-07-23",
+    "stage": "F",
+    "amount": 900000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "New Enterprise Associates"
+      },
+      {
+        "name": "Goldman Sachs Asset Management"
+      },
+      {
+        "name": "Sixth Street Growth"
+      },
+      {
+        "name": "CapitalG"
+      },
+      {
+        "name": "Tidemark"
+      }
+    ],
+    "source_url": "https://www.clio.com/uk/about/press/series-f/",
+    "source_name": "clio.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "ca-clio",
+    "date": "2021-04-27",
+    "stage": "E",
+    "amount": 110000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Fonds conseillés par T. Rowe Price Associates"
+      },
+      {
+        "name": "OMERS Growth Equity"
+      }
+    ],
+    "source_url": "https://www.clio.com/about/press/clio-secures-series-e/",
+    "source_name": "clio.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "ca-cohere",
+    "date": "2023-06-08",
+    "stage": "C",
+    "amount": 270000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Inovia Capital"
+      },
+      {
+        "name": "NVIDIA"
+      },
+      {
+        "name": "Oracle"
+      },
+      {
+        "name": "Salesforce Ventures"
+      },
+      {
+        "name": "DTCP"
+      },
+      {
+        "name": "Mirae Asset"
+      },
+      {
+        "name": "Schroders Capital"
+      },
+      {
+        "name": "SentinelOne"
+      },
+      {
+        "name": "Thomvest Ventures"
+      },
+      {
+        "name": "Index Ventures"
+      }
+    ],
+    "source_url": "https://cohere.com/blog/announcement",
+    "source_name": "cohere.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "ca-waabi",
+    "date": "2021-06-08",
+    "stage": "A",
+    "amount": 83500000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Khosla Ventures"
+      },
+      {
+        "name": "Uber"
+      },
+      {
+        "name": "Radical Ventures"
+      },
+      {
+        "name": "8VC"
+      },
+      {
+        "name": "OMERS Ventures"
+      },
+      {
+        "name": "BDC Capital – Women in Technology Venture Fund"
+      },
+      {
+        "name": "Aurora Innovation"
+      }
+    ],
+    "source_url": "https://www.globenewswire.com/news-release/2021/06/08/2243365/0/en/waabi-launches-to-build-a-pathway-to-commercially-viable-scalable-autonomous-driving.html",
+    "source_name": "globenewswire.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "ca-1password",
+    "date": "2021-07-27",
+    "stage": "B",
+    "amount": null,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Accel"
+      },
+      {
+        "name": "Sound Ventures"
+      }
+    ],
+    "source_url": "https://1password.com/blog/investing-in-our-future-again",
+    "source_name": "1password.com",
+    "retrieved_at": "2026-12-20",
+    "placement_id": "sec-0001792660-0000898432-21-000564"
+  },
+  {
+    "company": "ca-xanadu",
+    "date": "2022-11-09",
+    "stage": "C",
+    "amount": 100000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Georgian"
+      },
+      {
+        "name": "Porsche Automobil Holding SE"
+      },
+      {
+        "name": "Forward Investments"
+      },
+      {
+        "name": "Alumni Ventures"
+      },
+      {
+        "name": "Pegasus Tech Ventures"
+      },
+      {
+        "name": "Silicon Valley Bank"
+      },
+      {
+        "name": "Bessemer Venture Partners"
+      },
+      {
+        "name": "Capricorn"
+      },
+      {
+        "name": "BDC Capital"
+      }
+    ],
+    "source_url": "https://www.xanadu.ai/press/xanadu-closes-100M-USD-series-c-to-accelerate-development-of-fault-tolerant-quantum-computers",
+    "source_name": "xanadu.ai",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "ca-vention",
+    "date": "2022-05-10",
+    "stage": "C",
+    "amount": 95000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Georgian"
+      },
+      {
+        "name": "Fonds gérés par Fidelity Investments Canada"
+      },
+      {
+        "name": "White Star Capital"
+      },
+      {
+        "name": "Bain Capital Ventures"
+      },
+      {
+        "name": "Bolt Ventures"
+      }
+    ],
+    "source_url": "https://www.prnewswire.com/news-releases/vention-closes-a-95m-usud-series-c-financing-301542579.html",
+    "source_name": "prnewswire.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed"
+  },
+  {
+    "company": "ca-wealthsimple",
+    "date": "2021-05-03",
+    "stage": "growth",
+    "amount": 250000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Meritech"
+      },
+      {
+        "name": "Greylock"
+      }
+    ],
+    "source_url": "https://newsroom.wealthsimple.com/we-raised-750-million-were-using-it-to-make-money-easier-for-everyone",
+    "source_name": "newsroom.wealthsimple.com",
+    "retrieved_at": "2026-12-20",
+    "secondary": 500000000,
+    "other_sources": [
+      "https://www.powercorporation.com/en/news/press-releases/2021/power-corporations-fintech-strategy-creating-shareholder-value-wealthsimple-announces-750-million-equity-offering-122612/"
+    ]
+  },
+  {
+    "company": "Boralex",
+    "date": "2025-07-07",
+    "stage": "debt",
+    "amount": 250000000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "La Caisse",
+        "amount": 200000000,
+        "currency": "CAD"
+      },
+      {
+        "name": "Fondaction",
+        "amount": 50000000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.fondaction.com/nouvelles/la-caisse-et-fondaction-investissent-250-m-sous-forme-de-dette-subordonnee-dans-boralex/",
+    "source_name": "fondaction.com",
+    "retrieved_at": "2026-12-20",
+    "status": "closed",
+    "subordinated": true
+  },
+  {
+    "company": "PMI Structures",
+    "date": "2025-06-09",
+    "stage": "debt",
+    "amount": 2900000,
+    "currency": "CAD",
+    "participants": [
+      {
+        "name": "Investissement Québec",
+        "amount": 2900000,
+        "currency": "CAD"
+      }
+    ],
+    "source_url": "https://www.investquebec.com/fr/salle-de-presse/investissement-quebec-injecte-29-m-dans-lentreprise-pmi-structures",
+    "source_name": "investquebec.com",
+    "retrieved_at": "2026-12-20"
+  },
+  {
+    "company": "Talent.com",
+    "date": "2022-03-16",
+    "stage": "B",
+    "amount": 120000000,
+    "currency": "USD",
+    "participants": [
+      {
+        "name": "Inovia Capital"
+      },
+      {
+        "name": "La Caisse"
+      },
+      {
+        "name": "Investissement Québec"
+      },
+      {
+        "name": "Climb Ventures"
+      },
+      {
+        "name": "BDC Capital"
+      },
+      {
+        "name": "Fondaction"
+      },
+      {
+        "name": "HarbourVest Partners"
+      }
+    ],
+    "source_url": "https://www.newswire.ca/news-releases/talent-com-raises-120-million-us-series-b-to-accelerate-the-growth-of-its-next-generation-job-search-platform-837664100.html",
+    "source_name": "newswire.ca",
+    "retrieved_at": "2026-12-20"
+  }
+]
