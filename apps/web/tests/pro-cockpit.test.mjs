@@ -47,3 +47,37 @@ test("newer dashboard changes survive stale remote payloads and older schemas",(
   remote.pro_cockpit={...workspace,updated:31,active:0};
   assert.equal(api.mergeWorkspace(remote,local).pro_cockpit.active,0);
 });
+
+test("notes are committed synchronously before reload, separately for guest and each account",()=>{
+  const {api,localStorage}=localBrowser();
+  const note={label:"Banques",note:"Suivre la publication",color:"#397aca"};
+  const guest=api.cockpitKey();
+  const keyA=api.cockpitKey("A");
+  const keyB=api.cockpitKey("B");
+  api.saveLocalCockpit(guest,{notes:{RY:note}});
+  const prefs=api.parseCockpit(localStorage.getItem(guest));
+  assert.deepEqual(prefs.notes.RY,note);
+  assert.deepEqual(api.readLocalWorkspace().data.pro_cockpit,prefs);
+  api.saveLocalCockpit(keyA,{notes:{RY:{...note,label:"Compte A"}}});
+  api.saveLocalCockpit(keyB,{notes:{RY:{...note,label:"Compte B"}}});
+  api.saveLocalCockpit(keyA,{notes:{NA:note}});
+  assert.deepEqual(api.readLocalWorkspace("A").data.pro_cockpit.notes,{RY:{...note,label:"Compte A"},NA:note});
+  assert.deepEqual(api.readLocalWorkspace("B").data.pro_cockpit.notes,{RY:{...note,label:"Compte B"}});
+  assert.deepEqual(api.readLocalWorkspace().data.pro_cockpit,prefs);
+});
+
+test("an older workspace response cannot overwrite new edits, even in the same millisecond",()=>{
+  const {api,localStorage}=localBrowser();
+  const key=api.cockpitKey("A");
+  const pending=api.emptyWorkspace();
+  pending.pro_cockpit={active:1,layouts:{},notes:{},updated:Date.now()+5000};
+  api.writeLocalWorkspace(pending,"A");
+  const note={label:"Énergie",note:"Rapport annuel",color:"#247121"};
+  api.saveLocalCockpit(key,{notes:{ENB:note}});
+  const stored=api.parseCockpit(localStorage.getItem(key));
+  assert.ok(stored.updated>pending.pro_cockpit.updated);
+  api.writeLocalWorkspace(pending,"A");
+  assert.deepEqual(api.readLocalWorkspace("A").data.pro_cockpit,stored);
+  assert.deepEqual(stored.notes.ENB,note);
+  assert.equal(stored.active,1);
+});

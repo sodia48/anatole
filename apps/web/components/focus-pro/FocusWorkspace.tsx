@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
   useCallback,
   lazy, Suspense,
@@ -15,7 +16,7 @@ import { useAssistantContext } from "@/components/assistant/AssistantContextProv
 import { CompanyEcosystem } from "@/components/company-network/CompanyEcosystem";
 import { FocusRangeChart } from "@/components/chart/FocusRangeChart";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
-import { selectResearch } from "@/lib/research";
+import { listing, short, selectResearch } from "@/lib/research";
 import { FocusFundamentals, type FundamentalView } from "@/components/stock/FocusFundamentals";
 import { FocusDiagnostic } from "@/components/stock/FocusDiagnostic";
 import { FocusPeers } from "@/components/stock/FocusPeers";
@@ -112,8 +113,10 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
   const language = preferences.language;
   const ticker = initialSnapshot.quote.ticker.replace(/\.TO$/, "");
   const t=(fr:string,en:string)=>pick(language,fr,en);
-  const listed=initialSnapshot.quote.ticker;
-  const route=/\.(TO|NE|CN|V)$/.test(listed)||/^TSX/.test(initialSnapshot.quote.exchange)||/^\^|:/.test(listed)?ticker:(listed.includes(".")?"INTL:":"US:")+listed;
+  // Use the requested listing across quote refreshes. A bare TSX ticker can
+  // arrive with or without its exchange suffix, also in offline responses.
+  const requested=useParams<{ticker:string}>().ticker.replace(/%3a/ig,":");
+  const route=short(listing(requested))||ticker;
   const [replay,setReplay]=useState(false);
   const [mobile,selectPane]=useState(0);
   const [mode,setMode]=useState<ChartMode>("one");
@@ -193,17 +196,17 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
     setLayouts(local.focus_layouts);
     setScripts(local.focus_scripts);
     const saved = local.focus_layouts.find((item) => item.ticker === route);
-    if (saved) {
-      restore(saved);
-    }
+    // Both 1h and 4h span 3mo. Keep the saved candle size and its drawings
+    // for any compatible horizon.
     const horizon = new URLSearchParams(window.location.search).get("period");
     const frame = TIMEFRAMES.find(item => item.range === horizon);
-    if (frame) setLayout(old => ({...old, timeframe:frame.id}));
+    if (saved) restore(saved);
+    if (frame && !TIMEFRAMES.some(t=>t.id===saved?.timeframe && t.range===horizon)) {
+      setLayout(old => ({...old, timeframe:frame.id}));
+      setLink(createLink());
+    }
+    setClientReady(true);
   }, [route,restore]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setClientReady(true), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
   useEffect(() => {
     const timer = window.setTimeout(hydrateWorkspace, 0);
     window.addEventListener(WORKSPACE_SYNC_EVENT, hydrateWorkspace);

@@ -38,6 +38,13 @@ type DragState = {
   start: DrawingAnchor;
 };
 
+// Comparisons mount the left axis on the next chart frame. During that
+// transition its width() throws, even though its visibility is already true.
+// The right axis is permanent. Use the geometry of the last painted pane.
+function leftInset(chart: IChartApi) {
+  return Math.max(0, chart.chartElement().clientWidth - chart.timeScale().width() - chart.priceScale("right").width());
+}
+
 function pointerAnchor(
   event: ReactPointerEvent<SVGSVGElement> | ReactMouseEvent<SVGSVGElement>,
   chart: IChartApi,
@@ -45,7 +52,7 @@ function pointerAnchor(
   candles: Candle[],
 ): DrawingAnchor | null {
   const bounds = event.currentTarget.getBoundingClientRect();
-  const x = event.clientX - bounds.left-chart.priceScale("left").width();
+  const x = event.clientX - bounds.left-leftInset(chart);
   const y = event.clientY - bounds.top;
   const chartTime = chart.timeScale().coordinateToTime(x);
   const price = series.coordinateToPrice(y);
@@ -92,12 +99,13 @@ export function DrawingInteractionLayer({
   const projected = useMemo<Projected[]>(() => {
     void viewportVersion;
     if (!chart || !series) return [];
+    const inset = leftInset(chart);
     return drawings.filter(d=>!d.hidden).flatMap(item=>{
       const drawing=draft?.id===item.id?draft:item;
       const points = drawing.anchors.flatMap((anchor) => {
         const x = chart.timeScale().timeToCoordinate(anchor.time as Time);
         const y = series.priceToCoordinate(anchor.price);
-        return x === null || y === null ? [] : [{ x: Number(x)+chart.priceScale("left").width(), y: Number(y) }];
+        return x === null || y === null ? [] : [{ x: Number(x)+inset, y: Number(y) }];
       });
       return points.length ? [{ ...drawing, points }] : [];
     });
@@ -133,7 +141,7 @@ export function DrawingInteractionLayer({
     const svg = event.currentTarget.ownerSVGElement;
     if (!svg) return;
     const bounds = svg.getBoundingClientRect();
-    const time = chart.timeScale().coordinateToTime(event.clientX - bounds.left-chart.priceScale("left").width());
+    const time = chart.timeScale().coordinateToTime(event.clientX - bounds.left-leftInset(chart));
     const price = series.coordinateToPrice(event.clientY - bounds.top);
     if (typeof time !== "number" || price === null) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -228,7 +236,7 @@ export function DrawingInteractionLayer({
         const x = chart.timeScale().timeToCoordinate(anchor.time as Time);
         const y = series.priceToCoordinate(anchor.price);
         return x === null || y === null ? null : (
-          <circle key={index} cx={Number(x)+chart.priceScale("left").width()} cy={Number(y)} r={5} fill="#f6b94a" />
+          <circle key={index} cx={Number(x)+leftInset(chart)} cy={Number(y)} r={5} fill="#f6b94a" />
         );
       })}
     </svg>

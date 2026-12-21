@@ -1,4 +1,4 @@
-.pro-screen>details{padding-block:14px;border-bottom:1px solid var(--border)}
+.pro-screen{display:grid;gap:14px;min-width:0}.pro-screen>div,.pro-screen>section{min-width:0}.pro-screen>.pro-panel>details{padding-block:14px;border-bottom:1px solid var(--border)}
 .pro-screen tbody th a{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 8px;border:0;white-space:normal;max-width:260px}
 .pro-screen tbody th a small{grid-column:1/-1}
 .pro-screen td summary{font:inherit;list-style:none;line-height:42px}

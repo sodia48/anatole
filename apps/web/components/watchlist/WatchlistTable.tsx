@@ -19,6 +19,13 @@ export function WatchlistTable({ words,snapshot, details, dates, onRemove }: {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const {settings,save,key,hydrated}=useCockpit();
+  function saveNote(id:string, form:HTMLFormElement) {
+    const data = new FormData(form);
+    const text = (name:string) => String(data.get(name) ?? "").trim();
+    const note = {color:text("color"),label:text("label"),note:text("note")};
+    const editor = form.closest("details");
+    if (save({notes:{[id]:note}}) && editor) editor.open=false;
+  }
   const [group,setGroup]=useState("sector");
   const {items}=snapshot;
   const notable=items.toSorted((a,b)=>Math.abs(b.change_percent)-Math.abs(a.change_percent)).slice(0,3);
@@ -80,19 +87,15 @@ export function WatchlistTable({ words,snapshot, details, dates, onRemove }: {
               <a href={"/alertes?symbol="+encodeURIComponent(id)}>{words.createAlert}</a>
               {hydrated && <details>
                 <summary><i style={{backgroundColor:entry?.color}}/>{entry?.label||words.listsAndNote}{entry?.note?" •":""}</summary>
-                <form key={JSON.stringify(entry)} onSubmit={e=>{
-                  e.preventDefault();
-                  const data=new FormData(e.currentTarget);
-                  const text=(k:string)=>String(data.get(k)).trim();
-                  const notes={...settings.notes,[id]:{color:text("color"),label:text("label"),note:text("note")}};
-                  save({notes});
-                  e.currentTarget.closest("details")!.open=false;
-                }}>
+                <form key={JSON.stringify(entry)} onSubmit={e=>{e.preventDefault();saveNote(id,e.currentTarget);}}>
                   <label>{words.listTagsSeparated}
                     <input name="label" defaultValue={entry?.label} maxLength={32}/></label>
                   <label>{words.color}<input name="color" type="color" defaultValue={entry?.color||"#397aca"}/></label>
                   <label>{words.personalNote} · {id}<textarea name="note" defaultValue={entry?.note} maxLength={500}/></label>
-                  <button>{words.save}</button>
+                  <button type="submit" onClick={e=>{
+                    e.preventDefault();
+                    saveNote(id,e.currentTarget.form!);
+                  }}>{words.save}</button>
                 </form>
               </details>}
             </div>

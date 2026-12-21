@@ -270,6 +270,7 @@ export function FocusChart({
       if (marker) markerSelection.current?.(marker);
     };
     chart.timeScale().subscribeVisibleTimeRangeChange(refreshProjection);
+    chart.timeScale().subscribeSizeChange(refreshProjection);
     chart.subscribeClick(selectMarker);
     const observer = new ResizeObserver(refreshProjection);
     observer.observe(container);
@@ -284,6 +285,7 @@ export function FocusChart({
       priceLines.current=[];
       observer.disconnect();
       chart.timeScale().unsubscribeVisibleTimeRangeChange(refreshProjection);
+      chart.timeScale().unsubscribeSizeChange(refreshProjection);
       chart.unsubscribeClick(selectMarker);
       markers.detach();
       chart.remove();

@@ -1,4 +1,5 @@
 "use client";
+import {ArrowUp,ArrowDown,Filter} from "@/components/layout/AppIcons";
 import Link from "next/link";
 import {useState,useEffect} from "react";
 import {display} from "@/components/institutions/display";
@@ -52,7 +53,11 @@ export function ResearchTable({rows,fr}:{rows:Row[];fr:boolean}){
  const bounds=axes.map((_,i)=>{const a=dots.flatMap(d=>d.v[i]===null?[]:[d.v[i]]);return [Math.min(...a),Math.max(...a)]});
  const scale=(n:number,i:number)=>{const [a,b]=bounds[i];return a===b ? .5 : (n-a)/(b-a)};
  const item=dots.find(d=>d.r.ticker===hover)||dots[0];
- return <section className="pro-panel pro-screen">
+ const signalLabel=(value:Row["signal"])=>fr?value:({"Constructif":"Constructive","Fragile":"Fragile","Neutre":"Neutral","Momentum fort":"Strong momentum"} as Record<string,string>)[value||""]||value;
+ const compact=new Intl.NumberFormat(fr?"fr-CA":"en-CA",{notation:"compact",maximumFractionDigits:1});
+ const standard=cols.length===base.length&&cols.every((k,i)=>k===base[i]);
+ return <section className="pro-screen">
+ <div className="pro-panel">
  <details><summary>{fr?"Colonnes et modèles":"Columns and presets"}</summary>
  <div className="pro-row">{keys.map(k=><button key={k} aria-pressed={cols.includes(k)} onClick={()=>apply(cols.includes(k)?cols.filter(c=>c!==k):[...cols,k])}>{label(k)}</button>)}</div>
  <form className="pro-row" onSubmit={e=>{e.preventDefault();const name=String(new FormData(e.currentTarget).get("name")).trim();if(name)apply(cols,{...saved,[name]:cols});e.currentTarget.reset()}}>
@@ -78,11 +83,29 @@ export function ResearchTable({rows,fr}:{rows:Row[];fr:boolean}){
  </details>
  <div className="pro-row"><small>{fr?"Export des seuls indicateurs Anatole. Les cotes et données de tiers sont exclues.":"Export of Anatole indicators only. Quotes and third-party data excluded."}</small>
  <button onClick={()=>download(rows)}>CSV</button><button onClick={()=>window.print()}>PDF</button></div>
- <div className="pro-matrix"><table><thead><tr><th>{fr?"Titre":"Security"}</th>{cols.map(k=><th key={k}>{label(k)}</th>)}</tr></thead>
+ </div>
+ {standard?<section className="panel screener-table-wrap">
+        <div className="screener-table-head"><span>{fr?"Titre":"Security"}</span><span>{fr?"Prix":"Price"}</span><span>{fr?"Jour":"Day"}</span><span>{fr?"Momentum 20j":"20d momentum"}</span><span>RSI</span><span>{fr?"Volume relatif":"Relative volume"}</span><span>Score</span><span>{fr?"Signal":"Signal"}</span></div>
+        <div className="screener-rows">
+          {rows.slice(0,count).map((item: Row) => (
+            <Link prefetch={false} href={hr(item)} className="screener-row" key={item.ticker}>
+              <div className="screener-name"><strong>{item.symbol}</strong><span>{item.name}</span><small>{item.sector}</small>{points(item)}</div>
+              <strong>{val(item.price,"price")}</strong>
+              <span className={item.change_percent >= 0 ? "positive" : "negative"}>{item.change_percent >= 0 ? <ArrowUp size={13} /> : <ArrowDown size={13} />}{item.change_percent.toFixed(2)} %</span>
+              <span className={item.momentum_20d === null ? "" : item.momentum_20d >= 0 ? "positive" : "negative"}>{item.momentum_20d === null ? (fr?"N/D":"N/A") : `${item.momentum_20d.toFixed(2)} %`}</span>
+              <span>{item.rsi_14?.toFixed(1) ?? "—"}</span>
+              <span>{item.relative_volume === null ? (fr?"N/D":"N/A") : `${item.relative_volume.toFixed(2)}×`} <small>{compact.format(item.volume)}</small></span>
+              <span className="score-pill">{item.score === null ? (fr?"N/D":"N/A") : item.score.toFixed(0)}</span>
+              <span className={`signal-badge ${item.signal ? `signal-${item.signal.toLowerCase().replaceAll(" ", "-")}` : ""}`}>{item.signal ? signalLabel(item.signal) : (fr?"N/D":"N/A")}</span>
+            </Link>
+          ))}
+          {!rows.length ? <div className="empty-filter"><Filter size={24} /><strong>{fr?"Aucun titre ne correspond aux filtres.":"No securities match these filters."}</strong><span>{fr?"Réduis le score minimum ou élargis les critères.":"Lower the minimum score or broaden the criteria."}</span></div> : null}
+        </div>
+      </section>:<div className="pro-panel"><div className="pro-matrix"><table><thead><tr><th>{fr?"Titre":"Security"}</th>{cols.map(k=><th key={k}>{label(k)}</th>)}</tr></thead>
  <tbody>{rows.slice(0,count).map(r=><tr key={r.ticker}><th><Link prefetch={false} href={hr(r)}><b>{r.symbol}</b> {r.name}<small>{r.sector} · {r.source}</small>{points(r)}</Link></th>
- {cols.map(k=><td key={k} data-label={label(k)}>{k==="signal"?fr?r.signal:({"Constructif":"Constructive","Fragile":"Fragile","Neutre":"Neutral","Momentum fort":"Strong momentum"} as Record<string,string>)[r.signal||""]||r.signal:
- <details><summary>{val(numeric(r,k),k)}{k==="market_cap"?" "+(r.cap_currency||""):k==="relative_volume"?"×":""}</summary><small>{numeric(r,k)??"—"} · {["market_cap","roe","trailing_pe","earnings_growth","revenue_growth"].includes(k)?[r.ratios_source,r.ratios_at].join(" "):r.quote_as_of}</small></details>}</td>)}</tr>)}</tbody></table></div>
- {count<rows.length&&<button onClick={()=>more(count+45)}>{fr?"Afficher plus":"Show more"}</button>}
+ {cols.map(k=><td key={k} data-label={label(k)}>{k==="signal"?signalLabel(r.signal):
+ <details><summary>{val(numeric(r,k),k)}{k==="market_cap"?" "+(r.cap_currency||""):k==="relative_volume"?"×":""}</summary><small>{numeric(r,k)??"—"} · {["market_cap","roe","trailing_pe","earnings_growth","revenue_growth"].includes(k)?[r.ratios_source,r.ratios_at].join(" "):r.quote_as_of}</small></details>}</td>)}</tr>)}</tbody></table></div></div>}
+ {count<rows.length&&<div className="pro-panel"><button onClick={()=>more(count+45)}>{fr?"Afficher plus":"Show more"}</button></div>}
  <div className="pro-print">{rows.map(r=><p key={r.ticker}>{r.symbol} · {r.score??"—"} · {r.signal||"—"}</p>)}</div>
  </section>
 }

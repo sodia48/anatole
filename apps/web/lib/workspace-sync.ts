@@ -67,6 +67,26 @@ const KEYS = {
 // Anonymous annotations must never be merged into a signed-in workspace.
 export const cockpitKey = (owner?: string) => KEYS.pro_cockpit + (owner ? ":account:" + owner : ":guest");
 
+export function parseCockpit(raw: string | null): CockpitPreferences {
+  const data = parseJson<CockpitPreferences | null>(raw, null);
+  return data?.layouts && data.notes && Number.isInteger(data.active)
+    ? data : {active: 0, layouts: {}, notes: {}, updated: 0};
+}
+
+// Save against the current owner's latest copy, even if a quote refresh or
+// a second tab updated another security since the editor was opened.
+export function saveLocalCockpit(key: string, patch: Partial<CockpitPreferences>) {
+  const store = window.localStorage;
+  const current = parseCockpit(store.getItem(key));
+  const data = {
+    ...current, ...patch,
+    notes: {...current.notes, ...patch.notes},
+    updated: Math.max(Date.now(), (current.updated || 0) + 1),
+  };
+  store.setItem(key, JSON.stringify(data));
+  window.dispatchEvent(new Event("anatole:layout"));
+}
+
 const DEFAULT_PREFERENCES: SyncedPreferences = {
   theme: "dark",
   density: "comfortable",
@@ -408,7 +428,12 @@ export function writeLocalWorkspace(data: SyncedWorkspaceData, owner?: string): 
   }
   window.localStorage.setItem(KEYS.advisor_workspace, JSON.stringify(data.advisor_workspace ?? {}));
   window.localStorage.setItem(KEYS.cockpit_universe, data.cockpit_universe);
-  if (data.pro_cockpit) window.localStorage.setItem(cockpitKey(owner), JSON.stringify(data.pro_cockpit));
+  if (data.pro_cockpit) {
+    const key = cockpitKey(owner);
+    if (data.pro_cockpit.updated >= parseCockpit(window.localStorage.getItem(key)).updated) {
+      window.localStorage.setItem(key, JSON.stringify(data.pro_cockpit));
+    }
+  }
   window.localStorage.setItem(KEYS.comparator_symbols, JSON.stringify(data.comparator_symbols));
   window.localStorage.setItem(KEYS.focus_layouts, JSON.stringify((data.focus_layouts ?? []).slice(0, 10)));
   window.localStorage.setItem(KEYS.focus_scripts, JSON.stringify((data.focus_scripts ?? []).slice(0, 10)));
