@@ -319,6 +319,7 @@ export type WatchlistSummary = {
 };
 
 export type WatchlistSnapshot = {
+  details?: Record<string, { sector: string | null; closes: [number,number][] }> | null;
   tickers: string[];
   items: Quote[];
   summary: WatchlistSummary;
@@ -996,7 +997,12 @@ export type AlertMetric =
   | "rsi_14"
   | "momentum_20d"
   | "relative_volume"
+  | "ma_cross"
+  | "high_52w"
+  | "low_52w"
   | "score";
+
+export type AlertCondition = { metric: AlertMetric; operator: "above" | "below"; threshold: number };
 
 export type AlertType =
   | "price_level"
@@ -1006,6 +1012,8 @@ export type AlertType =
   | "strategy_signal";
 
 export type AlertRule = {
+  conditions?: AlertCondition[];
+  match?: "all" | "any";
   id: string;
   symbol: string;
   metric?: AlertMetric | null;

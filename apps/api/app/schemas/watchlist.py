@@ -7,6 +7,12 @@ from app.schemas.stocks import Quote
 
 class WatchlistRequest(BaseModel):
     tickers: list[str] = Field(min_length=1, max_length=30)
+    details: bool = False
+
+
+class WatchlistDetail(BaseModel):
+    sector: str | None = None
+    closes: list[tuple[int, float]]
 
 
 class WatchlistSummary(BaseModel):
@@ -22,3 +28,4 @@ class WatchlistSnapshot(BaseModel):
     summary: WatchlistSummary
     generated_at: datetime
     refresh_after_seconds: int = 20
+    details: dict[str, WatchlistDetail] | None = None

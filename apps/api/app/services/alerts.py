@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from datetime import UTC, datetime, timedelta
 
 from app.schemas.workspace import (
@@ -17,6 +18,7 @@ from app.services.technical_analysis import (
     crossed_above,
     crossed_below,
     latest_value,
+    sma,
 )
 from app.services.analysis import analysis_service
 from app.services.earnings_calendar import earnings_calendar_service
@@ -33,7 +35,79 @@ _METRIC_LABELS = {
     "momentum_20d": ("Momentum 20 séances", "%"),
     "relative_volume": ("Volume relatif", "x"),
     "score": ("Score Anatole", "/100"),
+    "ma_cross": ("Croisement MM 20 / 50", ""),
+    "high_52w": ("Sommet sur 52 semaines", ""),
+    "low_52w": ("Creux sur 52 semaines", ""),
 }
+
+_SIGNALS = {"ma_cross", "high_52w", "low_52w"}
+
+
+def _needs_year(rule) -> bool:
+    return any(test.metric in {"high_52w", "low_52w"} for test in [rule, *rule.conditions])
+
+
+def _condition(condition, values, candles):
+    """Return a nullable verdict, observed value and comparison value."""
+    metric = condition.metric
+    above = condition.operator == "above"
+    if metric == "ma_cross":
+        if len(candles) < 51:
+            return None, None, None
+        closes = [c.close for c in candles[-51:]]
+        if not all(math.isfinite(p) and p > 0 for p in closes):
+            return None, None, None
+        fast, slow = sma(closes, 20), sma(closes, 50)
+        crossed = crossed_above if above else crossed_below
+        return crossed(fast, slow), fast[-1], slow[-1]
+    if metric in {"high_52w", "low_52w"}:
+        # Only the last observed session can set the record. Insufficient
+        # coverage must not turn a young security's high into a 52-week high.
+        cutoff = candles[-1].time - 364 * 86400
+        previous = [c for c in candles[:-1] if cutoff <= c.time < candles[-1].time]
+        if (len(previous) < 200 or candles[0].time > cutoff or
+                previous[0].time > cutoff + 7 * 86400):
+            return None, None, None
+        high = metric == "high_52w"
+        prices = [c.high if high else c.low for c in [*previous, candles[-1]]]
+        if not all(math.isfinite(p) and p > 0 for p in prices):
+            return None, None, None
+        level = (max if high else min)(prices[:-1])
+        return (prices[-1] > level if high else prices[-1] < level), prices[-1], level
+    current = values[metric]
+    if current is None or not math.isfinite(current):
+        return None, None, condition.threshold
+    return (current >= condition.threshold if above else current <= condition.threshold), current, condition.threshold
+
+
+def _combined(rule, symbol, quote, candles, values, evaluated_at):
+    tests = [rule, *rule.conditions]
+    checks = [_condition(test, values, candles) for test in tests]
+    verdicts = [row[0] for row in checks]
+    # A missing value cannot satisfy a condition. An OR remains decidable
+    # when another condition is true, as does an AND with a false predicate.
+    any_of = rule.match == "any"
+    triggered = any(verdicts) if any_of else all(verdicts)
+    unavailable = None in verdicts and (not triggered if any_of else False not in verdicts)
+    labels = []
+    for test, (_, current, threshold) in zip(tests, checks, strict=True):
+        name, unit = _METRIC_LABELS[test.metric]
+        if test.metric == "ma_cross":
+            name += " haussier" if test.operator == "above" else " baissier"
+        if test.metric in _SIGNALS:
+            labels.append(f"{name} ({_format(current, unit)} / {_format(threshold, unit)})")
+        else:
+            operator = "≥" if test.operator == "above" else "≤"
+            labels.append(f"{name} {_format(current, unit)} {operator} {_format(threshold, unit)}")
+    description = (" OU " if any_of else " ET ").join(labels)
+    return AlertEvaluation(
+        id=rule.id, symbol=symbol, name=quote.name or symbol, metric=rule.metric,
+        operator=rule.operator, metric_label=description, current_value=checks[0][1],
+        threshold=checks[0][2], unit=_METRIC_LABELS[rule.metric][1], triggered=triggered,
+        status="unavailable" if unavailable else "triggered" if triggered else "monitoring",
+        message=description, source=quote.source, evaluated_at=evaluated_at,
+        event_fingerprint=f"{symbol}:{candles[-1].time}" if triggered else None,
+    )
 
 
 def _key(value: str) -> str:
@@ -163,17 +237,29 @@ class AlertService:
             )
         )
         if enabled_symbols:
-            quotes, histories = await asyncio.gather(
+            # A second rule on the same security must not change the lookback
+            # used for its existing indicators, RSI or backtest signals.
+            windows: dict[bool, list[str]] = {False: [], True: []}
+            for rule in request.rules:
+                if rule.enabled and rule.kind == "threshold":
+                    window = windows[_needs_year(rule)]
+                    key = rule.symbol.strip().upper().removesuffix(".TO")
+                    if key not in window:
+                        window.append(key)
+
+            async def load_history(annual: bool):
+                if not windows[annual]:
+                    return {}
+                return await market_data_service.get_history_many(
+                    windows[annual], range_="2y" if annual else "3mo", interval="1d", concurrency=6
+                )
+
+            quotes, histories, annual_histories = await asyncio.gather(
                 market_data_service.get_quotes(enabled_symbols),
-                market_data_service.get_history_many(
-                    enabled_symbols,
-                    range_="3mo",
-                    interval="1d",
-                    concurrency=6,
-                ),
+                load_history(False), load_history(True),
             )
         else:
-            quotes, histories = [], {}
+            quotes, histories, annual_histories = [], {}, {}
         quote_by_symbol = {_key(item.symbol): item for item in quotes}
         quote_by_symbol.update({_key(item.ticker): item for item in quotes})
         evaluated_at = datetime.now(UTC)
@@ -210,8 +296,8 @@ class AlertService:
                 )
                 continue
 
-            quote = quote_by_symbol.get(symbol)
-            candles = histories.get(symbol, [])
+            quote = quote_by_symbol.get(_key(symbol))
+            candles = (annual_histories if _needs_year(rule) else histories).get(symbol, [])
             if quote is None or not candles:
                 items.append(
                     AlertEvaluation(
@@ -254,6 +340,9 @@ class AlertService:
                             technicals.trend,
                         ) if momentum is not None and relative_volume is not None else None,
                     }
+                    if rule.conditions or rule.metric in _SIGNALS:
+                        items.append(_combined(rule, symbol, quote, candles, values, evaluated_at))
+                        continue
                     current = values[rule.metric]
                     threshold = rule.threshold
                     triggered = (

@@ -10,6 +10,7 @@ import { MarketHeatmap } from "./MarketHeatmap";
 import { QuoteTape } from "./QuoteTape";
 import { MoversList } from "./MoversList";
 import { CanadaRatesCard } from "./CanadaRatesCard";
+import { Workspace, type WorkspaceCopy } from "./Workspace";
 import {
   getCockpitSnapshot,
   type CockpitUniverse,
@@ -63,9 +64,10 @@ function refreshDescription(seconds: number, language: AnatoleLanguage): string 
   return pick(language, `actualisation environ toutes les ${minutes} minutes`, `refreshes about every ${minutes} minutes`);
 }
 
-export function CockpitClient() {
+export function CockpitClient(copy: WorkspaceCopy) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words=copy.words[language];
   const [universe, setUniverse] = useState<CockpitUniverse>("tsx60");
   const [ready, setReady] = useState(false);
   const [initialSector, setInitialSector] = useState<string | null>(null);
@@ -115,6 +117,7 @@ export function CockpitClient() {
 
       try {
         const data = await getCockpitSnapshot(target, signal);
+        if (signal?.aborted || requestId !== requestIdRef.current) return;
         setSnapshots((current) => ({ ...current, [target]: data }));
 
         if (target === universeRef.current) {
@@ -127,8 +130,8 @@ export function CockpitClient() {
         ) {
           setError(
             target === "composite"
-              ? pick(language, "Le TSX Composite n’a pas pu être chargé. La dernière carte valide sera conservée et une nouvelle tentative sera faite automatiquement.", "The TSX Composite could not be loaded. The last valid map will be kept and Anatole will retry automatically.")
-              : pick(language, "Le cockpit n’a pas pu récupérer les données. Une nouvelle tentative sera faite automatiquement.", "The Cockpit could not retrieve data. Anatole will retry automatically."),
+              ? words.theTsxComposite
+              : words.theCockpitCould,
           );
         }
       } finally {
@@ -140,7 +143,7 @@ export function CockpitClient() {
         }
       }
     },
-    [language],
+    [words],
   );
 
   useEffect(() => {
@@ -153,7 +156,7 @@ export function CockpitClient() {
 
     const interval = window.setInterval(
       () => {
-        if (!document.hidden) void load(universe);
+        if (!document.hidden) void load(universe, controller.signal);
       },
       UNIVERSES[universe].interval,
     );
@@ -177,11 +180,11 @@ export function CockpitClient() {
   const universeSelector = (
     <fieldset className="cockpit-universe-switcher">
       <legend>
-        {pick(language, "Univers de marché", "Market universe")}
+        {words.marketUniverse}
         <span
           className="cockpit-universe-help"
-          title={pick(language, "Change uniquement les sociétés affichées dans le Cockpit.", "Only changes the companies displayed in the Cockpit.")}
-          aria-label={pick(language, "Aide sur l’univers de marché", "Market universe help")}
+          title={words.onlyChangesThe}
+          aria-label={words.marketUniverseHelp}
         >
           ?
         </span>
@@ -228,19 +231,19 @@ export function CockpitClient() {
           <div className="cockpit-header-copy">
             <span className="eyebrow">ANATOLE COCKPIT</span>
             <h1>{selectedUniverse.label}</h1>
-            <p>{pick(language, "Choisis l’univers que tu souhaites lire dans la carte du marché.", "Choose the universe you want to explore in the market map.")}</p>
+            <p>{words.chooseTheUniverse}</p>
           </div>
           {universeSelector}
         </header>
         <section className="panel cockpit-loading">
           <span className="live-dot" />
           <div>
-            <h1>{pick(language, "Préparation du Cockpit", "Preparing the Cockpit")} {selectedUniverse.shortLabel}</h1>
+            <h1>{words.preparingTheCockpit} {selectedUniverse.shortLabel}</h1>
             <p>
               {error ??
                 (universe === "composite"
-                  ? pick(language, "Chargement des sociétés du marché canadien élargi. Le premier affichage peut prendre quelques secondes.", "Loading the broader Canadian market. The initial view may take a few seconds.")
-                  : pick(language, "Connexion aux données de marché…", "Connecting to market data…"))}
+                  ? words.loadingTheBroader
+                  : words.connectingToMarket)}
             </p>
           </div>
         </section>
@@ -257,17 +260,17 @@ export function CockpitClient() {
           <span className="eyebrow">ANATOLE COCKPIT</span>
           <h1>{snapshot.universe}</h1>
           <p>
-            {pick(language, "Lecture automatique du marché canadien", "Automated Canadian market overview")} · {refreshDescription(snapshot.refresh_after_seconds, language)}
+            {words.automatedCanadianMarket} · {refreshDescription(snapshot.refresh_after_seconds, language)}
           </p>
         </div>
         <div className="cockpit-market-score">
-          <span>{pick(language, "Variation pondérée", "Weighted change")}</span>
+          <span>{words.weightedChange}</span>
           <strong className={marketPositive ? "positive" : "negative"}>
             {marketPositive ? "+" : ""}
             {snapshot.weighted_change_percent.toFixed(2)}%
           </strong>
           <small className={refreshing ? "is-refreshing" : ""}>
-            {refreshing ? pick(language, "Actualisation…", "Refreshing…") : pick(language, "Flux actif", "Live feed")}
+            {refreshing ? words.refreshing : words.liveFeed}
           </small>
         </div>
         {universeSelector}
@@ -275,48 +278,45 @@ export function CockpitClient() {
 
       {error ? <div className="cockpit-warning">{error}</div> : null}
 
-      <QuoteTape key={universe} tiles={snapshot.constituents} language={language} />
-
-      <section className="cockpit-kpis">
+      <Workspace {...copy} tiles={snapshot.constituents} language={language} widgets={{
+      tape: <QuoteTape key={universe} tiles={snapshot.constituents} language={language} />,
+      breadth: <section className="cockpit-kpis">
         <article className="panel cockpit-kpi">
-          <span>{pick(language, "Progressions", "Advancers")}</span>
+          <span>{words.advancers}</span>
           <strong className="positive">{snapshot.breadth.advancers}</strong>
         </article>
         <article className="panel cockpit-kpi">
-          <span>{pick(language, "Baisses", "Decliners")}</span>
+          <span>{words.decliners}</span>
           <strong className="negative">{snapshot.breadth.decliners}</strong>
         </article>
         <article className="panel cockpit-kpi">
-          <span>{pick(language, "Inchangées", "Unchanged")}</span>
+          <span>{words.unchanged}</span>
           <strong>{snapshot.breadth.unchanged}</strong>
         </article>
         <article className="panel cockpit-kpi">
-          <span>{pick(language, "Ratio de hausse", "Advance ratio")}</span>
+          <span>{words.advanceRatio}</span>
           <strong>{snapshot.breadth.advance_ratio.toFixed(0)}%</strong>
         </article>
-      </section>
-
-      <MarketHeatmap
+      </section>,
+      map: <MarketHeatmap words={words}
         initialSector={initialSector}
         tiles={snapshot.constituents}
         universeLabel={snapshot.universe}
-      />
-
-      <section className="cockpit-lower-grid">
-        <div className="cockpit-movers-grid">
-          <MoversList title={pick(language, "Meilleures variations", "Top gainers")} items={snapshot.top_gainers} />
-          <MoversList title={pick(language, "Plus fortes baisses", "Top losers")} items={snapshot.top_losers} />
-        </div>
-        <section className="panel sectors-panel">
+      />,
+      movers: <div className="cockpit-movers-grid">
+          <MoversList title={words.topGainers} items={snapshot.top_gainers} />
+          <MoversList title={words.topLosers} items={snapshot.top_losers} />
+        </div>,
+      sectors: <section className="panel sectors-panel">
           <div className="cockpit-section-heading">
-            <h2>{pick(language, "Contribution sectorielle", "Sector contribution")}</h2>
+            <h2>{words.sectorContribution}</h2>
           </div>
           <div className="sector-list">
             {snapshot.sectors.map((sector) => (
               <div className="sector-row" key={sector.sector}>
                 <div>
                   <strong>{sector.sector}</strong>
-                  <span>{sector.weight.toFixed(1)}% {pick(language, "du panier", "of basket")}</span>
+                  <span>{sector.weight.toFixed(1)}% {words.ofBasket}</span>
                 </div>
                 <div className={sector.change_percent >= 0 ? "positive" : "negative"}>
                   <strong>
@@ -330,13 +330,12 @@ export function CockpitClient() {
               </div>
             ))}
           </div>
-        </section>
-      </section>
-
-      <CanadaRatesCard language={language} />
+        </section>,
+      rates: <CanadaRatesCard language={language} />,
+      }} />
 
       <footer className="status-footer">
-        {pick(language, "Mis à jour", "Updated")} {new Date(snapshot.generated_at).toLocaleTimeString(localeFor(language))} · {snapshot.constituents.length} {pick(language, "titres", "securities")} · {pick(language, "Univers au", "Universe as of")} {snapshot.universe_as_of} ({snapshot.universe_source}) · {pick(language, "Cotations publiques potentiellement différées", "Public quotes may be delayed")}
+        {words.updated} {new Date(snapshot.generated_at).toLocaleTimeString(localeFor(language))} · {snapshot.constituents.length} {words.securities} · {words.universeAsOf} {snapshot.universe_as_of} ({snapshot.universe_source}) · {words.publicQuotesMay}
       </footer>
     </div>
   );

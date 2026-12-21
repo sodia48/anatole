@@ -491,7 +491,7 @@ function MetricCard({
   );
 }
 
-export function Canada360Client() {
+export function Canada360Client({initialProvince=null}:{initialProvince?:string|null}) {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const [snapshot, setSnapshot] =
@@ -504,7 +504,7 @@ export function Canada360Client() {
   const [clientStale, setClientStale] =
     useState(false);
   const [selectedProvinceCode, setSelectedProvinceCode] =
-    useState<string | null>(null);
+    useState<string | null>(initialProvince);
   const [comparisonMetricKey, setComparisonMetricKey] =
     useState<ComparisonMetricKey>("real_gdp");
   const [comparisonMode, setComparisonMode] =

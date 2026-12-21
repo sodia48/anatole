@@ -1210,6 +1210,16 @@ class FundamentalsService:
             finally:
                 self._refresh_tasks.pop(symbol, None)
 
+    def recent_snapshot(self, ticker: str) -> FundamentalSnapshot | None:
+        """Use fresh native observations already loaded. Never fan out across a whole index."""
+        cached = self._cache.get(market_data_service.normalize_ticker(ticker))
+        if not cached:
+            return None
+        since, snapshot = cached
+        if snapshot.stale or snapshot.status == "unavailable" or monotonic() - since >= snapshot.refresh_after_seconds:
+            return None
+        return snapshot
+
     async def get_snapshot(self, ticker: str) -> FundamentalSnapshot:
         symbol = market_data_service.normalize_ticker(ticker)
         if symbol not in self._cache:

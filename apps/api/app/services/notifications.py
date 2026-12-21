@@ -563,7 +563,7 @@ class NotificationService:
             rule = rules.get(item.id)
             fundamental = bool(rule and rule.event_type and rule.event_type.startswith("fundamental_"))
             route = f"/focus/{item.symbol}"
-            if fundamental:
+            if fundamental or (rule and (rule.conditions or rule.metric in {"ma_cross", "high_52w", "low_52w"})):
                 rule_digest = hashlib.sha256(item.id.encode("utf-8")).hexdigest()[:16]
                 route = f"{route}?alert={rule_digest}"
                 if await self._alert_in_cooldown(user_id, route, rule.cooldown_minutes):

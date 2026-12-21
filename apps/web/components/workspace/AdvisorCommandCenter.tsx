@@ -21,6 +21,7 @@ import {
 } from "@/components/layout/AppIcons";
 import { useEffect, useState } from "react";
 
+import { useAdviceCopy } from "./AdviceCopy";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
 import { futureValue } from "@/lib/conseil12-math";
 import type {
@@ -1286,6 +1287,7 @@ export function AdvisorCommandCenter({
   onOpenAnalysis: () => void;
   compact?: boolean;
 }) {
+  const copy = useAdviceCopy("AdvisorCommandCenter", language);
   const [tab, setTab] = useState<CommandTab>("overview");
   const visibleTab = compact ? "scenarios" : tab;
   const [monthlyDelta, setMonthlyDelta] = useState(0);
@@ -1436,11 +1438,7 @@ export function AdvisorCommandCenter({
   const sensitivity: SensitivityLever[] = [
     {
       id: "monthly",
-      title: pick(
-        language,
-        "+200 $ / mois — test",
-        "+$200 / month — test",
-      ),
+      title: copy.v200_month,
       value:
         baseTargetMonths != null && plus200Months != null
           ? pick(
@@ -1449,11 +1447,7 @@ export function AdvisorCommandCenter({
               `${Math.max(0, baseTargetMonths - plus200Months)} months difference`,
             )
           : "N/D",
-      detail: pick(
-        language,
-        "Mesure uniquement l’effet mathématique d’une contribution plus élevée.",
-        "Measures only the mathematical effect of a higher contribution.",
-      ),
+      detail: copy.measures_only,
       strength:
         baseTargetMonths != null && plus200Months != null
           ? Math.max(0, baseTargetMonths - plus200Months)
@@ -1461,11 +1455,7 @@ export function AdvisorCommandCenter({
     },
     {
       id: "upfront",
-      title: pick(
-        language,
-        "+5 000 $ aujourd’hui — test",
-        "+$5,000 today — test",
-      ),
+      title: copy.v5000_today,
       value:
         baseTargetMonths != null && plus5000Months != null
           ? pick(
@@ -1474,11 +1464,7 @@ export function AdvisorCommandCenter({
               `${Math.max(0, baseTargetMonths - plus5000Months)} months difference`,
             )
           : "N/D",
-      detail: pick(
-        language,
-        "Mesure l’effet d’un capital initial hypothétique plus élevé.",
-        "Measures the effect of a hypothetical higher starting amount.",
-      ),
+      detail: copy.measures_effect,
       strength:
         baseTargetMonths != null && plus5000Months != null
           ? Math.max(0, baseTargetMonths - plus5000Months)
@@ -1486,7 +1472,7 @@ export function AdvisorCommandCenter({
     },
     {
       id: "horizon",
-      title: pick(language, "+1 an d’horizon — test", "+1 year horizon — test"),
+      title: copy.v1_year,
       value:
         baselineRequired != null && longerRequired != null
           ? pick(
@@ -1495,11 +1481,7 @@ export function AdvisorCommandCenter({
               `${formatMoney(Math.max(0, baselineRequired - longerRequired), profile.currency, language)} / month less required pace`,
             )
           : "N/D",
-      detail: pick(
-        language,
-        "Mesure l’effet du temps sur le rythme mensuel requis.",
-        "Measures how additional time changes the required monthly pace.",
-      ),
+      detail: copy.measures_how,
       strength:
         baselineRequired != null && longerRequired != null
           ? Math.max(
@@ -1521,61 +1503,37 @@ export function AdvisorCommandCenter({
     {
       missing: profile.target_amount == null,
       label: pick(language, "Montant cible", "Target amount"),
-      detail: pick(
-        language,
-        "Sans cible, Anatole ne peut pas mesurer l’écart ni les jalons.",
-        "Without a target, Anatole cannot measure the gap or milestones.",
-      ),
+      detail: copy.without_target,
       target: "profile",
     },
     {
       missing: profile.horizon_years == null,
       label: pick(language, "Horizon", "Horizon"),
-      detail: pick(
-        language,
-        "L’horizon détermine le rythme mathématique nécessaire.",
-        "The horizon determines the mathematical pace required.",
-      ),
+      detail: copy.horizon_determi,
       target: "profile",
     },
     {
       missing: profile.current_savings == null,
-      label: pick(language, "Capital disponible", "Available capital"),
-      detail: pick(
-        language,
-        "Le point de départ est nécessaire pour situer la progression.",
-        "The starting point is required to position progress.",
-      ),
+      label: copy.available_capit,
+      detail: copy.starting_point,
       target: "profile",
     },
     {
       missing: profile.essential_monthly_expenses == null,
-      label: pick(language, "Dépenses essentielles", "Essential expenses"),
-      detail: pick(
-        language,
-        "Ce chiffre permet de mesurer la couverture de la réserve.",
-        "This figure measures reserve coverage.",
-      ),
+      label: copy.essential_expen,
+      detail: copy.figure_measures,
       target: "profile",
     },
     {
       missing: profile.liquid_reserve == null,
       label: pick(language, "Réserve liquide", "Liquid reserve"),
-      detail: pick(
-        language,
-        "La réserve précise la marge de sécurité à court terme.",
-        "The reserve clarifies short-term financial flexibility.",
-      ),
+      detail: copy.reserve_clarifi,
       target: "profile",
     },
     {
       missing: household.monthlyIncome == null,
-      label: pick(language, "Revenu mensuel net", "Net monthly income"),
-      detail: pick(
-        language,
-        "Il complète le jumeau financier et permet de calculer un flux mensuel déclaré.",
-        "It completes the financial twin and enables a declared monthly cash-flow view.",
-      ),
+      label: copy.net_monthly,
+      detail: copy.it_completes,
       target: "twin",
     },
   ];
@@ -1592,11 +1550,7 @@ export function AdvisorCommandCenter({
     alerts.push({
       id: "pace",
       tone: "attention",
-      title: pick(
-        language,
-        "La trajectoire actuelle dépasse l’horizon choisi",
-        "Current trajectory extends beyond the chosen horizon",
-      ),
+      title: copy.current_traject,
       detail: pick(
         language,
         `Au rythme déclaré, l’atteinte mathématique se situe vers ${monthLabel(baseTargetMonths, language)}, contre une cible de ${horizonDateLabel(baseYears, language)}.`,
@@ -1608,27 +1562,15 @@ export function AdvisorCommandCenter({
     alerts.push({
       id: "near_target",
       tone: "info",
-      title: pick(
-        language,
-        "L’objectif entre dans une fenêtre de 18 mois",
-        "The goal is entering an 18-month window",
-      ),
-      detail: pick(
-        language,
-        "Les hypothèses de liquidité et d’échéancier deviennent particulièrement sensibles à mesure que la date approche.",
-        "Liquidity and timing assumptions become especially sensitive as the date approaches.",
-      ),
+      title: copy.goal_entering,
+      detail: copy.liquidity_timin,
     });
   }
   if (reserveMonths != null && reserveMonths < 3) {
     alerts.push({
       id: "reserve",
       tone: "attention",
-      title: pick(
-        language,
-        "Réserve déclarée sous 3 mois de dépenses",
-        "Declared reserve is below 3 months of expenses",
-      ),
+      title: copy.declared_reserv,
       detail: pick(
         language,
         `La couverture actuelle est d’environ ${reserveMonths.toFixed(1)} mois. Anatole la signale comme contrainte de liquidité, sans prescrire de niveau.`,
@@ -1640,11 +1582,7 @@ export function AdvisorCommandCenter({
     alerts.push({
       id: "progress_change",
       tone: "progress",
-      title: pick(
-        language,
-        "Le capital déclaré a changé depuis la référence précédente",
-        "Declared capital changed since the previous reference",
-      ),
+      title: copy.declared_capita,
       detail: pick(
         language,
         `${previousDelta >= 0 ? "+" : ""}${formatMoney(previousDelta, profile.currency, language)} depuis le dernier snapshot local disponible.`,
@@ -1665,11 +1603,7 @@ export function AdvisorCommandCenter({
           `Jalon ${reached} % atteint`,
           `${reached}% milestone reached`,
         ),
-        detail: pick(
-          language,
-          "Le jalon est calculé uniquement à partir du capital déclaré et de la cible.",
-          "The milestone is calculated only from declared capital and target.",
-        ),
+        detail: copy.milestone_calcu,
       });
     }
   }
@@ -1792,29 +1726,13 @@ export function AdvisorCommandCenter({
           </span>
           <h2>
             {dashboardMode
-              ? pick(
-                  language,
-                  "Voici où en est ton plan.",
-                  "Here is where your plan stands.",
-                )
-              : pick(
-                  language,
-                  "Ton plan se met à jour pendant que tu réponds.",
-                  "Your plan updates as you answer.",
-                )}
+              ? copy.here_where
+              : copy.plan_updates}
           </h2>
           <p>
             {dashboardMode
-              ? pick(
-                  language,
-                  "Progression, trajectoire, scénarios, jalons et données manquantes réunis dans un seul cockpit.",
-                  "Progress, trajectory, scenarios, milestones and missing inputs in one cockpit.",
-                )
-              : pick(
-                  language,
-                  "Le cockpit se construit en parallèle du questionnaire et devient ta page d’accueil Conseil une fois le premier parcours terminé.",
-                  "The cockpit is built alongside the questionnaire and becomes your Advice home after the first journey.",
-                )}
+              ? copy.progress_trajec
+              : copy.cockpit_built}
           </p>
         </div>
 
@@ -1844,16 +1762,12 @@ export function AdvisorCommandCenter({
             <div>
               <span>{pick(language, "MES OBJECTIFS", "MY GOALS")}</span>
               <strong>
-                {pick(
-                  language,
-                  "Passe d’un objectif à l’autre sans recréer le profil.",
-                  "Switch goals without rebuilding the profile.",
-                )}
+                {copy.switch_goals}
               </strong>
             </div>
             <button type="button" onClick={saveGoal}>
               <Save size={12} />
-              {pick(language, "Enregistrer l’objectif actuel", "Save current goal")}
+              {copy.save_current}
             </button>
           </div>
 
@@ -1968,7 +1882,7 @@ export function AdvisorCommandCenter({
               <div
                 className={"acc-progressTrack"}
                 role="progressbar"
-                aria-label={pick(language, "Progression vers lâ€™objectif", "Progress toward goal")}
+                aria-label={copy.progress_toward}
                 aria-valuenow={Math.round(progress)}
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -1986,14 +1900,10 @@ export function AdvisorCommandCenter({
 
             <div className={"acc-primaryDates"}>
               <article>
-                <span>{pick(language, "Projection actuelle", "Current projection")}</span>
+                <span>{copy.current_project}</span>
                 <strong>{monthLabel(baseTargetMonths, language)}</strong>
                 <small>
-                  {pick(
-                    language,
-                    "Rythme déclaré, sans hypothèse de croissance",
-                    "Declared pace, with no growth assumption",
-                  )}
+                  {copy.declared_pace}
                 </small>
               </article>
               <article>
@@ -2008,7 +1918,7 @@ export function AdvisorCommandCenter({
                 </strong>
                 <small>
                   {baselineRequired == null
-                    ? pick(language, "Rythme requis N/D", "Required pace N/A")
+                    ? copy.required_pace
                     : pick(
                         language,
                         `Rythme mathématique cible : ${formatMoney(baselineRequired, profile.currency, language)} / mois`,
@@ -2042,11 +1952,7 @@ export function AdvisorCommandCenter({
                 <div>
                   <span><Bell size={13} />{pick(language, "VEILLE DU PLAN", "PLAN WATCH")}</span>
                   <strong>
-                    {pick(
-                      language,
-                      "Signaux calculés à partir de ton plan",
-                      "Signals calculated from your plan",
-                    )}
+                    {copy.signals_calcula}
                   </strong>
                 </div>
               </div>
@@ -2077,19 +1983,11 @@ export function AdvisorCommandCenter({
               <div>
                 <span>{pick(language, "SENSIBILITÉ", "SENSITIVITY")}</span>
                 <strong>
-                  {pick(
-                    language,
-                    "Qu’est-ce qui change le plus la trajectoire ?",
-                    "What changes the trajectory most?",
-                  )}
+                  {copy.what_changes}
                 </strong>
               </div>
               <small>
-                {pick(
-                  language,
-                  "Tests mathématiques comparatifs — aucune option n’est une recommandation.",
-                  "Comparative mathematical tests — no option is a recommendation.",
-                )}
+                {copy.comparative_mat}
               </small>
             </div>
             <div className={"acc-sensitivityGrid"}>
@@ -2109,24 +2007,16 @@ export function AdvisorCommandCenter({
               <Sparkles size={18} />
             </div>
             <div>
-              <span>{pick(language, "PROCHAINE INFORMATION UTILE", "NEXT USEFUL INPUT")}</span>
+              <span>{copy.next_useful}</span>
               <strong>
                 {nextBestInput
                   ? nextBestInput.label
-                  : pick(
-                      language,
-                      "Le profil de base est suffisamment documenté",
-                      "The base profile is sufficiently documented",
-                    )}
+                  : copy.base_profile}
               </strong>
               <p>
                 {nextBestInput
                   ? nextBestInput.detail
-                  : pick(
-                      language,
-                      "Tu peux maintenant utiliser les scénarios, la timeline ou compléter le jumeau financier pour enrichir le suivi.",
-                      "You can now use scenarios, the timeline or complete the financial twin to enrich tracking.",
-                    )}
+                  : copy.you_can}
               </p>
             </div>
             <button
@@ -2154,11 +2044,7 @@ export function AdvisorCommandCenter({
                 <span>
                   <strong>{shoppingLabel(profile.goal_type, language)}</strong>
                   <small>
-                    {pick(
-                      language,
-                      "Ouvre directement la catégorie liée à cet objectif.",
-                      "Open the category linked to this goal.",
-                    )}
+                    {copy.open_category}
                   </small>
                 </span>
               </div>
@@ -2174,18 +2060,10 @@ export function AdvisorCommandCenter({
                 <Landmark size={16} />
                 <span>
                   <strong>
-                    {pick(
-                      language,
-                      "Analyse détaillée & conversation",
-                      "Detailed analysis & conversation",
-                    )}
+                    {copy.detailed_analys}
                   </strong>
                   <small>
-                    {pick(
-                      language,
-                      "Retrouver les priorités calculées et le chat Conseil.",
-                      "Open calculated priorities and Advice chat.",
-                    )}
+                    {copy.open_calculated}
                   </small>
                 </span>
               </button>
@@ -2201,19 +2079,11 @@ export function AdvisorCommandCenter({
               <div>
                 <span>{pick(language, "TRAJECTOIRE", "TRAJECTORY")}</span>
                 <strong>
-                  {pick(
-                    language,
-                    "Manipule les hypothèses, pas seulement les chiffres.",
-                    "Manipulate assumptions, not just numbers.",
-                  )}
+                  {copy.manipulate_assu}
                 </strong>
               </div>
               <small>
-                {pick(
-                  language,
-                  "Survole le graphique pour lire une date précise.",
-                  "Hover the chart to read a specific date.",
-                )}
+                {copy.hover_chart}
               </small>
             </div>
             <TrajectoryChart
@@ -2235,18 +2105,14 @@ export function AdvisorCommandCenter({
                 <div>
                   <span>{pick(language, "HYPOTHÈSES", "ASSUMPTIONS")}</span>
                   <strong>
-                    {pick(
-                      language,
-                      "Teste une trajectoire",
-                      "Test a trajectory",
-                    )}
+                    {copy.test_trajectory}
                   </strong>
                 </div>
               </div>
 
               <label>
                 <span>
-                  {pick(language, "Épargne mensuelle", "Monthly contribution")}
+                  {copy.monthly_contrib}
                   <strong>
                     {monthlyDelta >= 0 ? "+" : ""}
                     {formatMoney(monthlyDelta, profile.currency, language)}
@@ -2287,7 +2153,7 @@ export function AdvisorCommandCenter({
 
               <label>
                 <span>
-                  {pick(language, "Hypothèse de croissance", "Growth assumption")}
+                  {copy.growth_assumpti}
                   <strong>{returnAssumption.toFixed(1)}%</strong>
                 </span>
                 <input
@@ -2304,11 +2170,7 @@ export function AdvisorCommandCenter({
 
               <label>
                 <span>
-                  {pick(
-                    language,
-                    "Inflation appliquée à la cible",
-                    "Inflation applied to target",
-                  )}
+                  {copy.inflation_appli}
                   <strong>{inflationAssumption.toFixed(1)}%</strong>
                 </span>
                 <input
@@ -2327,11 +2189,7 @@ export function AdvisorCommandCenter({
                 <input
                   value={scenarioName}
                   onChange={(event) => setScenarioName(event.target.value)}
-                  placeholder={pick(
-                    language,
-                    "Nom du scénario (optionnel)",
-                    "Scenario name (optional)",
-                  )}
+                  placeholder={copy.scenario_name}
                 />
                 <button type="button" onClick={saveCurrentScenario}>
                   <Save size={13} />
@@ -2377,11 +2235,7 @@ export function AdvisorCommandCenter({
                       : `-${formatMoney(Math.abs(scenarioGap), profile.currency, language)}`}
                 </strong>
                 <small>
-                  {pick(
-                    language,
-                    "Écart mathématique, pas recommandation",
-                    "Mathematical gap, not a recommendation",
-                  )}
+                  {copy.mathematical_ga}
                 </small>
               </article>
               <article>
@@ -2392,11 +2246,7 @@ export function AdvisorCommandCenter({
                     : `${formatMoney(monthlyNeeded, profile.currency, language)} / ${pick(language, "mois", "month")}`}
                 </strong>
                 <small>
-                  {pick(
-                    language,
-                    "Selon les hypothèses choisies",
-                    "Under selected assumptions",
-                  )}
+                  {copy.under_selected}
                 </small>
               </article>
             </section>
@@ -2405,13 +2255,9 @@ export function AdvisorCommandCenter({
           <section className={"acc-savedScenarioBlock"}>
             <div className={"acc-sectionTitleRow"}>
               <div>
-                <span>{pick(language, "SCÉNARIOS ENREGISTRÉS", "SAVED SCENARIOS")}</span>
+                <span>{copy.saved_scenarios}</span>
                 <strong>
-                  {pick(
-                    language,
-                    "Compare tes hypothèses côte à côte",
-                    "Compare assumptions side by side",
-                  )}
+                  {copy.compare_assumpt}
                 </strong>
               </div>
             </div>
@@ -2459,11 +2305,7 @@ export function AdvisorCommandCenter({
               </div>
             ) : (
               <div className={"acc-emptyState"}>
-                {pick(
-                  language,
-                  "Aucun scénario enregistré. Ajuste les curseurs puis enregistre une hypothèse.",
-                  "No saved scenarios. Adjust the sliders and save an assumption.",
-                )}
+                {copy.no_saved}
               </div>
             )}
           </section>
@@ -2476,11 +2318,7 @@ export function AdvisorCommandCenter({
             <div>
               <span>{pick(language, "TIMELINE DU PLAN", "PLAN TIMELINE")}</span>
               <strong>
-                {pick(
-                  language,
-                  "Chaque jalon se recalcule avec le capital et le rythme déclarés.",
-                  "Each milestone recalculates from declared capital and pace.",
-                )}
+                {copy.each_milestone}
               </strong>
             </div>
           </div>
@@ -2497,7 +2335,7 @@ export function AdvisorCommandCenter({
                 )}
               </h3>
               <p>
-                {pick(language, "Estimation au rythme actuel :", "Estimate at current pace:")}{" "}
+                {copy.estimate_at}{" "}
                 <b>{monthLabel(nextMilestoneMonths, language)}</b>
               </p>
             </div>
@@ -2512,7 +2350,7 @@ export function AdvisorCommandCenter({
                 <strong>
                   {formatMoney(currentSavings, profile.currency, language)}
                 </strong>
-                <small>{pick(language, "Point de départ déclaré", "Declared starting point")}</small>
+                <small>{copy.declared_starti}</small>
               </div>
             </article>
 
@@ -2548,11 +2386,7 @@ export function AdvisorCommandCenter({
                 <span>{pick(language, "ÉTAPE CONTEXTUELLE", "CONTEXTUAL STEP")}</span>
                 <strong>{shoppingLabel(profile.goal_type, language)}</strong>
                 <small>
-                  {pick(
-                    language,
-                    "À explorer lorsque le produit devient pertinent pour ton échéancier.",
-                    "Explore when the product becomes relevant to your timeline.",
-                  )}
+                  {copy.explore_when}
                 </small>
               </div>
               <Link href={`/assistant/magasiner?category=${shopCategory}`}>
@@ -2569,18 +2403,10 @@ export function AdvisorCommandCenter({
             <div>
               <span>{pick(language, "JUMEAU FINANCIER", "FINANCIAL TWIN")}</span>
               <h3>
-                {pick(
-                  language,
-                  "Un mini-bilan basé uniquement sur ce que tu déclares.",
-                  "A mini balance sheet based only on what you declare.",
-                )}
+                {copy.mini_balance}
               </h3>
               <p>
-                {pick(
-                  language,
-                  "Les champs supplémentaires restent locaux à cet appareil et ne sont pas envoyés au moteur Conseil.",
-                  "Additional fields stay local to this device and are not sent to the Advice engine.",
-                )}
+                {copy.additional_fiel}
               </p>
             </div>
             <Activity size={28} />
@@ -2588,7 +2414,7 @@ export function AdvisorCommandCenter({
 
           <section className={"acc-twinInputs"}>
             <label>
-              <span>{pick(language, "Revenu mensuel net", "Net monthly income")}</span>
+              <span>{copy.net_monthly}</span>
               <input
                 type="number"
                 min="0"
@@ -2600,7 +2426,7 @@ export function AdvisorCommandCenter({
               />
             </label>
             <label>
-              <span>{pick(language, "Paiements mensuels de dettes", "Monthly debt payments")}</span>
+              <span>{copy.monthly_debt}</span>
               <input
                 type="number"
                 min="0"
@@ -2624,7 +2450,7 @@ export function AdvisorCommandCenter({
               />
             </label>
             <label>
-              <span>{pick(language, "Autres actifs déclarés", "Other declared assets")}</span>
+              <span>{copy.other_declared}</span>
               <input
                 type="number"
                 min="0"
@@ -2644,11 +2470,7 @@ export function AdvisorCommandCenter({
                 {formatMoney(twinAssets, profile.currency, language)}
               </strong>
               <small>
-                {pick(
-                  language,
-                  "Capital objectif + autres actifs saisis",
-                  "Goal capital + other entered assets",
-                )}
+                {copy.goal_capital}
               </small>
             </article>
             <article>
@@ -2658,36 +2480,28 @@ export function AdvisorCommandCenter({
                   ? "N/D"
                   : formatMoney(twinDebt, profile.currency, language)}
               </strong>
-              <small>{pick(language, "Aucune dette n’est inférée", "No debt is inferred")}</small>
+              <small>{copy.no_debt}</small>
             </article>
             <article>
-              <span>{pick(language, "Valeur nette partielle", "Partial net worth")}</span>
+              <span>{copy.partial_net}</span>
               <strong>
                 {twinNetWorth == null
                   ? "N/D"
                   : formatMoney(twinNetWorth, profile.currency, language)}
               </strong>
               <small>
-                {pick(
-                  language,
-                  "Uniquement les actifs et dettes renseignés",
-                  "Only entered assets and debts",
-                )}
+                {copy.only_entered}
               </small>
             </article>
             <article>
-              <span>{pick(language, "Flux mensuel disponible", "Available monthly flow")}</span>
+              <span>{copy.available_month}</span>
               <strong>
                 {monthlyFreeFlow == null
                   ? "N/D"
                   : formatMoney(monthlyFreeFlow, profile.currency, language)}
               </strong>
               <small>
-                {pick(
-                  language,
-                  "Revenu − dépenses essentielles − dettes − contribution",
-                  "Income − essential expenses − debt payments − contribution",
-                )}
+                {copy.income_essentia}
               </small>
             </article>
             <article>
@@ -2697,19 +2511,15 @@ export function AdvisorCommandCenter({
               </strong>
               <small>
                 {reserveMonths != null
-                  ? `${reserveMonths.toFixed(1)} ${pick(language, "mois de dépenses", "months of expenses")}`
-                  : pick(language, "Dépenses à compléter", "Complete expenses")}
+                  ? `${reserveMonths.toFixed(1)} ${copy.months_expenses}`
+                  : copy.complete_expens}
               </small>
             </article>
             <article>
-              <span>{pick(language, "Portefeuille relié", "Linked portfolio")}</span>
+              <span>{copy.linked_portfoli}</span>
               <strong>{portfolioCount}</strong>
               <small>
-                {pick(
-                  language,
-                  "Positions locales détectées par Conseil",
-                  "Local positions detected by Advice",
-                )}
+                {copy.local_positions}
               </small>
             </article>
           </div>
@@ -2717,11 +2527,7 @@ export function AdvisorCommandCenter({
           <div className={"acc-twinBoundary"}>
             <Landmark size={16} />
             <p>
-              {pick(
-                language,
-                "Le jumeau n’infère jamais un compte, un revenu, une dette ou une valeur que tu n’as pas fournis. N/D signifie réellement que la donnée manque.",
-                "The twin never infers an account, income, debt or value you did not provide. N/A genuinely means the data is missing.",
-              )}
+              {copy.twin_never}
             </p>
           </div>
         </div>

@@ -64,7 +64,14 @@ function validSegments(segments: string[]): boolean {
   return (
     segments.length > 0 &&
     segments.length <= 12 &&
-    segments.every((segment) => /^[a-zA-Z0-9._~-]+$/.test(segment))
+    segments.every((segment, index) => {
+      if (segment === "." || segment === "..") return false;
+      if (/^[a-zA-Z0-9._~-]+$/.test(segment)) return true;
+      // Preserve exchange-qualified listings only at the symbol position.
+      const prefix = segments.slice(0, index).join("/");
+      return (prefix === "api/v1/stocks" || prefix === "api/v1/discovery/company-network") &&
+        /^(US|INTL):[A-Z0-9][A-Z0-9.-]{0,18}$/.test(segment);
+    })
   );
 }
 

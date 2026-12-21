@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -63,7 +65,8 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
   const account = useAccount();
   const { preferences } = usePreferences();
   const language = preferences.language;
-  const deleteKeyword = pick(language, "SUPPRIMER", "DELETE");
+  const words = usePageCopy("AccountClient", language);
+  const deleteKeyword = words.delete;
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -109,7 +112,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
         if (!cancelled) {
           setRegistrationPolicy(null);
           setRegistrationPolicyError(
-            pick(language, "La politique d’inscription est indisponible. La connexion reste accessible, mais aucune inscription ne peut être acceptée pour le moment.", "The registration policy is unavailable. Sign-in remains available, but registration cannot be accepted right now."),
+            words.the_registration_policy,
           );
         }
       });
@@ -117,7 +120,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [language]);
+  }, [language, words.the_registration_policy]);
 
   const localData = account.hydrated ? readLocalWorkspace().data : null;
   const counts = localData ? {
@@ -135,7 +138,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
       if (mode === "register") {
         if (!registrationPolicy?.enabled) {
           throw new Error(
-            registrationPolicyError ?? pick(language, "Les nouvelles inscriptions sont temporairement fermées.", "New registrations are temporarily closed."),
+            registrationPolicyError ?? words.new_registrations_are,
           );
         }
         await account.register(
@@ -153,7 +156,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
       }
       setPassword("");
     } catch (reason) {
-      setFormError(language === "fr" && reason instanceof Error ? reason.message : pick(language, "Opération impossible.", "Unable to complete the operation."));
+      setFormError(language === "fr" && reason instanceof Error ? reason.message : words.unable_to_complete);
     } finally {
       setSubmitting(false);
     }
@@ -166,7 +169,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
     try {
       await action();
     } catch (reason) {
-      setAccountError(language === "fr" && reason instanceof Error ? reason.message : pick(language, "Opération impossible.", "Unable to complete the operation."));
+      setAccountError(language === "fr" && reason instanceof Error ? reason.message : words.unable_to_complete);
     } finally {
       setBusyAction(null);
     }
@@ -176,7 +179,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
     return (
       <section className={styles.loading}>
         <RefreshCw size={22} className="is-spinning" />
-        <div><strong>{pick(language, "Préparation du compte", "Preparing account")}</strong><span>{pick(language, "Lecture des données de cet appareil…", "Reading data from this device…")}</span></div>
+        <div><strong>{words.preparing_account}</strong><span>{words.reading_data_from}</span></div>
       </section>
     );
   }
@@ -187,8 +190,8 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
         <header className={styles.hero}>
           <div>
             <span className={styles.eyebrow}>ANATOLE {ANATOLE_VERSION_LABEL}</span>
-            <h1>{pick(language, "Retrouve ton espace sur tous tes appareils", "Access your workspace on every device")}</h1>
-            <p>{pick(language, "Watchlist, Portefeuille, Alertes, préférences et profil Anatole Conseil restent utilisables sans compte. La connexion ajoute uniquement la synchronisation.", "Watchlist, Portfolio, Alerts, preferences, and your Anatole Advice profile remain available without an account. Signing in only adds synchronization.")}</p>
+            <h1>{words.access_your_workspace}</h1>
+            <p>{words.watchlist_portfolio_alerts}</p>
           </div>
           <div className={styles.heroIcon}><Cloud size={42} /></div>
         </header>
@@ -196,36 +199,36 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
         <section className={styles.authGrid}>
           <form className={styles.authCard} onSubmit={submit}>
             <div className={styles.modeSwitch}>
-              <button type="button" className={mode === "login" ? styles.active : ""} onClick={() => setMode("login")}>{pick(language, "Connexion", "Sign in")}</button>
-              <button type="button" className={mode === "register" ? styles.active : ""} onClick={() => setMode("register")}>{pick(language, "Créer un compte", "Create account")}</button>
+              <button type="button" className={mode === "login" ? styles.active : ""} onClick={() => setMode("login")}>{words.sign_in}</button>
+              <button type="button" className={mode === "register" ? styles.active : ""} onClick={() => setMode("register")}>{words.create_account}</button>
             </div>
 
             <div className={styles.formHeading}>
               <UserRound size={22} />
               <div>
-                <h2>{mode === "login" ? pick(language, "Ouvrir mon espace", "Open my workspace") : pick(language, "Créer mon espace Anatole", "Create my Anatole workspace")}</h2>
-                <p>{mode === "login" ? pick(language, "Tes données locales seront fusionnées avec le compte.", "Your local data will be merged with the account.") : pick(language, "Les données présentes sur cet appareil seront importées automatiquement.", "Data on this device will be imported automatically.")}</p>
+                <h2>{mode === "login" ? words.open_my_workspace : words.create_my_anatole}</h2>
+                <p>{mode === "login" ? words.your_local_data : words.data_on_this}</p>
               </div>
             </div>
 
             {mode === "register" ? (
               <label>
-                <span>{pick(language, "Prénom ou nom affiché", "First name or display name")}</span>
-                <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" placeholder={pick(language, "Facultatif", "Optional")} />
+                <span>{words.first_name_or}</span>
+                <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" placeholder={words.optional} />
               </label>
             ) : null}
             <label>
-              <span>{pick(language, "Courriel", "Email")}</span>
+              <span>{words.email}</span>
               <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="toi@exemple.com" />
             </label>
             <label>
-              <span>{pick(language, "Mot de passe", "Password")}</span>
-              <input type="password" required minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "register" ? "new-password" : "current-password"} placeholder={pick(language, "10 caractères, une lettre et un chiffre", "10 characters, one letter, and one number")} />
+              <span>{words.password}</span>
+              <input type="password" required minLength={10} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "register" ? "new-password" : "current-password"} placeholder={words.v10_characters_one} />
             </label>
 
             {mode === "register" && registrationPolicy?.invite_required ? (
               <label>
-                <span>{pick(language, "Code d’invitation", "Invitation code")}</span>
+                <span>{words.invitation_code}</span>
                 <input
                   required
                   value={inviteCode}
@@ -246,7 +249,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
                     required
                   />
                   <span>
-                    {pick(language, "J’accepte les", "I accept the")} <a href="/conditions" target="_blank" rel="noreferrer">{pick(language, "Conditions d’utilisation", "Terms of Use")}</a>.
+                    {words.i_accept_the} <a href="/conditions" target="_blank" rel="noreferrer">{words.terms_of_use}</a>.
                   </span>
                 </label>
                 <label className={styles.legalCheck}>
@@ -257,7 +260,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
                     required
                   />
                   <span>
-                    {pick(language, "J’ai lu la", "I have read the")} <a href="/confidentialite" target="_blank" rel="noreferrer">{pick(language, "Politique de confidentialité", "Privacy Policy")}</a> {pick(language, "et l’", "and the")}<a href="/avis-financier" target="_blank" rel="noreferrer">{pick(language, "Avis financier", "Financial Notice")}</a>.
+                    {words.i_have_read} <a href="/confidentialite" target="_blank" rel="noreferrer">{words.privacy_policy}</a> {words.and_the}<a href="/avis-financier" target="_blank" rel="noreferrer">{words.financial_notice}</a>.
                   </span>
                 </label>
               </div>
@@ -265,7 +268,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
 
             {mode === "register" && registrationPolicy && !registrationPolicy.enabled ? (
               <div className={styles.policyNotice}>
-                {pick(language, "Les nouvelles inscriptions sont temporairement fermées.", "New registrations are temporarily closed.")}
+                {words.new_registrations_are}
               </div>
             ) : null}
 
@@ -287,15 +290,15 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
               }
             >
               {submitting ? <RefreshCw size={18} className="is-spinning" /> : <LockKeyhole size={18} />}
-              {mode === "login" ? pick(language, "Me connecter", "Sign in") : pick(language, "Créer et synchroniser", "Create and sync")}
+              {mode === "login" ? words.sign_in_1 : words.create_and_sync}
             </button>
           </form>
 
           <aside className={styles.explainer}>
-            <article><Laptop size={22} /><div><strong>{pick(language, "Continue sans compte", "Continue without an account")}</strong><p>{pick(language, "Anatole conserve toujours le mode local. Aucun écran n’est bloqué.", "Anatole always keeps local mode available. No screen is blocked.")}</p></div></article>
-            <article><Smartphone size={22} /><div><strong>{pick(language, "Passe d’un appareil à l’autre", "Move between devices")}</strong><p>{pick(language, "Les modifications sont fusionnées puis synchronisées automatiquement.", "Changes are merged and then synchronized automatically.")}</p></div></article>
-            <article><ShieldCheck size={22} /><div><strong>{pick(language, "Aucun identifiant bancaire", "No banking credentials")}</strong><p>{pick(language, "Le compte ne demande ni numéro de compte, ni accès bancaire, ni pièce d’identité.", "The account requests no account number, banking access, or identity document.")}</p></div></article>
-            <article><Database size={22} /><div><strong>{pick(language, "Données synchronisées", "Synchronized data")}</strong><p>{pick(language, "Watchlist, positions de suivi, alertes, préférences, univers et profil de planification.", "Watchlist, tracking positions, alerts, preferences, universe, and planning profile.")}</p></div></article>
+            <article><Laptop size={22} /><div><strong>{words.continue_without_an}</strong><p>{words.anatole_always_keeps}</p></div></article>
+            <article><Smartphone size={22} /><div><strong>{words.move_between_devices}</strong><p>{words.changes_are_merged}</p></div></article>
+            <article><ShieldCheck size={22} /><div><strong>{words.no_banking_credentials}</strong><p>{words.the_account_requests}</p></div></article>
+            <article><Database size={22} /><div><strong>{words.synchronized_data}</strong><p>{words.watchlist_tracking_positions}</p></div></article>
           </aside>
         </section>
       </div>
@@ -306,8 +309,8 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
     <div className={`${styles.page} ${embedded ? styles.embedded : ""}`}>
       <header className={styles.hero}>
         <div>
-          <span className={styles.eyebrow}>{pick(language, "MON ESPACE ANATOLE", "MY ANATOLE WORKSPACE")} · {ANATOLE_VERSION_LABEL}</span>
-          <h1>{account.user.display_name ? pick(language, `Bonjour ${account.user.display_name}`, `Hello ${account.user.display_name}`) : pick(language, "Compte synchronisé", "Account synchronized")}</h1>
+          <span className={styles.eyebrow}>{words.my_anatole_workspace} · {ANATOLE_VERSION_LABEL}</span>
+          <h1>{account.user.display_name ? pick(language, `Bonjour ${account.user.display_name}`, `Hello ${account.user.display_name}`) : words.account_synchronized}</h1>
           <p>{account.user.email}</p>
         </div>
         <div className={`${styles.syncOrb} ${
@@ -324,27 +327,27 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
       </header>
 
       <section className={styles.statusGrid}>
-        <article><span>{pick(language, "État", "Status")}</span><strong>{account.syncState === "synced" ? pick(language, "À jour", "Up to date") : account.syncState === "offline" ? pick(language, "Hors ligne", "Offline") : account.syncState === "error" ? pick(language, "À vérifier", "Needs attention") : pick(language, "Synchronisation", "Synchronizing")}</strong><small>{account.syncState === "offline" ? pick(language, "Les changements seront envoyés au retour du réseau.", "Changes will be sent when the network returns.") : pick(language, "Synchronisation automatique activée.", "Automatic synchronization enabled.")}</small></article>
-        <article><span>{pick(language, "Dernière synchronisation", "Last synchronization")}</span><strong>{dateLabel(account.lastSyncedAt, language)}</strong><small>{pick(language, "Révision", "Revision")} {account.workspaceRevision}</small></article>
-        <article><span>{pick(language, "Contrôle", "Control")}</span><strong>{pick(language, "Utilisateur", "User")}</strong><small>{pick(language, "Profil, mot de passe, export et suppression disponibles.", "Profile, password, export, and deletion are available.")}</small></article>
+        <article><span>{words.status}</span><strong>{account.syncState === "synced" ? words.up_to_date : account.syncState === "offline" ? words.offline : account.syncState === "error" ? words.needs_attention : words.synchronizing}</strong><small>{account.syncState === "offline" ? words.changes_will_be : words.automatic_synchronization_enabled}</small></article>
+        <article><span>{words.last_synchronization}</span><strong>{dateLabel(account.lastSyncedAt, language)}</strong><small>{words.revision} {account.workspaceRevision}</small></article>
+        <article><span>{words.control}</span><strong>{words.user}</strong><small>{words.profile_password_export}</small></article>
       </section>
 
-      <nav className={styles.accountTools} aria-label={pick(language, "Gestion du compte", "Account management")}>
+      <nav className={styles.accountTools} aria-label={words.account_management}>
         <a href="#profil-compte">
           <UserCog size={20} />
-          <span><strong>{pick(language, "Modifier mon nom", "Edit my name")}</strong><small>{pick(language, "Profil du compte", "Account profile")}</small></span>
+          <span><strong>{words.edit_my_name}</strong><small>{words.account_profile}</small></span>
         </a>
         <a href="#mot-de-passe">
           <KeyRound size={20} />
-          <span><strong>{pick(language, "Changer le mot de passe", "Change password")}</strong><small>{pick(language, "Sécuriser l’accès", "Secure access")}</small></span>
+          <span><strong>{words.change_password}</strong><small>{words.secure_access}</small></span>
         </a>
         <a href="#donnees-compte">
           <Download size={20} />
-          <span><strong>{pick(language, "Exporter mes données", "Export my data")}</strong><small>{pick(language, "Télécharger une copie", "Download a copy")}</small></span>
+          <span><strong>{words.export_my_data}</strong><small>{words.download_a_copy}</small></span>
         </a>
         <a href="#supprimer-compte" className={styles.dangerTool}>
           <Trash2 size={20} />
-          <span><strong>{pick(language, "Supprimer le compte", "Delete account")}</strong><small>{pick(language, "Action définitive", "Permanent action")}</small></span>
+          <span><strong>{words.delete_account}</strong><small>{words.permanent_action}</small></span>
         </a>
       </nav>
 
@@ -357,13 +360,13 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
             void runAction("profile", async () => {
               await updateAccountProfile(profileName.trim() || null);
               await account.refreshAccount();
-              setAccountMessage(pick(language, "Nom affiché mis à jour.", "Display name updated."));
+              setAccountMessage(words.display_name_updated);
             });
           }}
         >
-          <div className={styles.cardHeading}><UserCog size={22} /><div><h2>{pick(language, "Profil", "Profile")}</h2><p>{pick(language, "Le courriel reste l’identifiant de connexion.", "Email remains the sign-in identifier.")}</p></div></div>
-          <label><span>{pick(language, "Nom affiché", "Display name")}</span><input value={profileName} maxLength={60} onChange={(event) => setProfileName(event.target.value)} placeholder={pick(language, "Nom affiché", "Display name")} /></label>
-          <button type="submit" disabled={busyAction === "profile"}><Save size={17} /> {pick(language, "Enregistrer", "Save")}</button>
+          <div className={styles.cardHeading}><UserCog size={22} /><div><h2>{words.profile}</h2><p>{words.email_remains_the}</p></div></div>
+          <label><span>{words.display_name}</span><input value={profileName} maxLength={60} onChange={(event) => setProfileName(event.target.value)} placeholder={words.display_name} /></label>
+          <button type="submit" disabled={busyAction === "profile"}><Save size={17} /> {words.save}</button>
         </form>
 
         <form
@@ -372,7 +375,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
           onSubmit={(event) => {
             event.preventDefault();
             if (newPassword !== confirmPassword) {
-              setAccountError(pick(language, "Les deux nouveaux mots de passe ne correspondent pas.", "The two new passwords do not match."));
+              setAccountError(words.the_two_new);
               return;
             }
             void runAction("password", async () => {
@@ -383,20 +386,20 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
               setCurrentPassword("");
               setNewPassword("");
               setConfirmPassword("");
-              setAccountMessage(pick(language, "Mot de passe changé. Les autres sessions ont été fermées.", "Password changed. Other sessions have been closed."));
+              setAccountMessage(words.password_changed_other);
             });
           }}
         >
-          <div className={styles.cardHeading}><KeyRound size={22} /><div><h2>{pick(language, "Mot de passe", "Password")}</h2><p>{pick(language, "Le changement ferme les autres appareils connectés.", "Changing it signs out other connected devices.")}</p></div></div>
-          <label><span>{pick(language, "Mot de passe actuel", "Current password")}</span><input type="password" required minLength={10} autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
-          <label><span>{pick(language, "Nouveau mot de passe", "New password")}</span><input type="password" required minLength={10} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
-          <label><span>{pick(language, "Confirmer", "Confirm")}</span><input type="password" required minLength={10} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
-          <button type="submit" disabled={busyAction === "password"}><LockKeyhole size={17} /> {pick(language, "Changer le mot de passe", "Change password")}</button>
+          <div className={styles.cardHeading}><KeyRound size={22} /><div><h2>{words.password}</h2><p>{words.changing_it_signs}</p></div></div>
+          <label><span>{words.current_password}</span><input type="password" required minLength={10} autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
+          <label><span>{words.new_password}</span><input type="password" required minLength={10} autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
+          <label><span>{words.confirm}</span><input type="password" required minLength={10} autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+          <button type="submit" disabled={busyAction === "password"}><LockKeyhole size={17} /> {words.change_password}</button>
         </form>
       </section>
 
       <section id="donnees-compte" className={styles.securityCard}>
-        <div><ShieldCheck size={23} /><div><h2>{pick(language, "Sessions et données", "Sessions and data")}</h2><p>{pick(language, "Exporte une copie de tes données ou ferme les sessions ouvertes sur les autres appareils.", "Export a copy of your data or close sessions open on other devices.")}</p></div></div>
+        <div><ShieldCheck size={23} /><div><h2>{words.sessions_and_data}</h2><p>{words.export_a_copy}</p></div></div>
         <div className={styles.securityActions}>
           <button
             type="button"
@@ -404,36 +407,36 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
             onClick={() => void runAction("export", async () => {
               const exported = await exportAccountData();
               downloadJson(`anatole-export-${new Date().toISOString().slice(0, 10)}.json`, exported);
-              setAccountMessage(pick(language, "Export téléchargé sur cet appareil.", "Export downloaded to this device."));
+              setAccountMessage(words.export_downloaded_to);
             })}
-          ><Download size={17} /> {pick(language, "Exporter mes données", "Export my data")}</button>
-          <button type="button" onClick={() => void account.signOut()}><LogOut size={17} /> {pick(language, "Se déconnecter ici", "Sign out here")}</button>
-          <button type="button" onClick={() => void account.signOutEverywhere()}><LockKeyhole size={17} /> {pick(language, "Fermer toutes les sessions", "Close all sessions")}</button>
+          ><Download size={17} /> {words.export_my_data}</button>
+          <button type="button" onClick={() => void account.signOut()}><LogOut size={17} /> {words.sign_out_here}</button>
+          <button type="button" onClick={() => void account.signOutEverywhere()}><LockKeyhole size={17} /> {words.close_all_sessions}</button>
         </div>
       </section>
 
       <section className={styles.dataCard}>
         <div className={styles.sectionHeading}>
-          <div><span className={styles.eyebrow}>{pick(language, "CONTENU SYNCHRONISÉ", "SYNCHRONIZED CONTENT")}</span><h2>{pick(language, "Ton espace actuel", "Your current workspace")}</h2></div>
+          <div><span className={styles.eyebrow}>{words.synchronized_content}</span><h2>{words.your_current_workspace}</h2></div>
           <button type="button" onClick={() => void account.syncNow()} disabled={account.syncState === "syncing"}>
-            <RefreshCw size={17} className={account.syncState === "syncing" ? "is-spinning" : ""} /> {pick(language, "Synchroniser maintenant", "Synchronize now")}
+            <RefreshCw size={17} className={account.syncState === "syncing" ? "is-spinning" : ""} /> {words.synchronize_now}
           </button>
         </div>
         <div className={styles.countGrid}>
-          <article><strong>{counts?.watchlist ?? 0}</strong><span>{pick(language, "Titres suivis", "Tracked securities")}</span></article>
+          <article><strong>{counts?.watchlist ?? 0}</strong><span>{words.tracked_securities}</span></article>
           <article><strong>{counts?.portfolio ?? 0}</strong><span>Positions</span></article>
-          <article><strong>{counts?.alerts ?? 0}</strong><span>{pick(language, "Alertes", "Alerts")}</span></article>
-          <article><strong>{counts?.comparator ?? 0}</strong><span>{pick(language, "Titres comparés", "Compared securities")}</span></article>
+          <article><strong>{counts?.alerts ?? 0}</strong><span>{words.alerts}</span></article>
+          <article><strong>{counts?.comparator ?? 0}</strong><span>{words.compared_securities}</span></article>
         </div>
-        <div className={styles.confirmation}><CheckCircle2 size={18} /><span>{pick(language, "Les modifications locales sont envoyées automatiquement environ cinq secondes après un changement.", "Local changes are sent automatically about five seconds after an update.")}</span></div>
+        <div className={styles.confirmation}><CheckCircle2 size={18} /><span>{words.local_changes_are}</span></div>
         {account.error ? <div className={styles.error}>{language === "fr" ? account.error : "Account synchronization is temporarily unavailable."}</div> : null}
       </section>
 
       <section id="supprimer-compte" className={styles.dangerZone}>
-        <div className={styles.cardHeading}><Trash2 size={23} /><div><h2>{pick(language, "Supprimer le compte", "Delete account")}</h2><p>{pick(language, "Cette action efface le compte et l’espace synchronisé. Les données locales de cet appareil restent dans le navigateur.", "This action deletes the account and synchronized workspace. Local data on this device remains in the browser.")}</p></div></div>
+        <div className={styles.cardHeading}><Trash2 size={23} /><div><h2>{words.delete_account}</h2><p>{words.this_action_deletes}</p></div></div>
         <div className={styles.deleteGrid}>
-          <label><span>{pick(language, "Mot de passe", "Password")}</span><input type="password" minLength={10} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} autoComplete="current-password" /></label>
-          <label><span>{pick(language, "Écris SUPPRIMER", "Type DELETE")}</span><input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value.toUpperCase())} placeholder={deleteKeyword} /></label>
+          <label><span>{words.password}</span><input type="password" minLength={10} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} autoComplete="current-password" /></label>
+          <label><span>{words.type_delete}</span><input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value.toUpperCase())} placeholder={deleteKeyword} /></label>
           <button
             type="button"
             className={styles.deleteButton}
@@ -441,7 +444,7 @@ export function AccountClient({ embedded = false }: { embedded?: boolean }) {
             onClick={() => void runAction("delete", async () => {
               await account.deleteMyAccount(deletePassword);
             })}
-          ><Trash2 size={17} /> {pick(language, "Supprimer définitivement", "Delete permanently")}</button>
+          ><Trash2 size={17} /> {words.delete_permanently}</button>
         </div>
       </section>
 

@@ -33,4 +33,7 @@ async def cockpit(universe: str = Query("tsx60")) -> CockpitSnapshot:
 
 @router.post("/watchlist", response_model=WatchlistSnapshot)
 async def watchlist(request: WatchlistRequest) -> WatchlistSnapshot:
-    return await watchlist_service.get_snapshot(request.tickers)
+    snapshot = await watchlist_service.get_snapshot(request.tickers)
+    if request.details:
+        return await watchlist_service.with_details(snapshot)
+    return snapshot

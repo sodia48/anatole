@@ -12,6 +12,7 @@ from app.schemas.fundamental_documents import FundamentalDocumentResearch
 from app.schemas.fundamental_capital import FundamentalCapitalResearch
 from app.services.fundamentals import fundamentals_service
 from app.services.fundamental_intelligence import build_fundamental_diagnostic
+from app.services.fundamental_research import enrich_diagnostic
 from app.services.fundamental_peers import peer_comparison
 from app.services.fundamental_scenarios import simulate_financial_scenarios
 from app.services.fundamental_documents import research_official_documents
@@ -125,7 +126,7 @@ async def fundamentals(
 )
 async def fundamental_diagnostic(ticker: str) -> FundamentalDiagnostic:
     snapshot = await fundamentals_service.get_snapshot(ticker)
-    return build_fundamental_diagnostic(snapshot)
+    return enrich_diagnostic(snapshot, build_fundamental_diagnostic(snapshot))
 
 
 @router.get(

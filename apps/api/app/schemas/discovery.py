@@ -23,6 +23,15 @@ class ScreenerRow(BaseModel):
     source: str
     delayed: bool
     quote_as_of: datetime | None = None
+    closes: list[float] = Field(default_factory=list, max_length=64)
+    market_cap: float | None = None
+    cap_currency: str | None = None
+    trailing_pe: float | None = None
+    roe: float | None = None
+    revenue_growth: float | None = None
+    earnings_growth: float | None = None
+    ratios_at: datetime | None = None
+    ratios_source: str | None = None
     prior_high_20d: float | None = None
     breakout_20d: bool | None = None
     breakout_percent: float | None = None

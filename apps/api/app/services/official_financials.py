@@ -577,7 +577,7 @@ class OfficialFinancialsService:
             official_quarterly.extend(local_quarterly)
             source_types.add("issuer_official_normalized")
 
-        annual = merge_periods(annual, official_annual, limit=5)
+        annual = merge_periods(annual, official_annual, limit=10)
         quarterly = merge_periods(
             quarterly, official_quarterly, limit=12
         )

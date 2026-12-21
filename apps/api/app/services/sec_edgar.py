@@ -457,7 +457,28 @@ class SECEdgarFinancialsProvider:
         )
 
         rows: dict[date, dict[str, Any]] = {}
-        filed_dates: dict[date, date] = {}
+        filed_dates: dict[tuple[date, str], date] = {}
+
+        def record(row, field, fact, end, value):
+            # Different line items may come from different amendments.
+            filed = self._date(fact.get("filed"))
+            if field in row and (not filed or filed <= filed_dates.get((end, field), date.min)):
+                return
+            if field in {"capital_expenditure", "dividends_paid", "share_repurchases"}:
+                value = -abs(value)
+            accession = str(fact.get("accn") or "")
+            src = FinancialSource(
+                source_type="sec_edgar_xbrl", source_name="SEC EDGAR CompanyFacts XBRL",
+                source_url=self._source_url(cik, accession) if accession else None,
+                filed_at=self._datetime(filed) if filed else None,
+                form=str(fact.get("form") or "") or None, confidence="official",
+                revised=field in row and row[field] != value,
+            )
+            row.setdefault("field_sources", {})[field] = src
+            if "source" not in row or field == "total_revenue":
+                row["source"] = src
+            filed_dates[end, field] = filed or date.min
+            row[field] = value
 
         def accept_unit(field: str, unit: str) -> bool:
             lowered = unit.lower()
@@ -489,7 +510,6 @@ class SECEdgarFinancialsProvider:
                     continue
 
                 end = self._date(fact.get("end"))
-                filed = self._date(fact.get("filed"))
                 value = self._number(fact.get("val"))
 
                 if end is None or value is None:
@@ -504,50 +524,7 @@ class SECEdgarFinancialsProvider:
                     },
                 )
 
-                # La version la plus récemment déposée remplace une
-                # valeur antérieure du même exercice.
-                if (
-                    field not in row
-                    or filed is not None
-                    and filed > filed_dates.get(
-                        end,
-                        date.min,
-                    )
-                ):
-                    if field in {
-                        "capital_expenditure",
-                        "dividends_paid",
-                        "share_repurchases",
-                    }:
-                        value = -abs(value)
-
-                    row[field] = value
-                    filed_dates[end] = filed or date.min
-                    accession = str(fact.get("accn") or "")
-                    row["source"] = FinancialSource(
-                        source_type="sec_edgar_xbrl",
-                        source_name=(
-                            "SEC EDGAR CompanyFacts XBRL"
-                        ),
-                        source_url=(
-                            self._source_url(
-                                cik,
-                                accession,
-                            )
-                            if accession
-                            else None
-                        ),
-                        filed_at=(
-                            self._datetime(filed)
-                            if filed is not None
-                            else None
-                        ),
-                        form=str(
-                            fact.get("form") or ""
-                        )
-                        or None,
-                        confidence="official",
-                    )
+                record(row, field, fact, end, value)
 
         # Remplissage du bilan sur les mêmes dates de clôture.
         for field, tags in INSTANT_CONCEPTS.items():
@@ -579,7 +556,7 @@ class SECEdgarFinancialsProvider:
                 ):
                     continue
 
-                rows[end][field] = value
+                record(rows[end], field, fact, end, value)
 
         output: list[FinancialPeriod] = []
 
@@ -611,6 +588,14 @@ class SECEdgarFinancialsProvider:
                     + (long_debt or 0)
                 )
 
+            sources = row["field_sources"]
+            sources["total_debt"] = sources.pop("_total_debt_direct", None)
+            components = [sources.pop(key) for key in ("_short_term_debt", "_long_term_debt") if key in sources]
+            calculated = row["calculated_fields"] = []
+            if total_debt is not None and direct_debt is None:
+                calculated.append("total_debt")
+                if components and all(part == components[0] for part in components):
+                    sources["total_debt"] = components[0]
             row["total_debt"] = total_debt
             cash = row.get("total_cash")
             row["net_debt"] = (
@@ -620,6 +605,9 @@ class SECEdgarFinancialsProvider:
                 else None
             )
 
+            if row["net_debt"] is not None:
+                calculated.append("net_debt")
+                sources["net_debt"] = sources["total_debt"] if sources["total_debt"] == sources.get("total_cash") else None
             revenue = row.get("total_revenue")
             operating_cash_flow = row.get(
                 "operating_cash_flow"
@@ -630,13 +618,16 @@ class SECEdgarFinancialsProvider:
                 and operating_cash_flow is not None
                 and capex is not None
             ):
+                calculated.append("free_cash_flow")
+                ocf = sources.get("operating_cash_flow")
+                sources["free_cash_flow"] = ocf if ocf == sources.get("capital_expenditure") else None
                 row["free_cash_flow"] = (
                     operating_cash_flow + capex
                 )
 
             output.append(FinancialPeriod(**row))
 
-        limit = 5 if period_type == "annual" else 12
+        limit = 10 if period_type == "annual" else 12
         return output[:limit]
 
     async def get_financials(

@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import {
   Activity,
   CheckCircle2,
@@ -105,6 +107,7 @@ function recommendationLabel(value: string, language: AnatoleLanguage): string {
 export function DataQualityClient({ embedded = false }: { embedded?: boolean }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words = usePageCopy("DataQualityClient", language);
   const [snapshot, setSnapshot] = useState<DataQualitySnapshot | null>(null);
   const [reliability, setReliability] = useState<ReliabilitySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,11 +131,11 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
         setReliability(reliabilityResult.value);
       }
     } catch {
-      setError(pick(language, "Qualité des données indisponible.", "Data quality is unavailable."));
+      setError(words.data_quality_is);
     } finally {
       setLoading(false);
     }
-  }, [language]);
+  }, [words.data_quality_is]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -158,30 +161,30 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
   return (
     <main className={`${"anatole-ws_page__"} ${embedded ? "anatole-ws_embedded__" : ""}`}>
       <a className="anatole-ws_secondaryButton__" href="/canada/observatoire?view=quality">
-        <Database size={16} /> {pick(language, "Canada 360 · Obligations, FNB et alertes", "Canada 360 · Bonds, ETFs and alerts")} →
+        <Database size={16} /> {words.canada_360_bonds} →
       </a>
       <section className={`panel ${"anatole-ws_hero__"}`}>
         <div className={"anatole-ws_heroCopy__"}>
-          <span className="eyebrow">{pick(language, "INTELLIGENCE", "INTELLIGENCE")} · V0.8</span>
-          <h1>{pick(language, "Qualité des données", "Data quality")}</h1>
-          <p>{pick(language, "Couverture, fraîcheur, mode fournisseur, retries, erreurs upstream et état des principales routes. Cette vue distingue clairement les données publiques, les caches et les données de secours.", "Coverage, freshness, provider mode, retries, upstream errors, and key route status. This view clearly distinguishes public data, caches, and fallback data.")}</p>
+          <span className="eyebrow">{words.intelligence} · V0.8</span>
+          <h1>{words.data_quality}</h1>
+          <p>{words.coverage_freshness_provider}</p>
         </div>
         <div className={"anatole-ws_heroMetric__"}>
           <strong>{snapshot ? snapshot.overall_score.toFixed(0) : "—"}</strong>
-          <span>{snapshot ? (language === "en" ? ({ Excellent: "Excellent", Bon: "Good", "Dégradé": "Degraded", Critique: "Critical" } as Record<string, string>)[snapshot.overall_status] ?? snapshot.overall_status : snapshot.overall_status) : pick(language, "analyse", "analysis")}</span>
-          <small>{healthyCount} {pick(language, `source${healthyCount > 1 ? "s" : ""} saine${healthyCount > 1 ? "s" : ""}`, `healthy source${healthyCount === 1 ? "" : "s"}`)} · {degradedCount} {pick(language, "à surveiller", "to monitor")}</small>
+          <span>{snapshot ? (language === "en" ? ({ Excellent: "Excellent", Bon: "Good", "Dégradé": "Degraded", Critique: "Critical" } as Record<string, string>)[snapshot.overall_status] ?? snapshot.overall_status : snapshot.overall_status) : words.analysis}</span>
+          <small>{healthyCount} {pick(language, `source${healthyCount > 1 ? "s" : ""} saine${healthyCount > 1 ? "s" : ""}`, `healthy source${healthyCount === 1 ? "" : "s"}`)} · {degradedCount} {words.to_monitor}</small>
         </div>
       </section>
 
       <section className={`panel ${"anatole-ws_toolbar__"}`}>
         <div className={"anatole-ws_toolbarTop__"}>
-          <div><span className="eyebrow">{pick(language, "OBSERVABILITÉ", "OBSERVABILITY")}</span><h2>{pick(language, "État du pipeline Anatole", "Anatole pipeline status")}</h2><p>{pick(language, "Une source « à réchauffer » n’est pas en panne : elle n’a simplement pas encore été sollicitée depuis le démarrage.", "A source marked not warmed is not down; it has simply not been requested since startup.")}</p></div>
+          <div><span className="eyebrow">{words.observability}</span><h2>{words.anatole_pipeline_status}</h2><p>{words.a_source_marked}</p></div>
           <div className={"anatole-ws_actionRow__"}>
-            <button className={"anatole-ws_secondaryButton__"} type="button" disabled={loading} onClick={() => void refresh()}><RefreshCw size={15} /> {loading ? pick(language, "Actualisation…", "Refreshing…") : pick(language, "Actualiser", "Refresh")}</button>
+            <button className={"anatole-ws_secondaryButton__"} type="button" disabled={loading} onClick={() => void refresh()}><RefreshCw size={15} /> {loading ? words.refreshing : words.refresh}</button>
           </div>
         </div>
         <div className={"anatole-ws_filterRow__"} style={{ marginTop: 14 }}>
-          {categories.map((item) => <button className={item === category ? "anatole-ws_primaryButton__" : "anatole-ws_secondaryButton__"} type="button" key={item} onClick={() => setCategory(item)}>{item === "Toutes" ? pick(language, "Toutes", "All") : language === "en" ? ({ "Marché": "Market", Analyse: "Analysis", "Découverte": "Discovery", "Sociétés": "Companies" } as Record<string, string>)[item] ?? item : item}</button>)}
+          {categories.map((item) => <button className={item === category ? "anatole-ws_primaryButton__" : "anatole-ws_secondaryButton__"} type="button" key={item} onClick={() => setCategory(item)}>{item === "Toutes" ? words.all : language === "en" ? ({ "Marché": "Market", Analyse: "Analysis", "Découverte": "Discovery", "Sociétés": "Companies" } as Record<string, string>)[item] ?? item : item}</button>)}
         </div>
       </section>
 
@@ -208,19 +211,19 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
           <section className={`panel ${"anatole-ws_panel__"}`}>
             <div className={"anatole-ws_sectionHeading__"}>
               <div>
-                <span className="eyebrow">{pick(language, "FIABILITÉ PRODUCTION", "PRODUCTION RELIABILITY")}</span>
-                <h2>{pick(language, "Erreurs et latence du processus", "Process errors and latency")}</h2>
-                <p>{pick(language, "Mesures réelles depuis le dernier démarrage Render, avec X-Request-ID pour retrouver chaque incident.", "Real measurements since the latest Render startup, with X-Request-ID to trace each incident.")}</p>
+                <span className="eyebrow">{words.production_reliability}</span>
+                <h2>{words.process_errors_and}</h2>
+                <p>{words.real_measurements_since}</p>
               </div>
               <span className={`${"anatole-ws_statusPill__"} ${reliability?.status === "healthy" ? "anatole-ws_statusHealthy__" : reliability?.status === "critical" ? "anatole-ws_statusUnavailable__" : "anatole-ws_statusDegraded__"}`}>
-                {reliability?.status === "healthy" ? pick(language, "Stable", "Stable") : reliability?.status === "critical" ? pick(language, "Critique", "Critical") : pick(language, "À surveiller", "Monitor")}
+                {reliability?.status === "healthy" ? words.stable : reliability?.status === "critical" ? words.critical : words.monitor}
               </span>
             </div>
             <div className={"anatole-ws_qualityMetricGrid__"}>
-              <article className={"anatole-ws_kpiCard__"}><span>{pick(language, "Requêtes reçues", "Requests received")}</span><strong>{reliability?.total_requests ?? "—"}</strong><small>{pick(language, "Depuis le démarrage courant", "Since current startup")}</small></article>
-              <article className={"anatole-ws_kpiCard__"}><span>HTTP 5xx</span><strong className={(reliability?.error_rate_5xx ?? 0) >= 1 ? "anatole-ws_negative__" : "anatole-ws_positive__"}>{reliability ? `${reliability.error_rate_5xx.toFixed(2)} %` : "—"}</strong><small>{reliability?.total_5xx ?? 0} {pick(language, "erreur(s) serveur", "server error(s)")}</small></article>
-              <article className={"anatole-ws_kpiCard__"}><span>{pick(language, "Latence p95", "p95 latency")}</span><strong>{reliability ? `${reliability.p95_duration_ms.toFixed(0)} ms` : "—"}</strong><small>{reliability?.slow_requests ?? 0} {pick(language, "requête(s) au-delà de 2,5 s", "request(s) over 2.5 s")}</small></article>
-              <article className={"anatole-ws_kpiCard__"}><span>{pick(language, "Signalements bêta", "Beta reports")}</span><strong>{reliability?.reports_received ?? 0}</strong><small>{pick(language, "Enregistrés dans les logs opérationnels", "Recorded in operational logs")}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>{words.requests_received}</span><strong>{reliability?.total_requests ?? "—"}</strong><small>{words.since_current_startup}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>HTTP 5xx</span><strong className={(reliability?.error_rate_5xx ?? 0) >= 1 ? "anatole-ws_negative__" : "anatole-ws_positive__"}>{reliability ? `${reliability.error_rate_5xx.toFixed(2)} %` : "—"}</strong><small>{reliability?.total_5xx ?? 0} {words.server_error_s}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>{words.p95_latency}</span><strong>{reliability ? `${reliability.p95_duration_ms.toFixed(0)} ms` : "—"}</strong><small>{reliability?.slow_requests ?? 0} {words.request_s_over}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>{words.beta_reports}</span><strong>{reliability?.reports_received ?? 0}</strong><small>{words.recorded_in_operational}</small></article>
             </div>
             <div className={"anatole-ws_compactList__"} style={{ marginTop: 14 }}>
               {reliability?.recent_errors.length ? reliability.recent_errors.slice(0, 6).map((incident) => (
@@ -229,13 +232,13 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
                   <code>{incident.request_id}</code>
                   <span className={`${"anatole-ws_statusPill__"} ${"anatole-ws_statusUnavailable__"}`}>HTTP {incident.status_code}</span>
                 </div>
-              )) : <div className={"anatole-ws_notice__"}><CheckCircle2 size={14} style={{ verticalAlign: "middle", marginRight: 7 }} />{pick(language, "Aucune erreur 5xx observée dans le processus courant.", "No 5xx errors observed in the current process.")}</div>}
+              )) : <div className={"anatole-ws_notice__"}><CheckCircle2 size={14} style={{ verticalAlign: "middle", marginRight: 7 }} />{words.no_5xx_errors}</div>}
             </div>
           </section>
 
           <section className={`panel ${"anatole-ws_panel__"}`}>
             <div className={"anatole-ws_sectionHeading__"}>
-              <div><span className="eyebrow">SOURCES</span><h2>{pick(language, "Couverture et fraîcheur", "Coverage and freshness")}</h2><p>{sources.length} {pick(language, `source${sources.length > 1 ? "s" : ""} affichée${sources.length > 1 ? "s" : ""}`, `source${sources.length === 1 ? "" : "s"} shown`)}</p></div>
+              <div><span className="eyebrow">SOURCES</span><h2>{words.coverage_and_freshness}</h2><p>{sources.length} {pick(language, `source${sources.length > 1 ? "s" : ""} affichée${sources.length > 1 ? "s" : ""}`, `source${sources.length === 1 ? "" : "s"} shown`)}</p></div>
               <span className={`${"anatole-ws_statusPill__"} ${snapshot.overall_score >= 80 ? "anatole-ws_statusHealthy__" : snapshot.overall_score >= 55 ? "anatole-ws_statusDegraded__" : "anatole-ws_statusUnavailable__"}`}>{snapshot.overall_status}</span>
             </div>
             <div className={"anatole-ws_sourceGrid__"}>
@@ -247,7 +250,7 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
                   </div>
                   <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 10, lineHeight: 1.55 }}>{language === "en" ? SOURCE_EN[source.key]?.detail ?? source.detail : source.detail}</p>
                   <div>
-                    <div className={"anatole-ws_sourceMeta__"}><span>{pick(language, "Couverture", "Coverage")}</span><strong>{source.coverage_percent.toFixed(0)} %</strong></div>
+                    <div className={"anatole-ws_sourceMeta__"}><span>{words.coverage}</span><strong>{source.coverage_percent.toFixed(0)} %</strong></div>
                     <div className={"anatole-ws_coverageBar__"} style={{ marginTop: 7 }}><i style={{ width: `${source.coverage_percent}%` }} /></div>
                   </div>
                   <div className={"anatole-ws_sourceMeta__"}><span><Database size={11} /> {source.source}</span><span><Clock3 size={11} /> {ageLabel(source.freshness_seconds, language)}</span>{source.item_count !== null ? <span>{source.item_count} {pick(language, `élément${source.item_count > 1 ? "s" : ""}`, `item${source.item_count === 1 ? "" : "s"}`)}</span> : null}</div>
@@ -258,20 +261,20 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
 
           <div className={"anatole-ws_gridTwo__"}>
             <section className={`panel ${"anatole-ws_panel__"}`}>
-              <div className={"anatole-ws_sectionHeading__"}><div><span className="eyebrow">ROUTES</span><h2>{pick(language, "Disponibilité fonctionnelle", "Functional availability")}</h2><p>{pick(language, "État du dernier processus FastAPI courant.", "Status of the current FastAPI process.")}</p></div></div>
+              <div className={"anatole-ws_sectionHeading__"}><div><span className="eyebrow">ROUTES</span><h2>{words.functional_availability}</h2><p>{words.status_of_the}</p></div></div>
               <div className={"anatole-ws_compactList__"}>
                 {snapshot.endpoints.map((endpoint) => (
                   <div className={"anatole-ws_endpointRow__"} key={endpoint.path}>
                     <div><strong>{language === "en" ? ENDPOINT_EN[endpoint.path]?.label ?? endpoint.label : endpoint.label}</strong><small style={{ display: "block", marginTop: 4 }}>{language === "en" ? ENDPOINT_EN[endpoint.path]?.detail ?? endpoint.detail : endpoint.detail}</small></div>
                     <code>{endpoint.path}</code>
-                    <span className={`${"anatole-ws_statusPill__"} ${endpoint.status === "available" ? "anatole-ws_statusHealthy__" : endpoint.status === "degraded" ? "anatole-ws_statusDegraded__" : "anatole-ws_statusIdle__"}`}>{endpoint.status === "available" ? pick(language, "Disponible", "Available") : endpoint.status === "degraded" ? pick(language, "Dégradée", "Degraded") : pick(language, "À réchauffer", "Not warmed")}</span>
+                    <span className={`${"anatole-ws_statusPill__"} ${endpoint.status === "available" ? "anatole-ws_statusHealthy__" : endpoint.status === "degraded" ? "anatole-ws_statusDegraded__" : "anatole-ws_statusIdle__"}`}>{endpoint.status === "available" ? words.available : endpoint.status === "degraded" ? words.degraded : words.not_warmed}</span>
                   </div>
                 ))}
               </div>
             </section>
 
             <section className={`panel ${"anatole-ws_panel__"}`}>
-              <div className={"anatole-ws_sectionHeading__"}><div><span className="eyebrow">ACTIONS</span><h2>{pick(language, "Recommandations", "Recommendations")}</h2><p>{pick(language, "Priorités dérivées des métriques observées.", "Priorities derived from observed metrics.")}</p></div></div>
+              <div className={"anatole-ws_sectionHeading__"}><div><span className="eyebrow">ACTIONS</span><h2>{words.recommendations}</h2><p>{words.priorities_derived_from}</p></div></div>
               <div className={"anatole-ws_compactList__"}>
                 {snapshot.recommendations.map((item, index) => (
                   <div className={"anatole-ws_recommendation__"} key={item}>
@@ -279,17 +282,17 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
                   </div>
                 ))}
               </div>
-              <div className={"anatole-ws_notice__"} style={{ marginTop: 12 }}><ShieldCheck size={14} style={{ verticalAlign: "middle", marginRight: 7 }} />{pick(language, "Le score mesure l’état du processus et des caches visibles. Il ne certifie pas l’exactitude économique d’une donnée externe.", "The score measures process and visible cache status. It does not certify the economic accuracy of external data.")}</div>
+              <div className={"anatole-ws_notice__"} style={{ marginTop: 12 }}><ShieldCheck size={14} style={{ verticalAlign: "middle", marginRight: 7 }} />{words.the_score_measures}</div>
             </section>
           </div>
 
           <section className={"anatole-ws_gridThree__"}>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{pick(language, "Processus API", "API process")}</span><strong className={"anatole-ws_positive__"}><Server size={20} /> {pick(language, "En ligne", "Online")}</strong><small>Uptime {(snapshot.uptime_seconds / 3600).toFixed(1)} h</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{pick(language, "Mode fournisseur", "Provider mode")}</span><strong>{snapshot.provider_mode === "public" ? "Public" : pick(language, "Démonstration", "Demo")}</strong><small>{pick(language, "Cotations et historiques", "Quotes and history")}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{pick(language, "Lecture", "Assessment")}</span><strong>{degradedCount ? <><AlertTriangle size={20} /> {pick(language, "À surveiller", "Monitor")}</> : <><CheckCircle2 size={20} /> Stable</>}</strong><small>{degradedCount} {pick(language, `source${degradedCount > 1 ? "s" : ""} dégradée${degradedCount > 1 ? "s" : ""}`, `degraded source${degradedCount === 1 ? "" : "s"}`)}</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.api_process}</span><strong className={"anatole-ws_positive__"}><Server size={20} /> {words.online}</strong><small>Uptime {(snapshot.uptime_seconds / 3600).toFixed(1)} h</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.provider_mode}</span><strong>{snapshot.provider_mode === "public" ? "Public" : words.demo}</strong><small>{words.quotes_and_history}</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.assessment}</span><strong>{degradedCount ? <><AlertTriangle size={20} /> {words.monitor}</> : <><CheckCircle2 size={20} /> Stable</>}</strong><small>{degradedCount} {pick(language, `source${degradedCount > 1 ? "s" : ""} dégradée${degradedCount > 1 ? "s" : ""}`, `degraded source${degradedCount === 1 ? "" : "s"}`)}</small></article>
           </section>
 
-          <div style={{ textAlign: "right", color: "var(--text-secondary)", fontSize: 10 }}><Activity size={12} style={{ verticalAlign: "middle", marginRight: 5 }} />{pick(language, "Généré", "Generated")} {new Date(snapshot.generated_at).toLocaleString(localeFor(language))} · {pick(language, "actualisation 60 s", "refresh 60 s")}</div>
+          <div style={{ textAlign: "right", color: "var(--text-secondary)", fontSize: 10 }}><Activity size={12} style={{ verticalAlign: "middle", marginRight: 5 }} />{words.generated} {new Date(snapshot.generated_at).toLocaleString(localeFor(language))} · {words.refresh_60_s}</div>
         </>
       ) : null}
     </main>
