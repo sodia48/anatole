@@ -73,6 +73,7 @@ export function ResearchTable({rows,fr}:{rows:Row[];fr:boolean}){
  <label>{fr?"Capitalisation min. · M CAD":"Min. cap · CAD M"}<input type="number" min="0" value={min} onChange={e=>capital(e.target.value)}/></label>
  <label>{fr?"Momentum · séances":"Momentum · sessions"}<select value={days} onChange={e=>period(+e.target.value)}>{[5,20,40,60].map(d=><option key={d}>{d}</option>)}</select></label></div>
  <p>{dots.length} / {rows.length} · {fr?"Univers et secteur selon les filtres. Ratios disponibles en cache uniquement. Gris ou point fin si couleur ou taille inconnue.":"Universe and sector follow the filters. Cached ratios only. Grey or small points indicate missing colour or size."}</p>
+ {!item&&<button type="button" onClick={()=>choose(["price","change_percent","volume","relative_volume"])}>{fr?"Aucun point commun · Essayer cours et séance":"No shared points · Try price and day change"}</button>}
  {item&&<><output>{item.r.symbol} · {axes.map((k,i)=>(k==="momentum_20d"?"Mom. "+days:label(k))+" "+val(item.v[i],k)).join(" · ")}</output>
  <svg role="group" aria-label={fr?"Dispersion interactive":"Interactive scatter"} viewBox="0 0 700 300" style={{width:"100%",minHeight:180}}>
  <path d="M18 10V282H690" stroke="currentColor" fill="none"/>
@@ -103,7 +104,7 @@ export function ResearchTable({rows,fr}:{rows:Row[];fr:boolean}){
       </section>:<div className="pro-panel"><div className="pro-matrix"><table><thead><tr><th>{fr?"Titre":"Security"}</th>{cols.map(k=><th key={k}>{label(k)}</th>)}</tr></thead>
  <tbody>{rows.slice(0,count).map(r=><tr key={r.ticker}><th><Link prefetch={false} href={hr(r)}><b>{r.symbol}</b> {r.name}<small>{r.sector} · {r.source}</small>{points(r)}</Link></th>
  {cols.map(k=><td key={k} data-label={label(k)}>{k==="signal"?signalLabel(r.signal):
- <details><summary>{val(numeric(r,k),k)}{k==="market_cap"?" "+(r.cap_currency||""):k==="relative_volume"?"×":""}</summary><small>{numeric(r,k)??"—"} · {["market_cap","roe","trailing_pe","earnings_growth","revenue_growth"].includes(k)?[r.ratios_source,r.ratios_at].join(" "):r.quote_as_of}</small></details>}</td>)}</tr>)}</tbody></table></div></div>}
+ <details><summary>{val(numeric(r,k),k)}{k==="market_cap"?" "+(r.cap_currency||""):k==="relative_volume"&&r.relative_volume!=null?"×":""}</summary><small>{numeric(r,k)??"—"} · {["market_cap","roe","trailing_pe","earnings_growth","revenue_growth"].includes(k)?[r.ratios_source,r.ratios_at].join(" "):r.quote_as_of}</small></details>}</td>)}</tr>)}</tbody></table></div></div>}
  {count<rows.length&&<div className="pro-panel"><button onClick={()=>more(count+45)}>{fr?"Afficher plus":"Show more"}</button></div>}
  <div className="pro-print">{rows.map(r=><p key={r.ticker}>{r.symbol} · {r.score??"—"} · {r.signal||"—"}</p>)}</div>
  </section>
