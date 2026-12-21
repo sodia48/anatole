@@ -26,7 +26,7 @@ ROOT = Path(_files.name)
 INDEX = ROOT / "markets.sqlite"
 BUILD = threading.Lock()
 FINANCING = {"equity", "debt", "pe", "growth"}
-DEALS = FINANCING | {"merger", "acquisition"}
+DEALS = FINANCING | {"production", "merger", "acquisition"}
 REGIONS = set("AB BC MB NB NL NS NT NU ON PE QC SK YT".split())
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,149}")
 STOP = re.compile(r"[^a-z0-9]+")
@@ -243,7 +243,7 @@ def add_events(conn, rows, fx, references):
         if price and not re.fullmatch("[A-Z]{3}", currency or ""):
             raise ValueError("Missing currency")
         status = r["status"]
-        if status not in ("announced", "closed", "sold", "cancelled", "unconfirmed"):
+        if status not in ("announced", "closed", "sold", "cancelled", "unconfirmed", "committed"):
             raise ValueError("Bad transaction status")
         cad, fx_day, rate = fx.cad(price, currency, day)
         # A primary source may have more than one notice. Never double count a
@@ -281,24 +281,28 @@ def add_events(conn, rows, fx, references):
         )
         if not ok:
             continue
-        for x in participants:
-            name = x["name"] if isinstance(x, dict) else x
-            specific = money(x.get("amount")) if isinstance(x, dict) else None
-            denom = x.get("currency") if specific else None
-            if not name or (specific and not denom):
-                raise ValueError("Incomplete participant")
-            info = {
-                k: item.get(k)
-                for k in ("source_name", "source_url", "source_license", "retrieved_at", "published_at")
-            }
-            conn.execute("INSERT OR IGNORE INTO investors VALUES(?,?,?)", (slug(name), name, encode(info)))
-            conn.execute(
-                "INSERT OR IGNORE INTO participants VALUES(?,?,?,?,?,?)",
-                (item["id"], cid, slug(name), specific, denom, fx.cad(specific, denom, day)[0]),
-            )
+        attach_participants(conn, item, cid, day, participants, fx)
 
 
-def load_index(conn, companies, events, support, rates, sources):
+def attach_participants(conn, item, cid, day, participants, fx):
+    for x in participants:
+        name = x["name"] if isinstance(x, dict) else x
+        specific = money(x.get("amount")) if isinstance(x, dict) else None
+        denom = x.get("currency") if specific else None
+        if not name or (specific and not denom):
+            raise ValueError("Incomplete participant")
+        info = {
+            k: item.get(k)
+            for k in ("source_name", "source_url", "source_license", "retrieved_at", "published_at")
+        }
+        conn.execute("INSERT OR IGNORE INTO investors VALUES(?,?,?)", (slug(name), name, encode(info)))
+        conn.execute(
+            "INSERT OR IGNORE INTO participants VALUES(?,?,?,?,?,?)",
+            (item["id"], cid, slug(name), specific, denom, fx.cad(specific, denom, day)[0]),
+        )
+
+
+def load_index(conn, companies, events, support, rates, sources, production=None):
     fx = FX(rates)
     conn.executescript(SCHEMA)
     # Only join approved, unique (legal name or confirmed alias, jurisdiction)
@@ -351,6 +355,9 @@ def load_index(conn, companies, events, support, rates, sources):
         "INSERT INTO support VALUES(?1,COALESCE((SELECT id FROM alias WHERE external_id=?2),?2),?3,?4,?5,?6,?7,?8,?9)",
         subsidies(),
     )
+    if production:
+        from app.services.pm_rounds import populate
+        ingestion = populate(conn, fx, production, sources)
     conn.executescript(INDEXES)
     if conn.execute(
         "SELECT 1 FROM support s LEFT JOIN c ON c.id=s.company_id WHERE c.id IS NULL LIMIT 1"
@@ -390,6 +397,8 @@ def load_index(conn, companies, events, support, rates, sources):
             "radar": "c WHERE radar IS NOT NULL AND radar!='completed'",
         }.items()
     }
+    if production:
+        counts["ingestion"] = ingestion
     counts["earliest"] = conn.execute("SELECT MIN(date) FROM events WHERE deal=1").fetchone()[0]
     counts["regions"] = [
         r[0] for r in conn.execute("SELECT DISTINCT province FROM c WHERE province IS NOT NULL ORDER BY 1")
@@ -428,8 +437,8 @@ def load_index(conn, companies, events, support, rates, sources):
     return counts
 
 
-def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None):
-    from app.services import private_deals as deals
+def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, production=None):
+    from app.services import private_deals as deals, pm_culture
     from itertools import chain
 
     doc = json.loads((DATA / "pm_editorial.json").read_text(encoding="utf-8"))
@@ -443,7 +452,7 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None):
         dest.unlink(missing_ok=True)
         conn = sqlite3.connect(dest)
         conn.executescript(
-            "PRAGMA cache_size=-8192; PRAGMA temp_store=FILE; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;"
+            "PRAGMA cache_size=-4096; PRAGMA temp_store=FILE; PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;"
         )
         counts = load_index(
             conn,
@@ -457,6 +466,7 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None):
             directory.iter_support() if directory else [],
             fx["rates"],
             directory.manifest()["sources"] if directory else {},
+            (production or json.loads(pm_culture.SEED.read_text("utf8"))) if directory else None,
         )
         if not counts["deals"] or (directory and not counts["support"]):
             raise ValueError("Incomplete private market inputs")
@@ -481,5 +491,5 @@ def connect(path=None):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA query_only=ON")
     conn.execute("PRAGMA cache_size=-2048")
-    conn.execute("PRAGMA mmap_size=8388608")
+    conn.execute("PRAGMA mmap_size=2097152")
     return conn

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from sqlalchemy import or_, select
 
-from app.services.institution_directory import BASE, identities, search, normal
+from app.services.institution_directory import BASE, identities, search, normal, names_for
 from app.services.institution_funds import current, read
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -75,7 +75,9 @@ def aliases(item):
     keys = {item["cusip"], item.get("isin"), ticker}
     if item["country"] == "CA":
         keys.add(LOCAL_TICKERS[item["cusip"]])
-        if "TSXV" in item["exchanges"]:
+        if "TSX" in item["exchanges"]:
+            keys.add(ticker.replace("-", ".") + ".TO")
+        if "TSXV" in item["exchanges"] and ticker != "TOI":
             keys.discard(ticker)
     return keys
 
@@ -84,9 +86,9 @@ def canadian_id(query):
     # MGM alone can also identify MGM Resorts. Require .V or the identifier.
     if query in {"MGM", "T", "H", "K", "L", "X", "SAP", "IAG"}:
         return None
-    query = {"BANQUEROYALE":"RY", "BANQUEROYALEDUCANADA":"RY","BANQUETD":"TD"}.get(normal(query), query)
+    key = normal(query)
     matches = [s["cusip"] for s in SECURITIES.values() if query in aliases(s) or
-               normal(query).removesuffix("INC") == normal(s["issuer"]).removesuffix("INC")]
+               key in names_for(s)]
     return matches[0] if len(matches) == 1 else None
 
 
@@ -110,12 +112,16 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
 
     mapped = {k for k, s in SECURITIES.items() if included(s)}
     suggestions, exact, matching = search(SECURITIES, needle, included)
-    reports = current([*BASE, *filter(bool, read(store).values())]) if needle else BASE
+    show_funds = bool(needle and not (offset or manager or status or filed_at))
+    reports = current([*BASE, *filter(bool, read(store).values())]) if show_funds else BASE
     funds = []
-    if needle and not (offset or manager or status or filed_at):
+    if show_funds:
+        # A unique suggestion can surface its named fund cards, but never
+        # attribute ambiguous partial results to a single issuer.
+        fund_ids = matching if len(suggestions) == 1 else exact
         for doc in reports:
             for x in doc["rows"]:
-                if x["cusip"] in exact or (
+                if x["cusip"] in fund_ids or (
                     not (manager or market or exchange or country or sector)
                     and (needle in (x["cusip"], x["isin"]) or normal(needle) == normal(x["issuer"]))
                 ):
@@ -137,7 +143,7 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
         if any((market, country, exchange, sector)):
             query = query.where(h.cusip.in_(mapped))
         if needle:
-            if exact or suggestions and not matching:
+            if exact or (suggestions and not matching):
                 query = query.where(h.cusip.in_(matching))
             else:
                 query = query.where(or_(h.cusip.in_(matching), h.cusip == needle,
@@ -160,6 +166,8 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
         if not (manager or status or filed_at or offset) and record["cusip"] in mapped
         and (record["cusip"] in matching or needle == record["manager"].split()[-1].upper() and record["kind"] == "fund")
     ]
+    for record in [*funds, *disclosures]:
+        record["stale"] = (date.today() - date.fromisoformat(record["observed"])).days > 180
     newest = max((date.fromisoformat(r["observed"]) for r in funds), default=None)
     return dict(stale=newest is not None and (date.today() - newest).days > 180,
                 period=period, periods=periods, results=results, more=len(rows) > limit,

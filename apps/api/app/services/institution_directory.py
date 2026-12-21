@@ -19,10 +19,25 @@ def symbol(value):
     return value.upper().replace("/", "-").replace(".", "-")
 
 
+# Reviewed Canadian listings keyed by the identifier in the filing.
+# Foreign trading symbols in a fund report are not necessarily TSX symbols.
+LISTINGS = {
+    "89072T102": ("TOI", "TSXV"), "020936100": ("ALS", "TSX"),
+    "02215R107": ("AIF", "TSX"), "134801109": ("CF", "TSX"),
+    "205249105": ("CMG", "TSX"), "408549103": ("HPS-A", "TSX"),
+    "560909103": ("MDI", "TSX"), "852066208": ("SII", "TSX"),
+}
+
+
 def identities():
     # Only TSX constituents in the Canadian equity filing and verified additional listings.
     for doc in BASE:
         for x in doc["rows"]:
+            if x["cusip"] in LISTINGS:
+                ticker, venue = LISTINGS[x["cusip"]]
+                yield dict(issuer=x["issuer"], cusip=x["cusip"], isin=x["isin"], ticker=ticker,
+                           country="CA", exchanges=[venue], sector=None, source=doc["source"])
+                continue
             ticker = symbol(x["ticker"])
             if x["isin"].startswith("CA") and re.fullmatch("[A-Z]{1,5}(-[A-Z])?", ticker) and (
                 doc["series"] == "S000059509" or ticker in {"VNP", "MDA", "NEO"}
@@ -54,6 +69,18 @@ def label(x):
     return x["ticker"] + (".V" if "TSXV" in x["exchanges"] else ".TO" if "TSX" in x["exchanges"] else "")
 
 
+def names_for(row):
+    name = normal(row["issuer"])
+    names = {name, name.removesuffix("INC")}
+    if row["ticker"] == "RY":
+        names.update(["BANQUEROYALE", "BANQUEROYALEDUCANADA"])
+    if row["ticker"] == "TD":
+        names.add("BANQUETD")
+    if row.get("cusip") == "89072T102":
+        names.add("TOPICUS")
+    return names - {""}
+
+
 def search(rows, text, included):
     if not text:
         return [], set(), set(rows)
@@ -68,13 +95,9 @@ def search(rows, text, included):
         listed.add(listing_id)
         if not included(row):
             continue
-        names = {normal(row["issuer"]), normal(row["issuer"]).removesuffix("INC")}
-        if row["ticker"] == "RY":
-            names.update(["BANQUEROYALE", "BANQUEROYALEDUCANADA"])
-        if row["ticker"] == "TD":
-            names.add("BANQUETD")
+        names = names_for(row)
         ids = {listing_id, row.get("cusip"), row.get("isin")}
-        if row["ticker"] not in {"T", "H", "K", "L", "X", "SAP", "IAG", "MGM"}:
+        if ("TSXV" not in row["exchanges"] or row["ticker"] == "TOI") and row["ticker"] not in {"T", "H", "K", "L", "X", "SAP", "IAG", "MGM"}:
             ids.add(row["ticker"])
         if text.endswith(".TO") and "TSX" in row["exchanges"]:
             ids.add(row["ticker"].replace("-", ".") + ".TO")

@@ -66,9 +66,10 @@ test('Unknown corporate status, anniversary dates and zero known investors do no
 test('A deal total stays separate from investor attribution even for a single participant',()=>{
  const x=profile(c('investor','en'),{investor:vc,companies:[ns],events:[round]});
  assert.match(x,/5.23M USD/);
- assert.doesNotMatch(x,/Attributed amounts/);
+ assert.match(x,/Documented capital<\/dt><dd>Unavailable/);
+ assert.match(x,/Share undocumented/);
  const y=profile(c('investor','en'),{investor:{...vc,amount:20000},events:[round]});
- assert.match(y,/Attributed amounts<\/dt><dd>20K CAD/);
+ assert.match(y,/Documented capital<\/dt><dd>20K CAD/);
  assert.match(y,/\/marches-prives\/investisseur\/inv-1/);
  assert.match(y,/Series B/);
 });

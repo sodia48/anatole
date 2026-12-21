@@ -1,4 +1,4 @@
-import {escape as e,finite,select} from './eco-utils.mjs';
+import {escape as e,finite,select,source} from './eco-utils.mjs';
 import {regions} from './eco-finance.mjs';
 import {box,chip,small,icon,list,link,href,entity,company,grid,join,enums} from './pm-ui.mjs';
 import {plot,bind as tips} from './pm-visual.mjs';
@@ -33,10 +33,10 @@ export function filters({lang,t,l,opts,stage,p,view:v,more},m){
  ${extra?`<details ${advanced||n?'open':''}><summary>${icon('SlidersHorizontal')}${t('Filtres avancés','Advanced filters')}${n?' ('+n+')':''}</summary><div class="pm-fields">${extra}</div></details>`:''}</form>`;
 }
 
-export function timeline({l,stage,date,cash,ref,view},rows=[],show=true){
+export function timeline({l,t,stage,date,cash,ref,view},rows=[],show=true){
  return rows.length?'<div class="pm-line">'+list(rows,x=>{
-  const title=join([l(x.kind),e(stage(x.stage))]),money=cash(x.amount,x.currency);
-  const people=(x.participants||[]).map(y=>join([entity(y,true),cash(y.amount,y.currency)]));
+  const title=join([l(x.kind),e(stage(x.stage))]),money=x.kind==='production'?cash(x.participants[0]?.amount):cash(x.amount,x.currency);
+  const people=(x.participants||[]).map(y=>join([entity(y,true),cash(y.amount,y.currency)||t("Part non documentée","Share undocumented")]));
   const direct=show&&view==='investor'&&x.company_id;
   return `<details><summary><time>${date(x.date)}</time><span>${direct?company(x):show?e(x.company):title}${small(show?title:e(x.title))}</span>
   <span>${chip(l(x.status))}</span><b>${money}</b></summary>
@@ -45,12 +45,13 @@ export function timeline({l,stage,date,cash,ref,view},rows=[],show=true){
   ${join([e(x.city),e(x.province),e(x.sector),x.currency&&x.currency!=='CAD'?cash(x.cad):'',x.fx_rate?e(x.fx_rate)+' · '+date(x.fx_date):''])}
   ${x.program||x.agency?'<b>'+join([e(x.agency),e(x.program),e(x.reference)])+'</b>':''}${e(x.purpose)}
   ${people.length?'<p>'+l('investors')+' · '+people.join(', ')+'</p>':''}
-  ${small(join([cash(x.amount,x.currency,false),ref(x)]))}</div></details>`;
+  ${small(join([cash(x.kind==='production'?x.participants[0]?.amount:x.amount,x.currency,false),ref(x),...(x.other_sources||[]).map((url,i)=>source(url,'Source '+(i+2)))]))}
+  ${small(join([x.extension&&t('Extension comprise','Extension included')+' · '+cash(x.extension,x.currency),x.initial&&t('Première clôture comprise','First closing included')+' · '+cash(x.initial,x.currency),x.secondary&&t('Secondaire exclu','Secondary excluded')+' · '+cash(x.secondary,x.currency),x.leads&&t("Chefs de file","Leads")+" · "+e(x.leads.join(", ")),x.announcement_date&&t("Annonce","Announcement")+" · "+date(x.announcement_date),x.parent&&e(x.parent),x.also_support&&t('Même engagement dans les aides publiques','Same commitment in public support'),x.subordinated&&t('Dette subordonnée','Subordinated debt'),x.stake&&t('Minoritaire','Minority'),x.follow_on&&t('Suivi','Follow-on')]))}</div></details>`;
  })+'</div>':'';
 }
 
 function directory({l,t,cash,date,fmt,more},xs,inv){
- return inv?grid([l('investor'),l('count'),l('sector'),l('region'),t('Part attribuée','Attributed capital')],xs.map(x=>[entity(x,true),finite(x.count)?fmt(x.count):'',e(x.sectors?.join(', ')),e(x.regions?.join(', ')),cash(x.amount)])):
+ return inv?grid([l('investor'),l('count'),l('sector'),l('region'),t('Bénéficiaires','Recipients'),t('Montants connus','Known amounts'),'<span tabindex="0" title="'+t('Uniquement les apports individuels documentés et convertibles en CAD','Only documented individual amounts convertible to CAD')+'">'+t('Capital attribué documenté','Documented capital')+' ⓘ</span>',t('Période','Period'),t('Vérifié le','Checked')],xs.map(x=>[entity(x,true),finite(x.count)?fmt(x.count):'',e(x.sectors?.join(', ')),e(x.regions?.join(', ')),fmt(x.beneficiaries),x.known+'/'+x.count,cash(x.amount)||t('Non disponible','Unavailable'),join([date(x.first),date(x.last)]),date(x.verified)])):
  grid([l('company'),l('kind'),l('region'),l('funding'),l('investors'),l('activity'),l('incorporated'),l('compare')],xs.map(x=>[
  entity(x)+small(join([e(x.sector),e(x.subsector),x.enriched===0?t('Registre seul','Registry only'):''])),chip(l(x.kind))+small(x.status!=='unknown'&&l(x.status)),join([e(x.city),e(x.province)]),cash(x.amount),
  x.investor_count>0?fmt(x.investor_count):'',date(x.last_activity),x.date_basis==='anniversary'?'':date(x.incorporated)||e(x.incorporation_year),more('compare',{ids:x.id})

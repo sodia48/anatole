@@ -14,10 +14,10 @@ type Position = {
   security_class: string; put_call: string; amount_type: string; value: number;
 };
 type Disclosure = {
-  kind: string; manager: string; observed: string; weight?:number;rank?:number;cad_millions?:number; shares?: number;
+  stale?:boolean; kind: string; manager: string; observed: string; weight?:number;rank?:number;cad_millions?:number; shares?: number;
   change?: number; source: string; security: Security;
 };
-type Result = { stale?:boolean; suggestions?:Security[];funds?:{series:string; manager:string;observed:string;filed:string;source:string;shares:string;usd:string;issuer:string;cusip:string}[]; periods: string[]; period: string; results: Position[]; more: boolean; disclosures: Disclosure[] };
+type Result = { series?:number; suggestions?:Security[];funds?:{stale?:boolean;series:string; manager:string;observed:string;filed:string;source:string;shares:string;usd:string;issuer:string;cusip:string}[]; periods: string[]; period: string; results: Position[]; more: boolean; disclosures: Disclosure[] };
 type Props = {query:string;choose:(q:string)=>void; language: "fr" | "en"; managers: { cik: string; name: string }[] };
 
 export default function Markets({ language, managers, query, choose }: Props) {
@@ -73,6 +73,7 @@ export default function Markets({ language, managers, query, choose }: Props) {
         <button type="button" aria-pressed={(filters.market ?? "") === id} key={id} onClick={() => update("market",id)}>{label}</button>)}
     </div>
     <small>{tr.partialcoverageMarkets}</small>
+    <small>{filters.manager || filters.status || filters.filed_at ? tr.only13 : tr.separate}</small>
     <div className={styles.fields}>
       {select("manager",tr.manager,Object.fromEntries(managers.map(m => [m.cik,m.name])))}
       {select("period",tr.text13Fquarter,Object.fromEntries((result?.periods ?? []).map(d => [d,d])))}
@@ -98,13 +99,26 @@ export default function Markets({ language, managers, query, choose }: Props) {
       })}</div>
       {query&&!offset&&!result.results.length&&!result.disclosures.length&&!result.funds?.length&&
         <small>{result.suggestions?.length?result.suggestions.some(s=>s.cusip)?null:tr.noID:tr.unknown}</small>}
+      {query && <aside className={styles.coverage}>
+        <strong>{tr.breakdown}</strong>
+        <div className={styles.tabs}>
+          <span>13F · {new Set(result.results.map(row => row.cik)).size}</span>
+          {!offset && !filters.manager && !filters.status && !filters.filed_at && <>
+            <span>N-PORT · {new Set(result.funds?.map(row => row.series)).size} / {result.series ?? "—"}</span>
+            {Object.entries({fund:tr.funds, pension:tr.pensions, ownership:tr.ownership}).map(([kind,title]) =>
+              <span key={kind}>{title} · {new Set(result.disclosures.filter(row => row.kind === kind).map(row => row.manager)).size}</span>)}
+          </>}
+        </div>
+        <a target="_blank" rel="noreferrer" href="https://systems.securities-administrators.ca/onlinehelp/general-help/search-sedar/general-help-for-searching-sedar/">{tr.manual} ↗</a>
+        <small>{tr.manualHelp}</small>
+      </aside>}
       {!!result.funds?.length && <>
         <h3>N-PORT · {tr.separatefundsexcludedf}</h3>
         <div className={styles.grid}>{result.funds.map(d=><article key={d.series+d.observed+d.cusip}>
           <strong>{d.issuer}</strong>{d.manager}
           <b>{n(d.usd,"USD")}</b>
           <div>{n(d.shares)} {shares}</div>
-          <small>{result.stale&&tr.aged+' · '}{tr.asof} {d.observed} · {d.cusip}</small>
+          <small>{d.stale&&tr.archived+' · '}{tr.asof} {d.observed} · {d.cusip}</small>
           <a href={d.source} target="_blank" rel="noreferrer">SEC N-PORT · {d.filed} ↗</a>
         </article>)}</div>
       </>}
@@ -112,9 +126,10 @@ export default function Markets({ language, managers, query, choose }: Props) {
         <summary>{tr.canadiandisclosuresout} ({result.disclosures.length})</summary>
         <div className={styles.grid}>{result.disclosures.map(d => <article key={d.manager+d.security.ticker}>
           <strong>{d.security.ticker} · {d.manager}</strong>
+          {d.stale && <small>{tr.archived}</small>}
           {d.weight!=null&&<span>{d.kind === "fund" ? tr.fundweight : tr.undilutedstake} · {n(d.weight,"%")}</span>}
           {d.rank!=null&&<span>{tr.rank} · {d.rank}</span>}
-          {d.cad_millions!=null&&<span>{tr.exposure} · {d.cad_millions}</span>}
+          {d.cad_millions!=null&&<span>{tr.exposure} · {d.cad_millions.toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}</span>}
           {d.shares != null && <span>{n(d.shares)} {shares} {d.change!=null&&n(d.change,"",true)}</span>}
           <a href={d.source} target="_blank" rel="noreferrer">{tr.disclosure} · {d.observed} ↗</a>
         </article>)}</div>
