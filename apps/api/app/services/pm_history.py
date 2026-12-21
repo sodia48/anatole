@@ -19,7 +19,7 @@ AMOUNTS = {"amount", "initial", "valuation", "approximate_usd", "floor_cad", "fu
            "ceiling_gbp", "ceiling_dollars", "unresolved_dollars", "enterprise_value_usd"}
 FIELDS = JSON_COLUMNS | AMOUNTS | {
     "id", "legacy_id", "company", "date", "category", "stage", "issuer_id", "announced_name",
-    "country", "province", "sector", "sector_en", "currency", "stake_percent", "valuation_currency",
+    "country", "province", "asset_province", "sector", "sector_en", "currency", "stake_percent", "valuation_currency",
     "scope", "follow_on", "effective_date", "closed_at", "secondary_included", "status", "reviewed", "rights",
 }
 
@@ -76,6 +76,7 @@ def validate(rows):
         events.add((name, stamp))
         if (r["rights"] != "facts-links" or r["category"] not in KINDS | STAGES
                 or r["status"] not in {"announced", "committed", "closed", "cancelled"}
+                or "asset_province" in r and r["asset_province"] not in REGIONS
                 or "province" in r and (r["province"] not in REGIONS or r.get("country") != "CA")):
             raise ValueError("Check rights, geography, classification or status")
         for field in ("closed_at", "effective_date"):
@@ -167,13 +168,16 @@ def publish(db, fx):
                  kind=category, round_id=key, verification_status="declared", coverage_status="partial",
                  roles={x["name"]: x["role"] for x in r["participants"] if x["role"] != "participant"},
                  leads=[x["name"] for x in r["participants"] if x["role"] == "lead"])
+        uncertain = {x["name"]: x["unresolved_dollars"] for x in r["participants"] if "unresolved_dollars" in x}
+        if uncertain:
+            r["uncertain_stakes"] = uncertain
         if r.get("unresolved_dollars"):
             dollars = f"{r['unresolved_dollars']:,}"
             r.update(title=dollars.replace(",", " ") + " $ · devise non confirmée, hors agrégats",
                      title_en="$" + dollars + " · currency unconfirmed, excluded from totals")
         if r.get("secondary_included"):
-            r.update(title="Capital primaire et secondaire · hors levées",
-                     title_en="Primary and secondary capital · excluded from funding totals")
+            r.update(title="Capital secondaire inclus · hors levées",
+                     title_en="Includes secondary capital · excluded from funding totals")
         if r.get("scope") == "first_close":
             r.update(title="Première clôture · montant du tour annoncé",
                      title_en="First closing · announced round size")
