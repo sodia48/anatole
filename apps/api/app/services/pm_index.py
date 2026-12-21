@@ -26,7 +26,8 @@ ROOT = Path(_files.name)
 INDEX = ROOT / "markets.sqlite"
 BUILD = threading.Lock()
 FINANCING = {"equity", "debt", "pe", "growth", "mixed"}
-DEALS = FINANCING | {"production", "merger", "acquisition"}
+HISTORICAL = {"fund", "succession", "investment", "infrastructure", "hybrid", "follow", "guarantee", "property"}
+DEALS = FINANCING | HISTORICAL | {"production", "merger", "acquisition"}
 REGIONS = set("AB BC MB NB NL NS NT NU ON PE QC SK YT".split())
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,149}")
 STOP = re.compile(r"[^a-z0-9]+")
@@ -69,6 +70,9 @@ def money(n):
     return n
 
 
+CROSS_RATES = json.loads((DATA / "pm_cross_fx.json").read_text("utf8"))["rates"]
+
+
 class FX:
     def __init__(self, rates):
         self.rates = rates
@@ -77,13 +81,15 @@ class FX:
     def cad(self, value, currency, stamp):
         if value is None or currency == "CAD":
             return value, None, None
-        i = bisect.bisect_right(self.days, stamp) - 1
-        if i < 0 or currency != "USD":
+        rates = self.rates if currency == "USD" else CROSS_RATES.get(currency, {})
+        days = self.days if currency == "USD" else sorted(rates)
+        i = bisect.bisect_right(days, stamp) - 1
+        if i < 0:
             return None, None, None
-        key = self.days[i]
+        key = days[i]
         if (date.fromisoformat(stamp) - date.fromisoformat(key)).days > 5:
             return None, None, None
-        rate = self.rates[key]
+        rate = rates[key]
         if not 0.1 < rate < 10:
             raise ValueError("Invalid FX")
         return (
@@ -135,6 +141,7 @@ CREATE TABLE transitions AS SELECT province,incorporated date,0 closed,COUNT(*) 
  WHERE incorporation_year IS NOT NULL AND incorporated IS NOT NULL GROUP BY province,incorporated
  UNION ALL SELECT province,status_date,1,COUNT(*) FROM c
  WHERE status='dissolved' AND status_date IS NOT NULL GROUP BY province,status_date;
+CREATE INDEX multiple_sellers ON events(id) WHERE json_extract(info,'$.exit_ids') IS NOT NULL;
 CREATE INDEX pinv ON participants(investor_id,company_id);
 CREATE INDEX pc ON participants(company_id);
 CREATE VIRTUAL TABLE lookup USING fts5(search,content='c',content_rowid='rowid',tokenize='unicode61 remove_diacritics 2');
@@ -382,6 +389,8 @@ def load_index(conn, companies, events, support, rates, sources, production=None
         from app.services.pm_rounds import populate
         from app.services import pm_nsff
         ingestion = populate(conn, fx, production, sources)
+        from app.services import pm_history
+        ingestion["historical"] = pm_history.publish(conn, fx)
         portfolio = pm_nsff.portfolio(pm_nsff.snapshot(production))
         conn.execute("CREATE TABLE fiscal (payload TEXT NOT NULL)")
         conn.execute("INSERT INTO fiscal VALUES(?)", (encode(portfolio),))

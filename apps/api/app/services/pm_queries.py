@@ -14,7 +14,7 @@ from app.services.pm_sources import methodology
 class Filters(BaseModel):
     model_config = ConfigDict(str_max_length=140, allow_inf_nan=False)
     lang: str = Field("fr", pattern="^(fr|en)$")
-    period: str = Field("MAX", pattern=r"^(1M|3M|6M|YTD|1Y|3Y|5Y|MAX)$")
+    period: str = Field("MAX", pattern=r"^(1M|3M|6M|YTD|1Y|3Y|5Y|10Y|20[0-9]{2}|MAX)$")
     q: str = ""
     province: str = ""
     project_region: str = Field("", pattern=r"^(?:[A-Z]{2})?$")
@@ -49,6 +49,8 @@ class Filters(BaseModel):
 
 
 def start_on(period, now):
+    if period.isdigit():
+        return date(int(period), 1, 1)
     if period == "MAX":
         return None
     if period == "YTD":
@@ -107,6 +109,8 @@ class Markets:
         dates = [d for d in (start_on(filters.period, self.now), filters.since) if d]
         self.start = max(dates).isoformat() if dates else data["earliest"]
         self.low = max(dates).isoformat() if dates else "0001-01-01"
+        if filters.period.isdigit():
+            self.end = min(self.end, filters.period + "-12-31")
         labels = data.pop("sector_en")
         fr = data.pop("sector")
         self.meta = dict(
@@ -372,39 +376,50 @@ class Markets:
             return None
         investor = self.read(match[0])
         base = " FROM participants p JOIN events e ON e.id=p.event_id JOIN c ON c.id=p.company_id WHERE p.investor_id=?"
+        investor["years"] = self.all("SELECT substr(e.date,1,4) year, COUNT(*) count" + base +
+                                     " GROUP BY 1 ORDER BY 1 DESC", [key])
+        base += " AND e.date BETWEEN ? AND ?"
+        args = [key, self.low, self.end]
+        investor["quarters"] = self.all(
+            "SELECT substr(e.date,1,4) year, (CAST(substr(e.date,6,2) AS INT)+2)/3 quarter, COUNT(*) count"
+            + base + " GROUP BY 1,2 ORDER BY 1 DESC,2", args)
+        investor["categories"] = self.all(
+            "SELECT e.kind name, COUNT(*) count" + base + " GROUP BY 1 ORDER BY 2 DESC,1", args)
         metrics = self.all(
             "SELECT COUNT(*) count, COUNT(DISTINCT p.company_id) beneficiaries, COUNT(p.amount) known,"
             "COUNT(p.cad) converted, SUM(p.cad) amount, MIN(e.date) first, MAX(e.date) last,"
-            "MAX(json_extract(e.info,'$.retrieved_at')) verified" + base, [key]
+            "MAX(json_extract(e.info,'$.retrieved_at')) verified" + base, args
         )[0]
         investor.update(metrics)
         for field, column in (("regions", "province"), ("sectors", "sector")):
             label = self.at_event(column)
             groups = self.all("SELECT " + label + " name,COUNT(*) count" + base +
-                              " AND " + label + " IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", [key])
+                              " AND " + label + " IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", args)
             investor[field] = [g["name"] for g in groups]
             investor[field + "_counts"] = groups
         investor["exits"] = self.all(
-            "SELECT e.company_id,c.name,e.date,json_extract(e.info,'$.exit_source') source_url,"
-            "json_extract(e.info,'$.exit_published') published_at FROM events e JOIN c ON c.id=e.company_id "
-            "WHERE json_extract(e.info,'$.seller_id')=? ORDER BY e.date DESC", [key])
-        values = [r[0] for r in self.db.execute("SELECT p.cad" + base + " AND p.cad IS NOT NULL", [key])]
+            "SELECT e.company_id,c.name,e.date,coalesce(json_extract(e.info,'$.exit_source'),"
+            "json_extract(e.info,'$.source_url')) source_url,coalesce(json_extract(e.info,'$.exit_published'),"
+            "e.date) published_at FROM events e JOIN c ON c.id=e.company_id "
+            "WHERE e.id IN (SELECT id FROM events WHERE json_extract(info,'$.seller_id')=? "
+            "UNION ALL SELECT id FROM events WHERE json_extract(info,'$.exit_ids') IS NOT NULL "
+            "AND ? IN (SELECT value FROM json_each(events.info,'$.exit_ids'))) "
+            "AND e.date BETWEEN ? AND ? ORDER BY e.date DESC", [key, *args])
+        values = [r[0] for r in self.db.execute("SELECT p.cad" + base + " AND p.cad IS NOT NULL", args)]
         if len(values) >= 3:
             investor["median"] = median(values)
-        investor["years"] = self.all("SELECT substr(e.date,1,4) year, COUNT(*) count" + base +
-                                     " GROUP BY 1 ORDER BY 1 DESC", [key])
         investor["stages"] = self.all("SELECT e.stage stage, COUNT(*) count" + base +
-                                      " AND e.stage IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", [key])
+                                      " AND e.stage IS NOT NULL GROUP BY 1 ORDER BY 2 DESC,1", args)
         rows = self.all("SELECT " + self.event_fields() + base + " ORDER BY e.date DESC,e.id LIMIT ? OFFSET ?",
-                        [key,self.f.limit,(self.f.page-1)*self.f.limit])
+                        [*args,self.f.limit,(self.f.page-1)*self.f.limit])
         events = self.enrich([self.read(row) for row in rows])
         holdings = [dict(id=row["company_id"], name=row["company"], province=row["province"], sector=row["sector"])
                     for row in {x["company_id"]:x for x in rows}.values()]
         partners = self.all(
             "SELECT i.id,i.name,COUNT(DISTINCT p.event_id) count FROM investors i JOIN participants p "
-            "ON p.investor_id=i.id WHERE p.event_id IN (SELECT event_id FROM participants WHERE investor_id=?) "
+            "ON p.investor_id=i.id WHERE p.event_id IN (SELECT e.id" + base + ") "
             "AND i.id<>? GROUP BY i.id ORDER BY count DESC,i.name",
-            [key, key],
+            [*args, key],
         )
         return dict(meta=self.meta, investor=investor, page=self.f.page, limit=self.f.limit, events=events, companies=holdings, partners=partners)
 
@@ -567,7 +582,7 @@ class Markets:
             return dict(meta=self.meta, regions=regions,
                         inventory=inventory(self.lang, self.f.project_region or self.f.province or 'Multi'))
         if view == "deals":
-            base += " AND e.kind IN ('equity','debt','merger','acquisition','growth','pe','production')"
+            base += " AND e.deal=1"
         order = "e.cad DESC,e.id" if self.f.sort == "amount" else "e.date DESC,e.id"
         if aid and not any(
             (

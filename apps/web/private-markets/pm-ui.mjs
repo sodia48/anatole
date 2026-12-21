@@ -22,7 +22,7 @@ export const enums={
  kind:'private listed cooperative nonprofit unknown',
  status:'active dissolved inactive unknown',
  radar:'watch signals preparation filed confirmed completed',
- deals:'equity debt growth pe merger acquisition production mixed',
+ deals:'equity debt growth pe merger acquisition production mixed investment succession infrastructure hybrid fund follow',
  support:'grant loan guarantee equity repayable contribution other',
  progress:'announced closed cancelled unconfirmed sold',
  paid:'announced committed paid', alert:'funding acquisition support leadership ipo'
@@ -40,7 +40,7 @@ export function context(lang){
   [enums.kind]:t('Privée|Cotée|Coopérative|Sans but lucratif|À confirmer','Private|Listed|Cooperative|Nonprofit|Unconfirmed'),
   [enums.status]:t('Active|Dissoute|Inactive|À confirmer','Active|Dissolved|Inactive|Unconfirmed'),
   [enums.radar]:t('Surveillance|Signaux émergents|Préparation documentée|Dépôt officiel|Introduction confirmée|Introduction réalisée','Watching|Emerging signals|Documented preparation|Official filing|IPO confirmed|IPO completed'),
-  [enums.deals]:t('Participation|Dette privée|Croissance|Capital-investissement|Fusion|Acquisition|Investissement de production|Actions et dette','Equity|Private debt|Growth|Private equity|Merger|Acquisition|Production investment|Equity and debt'),
+  [enums.deals]:t('Participation|Dette privée|Croissance|Capital-investissement|Fusion|Acquisition|Investissement de production|Actions et dette|Financement|Relève|Infrastructure|Hybride|Engagement dans un fonds|Suivi','Equity|Private debt|Growth|Private equity|Merger|Acquisition|Production investment|Equity and debt|Financing|Succession|Infrastructure|Hybrid|Fund commitment|Follow-on'),
   [enums.support]:t('Subvention|Prêt|Garantie|Participation|Remboursable|Contribution|Autre','Grant|Loan|Guarantee|Equity|Repayable|Contribution|Other'),
   'ipo_filing ipo_statement ipo_confirmed ipo_completed leadership partnership funding ipo':t('Dépôt réglementaire|Déclaration pré-IPO|Introduction confirmée|Introduction réalisée|Direction|Partenariat|Financement|Pré-IPO','Regulatory filing|IPO statement|IPO confirmed|IPO completed|Leadership|Partnership|Funding|Pre-IPO'),
   [enums.progress]:t('Annoncée|Clôturée|Annulée|Non confirmée|Vente déclarée','Announced|Closed|Cancelled|Unconfirmed|Reported sold'),
@@ -50,6 +50,7 @@ export function context(lang){
   'pre-seed seed':t('Préamorçage|Amorçage','Pre-seed|Seed'),
   'amount count sector activity name incorporated province city region since stage aid year kind status date':
    t('Montant|Opérations recensées|Secteur|Dernière activité|Nom|Constitution|Province ou territoire|Ville|Région|Depuis le|Stade|Aides publiques|Année de constitution|Type|Statut|Date','Amount|Recorded deals|Sector|Latest activity|Name|Incorporation|Province or territory|City|Region|Since|Stage|Government support|Incorporation year|Type|Status|Date'),
+  'period':t('Période','Period'),
   'day week month':t('Jour|Semaine|Mois','Day|Week|Month')
  };
  const dict=new Map();
