@@ -56,7 +56,7 @@ def methodology(lang, sources):
                 license="Bank of Canada",
                 updated_at=fx["retrieved_at"],
                 status="available",
-                coverage="USD → CAD",
+                coverage="USD, EUR, AUD → CAD",
                 frequency=t("Cours quotidien à la date de référence", "Daily rate on the reference date"),
             ),
             dict(
@@ -103,6 +103,10 @@ def methodology(lang, sources):
     ]
     notes = [
         t(
+            "Historique partiel depuis le 20 décembre 2016. Les participations décrivent les annonces, sans présumer une détention actuelle. Les engagements de fonds et les montants sans devise certaine sont exclus des levées. Les mandats publics ne sont pas des apports propres du gestionnaire.",
+            "Partial history since December 20, 2016. Participation records describe announcements, not current holdings. Fund commitments and currency-uncertain amounts are excluded from fundraising. Public mandates do not represent managers’ own capital.",
+        ),
+        t(
             "Une inscription au registre ne confirme pas le caractère privé d’une société. La date au registre peut correspondre à une fusion ou à une prorogation. Le répertoire distingue les fiches du registre seul des fiches enrichies d’opérations ou d’aides.",
             "Registration alone does not establish private ownership. Registry dates can reflect an amalgamation or a continuance. Enriched profiles have at least one recorded deal, event or government award.",
         ),
@@ -115,8 +119,8 @@ def methodology(lang, sources):
             "Private placements can include listed issuers. Form D amounts sold can differ from offering targets. Investor totals include only explicitly attributed amounts.",
         ),
         t(
-            "Les conversions USD en CAD utilisent le dernier taux publié à la date de l’opération ou dans les cinq jours précédents. Les variations du taux de change influencent les comparaisons.",
-            "USD amounts use the latest available CAD exchange rate on the deal date or within the preceding five days. Currency fluctuations affect comparisons.",
+            "Les conversions USD, EUR et AUD en CAD utilisent le dernier taux publié à la date de l’opération ou dans les cinq jours précédents. Les variations du taux de change influencent les comparaisons.",
+            "USD, EUR and AUD amounts use the latest available CAD exchange rate on the deal date or within the preceding five days. Currency fluctuations affect comparisons.",
         ),
         t(
             "Les aides publiques sont comptées séparément. Une annonce ou un engagement ne prouve pas un versement. Les classements additionnent uniquement les aides recensées et ne couvrent pas l’ensemble des programmes.",

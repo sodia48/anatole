@@ -1,7 +1,7 @@
 import {intelligence,bindPanels} from './pm-intelligence.mjs';
 import {escape as e,finite,source,select} from './eco-utils.mjs';
 import {box,chip,small,icon,list,link,href,entity,grid,join,facts,enums} from './pm-ui.mjs';
-import {timeline} from './pm-browse.mjs';
+import {timeline,pager} from './pm-browse.mjs';
 
 function method({t,l,fmt,date},d){
  const m=d.meta;
@@ -84,7 +84,9 @@ export function render(c,d){
   [t('Période','Period'),join([date(x.first),date(x.last)])],
   [t('Vérifié le','Checked'),date(x.verified)],
   [l('stage'),join((x.stages||[]).map(y=>e(c.stage(y.stage))+' × '+y.count))],
-  [t('Par année','By year'),join((x.years||[]).map(y=>e(y.year)+' × '+y.count))],['Source',ref(x)]
+  [t('Années disponibles','Available years'),join([link('?period=MAX','MAX'),...(x.years||[]).map(y=>link('?period='+y.year,e(y.year)+' × '+y.count))])],
+  [l('kind'),join(x.categories?.map(y=>l(y.name)+' × '+y.count)||[])],
+  [t('Trimestres','Quarters'),join(x.quarters?.map(y=>y.year+t(' T',' Q')+y.quarter+' × '+y.count)||[])],['Source',ref(x)]
  ]:[...metrics(c).map(([label,fn])=>[label,fn(x)]),
  [l('status'),x.status!=='unknown'&&l(x.status)],
  [t('Numéro au registre','Registry number'),e(x.registry_number)],
@@ -93,17 +95,17 @@ export function render(c,d){
  const introduce=inv?t('Profil de l’investisseur','Investor profile'):t('Profil de l’entreprise','Company profile');
  const activity=d.events||[];
  const filters=activity.length>1?select('event',l('kind'),{'':t('Tous','All'),...Object.fromEntries(activity.map(y=>[y.kind,l(y.kind)]))}):'';
- const summary=(inv?small(t('Seules les parts individuelles documentées et convertibles figurent dans le capital. La chronologie indique les montants globaux, sauf les engagements de production qui sont distincts du capital social.','Capital includes only documented, convertible individual amounts. The timeline shows deal sizes except for production commitments, which are not corporate equity.')):'')+(x.description?'<p>'+e(x.description)+'</p>':'')+facts(rows)+(!activity.length?small(t('Historique des opérations non documenté.','Deal history not documented.')):'');
+ const summary=(inv?small(t('Capital en CAD limité aux parts chiffrées convertibles. Chronologie en totaux, sauf engagements culturels hors capital.','CAD totals include priced, convertible stakes only. Timeline shows deal sizes except cultural commitments outside equity.')):'')+(x.description?'<p>'+e(x.description)+'</p>':'')+facts(rows)+(!activity.length?small(t('Historique des opérations non documenté.','Deal history not documented.')):'');
  const entities=(xs,isInvestor)=>list(xs,y=>`<article>${entity(y,isInvestor)}${small(join([e(y.sector),e(y.province),y.count>0?fmt(y.count)+' '+l('count'):'']))}</article>`);
- const paging=inv&&x.count>d.limit?'<div class="pm-row">'+join([d.page>1&&link('?page='+(d.page-1),'← '+t('Précédent','Previous')),d.page+' / '+Math.ceil(x.count/d.limit),d.page*d.limit<x.count&&link('?page='+(d.page+1),t('Suivant','Next')+' →')])+'</div>':'';
+ const paging=inv?pager(c,{...d,total:x.count}):'';
  const pairs=inv?(x.exits?.length?box(t('Sorties documentées','Documented exits'),list(x.exits,y=>'<article>'+entity({id:y.company_id,name:y.name})+small(source(y.source_url,t('Publication du ','Published ')+date(y.published_at)))+'</article>')):'')+box(t('Entreprises de cette page','Companies on this page'),entities(d.companies,false))+box(t('Co-investisseurs','Co-investors'),entities(d.partners,true)):
  box(l('investors'),entities(d.investors,true))+box(t('Entreprises similaires','Similar companies'),entities(d.similar,false));
+ const timelineHtml=box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)+box(l('support'),timeline(c,d.support,false));
  if(!inv&&x.coverage!=null){
-  const history='<div data-events>'+box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)+box(l('support'),timeline(c,d.support,false))+'</div>';
-  return intelligence(c,d,summary+'<div data-follow></div>'+more('compare',{ids:x.id}),history,pairs);
+  return intelligence(c,d,summary+'<div data-follow></div>'+more('compare',{ids:x.id}),'<div data-events>'+timelineHtml+'</div>',pairs);
  }
  return box(introduce,summary+'<div data-follow></div>',inv?more('network',{investor:x.id}):more('compare',{ids:x.id}))+
- `<div class="pm-wide"><div data-events>${box(t('Chronologie','Timeline'),timeline(c,activity,inv)+paging,filters)}${box(l('support'),timeline(c,d.support,false))}</div><div>${pairs}</div></div>`;
+ `<div class="pm-wide"><div data-events>${timelineHtml}</div><div>${pairs}</div></div>`;
 }
 
 export function bind(root,c,d){

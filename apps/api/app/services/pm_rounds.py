@@ -6,7 +6,10 @@ from app.services import pm_culture as culture
 
 PUBLIC = "SODEC"
 STAGES = {"seed", "pre-seed", "Seed", "Pre-A", "A", "B", "C", "D", "E", "F"}
-ALIASES = {"SoftTech VC": "Uncork Capital", "CDPQ": "La Caisse", "iNovia Capital": "Inovia Capital",
+ALIASES = {"IQ": "Investissement Québec", "Fonds FTQ": "Fonds de solidarité FTQ",
+           "Caisse de dépôt et placement du Québec": "La Caisse", "Fondaction CSN": "Fondaction",
+           "Banque de développement du Canada": "BDC", "CRCD": "Capital régional et coopératif Desjardins",
+           "SoftTech VC": "Uncork Capital", "CDPQ": "La Caisse", "iNovia Capital": "Inovia Capital",
            "Exportation et développement Canada": "Export Development Canada"}
 
 

@@ -379,7 +379,7 @@
     "company": "SmartD Technologies",
     "date": "2026-04-02",
     "stage": "equity",
-    "amount": null,
+    "amount": 15000000,
     "currency": "CAD",
     "participants": [
       {
@@ -401,7 +401,10 @@
     "source_url": "https://prod.cf.investquebec.com/fr/salle-de-presse/smartd-technologies-annonce-une-nouvelle-ronde-de-financement",
     "source_name": "prod.cf.investquebec.com",
     "retrieved_at": "2026-12-20",
-    "status": "closed"
+    "status": "closed",
+    "other_sources": [
+      "https://www.globenewswire.com/fr/news-release/2026/04/02/3267156/0/en/smartd-technologies-secures-15m-cad-financing-round.html"
+    ]
   },
   {
     "company": "Cultures Gen V",

@@ -29,7 +29,7 @@ function overview(c,d){
  const {t,lang,cash,fmt,l,date,more,p,stage,ref,empty}=c,provs=regions(lang);
  const period=p.period;
  const periods=`<div class="pm-row"><h2>${t('Marché canadien','Canadian market')}</h2>
- <div class="pm-period">${list(['1M','3M','6M','YTD','1Y','3Y','5Y','MAX'],k=>`<a href="${href('overview',{...p,period:k})}" ${k===period?'aria-current="true"':''}>${k!=='YTD'?k.replace('Y',t('A','Y')):k}</a>`)}</div></div>`;
+ <div class="pm-period">${list('1M 3M 6M YTD 1Y 3Y 5Y 10Y MAX'.split(' '),k=>`<a href="${href('overview',{...p,period:k})}" ${k===period?'aria-current="true"':''}>${k!=='YTD'?k.replace('Y',t('A','Y')):k}</a>`)}</div></div>`;
  const scope=join([e(period),p.province&&e(p.province),e(p.sector)]);
  const priced=finite(d.priced)?fmt(d.priced)+' '+t('montants connus','disclosed amounts'):'';
  const stats=[['Banknote',t('Capitaux recensés','Recorded capital'),cash(d.amount),priced],

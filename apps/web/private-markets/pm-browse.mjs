@@ -16,7 +16,8 @@ export function filters({lang,t,l,opts,stage,p,view:v,more},m){
  const main=search+set('province',provs,l('province'),CA)+pick('sector',m.sectors)+
   (directory||deal||aid?set('kind',enums[directory?'kind':v]):v==='radar'?set('radar',enums.radar):'')+
   (sort?set('sort',sort,t('Trier par','Sort by'),directory?t('Pertinence','Relevance'):''):'');
- const extra=(directory||deal?pick('stage',m.stages,stage):'')+
+ const years=Array.from({length:+m.as_of?.slice(0,4)-2015},(_,i)=>2016+i);
+ const extra=(deal||investors||v==='news'?pick('period',years):'')+(deal?field('investor'):'')+(directory||deal?pick('stage',m.stages,stage):'')+
   (funds?set('status',enums[deal?'progress':aid?'paid':'status'])+field('since',t('Transaction depuis le','Deals since'),'date')+
   amount('min_amount','Opération min.','Min. deal')+amount('max_amount','Opération max.','Max. deal'):'')+
   (directory?field('city')+field('region')+field('subsector',t('Sous-secteur','Subsector'))+
@@ -36,24 +37,24 @@ export function filters({lang,t,l,opts,stage,p,view:v,more},m){
 export function timeline({l,t,stage,date,cash,ref,view},rows=[],show=true){
  return rows.length?'<div class="pm-line">'+list(rows,x=>{
   const title=join([l(x.kind),e(stage(x.stage))]),money=x.kind==='production'?cash(x.participants[0]?.amount):cash(x.amount,x.currency)||(x.announcement_only?t('Total non précisé','No exact total'):'');
-  const people=(x.participants||[]).map(y=>join([entity(y,true),x.roles?.[y.name]==='credit'?t('Prêteur','Lender'):x.roles?.[y.name]==='preferred'?t('Actions privilégiées','Preferred shares'):'',cash(y.amount,y.currency)||t("Part non documentée","Share undocumented")]));
+  const people=(x.participants||[]).map(y=>join([entity(y,true),x.roles?.[y.name]==='credit'?t('Prêteur','Lender'):x.roles?.[y.name]==='preferred'?t('Actions privilégiées','Preferred shares'):'',x.roles?.[y.name]==='mandate'?t('Mandat','Mandate'):'',cash(y.amount,y.currency)||t("Part non documentée","Share undocumented")]));
   const direct=show&&view==='investor'&&x.company_id;
   return `<details><summary><time>${date(x.date)}</time><span>${direct?company(x):show?e(x.company):title}${small(show?title:e(x.title))}</span>
   <span>${chip(l(x.status))}</span><b>${money}</b></summary>
   <div class="pm-event">${show&&!direct&&x.company_id?company(x):''}
   ${show&&x.title?'<p>'+e(x.title)+'</p>':''}
-  ${join([e(x.city),e(x.province),e(x.sector),x.currency&&x.currency!=='CAD'?cash(x.cad):'',x.fx_rate?e(x.fx_rate)+' · '+date(x.fx_date):''])}
+  ${join([e(x.country),e(x.city),e(x.province),e(x.sector),x.currency&&x.currency!=='CAD'?cash(x.cad):'',x.fx_rate?e(x.fx_rate)+' · '+date(x.fx_date):''])}
   ${x.program||x.agency?'<b>'+join([e(x.agency),e(x.program),e(x.reference)])+'</b>':''}${e(x.purpose)}
   ${people.length?'<p>'+l('investors')+' · '+people.join(', ')+'</p>':''}
   ${small(join([cash(x.kind==='production'?x.participants[0]?.amount:x.amount,x.currency,false),ref(x),...(x.other_sources||[]).map((url,i)=>source(url,'Source '+(i+2)))]))}
-  ${small(join([x.extension&&t('Extension comprise','Extension included')+' · '+cash(x.extension,x.currency),x.initial&&t('Première clôture comprise','First closing included')+' · '+cash(x.initial,x.currency),x.secondary&&t('Secondaire exclu','Secondary excluded')+' · '+cash(x.secondary,x.currency),x.ipo_closed&&source(x.ipo_source,t('Avant le PAPE · clôture TSX ','Before IPO · TSX closing ')+date(x.ipo_closed)),x.closed_at&&t('Clôture','Closing')+' · '+date(x.closed_at),x.unresolved_currency&&t('Devise à vérifier','Currency unconfirmed'),x.former_names&&e(Object.values(x.former_names).join(', ')),x.leads&&t("Chefs de file","Leads")+" · "+e(x.leads.join(", ")),x.announcement_date&&t("Annonce","Announcement")+" · "+date(x.announcement_date),x.parent&&e(x.parent),x.also_support&&t('Même engagement dans les aides publiques','Same commitment in public support'),x.subordinated&&t('Dette subordonnée','Subordinated debt'),x.stake==='majority'?t('Majoritaire','Majority'):x.stake&&t('Minoritaire','Minority'),x.convertible&&t('Débentures convertibles','Convertible debentures'),x.exit_source&&source(x.exit_source,t('Sortie de ','Exit by ')+e(x.seller)),x.fund_manager&&e(x.fund_manager),x.follow_on&&t('Suivi','Follow-on')]))}</div></details>`;
+  ${small(join([x.joint&&t('Ensemble','Combined')+' · '+e(x.joint.members.join(' + '))+' · '+cash(x.joint.amount,x.joint.currency),x.extension&&t('Extension comprise','Extension included')+' · '+cash(x.extension,x.currency),x.initial&&t('Première clôture comprise','First closing included')+' · '+cash(x.initial,x.currency),x.secondary&&t('Secondaire exclu','Secondary excluded')+' · '+cash(x.secondary,x.currency),x.ipo_closed&&source(x.ipo_source,t('Avant le PAPE · clôture TSX ','Before IPO · TSX closing ')+date(x.ipo_closed)),x.closed_at&&t('Clôture','Closing')+' · '+date(x.closed_at),x.unresolved_currency&&t('Devise à vérifier','Currency unconfirmed'),x.former_names&&e(Object.values(x.former_names).join(', ')),x.leads?.length&&t("Chefs de file","Leads")+" · "+e(x.leads.join(", ")),x.announcement_date&&t("Annonce","Announcement")+" · "+date(x.announcement_date),x.parent&&e(x.parent),x.also_support&&t('Même engagement dans les aides publiques','Same commitment in public support'),x.subordinated&&t('Dette subordonnée','Subordinated debt'),x.stake==='majority'?t('Majoritaire','Majority'):x.stake&&t('Minoritaire','Minority'),x.convertible&&t('Débentures convertibles','Convertible debentures'),x.exit_source&&source(x.exit_source,t('Sortie de ','Exit by ')+e(x.seller)),x.fund_manager&&e(x.fund_manager),x.follow_on&&t('Suivi','Follow-on')]))}</div></details>`;
  })+'</div>':'';
 }
 
 function directory({l,t,cash,date,fmt,more},xs,inv){
  return inv?grid([l('investor'),l('count'),l('sector'),l('region'),t('Bénéficiaires','Recipients'),t('Montants connus','Known amounts'),'<span tabindex="0" title="'+t('Uniquement les apports individuels documentés et convertibles en CAD','Only documented individual amounts convertible to CAD')+'">'+t('Capital attribué documenté','Documented capital')+' ⓘ</span>',t('Période','Period'),t('Vérifié le','Checked')],xs.map(x=>[entity(x,true),finite(x.count)?fmt(x.count):'',e(x.sectors?.join(', ')),e(x.regions?.join(', ')),fmt(x.beneficiaries),x.known+'/'+x.count,cash(x.amount)||(x.known?t('Conversion indisponible','FX unavailable'):t('Non documenté','Undocumented')),join([date(x.first),date(x.last)]),date(x.verified)])):
  grid([l('company'),l('kind'),l('region'),l('funding'),l('investors'),l('activity'),l('incorporated'),l('compare')],xs.map(x=>[
- entity(x)+small(join([e(x.sector),e(x.subsector),x.enriched===0?t('Registre seul','Registry only'):''])),chip(l(x.kind))+small(x.status!=='unknown'&&l(x.status)),join([e(x.city),e(x.province)]),cash(x.amount),
+ entity(x)+small(join([e(x.sector),e(x.subsector),x.enriched===0?t('Registre seul','Registry only'):''])),chip(l(x.kind))+small(x.status!=='unknown'&&l(x.status)),join([e(x.country),e(x.city),e(x.province)]),cash(x.amount),
  x.investor_count>0?fmt(x.investor_count):'',date(x.last_activity),x.date_basis==='anniversary'?'':date(x.incorporated)||e(x.incorporation_year),more('compare',{ids:x.id})
  ]));
 }
@@ -95,9 +96,7 @@ export async function render(c,d){
   }else extra=plot(c,d.history);
   body=timeline(c,xs);
  }
- const back=page>1?link(href(v,{...p,page:page-1}),'← '+t('Précédent','Previous')):'';
- const next=page*limit<total?link(href(v,{...p,page:page+1}),t('Suivant','Next')+' →'):'';
- return extra+box(l(v)+' · '+fmt(total),`<div class="pm-results">${body||empty}</div>${back||next?`<div class="pm-row">${back}<small>${fmt(page)} / ${fmt(Math.ceil(total/limit))}</small>${next}</div>`:''}`,`<div class="pm-actions">${action}</div>`);
+ return extra+box(l(v)+' · '+fmt(total),`<div class="pm-results">${body||empty}</div>${pager(c,d)}`,`<div class="pm-actions">${action}</div>`);
 }
 
 export function bind(root,c){
@@ -112,4 +111,9 @@ export function bind(root,c){
  menu.onchange=ev=>{for(const row of table.rows)row.cells[ev.target.value].hidden=!ev.target.checked};
  table.parentElement.before(menu);
  for(const row of table.tBodies[0].rows)for(const cell of row.cells)cell.dataset.label=columns[cell.cellIndex];
+}
+
+export function pager({p,view,t,fmt},{page,total,limit}){
+ const url=n=>view==='investor'?'?'+e(new URLSearchParams({...p,page:n})):href(view,{...p,page:n});
+ return total>limit?'<div class="pm-row">'+join([page>1&&link(url(page-1),'← '+t('Précédent','Previous')),fmt(page)+' / '+fmt(Math.ceil(total/limit)),page*limit<total&&link(url(page+1),t('Suivant','Next')+' →')])+'</div>':'';
 }
