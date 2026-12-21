@@ -1,6 +1,7 @@
 import {parseCSV,number,mapping,fields,preview,csv,identity,valueRows,sectors,allocation,ledger,performance} from "./portfolio-core.mjs?v=2";
 import {escape as esc} from "./eco-utils.mjs";
 const safe=x=>esc(String(x??""));
+const listing=row=>row.symbol?safe((row.market??"CA")+":"+row.symbol):"—";
 const list=(a,fn)=>a.map(fn).join("");
 const options=(rows,selected)=>list(rows,([key,label])=>`<option value="${safe(key)}" ${String(key)===String(selected)?"selected":""}>${safe(label)}</option>`);
 const select=(key,label,values,selected)=>`<label>${label}<select name="${key}">${options(values,selected)}</select></label>`;
@@ -104,10 +105,10 @@ export function mount(root,lang,w,owner,commit,manual){
       }else if(tab==="income"){
         html+=metrics(["received","declared","estimate"].map(k=>[w[k],cash(total((k==="received"?received:data.income.filter(x=>x.action===k)).map(x=>x.cad)))]));
         const months=[...new Set(data.income.map(x=>x.date.slice(0,7)))];
-        html+=list(months,m=>details(m,table(["Date",w.account,w.positions,w.income,"CAD"],data.income.filter(e=>e.date.startsWith(m)).map(e=>[safe(e.date),safe(e.account),safe(e.symbol),w[e.action]||w.received,cash(e.cad)])),true));
+        html+=list(months,m=>details(m,table(["Date",w.account,w.positions,w.income,"CAD"],data.income.filter(e=>e.date.startsWith(m)).map(e=>[safe(e.date),safe(e.account),listing(e),w[e.action]||w.received,cash(e.cad)])),true));
       }else{
-        html+=table(["Date",w.account,w.positions,w.tx,fr?"Qté":"Qty",w.currency,"±",w.fees],active.map(e=>[safe(e.date),safe(e.account),safe(e.symbol),safe(e.action),fmt(e.quantity,8),safe(e.currency),fmt(e.amount),fmt(e.fee)]));
-        html+=details(w.sales,table(["Date",w.positions,fr?"Coût total":"Total cost",w.realized],data.sales.map(s=>[safe(s.date),safe(s.symbol),cash(s.basis),cash(s.gain)])),true);
+        html+=table(["Date",w.account,w.positions,w.tx,fr?"Qté":"Qty",w.currency,"±",w.fees],active.map(e=>[safe(e.date),safe(e.account),listing(e),safe(e.action),fmt(e.quantity,8),safe(e.currency),fmt(e.amount),fmt(e.fee)]));
+        html+=details(w.sales,table(["Date",w.positions,fr?"Coût total":"Total cost",w.realized],data.sales.map(s=>[safe(s.date),listing(s),cash(s.basis),cash(s.gain)])),true);
         html+=details(w.reconcile,table([w.account,w.positions,"Δ"],rows.map(x=>[safe(x.account),safe(x.symbol),fmt(x.quantity-data.lots.get(identity(x))?.q,8)])));
       }
     }
@@ -140,7 +141,7 @@ export function mount(root,lang,w,owner,commit,manual){
     }else for(const k in map)map[k]=Number(field("m-"+k).value);
     const result=preview(rows,map,{...Object.fromEntries(["broker","account","slot","day","fx","fxDay","market","currency"].map(k=>[k,field(k).value])),replace:field("replace").value==="1",events,positions});
     const {items,issues,ledger,limit,next,valid}=result;
-    const demo=table([w.account,w.positions,w.currency,ledger?w.tx:fr?"Qté":"Qty",ledger?"±":fr?"Valeur":"Value","CAD"],items.map(x=>[safe(x.account),safe(x.symbol),safe(x.currency||x.statement?.currency),ledger?safe(x.action):fmt(x.quantity,8),ledger?fmt(x.amount):x.statement.price==null?"—":fmt(x.quantity*x.statement.price),ledger?"—":cash(valueRows([x],[])[0].value)]));
+    const demo=table([w.account,w.positions,w.currency,ledger?w.tx:fr?"Qté":"Qty",ledger?"±":fr?"Valeur":"Value","CAD"],items.map(x=>[safe(x.account),listing(x),safe(x.currency||x.statement?.currency),ledger?safe(x.action):fmt(x.quantity,8),ledger?fmt(x.amount):x.statement.price==null?"—":fmt(x.quantity*x.statement.price),ledger?"—":cash(valueRows([x],[])[0].value)]));
     check.innerHTML=`<p>${ledger?w.tx:w.positions} · ${w.valid} ${items.length} · ${next.length}/${limit} ${next.length>limit?w.limit:""}</p>${list(issues,([i,label,v])=>"<small>#"+i+" · "+w[label]+" "+(v==null?"":fmt(v))+"</small>")}${demo}${valid?btn("apply",w.apply):""}`;
     review=result;
   }

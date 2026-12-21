@@ -81,7 +81,13 @@ const actions={
 };
 export const identity=p=>[p.account??"",p.market??"CA",p.symbol].join(":");
 const tick=/^[A-Z0-9][A-Z0-9.-]{0,23}$/;
-const keyOf=event=>JSON.stringify([event.account,event.ref||[event.date,event.symbol,event.action,event.quantity,event.amount,event.currency,event.target,event.fee]]);
+// Broker transaction IDs are account-scoped. Without one, include the listing
+// because a Canadian .TO symbol is normalized to the same letters as its US peer.
+// Recompute keys from stored events on every preview. No migration is needed.
+const keyOf=event=>JSON.stringify([event.account,event.ref||[
+  event.date,event.market??"CA",event.symbol,event.action,event.quantity,
+  event.amount,event.currency,event.target,event.fee
+]]);
 export function preview(rows,map,opt){
   const accounts=new Map(), seen=new Set(), items=[], issues=[];
   const flex=rows[0].map(norm).includes("clientaccountid");
@@ -137,7 +143,8 @@ export function preview(rows,map,opt){
       if(seen.has(id)){reason="duplicate";throw Error()}
       seen.add(id);
       if(previous.has(id)&&!opt.replace){
-        const before=previous.get(id);
+        const saved=previous.get(id);
+        const before=ledger && saved.market==null ? {...saved,market:"CA"} : saved;
         if(JSON.stringify(before)!==JSON.stringify(item) && !sameRow(before,item)){reason="conflict";throw Error()}
         issues.push([i+1,"skip"]);continue
       }

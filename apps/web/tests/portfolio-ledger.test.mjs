@@ -57,3 +57,38 @@ test("Flex summary restricts to long units and never stores account numbers",()=
   assert.equal(JSON.stringify(load(source).next).includes("U999TEST"),false);
   assert.equal(load(source.replace("LONG","SHORT")).valid,false);
 });
+
+test("Unreferenced activities keep listing identity across batches, storage and replay",()=>{
+  const h="date,account,symbol,market,action,quantity,amount,currency";
+  const ca="2026-12-21,CELI,NA.TO,CA,buy,1,-100,CAD";
+  const us="2026-12-21,CELI,NA,US,buy,1,-100,CAD";
+  const run=(lines,events=[])=>load([h,...lines].join("\n"),[],{events});
+  const batch=run([ca,us]);
+  assert.deepEqual(batch.issues,[]);
+  assert.equal(batch.valid,true);
+  assert.deepEqual(batch.next.map(x=>[x.symbol,x.market]),[["NA","CA"],["NA","US"]]);
+  const persisted=JSON.parse(JSON.stringify(run([ca]).next));
+  const second=run([us],persisted);
+  assert.equal(second.valid,true);
+  assert.deepEqual(second.next,batch.next);
+  assert.equal(ledger(second.next).lots.size,2);
+  const replay=run([us,ca],JSON.parse(JSON.stringify(second.next)));
+  assert.deepEqual(replay.issues,[[2,"skip"],[3,"skip"]]);
+  assert.equal(replay.items.length,0);
+  assert.deepEqual(replay.next,batch.next);
+  assert.deepEqual(run([ca,ca]).issues,[[3,"duplicate"]]);
+  const legacy=persisted.map(({market,...event})=>event);
+  assert.deepEqual(run([ca],legacy).issues,[[2,"skip"]]);
+  assert.equal(run([us],legacy).next.length,2);
+});
+test("Explicit broker references remain unique within an account, independent of the listing",()=>{
+  const h="date,account,symbol,market,action,quantity,amount,currency,transaction_id";
+  const ca="2026-12-21,CELI,NA.TO,CA,buy,1,-100,CAD,ref-1";
+  const us=ca.replace("NA.TO,CA","NA,US");
+  const run=(lines,events=[])=>load([h,...lines].join("\n"),[],{events});
+  const prior=run([ca]).next;
+  assert.deepEqual(run([ca,us]).issues,[[3,"duplicate"]]);
+  assert.deepEqual(run([ca],prior).issues,[[2,"skip"]]);
+  assert.deepEqual(run([us],prior).issues,[[2,"conflict"]]);
+  assert.equal(run([us.replace("CELI","REER")],prior).next.length,2);
+});
