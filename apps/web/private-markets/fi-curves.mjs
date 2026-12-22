@@ -510,10 +510,10 @@ function decisions(root,ctx,model) {
   const years={all:t('Toutes','All'),...options([...new Set(events.map(e=>e.date.slice(0,4)))],y=>y)};
   const title=t('Décisions de la Banque du Canada','Bank of Canada decisions');
   const report=t('Rapport sur la politique monétaire','Monetary Policy Report');
-  root.innerHTML=`<section class="panel">
-    <div class="fi-head"><h2>${t('Prochaines annonces','Upcoming announcements')}</h2>${source(model.url,t('Calendrier officiel','Official schedule'))}</div>
+  root.innerHTML=`<div data-rw-basic class="panel">
+    <div class="fi-head"><h2>${t('Annonces à venir','Upcoming announcements')}</h2>${source(model.url,t('Calendrier officiel','Official schedule'))}</div>
     ${upcoming.length?`<div class="stats">${upcoming.map(e=>`<a href="${esc(e.url)}" class="stat" target="_blank" rel="noopener noreferrer"><strong>${esc(e.date)}</strong><small>${e.report?report:t('Décision','Decision')} ↗</small></a>`).join('')}</div>`:noData(t)}
-    </section>
+    </div>
     <section class="panel"><div class="fi-head"><h2>${title}${fresh(model,t)}</h2>${csv}</div>
     <div class="controls">${select('move',t('Décision','Decision'),kinds,preference('move',Object.keys(kinds),'all'))}${select('year',t('Année','Year'),years,'all')}</div>
     ${events.length?`<p class="muted">${t('Décisions publiées du','Published decisions from')} ${esc(events.at(-1).date)} ${t('au','to')} ${esc(events[0].date)}. ${t('Date de l’annonce. L’entrée en vigueur du taux peut être ultérieure.','Announcement date. The effective date may be later.')}</p>`:''}
@@ -528,7 +528,7 @@ function decisions(root,ctx,model) {
     const kindsLabel=e=>kinds[direction(e.change_bps)];
     const action=e=>e.change_bps>0?t('Hausse','Hike'):e.change_bps<0?t('Baisse','Cut'):t('Maintien','Hold');
     slot(root,'events').innerHTML=rows.length?rows.map(e=>`<article>
-      <div><strong>${esc(e.date)}</strong><h3>${action(e)} · ${delta(e.change_bps)} → ${pct(e.rate)}</h3>
+      <div><strong>${esc(e.date)}</strong><h3 translate="no">${action(e)} · ${delta(e.change_bps)} → ${pct(e.rate)}</h3>
       <div class="legend">${source(e.url,e.url===model.url?t('Tableau officiel','Official table'):t('Communiqué','Press release'))}
       ${e.report_url?source(e.report_url,report):''}</div></div>
       <div class="stats">${outputs.some(k=>finite(e.reaction_bps[k]))?

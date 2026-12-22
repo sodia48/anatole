@@ -1,0 +1,224 @@
+{
+  "minimum": 3,
+  "started": "2026-12-22T00:25:00+00:00",
+  "sources": {
+    "rbc": {
+      "id": "rbc",
+      "name": "RBC",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "rbc.com"
+      ],
+      "verified_urls": []
+    },
+    "td": {
+      "id": "td",
+      "name": "TD",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "economics.td.com"
+      ],
+      "verified_urls": []
+    },
+    "bmo": {
+      "id": "bmo",
+      "name": "BMO",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "economics.bmo.com"
+      ],
+      "verified_urls": []
+    },
+    "desjardins": {
+      "id": "desjardins",
+      "name": "Desjardins",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "desjardins.com"
+      ],
+      "verified_urls": []
+    },
+    "national": {
+      "id": "national",
+      "name": "Banque Nationale",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "nbc.ca"
+      ],
+      "verified_urls": []
+    },
+    "cibc": {
+      "id": "cibc",
+      "name": "CIBC",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "cibccm.com"
+      ],
+      "verified_urls": []
+    },
+    "scotia": {
+      "id": "scotia",
+      "name": "Scotia",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "scotiabank.com"
+      ],
+      "verified_urls": []
+    },
+    "laurentian": {
+      "id": "laurentian",
+      "name": "Laurentienne",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "lbcfg.ca"
+      ],
+      "verified_urls": []
+    },
+    "goldman": {
+      "id": "goldman",
+      "name": "Goldman Sachs",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "goldmansachs.com"
+      ],
+      "verified_urls": []
+    },
+    "jpm": {
+      "id": "jpm",
+      "name": "JPMorgan",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "jpmorgan.com"
+      ],
+      "verified_urls": []
+    },
+    "moodys": {
+      "id": "moodys",
+      "name": "Moody’s Analytics",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "economy.com"
+      ],
+      "verified_urls": []
+    },
+    "sp": {
+      "id": "sp",
+      "name": "S&P Global",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "spglobal.com"
+      ],
+      "verified_urls": []
+    },
+    "fitch": {
+      "id": "fitch",
+      "name": "Fitch",
+      "approved": false,
+      "method": "institution",
+      "hosts": [
+        "fitchratings.com"
+      ],
+      "verified_urls": []
+    }
+  },
+  "survey": {
+    "quarter": 3,
+    "year": "2026",
+    "published": "2026-11-09",
+    "url": "https://www.bankofcanada.ca/2026/11/market-participants-survey-third-quarter-of-2026/",
+    "values": {
+      "2026-10": [
+        2.25,
+        2.25,
+        2.25,
+        25
+      ],
+      "2026-12": [
+        2.25,
+        2.5,
+        2.5,
+        25
+      ],
+      "2027-01": [
+        2.5,
+        2.5,
+        2.75,
+        24
+      ],
+      "2027-03": [
+        2.5,
+        2.75,
+        2.81,
+        24
+      ],
+      "2027-04": [
+        2.5,
+        2.75,
+        3.0,
+        24
+      ],
+      "2027-06": [
+        2.69,
+        2.75,
+        3.0,
+        24
+      ],
+      "2027-07": [
+        2.75,
+        2.75,
+        3.0,
+        24
+      ],
+      "2027-09": [
+        2.75,
+        2.75,
+        3.0,
+        24
+      ],
+      "2027-Q4": [
+        2.75,
+        2.75,
+        3.0,
+        23
+      ],
+      "2028-Q1": [
+        2.75,
+        2.75,
+        3.0,
+        23
+      ],
+      "2028-Q2": [
+        2.75,
+        2.75,
+        3.0,
+        23
+      ],
+      "2028-Q3": [
+        2.75,
+        2.75,
+        3.0,
+        23
+      ],
+      "2028-Q4": [
+        2.75,
+        2.75,
+        3.0,
+        23
+      ]
+    }
+  },
+  "releases": {},
+  "observations": []
+}

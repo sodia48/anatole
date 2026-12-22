@@ -13,11 +13,12 @@ from datetime import date, datetime, timedelta
 
 from app.core.data_hub import shared_data_hub
 from app.core.resilience import shared_http_client
-from app.services.boc_calendar import TORONTO, _supplement
+from app.services.boc_calendar import TORONTO
+from app.services.ratewatch_calendar import recent_events, reconcile, timed_events, ttl, utc
 from app.services.rates_series import BILLS, BONDS, BOC, canadian, oecd, series, treasury, zero_coupon
 
 POLICY_PAGE = "https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/"
-_schedule = shared_data_hub.cache("boc-rate-decisions-v3", max_entries=1)
+_schedule = shared_data_hub.cache("boc-rate-decisions-v4", max_entries=1)
 PERIODS = ("1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "10Y")
 MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60, "10Y": 120}
 CANADA_PAIRS = (
@@ -177,36 +178,48 @@ def parse_decisions(body: str, day: date) -> dict:
                                        "url": press[0] if press else POLICY_PAGE, "report_url": report[0] if report else None}
             elif caption and len(fields) == 2 and "Interest rate announcement" in fields[1]:
                 when = _when(f"{fields[0]} {caption[1]}")
-                if when and when > day:
+                if when and when >= day - timedelta(days=2):
                     upcoming[when.isoformat()] = {"date": when.isoformat(), "url": POLICY_PAGE,
                                                   "report": "Monetary Policy Report" in fields[1]}
     if not decisions:
         raise ValueError("Missing Bank of Canada decision table")
     return {"decisions": [decisions[d] for d in sorted(decisions, reverse=True)],
-            "upcoming": [upcoming[d] for d in sorted(upcoming)]}
+            "upcoming": [upcoming[d] for d in sorted(upcoming) if d not in decisions]}
 
 
 async def _policy():
     response = await shared_http_client.request("GET", POLICY_PAGE, attempts=1, timeout=6, follow_redirects=False)
     if response.status_code != 200 or len(response.content) > 1_000_000:
         raise ValueError("Unexpected Bank of Canada response")
-    return parse_decisions(response.text, datetime.now(TORONTO).date())
+    now = datetime.now(TORONTO)
+    parsed = parse_decisions(response.text, now.date())
+    prior = _schedule.peek("events", max_age_seconds=7 * 86400)
+    if prior and prior["decisions"][0]["date"] > parsed["decisions"][0]["date"]:
+        raise ValueError("Outdated decision table")
+    return {**parsed, "checked": utc(now)}
 
 
 async def _calendar() -> dict:
-    try:
-        data = await _schedule.get_or_load("events", _policy, fresh_seconds=1800, stale_seconds=7 * 86400)
-    except Exception:
-        data = {"decisions": [], "upcoming": []}
     now = datetime.now(TORONTO)
-    upcoming = [e for e in data["upcoming"] if e["date"] > now.date().isoformat()]
-    if not upcoming:
-        upcoming = [{"date": e.day.isoformat(), "url": e.url, "report": "Report" in e.title}
-                    for e in _supplement("en", now, None) if "Interest rate announcement" in e.title
-                    and e.day.isoformat() not in {d["date"] for d in data["decisions"]}]
-    fresh = _schedule.peek("events", max_age_seconds=1800) is not None
-    return {"decisions": data["decisions"], "upcoming": upcoming, "url": POLICY_PAGE,
-            "freshness": "delayed" if fresh else "stale" if data["decisions"] else "unavailable"}
+    prior = _schedule.peek("events", max_age_seconds=7 * 86400) or {}
+    interval = ttl(now, [*prior.get("upcoming", []), *recent_events()])
+
+    async def read():
+        try:
+            return await _schedule.get_or_load("events", _policy, fresh_seconds=interval, stale_seconds=7 * 86400)
+        except Exception:
+            return prior
+
+    data, timed = await asyncio.gather(read(), timed_events())
+    now = datetime.now(TORONTO)
+    # A dated, confirmed release in the bundled archive also closes the event.
+    published = {row["date"] for row in [*data.get("decisions", []), *archived_decisions()]
+                 if row["date"] <= now.date().isoformat()}
+    fresh = _schedule.peek("events", max_age_seconds=interval) is not None
+    upcoming = reconcile(data, timed, now, published, fresh)
+    return {"decisions": data.get("decisions", []), "upcoming": upcoming, "url": POLICY_PAGE,
+            "checked": data.get("checked"), "next_refresh": ttl(now, upcoming),
+            "freshness": "delayed" if fresh else "stale" if data else "unavailable"}
 
 
 @lru_cache(maxsize=1)
@@ -224,6 +237,21 @@ def merge_announcements(recent: list, today: str) -> list:
             item = {**item, "url": old["url"]}
         rows[item["date"]] = item
     return [rows[d] for d in sorted(rows, reverse=True)]
+
+
+async def ratewatch(meeting: date | None = None, details: bool = False):
+    from app.services.ratewatch import build
+
+    policy = await _calendar()
+    now = datetime.now(TORONTO)
+    today = now.date().isoformat()
+    recent = policy["decisions"]
+    archived = [r for r in archived_decisions() if r["date"] <= today]
+    if recent and archived and max(x["date"] for x in archived) > recent[0]["date"]:
+        recent = []
+        policy["freshness"] = "stale"
+    policy["decisions"] = merge_announcements(recent, today)
+    return build(policy, now, meeting.isoformat() if meeting else None, details)
 
 
 async def decisions() -> dict:

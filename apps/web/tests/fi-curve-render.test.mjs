@@ -71,3 +71,24 @@ test('Missing tenors break the path, narrow layouts preserve all observations an
   press('End');
   assert.match(readout.textContent,/Long term.*2.974 %/);
 });
+
+test('RateWatch · local thresholds, leading scenario changes and announcement confirmation', async () => {
+  const {transition} = await import('../public/fi-ratewatch.mjs');
+  const rule={date:'2030-03-01',index:2,level:60};
+  const data={last:{date:'2030-01-01'},meeting:{date:rule.date},panel:{shares:[0,55,45],leaders:['hold']}};
+  const baseline=transition(rule,data);
+  assert.equal(baseline.fire,false);
+  assert.equal(baseline.above,false);
+  data.panel={shares:[0,45,55],leaders:['hike']};
+  const changed=transition({...rule,...baseline},data);
+  assert.equal(changed.fire,true);
+  data.panel.shares=[0,40,60];
+  const crossed=transition({...rule,...changed},data);
+  assert.equal(crossed.fire,true);
+  assert.equal(transition({...rule,...crossed},data).fire,false);
+  data.meeting.date='2030-04-01';
+  assert.equal(transition({...rule,...baseline},data).fire,false);
+  data.last.date=rule.date;
+  assert.equal(transition(rule,data).confirmed,true);
+  assert.equal(transition(rule,data).fire,true);
+});

@@ -1,4 +1,6 @@
 """Dated rate intelligence, additive to the original Canadian curve endpoints."""
+from datetime import date
+
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
@@ -52,5 +54,6 @@ async def spreads(history: bool = True):
 
 
 @router.get("/decisions")
-async def decisions():
-    return _response(await analysis.decisions())
+async def decisions(watch: bool = False, meeting: date | None = None, details: bool = False):
+    data = await analysis.ratewatch(meeting, details) if watch else await analysis.decisions()
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})

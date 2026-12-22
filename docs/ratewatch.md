@@ -1,0 +1,49 @@
+# RateWatch — exploitation et périmètre
+
+## Parcours
+
+- [Politique monétaire](https://anatole-mu.vercel.app/taux-obligations/marches?view=decisions) et [résumé Canada 360](https://anatole-mu.vercel.app/canada#ratewatch). Le paramètre facultatif `meeting=AAAA-MM-JJ` sélectionne une annonce. `detail=1` charge la trajectoire, les fenêtres de comparaison et l’historique.
+- `GET /api/v1/fixed-income/decisions` reste le contrat des réactions 2, 5 et 10 ans. `watch=true` utilise les mêmes annonces sans attendre les rendements. Avec `details=true`, le serveur calcule les horizons et les scores. Pas de secret, migration, nouvel abonnement, service ni tâche planifiée.
+- La page du taux directeur et le fil officiel des événements sont consultés en parallèle. Le tableau fait foi pour les dates actualisées et les décisions confirmées, le fil fournit l’heure et le lien. En cas de panne, le dernier tableau connu (7 jours maximum), le fil (24 h) et le calendrier annuel embarqué prennent le relais. Les dates de remplacement du fil ont priorité sur un calendrier ancien. Si la décision manque, l’attente reste visible jusqu’à deux jours après l’heure prévue. Un événement retiré ou périmé ne crée pas de maintien. Une annonce surprise publiée dans le tableau est prise en compte au prochain rafraîchissement.
+- Heures de Toronto, 9 h 45 par défaut selon la convention en vigueur. Durée du cache du tableau de 30 min, 5 min à proximité et 30 s de T−15 min à T+2 h. Le fil a son propre cache. Les requêtes du navigateur sont groupées pendant 15 s. Les consultations dépendent des pages ouvertes. La date de la décision et la date d’effet du changement (lendemain selon la convention actuelle) sont distinctes.
+- Les chiffres sont fournis gratuitement par la [Banque du Canada](https://www.bankofcanada.ca/core-functions/monetary-policy/key-interest-rate/), adaptés par Anatole. Voir les [conditions](https://www.bankofcanada.ca/terms/). La [table 2.1](https://www.bankofcanada.ca/publications/market-participants-survey/) est une enquête trimestrielle avec quantiles mensuels ou trimestriels. Aucun répondant anonyme ne devient un vote. Les trimestres restent des trimestres.
+
+## Revue et collecte
+
+Le registre versionné `apps/api/app/data/ratewatch.json` démarre sans prévision admissible. Le champ `started` date le début du suivi éditorial. Ce suivi repose sur des revues humaines, sans collecte en continu. Une URL publique ne suffit pas à établir les droits. Les informations individuelles et les classements dépendent des dépôts futurs.
+
+1. Documenter par PR le périmètre autorisé pour chaque source (collecte, conservation, calcul et redistribution), la preuve, les limites, la méthode et les URL HTTPS exactes. Valider la publication d’origine, ses dates et la réunion. Conserver un seul identifiant canonique pour les filiales, traductions et reprises. Uniquement après validation, renseigner `approved`, `rights` égal à `store-derive-redistribute`, `hosts` et `verified_urls`. Une suspension se fait avec `approved: false`. Ne jamais déposer de document tiers confidentiel ou de clé.
+2. À la racine avec les dépendances Python de l’API, lancer `python scripts/ratewatch_review.py fichier.json`. Liste de 1 000 observations maximum et 2 Mo. La simulation écrit les numéros et motifs de rejet sur la sortie standard. Pour conserver la trace, rediriger cette sortie dans le dossier de revue privé. Aucun lien du fichier n’est consulté. Les cas de test ne sont jamais importés.
+3. Chaque observation indique `provider, meeting, period, url, method, unit, published, observed, expires, version, verified, explicit, rights`. Réunion et période identiques en ISO, horodatages à fuseau convertis en UTC, version entière croissante, vérifications vraies et unité `percent/bp`. Consigner la première observation réelle, sans antidatage. Documenter la validité de la source dans `expires`. Une version déjà connue est ignorée si identique et rejetée si modifiée. Révision ou correction par nouvelle publication datée et version supérieure. Retrait par `withdrawn: true` sans valeur. Des avis incompatibles de même date sont exclus jusqu’à clarification.
+4. Pour une institution, `direction` explicite parmi `cut, hold, hike`, `p` complet en pourcentages dans cet ordre, `rate` en %, `move` en pb et `prior` de la même source selon disponibilité. Les dates éloignées nécessitent un avis propre à la réunion. Un taux projeté seul ne crée aucun vote. Les probabilités ne sont jamais complétées. Le seuil `minimum` vaut trois par agrégat, une voix et un poids par source. Les lignes individuelles valides restent visibles sous le seuil.
+5. Relancer la simulation validée avec `--apply` puis soumettre le diff du registre à revue. Un rejet bloque le lot entier. La mise à jour est atomique. `python scripts/ratewatch_review.py --survey` vérifie la dernière enquête officielle. Même option d’application après vérification et conservation des millésimes dans Git.
+6. Après une annonce, contrôler l’heure de diffusion et son URL officielle. Utiliser `python scripts/ratewatch_review.py --release publication.json` puis `--apply` avec un objet contenant `meeting, url, scheduled, published, verified`. Pour une annonce imprévue, utiliser l’heure de diffusion pour les deux bornes. Les deux heures sont conservées et la première gèle les observations. Une heure inconnue laisse la comparaison indisponible. Ce fichier ne peut pas créer une décision.
+7. Les comparaisons emploient le dernier relevé admissible aux bornes 24 h, 7 et 30 jours, sans interpolation. Les scores sont calculés à horizon commun. La surprise vaut réalisé moins prévu, en pb. Précision pour les votes, erreur absolue pour les taux et somme des trois erreurs quadratiques pour les distributions complètes. Classement à partir de huit observations et de deux sources admissibles.
+
+## Couverture au lancement
+
+| Source | État du contrôle éditorial |
+| --- | --- |
+| RBC | Commentaire insuffisant pour un avis explicite par réunion |
+| TD | [Publication économique](https://economics.td.com/ca-weekly-bottom-line) pertinente, redistribution à établir |
+| BMO | Publication antérieure, actualité insuffisante |
+| Desjardins | Commentaire de pause prolongée, échéance insuffisamment précise |
+| Banque Nationale | Anticipations de marché distinctes d'une prévision propre |
+| CIBC | Pas de décision explicite validée pour la date |
+| Scotia | [Recherche du 18 décembre](https://www.scotiabank.com/content/dam/scotiabank/sub-brands/scotiabank-economics/english/documents/the-global-week-ahead/globalweekahead20261218.pdf) pertinente, redistribution à établir |
+| Laurentienne | Aucune publication admissible établie |
+| Goldman Sachs | Analyse macroéconomique sans décision admissible |
+| JPMorgan | Couverture de la Fed distincte de la BdC |
+| Moody’s Analytics | Calendrier, sans prévision admissible |
+| S&P Global | Horizon trimestriel insuffisant |
+| Fitch | Notation de crédit exclue |
+| [Bourse de Montréal](https://www.m-x.ca/en/terms-of-use) | Conditions d’usage personnel, pas de redistribution automatisée |
+| [BlueGamma](https://www.bluegamma.io/use-cases/rates-feed-for-your-product) | Redistribution sous licence, lien uniquement |
+
+## Méthodes, limites et retour arrière
+
+- [COA](https://www.m-x.ca/en/markets/interest-rate-derivatives/coa) se cote 100 moins le CORRA composé annualisé. Le bloc `coa` contient `price, periods, effective, target, basis_bp`. Les périodes de calendrier vérifiées contiennent `date, days` et les fixations déjà disponibles `realized`. Utiliser un mois entier, les reports de fins de semaine et jours fériés, une seule variation identifiable et la base CORRA moins cible documentée. Le produit des facteurs 1 + taux × jours / 36 500 doit égaler 1 + (100 − prix) × jours du mois / 36 500. Le test d’avril 2026 utilise un compte de trésorerie indépendant en décimal, effet le 16, tolérance 0,00001 pb. Cette vérification est synthétique. Aucune validation de cotation sous licence.
+- Pour `corra_ois`, importer un niveau ou mouvement déjà ajusté et documenter dates, base et convention dans `assumptions`. Priorité au swap comparable, sinon COA. Une espérance seule ne donne pas de distribution. Des bornes adjacentes justifiées `bounds` encadrant le mouvement et incluant le maintien donnent un poids haut (mouvement − borne basse) / amplitude. La troisième issue est exclue. Les réunions éloignées n’affichent que des niveaux.
+- `python scripts/ratewatch_model.py` évalue un classifieur bayésien chronologique, entraîné sur les décisions antérieures. Le fichier facultatif de millésimes contient `key, change, first_release, source, published, seen` pour IPC, sous-jacent, chômage, PIB, salaires, CAD et Fed. Seul le passé de la BdC est exploitable au lancement. Au moins 80 tests, 15 par classe, couverture des sept variables, gain de Brier de 5 %, erreur de calibration ≤ 8 % et gain stable sur les deux moitiés sont nécessaires avant toute revue publique. Aucun score du modèle n’est distribué.
+- Le simulateur calcule localement en CAD une mensualité à composition semestrielle et une sensibilité linéaire de duration. Variation du taux client et mouvement des rendements sont saisis séparément. Aucune position personnelle n’est transmise. Les alertes sont locales à la vue détaillée ouverte et visible. Activation explicite, révocation sur place, une règle à la fois. Le refus des notifications système laisse le message local.
+- En cas d’incident, suspendre la seule source concernée. Pour revenir à l’interface historique, retirer les deux inclusions de RateWatch par PR ou annuler le commit de fusion de cette PR après vérification des changements concurrents. La route sans option, le calendrier initial, les filtres et les exports restent disponibles pendant un décalage de versions. Aucun retour de schéma de base de données.

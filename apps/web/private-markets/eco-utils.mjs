@@ -9,7 +9,7 @@ const requests=new Map();
 export async function api(path){
  if(!/^\/[a-z][a-z0-9-]*\//.test(path)||path.includes('..'))return null;
  const old=requests.get(path);
- if(old&&Date.now()-old.at<120000)return old.data;
+ if(old&&Date.now()-old.at<(path.startsWith("/fixed-income/decisions")?15000:120000))return old.data;
  const data=fetch('/api/anatole/api/v1'+path,{signal:AbortSignal.timeout(22000),credentials:'omit'}).then(r=>r.ok?r.json():null).catch(()=>null);
  requests.set(path,{at:Date.now(),data});
  const result=await data;
@@ -48,4 +48,9 @@ export function period(date,t,quarterly=false,month="long") {
   return instant.toLocaleDateString(t("fr-CA","en-CA"),{
     timeZone:"UTC",month,year:"numeric",day:day?"numeric":undefined
   });
+}
+
+export function notify(title,body,tag){
+ try{if(window.Notification?.permission==='granted'){new Notification('Anatole · '+title,{body,tag});return true}}catch{}
+ return false;
 }
