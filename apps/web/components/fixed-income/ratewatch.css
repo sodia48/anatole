@@ -1,7 +1,7 @@
 .rw,.rw-fallback{font-variant-numeric:tabular-nums;min-width:0;scroll-margin-top:90px;margin:12px 0 18px;color:var(--text);line-height:1.48;font-size:15px;overflow-wrap:anywhere}
 .rw{--ink:color-mix(in srgb,var(--text) 37%,var(--muted));--accent:var(--positive-text,#19977f);--wash:color-mix(in srgb,var(--accent) 7%,var(--panel));display:grid;gap:14px}
-.rw-fallback{min-height:212px}
-[data-economic=decisions] .rw-fallback{min-height:480px}
+.rw-fallback[role=status]{min-height:212px}
+[data-economic=decisions] .rw-fallback[role=status]{min-height:480px}
 .rw-row,.rw-hero,.rw-survey,.rw-inputs{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
 .rw-row>*{min-width:0}
 .rw h2,.rw h3{margin:0;line-height:1.25;letter-spacing:-.02em}
@@ -43,7 +43,7 @@
 #ratewatch .rw-table table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;text-align:right;font-size:14px;white-space:nowrap}
 #ratewatch .rw-table :is(th,td){font-size:14px;white-space:nowrap;line-height:1.45;padding:10px;text-align:right;border-bottom:1px solid var(--border)}
 .rw-table thead th{position:sticky;top:0;background:var(--panel);z-index:1}
-.rw-table tr>:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+#ratewatch .rw-table tr>:first-child{text-align:left;max-width:clamp(115px,36vw,185px);white-space:normal;overflow-wrap:anywhere;position:sticky;left:0;background:var(--panel)}
 .rw-table thead th:first-child{z-index:2}
 .rw-table tr:nth-child(even) td{background:var(--wash)}
 .rw-chart{min-width:560px;width:100%;max-height:320px;fill:currentColor;font-size:13px}
