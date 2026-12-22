@@ -151,9 +151,10 @@ function boot(){
   b.dataset.short||=b.textContent;
   b.textContent=open?b.dataset.money:b.dataset.short;
  };
- root.onpointerover=root.onfocusin=ev=>money(ev,true);
+ root.onpointerover=ev=>money(ev,true);
+ root.addEventListener('focusin',root.onpointerover);
  root.onpointerout=ev=>{if(ev.target!==document.activeElement)money(ev,false)};
- root.onfocusout=ev=>money(ev,false);
+ root.addEventListener('focusout',ev=>money(ev,false));
  root.onclick=ev=>{
   money(ev,true);
   const a=ev.target.closest('a');
