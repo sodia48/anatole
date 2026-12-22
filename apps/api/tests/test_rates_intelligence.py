@@ -175,3 +175,32 @@ def test_fixed_income_intelligence_http_contracts_and_single_fetch(monkeypatch):
         assert decisions[0]["reaction_bps"]["10Y"] == 10 and not decisions[1]["reaction_bps"]
         assert len([url for url in calls if "/valet/" in url]) == 2
         assert client.get("/api/v1/fixed-income/rates?history=invalid").status_code == 422
+
+
+def test_ratewatch_retains_today_until_confirmed_and_preserves_zero():
+    today = date(2027, 1, 27)
+    assert ri.parse_decisions(POLICY, today)["upcoming"][0]["date"] == today.isoformat()
+    hold = '<tr><th data-date="2027-01-27">January 27</th><td>2.75</td><td>---</td></tr>'
+    parsed = ri.parse_decisions(POLICY.replace("</table>", hold + "</table>", 1), today)
+    assert parsed["decisions"][0]["change_bps"] == 0
+    assert [x["date"] for x in parsed["upcoming"]] == ["2027-03-03"]
+
+
+def test_watch_query_is_optional_and_validates_meeting(monkeypatch):
+    async def watch(meeting, details):
+        return {"date": meeting.isoformat(), "details": details}
+
+    async def existing():
+        return {"decisions": [], "upcoming": []}
+
+    monkeypatch.setattr(ri, "ratewatch", watch)
+    monkeypatch.setattr(ri, "decisions", existing)
+    app = FastAPI()
+    app.include_router(router)
+    with TestClient(app) as client:
+        path = "/fixed-income/decisions"
+        assert client.get(path).json() == {"decisions": [], "upcoming": []}
+        assert client.get(path + "?watch=true&meeting=bad").status_code == 422
+        result = client.get(path + "?watch=true&meeting=2027-01-27&details=true")
+        assert result.headers["cache-control"] == "no-store"
+        assert result.json() == {"date": "2027-01-27", "details": True}
