@@ -1030,7 +1030,7 @@
   "Essity": {
     "checked": "2026-12-21",
     "country": "SE",
-    "type": "Corporate",
+    "type": "Industry",
     "url": "https://www.essity.com/careers/jobs/JOB_POSTING-3-106005"
   },
   "Canada Growth Fund Inc.": {
@@ -1038,5 +1038,47 @@
     "country": "CA",
     "type": "Public",
     "url": "https://www.cgf-fcc.ca/en/news/canada-growth-fund-invests-us-25-million-in-cyclic-materials-to-strengthen-canadas-rare-earth-supply-chain/"
+  },
+  "T. Rowe Price Associates, Inc.": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Manager",
+    "url": "https://www.sec.gov/Archives/edgar/data/1557860/000162828025009110/glob-20241231.htm"
+  },
+  "Summit Partners": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://nvca.org/nvca-members/"
+  },
+  "Thoma Bravo": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://search.sunbiz.org/Inquiry/corporationsearch/SearchResultDetail?aggregateId=forlp-b21000000072-cee8d696-4595-4463-9a8a-2e9406fcd814&directionType=Initial&inquirytype=EntityName&listNameOrder=THOM+2993160&searchNameOrder=THOMABRAVO+B210000000720&searchTerm=THOM+"
+  },
+  "General Atlantic": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/1856314/000095014224000376/eh240447575_13ga2-clear.htm"
+  },
+  "Voyager Capital": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://betakit.com/voyager-capital-sets-sights-on-western-canada-following-130-million-cad-fund-close/"
+  },
+  "Cibus Capital": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "PE",
+    "url": "https://find-and-update.company-information.service.gov.uk/company/OC320407"
+  },
+  "Seraph Group": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://www.seraphgroup.net/contact-us/"
   }
 }
