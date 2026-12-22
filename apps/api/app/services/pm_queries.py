@@ -7,9 +7,17 @@ from statistics import median
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services import pm_investors
+from app.services import pm_investors, pm_reference
 from app.services.pm_index import SLUG, norm, today
 from app.services.pm_sources import methodology
+from app.services.pm_transaction_values import disclosed_value
+
+
+# Keep the historical Canadian-link filter for investor clients. For national
+# financing metrics a Canadian beneficiary is required, independently of the fund.
+TARGET = ("CASE WHEN e.kind='production' THEN 'production' WHEN " + pm_investors.RECIPIENT
+          + "='CA' THEN 'target' WHEN " + pm_investors.ASSET + " IS NOT NULL THEN 'asset' WHEN "
+          + pm_investors.RECIPIENT + " IS NULL THEN 'unknown' ELSE 'abroad' END")
 
 
 class Filters(BaseModel):
@@ -28,7 +36,7 @@ class Filters(BaseModel):
     stage: str = ""
     radar: str = ""
     investor: str = ""
-    market: str = Field("", pattern="^(canada|abroad|unknown|production)?$")
+    market: str = Field("", pattern="^(canada|abroad|unknown|production|target|asset|all)?$")
     scope: str = Field("entity", pattern="^(entity|group)$")
     direction: str = Field("desc", pattern="^(asc|desc)$")
     origin: str = Field("", pattern="^(CA|US|other|unknown)?$")
@@ -42,6 +50,8 @@ class Filters(BaseModel):
     share: str = Field("", pattern="^(known|unknown|unconverted)?$")
     aid: str = ""
     since: date | None = None
+    until: date | None = None
+    universe: str = Field("", pattern="^(funding|ma)?$")
     year: int | None = Field(None, ge=1500, le=2200)
     min_investors: int | None = Field(None, ge=0, le=100000)
     min_amount: float | None = Field(None, ge=0)
@@ -52,6 +62,15 @@ class Filters(BaseModel):
     sort: str = ""
     page: int = Field(1, ge=1, le=1000000)
     limit: int = Field(20, ge=1, le=50)
+
+    @field_validator("until", "since", mode="before")
+    @classmethod
+    def civil_day(cls, value):
+        if value is None or type(value) is date:
+            return value
+        if not isinstance(value, str) or value != date.fromisoformat(value).isoformat():
+            raise ValueError("Expected YYYY-MM-DD")
+        return value
 
     @field_validator("ids")
     @classmethod
@@ -85,7 +104,13 @@ def fields(row, lang, sources):
                 for k in ("source_name", "source_url", "source_license", "published_at", "retrieved_at")
             }
         )
+    if "company_id" in record and "sector" in record:
+        for field in ("sector", "sector_en", "province"):
+            if field in raw and not (raw.get(field) or "").strip():
+                raw.pop(field)
     record.update(raw)
+    if value := disclosed_value(record):
+        record["transaction_value"] = value
     if record.get("date") and not record.get("announcement_only"):
         record.setdefault("effective_date", record["date"])
     for k in list(record):
@@ -116,10 +141,11 @@ class Markets:
         self.f = filters
         self.lang = filters.lang
         self.now = today()
-        self.end = self.now.isoformat()
+        anchor = min(self.now, filters.until) if filters.until else self.now
+        self.end = anchor.isoformat()
         data = json.loads(conn.execute("SELECT value FROM meta").fetchone()[0])
         self.sources = data.pop("sources")
-        dates = [d for d in (start_on(filters.period, self.now), filters.since) if d]
+        dates = [d for d in (start_on(filters.period, anchor), filters.since) if d]
         self.start = max(dates).isoformat() if dates else data["earliest"]
         self.low = max(dates).isoformat() if dates else "0001-01-01"
         if filters.period.isdigit():
@@ -132,9 +158,13 @@ class Markets:
             start=self.start,
             end=self.end,
             period=filters.period,
+            funding_filters=True, scope_version=6,
+            selection=dict(market=filters.market or "all", universe=filters.universe, status=filters.status),
             sectors=labels if self.lang == "en" else fr,
         )
-        self.sector = "coalesce(c.sector_en,c.sector)" if self.lang == "en" else "c.sector"
+        self.sector = "NULLIF(TRIM(c.sector),'')"
+        if self.lang == "en":
+            self.sector = "coalesce(NULLIF(TRIM(c.sector_en),'')," + self.sector + ")"
 
     def all(self, sql, args=()):
         return [dict(x) for x in self.db.execute(sql, args)]
@@ -148,12 +178,9 @@ class Markets:
     def at_event(self, name):
         """Historical location and classification, falling back to the current filing."""
         assert name in ("province", "city", "sector", "region")
-        if name == "sector" and self.lang == "en":
-            return (
-                "COALESCE(json_extract(e.info,'$.sector_en'),json_extract(e.info,'$.sector'),"
-                + self.sector
-                + ")"
-            )
+        if name == "sector":
+            en = "NULLIF(TRIM(json_extract(e.info,'$.sector_en')),'')," if self.lang == "en" else ""
+            return "COALESCE(" + en + "NULLIF(TRIM(json_extract(e.info,'$.sector')),'')," + self.sector + ")"
         return f"COALESCE(NULLIF(json_extract(e.info,'$.{name}'),''),c.{name})"
 
     def corporate(self, events=False, support=False, entity=True):
@@ -164,6 +191,13 @@ class Markets:
             where.append(expr)
             params.append(val)
 
+        if events and not support:
+            if f.market and f.market != "all":
+                add((pm_investors.MARKET if f.market == "canada" else TARGET) + "=?", f.market)
+            if f.universe == "funding":
+                where.append("e.funding=1")
+            elif f.universe == "ma":
+                where.append("e.deal=1 AND e.kind IN ('acquisition','merger')")
         for k in ("province", "city", "region", "sector", "subsector"):
             v = getattr(f, k)
             if v:
@@ -179,8 +213,12 @@ class Markets:
                             " AND ".join('"' + x + '"*' for x in norm(v).split()) or '""',
                         )
                     add("fold(" + label + ") LIKE ?", norm(v) + "%")
+                elif k == "province" and events and v == "_":
+                    where.append(label + " IS NULL")
                 elif k == "sector":
-                    if norm(v) in ("ai", "ia", "artificial intelligence", "intelligence artificielle"):
+                    if v == "_":
+                        where.append("NULLIF(TRIM(" + label + "), '') IS NULL")
+                    elif norm(v) in ("ai", "ia", "artificial intelligence", "intelligence artificielle"):
                         add(
                             (self.at_event("sector") if events else self.sector) + "=?",
                             "Artificial intelligence" if self.lang == "en" else "Intelligence artificielle",
@@ -344,7 +382,8 @@ class Markets:
         )
 
     def event_fields(self):
-        return "e.*,c.name company,c.province," + self.sector + " sector"
+        return ("e.*,c.name company," + self.at_event("province") + " province,"
+                + self.at_event("sector") + " sector")
 
     def partners(self, key):
         return [
@@ -461,6 +500,12 @@ class Markets:
         base = "FROM " + ("support" if aid else "events") + " e JOIN c ON c.id=e.company_id WHERE " + guard
         flow = base + " AND e.funding=1"
         if view == "overview":
+            other = Markets(self.db, self.f.model_copy(update={"market": ""}))
+            across, values = other.corporate(events=True)
+            bridge = "FROM events e JOIN c ON c.id=e.company_id WHERE " + across + " AND e.funding=1"
+            missing = ("CASE WHEN json_extract(e.info,'$.unresolved_dollars') IS NOT NULL OR "
+                       "json_extract(e.info,'$.unresolved_currency') THEN 'currency' "
+                       "WHEN e.amount IS NOT NULL THEN 'fx' ELSE 'missing' END")
             amounts = [r[0] for r in self.db.execute("SELECT e.cad " + flow + " AND e.cad IS NOT NULL", args)]
             count = self.count("SELECT COUNT(*) " + flow, args)
             top = self.all(
@@ -468,7 +513,7 @@ class Markets:
                 + self.event_fields()
                 + " "
                 + flow
-                + " AND e.cad IS NOT NULL ORDER BY e.cad DESC LIMIT 10",
+                + " AND e.cad IS NOT NULL ORDER BY e.cad DESC,e.id LIMIT 10",
                 args,
             )
             return dict(
@@ -479,6 +524,21 @@ class Markets:
                 median=median(amounts) if amounts else None,
                 average=sum(amounts) / len(amounts) if amounts else None,
                 top=self.enrich([self.read(x) for x in top]),
+                references=pm_reference.current(),
+                bridge=self.rollup(bridge, values, TARGET),
+                funding_gaps=self.rollup(flow + " AND e.cad IS NULL", args, missing),
+                excluded=self.rollup(base + " AND e.funding=0 AND e.deal=1", args,
+                    "CASE WHEN json_extract(e.info,'$.secondary_included') THEN 'secondary' ELSE e.kind END"),
+                funding_status=self.all(
+                    "SELECT e.status name,COUNT(*) count,COUNT(e.cad) priced,SUM(e.cad) amount "
+                    + flow + " GROUP BY e.status ORDER BY count DESC,e.status", args,
+                ),
+                funding_market=self.rollup(flow, args, pm_investors.MARKET),
+                combinations=self.all(
+                    "SELECT e.kind name,COUNT(*) count " + base
+                    + " AND e.deal=1 AND e.kind IN ('acquisition','merger') GROUP BY e.kind ORDER BY e.kind",
+                    args,
+                ),
                 investors=self.investors(10, scope=(guard + " AND e.funding=1", args))["items"],
                 sectors=self.rollup(flow, args, self.at_event("sector")),
                 regions=self.rollup(flow, args, self.at_event("province")),
@@ -540,7 +600,7 @@ class Markets:
                 )
                 regions.append(rec)
             from app.services.pm_intelligence import inventory
-            return dict(meta=self.meta, regions=regions,
+            return dict(meta=self.meta, regions=regions, unlocated=portions.get(None),
                         inventory=inventory(self.lang, self.f.project_region or self.f.province or 'Multi'))
         if view == "deals":
             base += " AND e.deal=1"
@@ -606,7 +666,7 @@ class Markets:
                 + ("_en" if self.lang == "en" else "")
                 + "'),json_extract(info,'$.program')) name,cad amount,1 count "
                 + by_size
-                + " ORDER BY e.cad DESC LIMIT 10",
+                + " ORDER BY e.cad DESC,e.id LIMIT 10",
                 args,
             )
 
@@ -625,7 +685,7 @@ class Markets:
                 + ("_en" if self.lang == "en" else "")
                 + "'),c.name) name,e.cad amount,1 count "
                 + base
-                + " ORDER BY e.cad DESC LIMIT 10",
+                + " ORDER BY e.cad DESC,e.id LIMIT 10",
                 args,
             )
         else:
