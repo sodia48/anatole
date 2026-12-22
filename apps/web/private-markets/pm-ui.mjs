@@ -22,9 +22,9 @@ export const enums={
  kind:'private listed cooperative nonprofit unknown',
  status:'active dissolved inactive unknown',
  radar:'watch signals preparation filed confirmed completed',
- deals:'equity debt growth pe merger acquisition production mixed investment succession infrastructure hybrid fund follow',
+ deals:'equity debt growth pe merger acquisition production mixed investment succession infrastructure hybrid fund follow property',
  support:'grant loan guarantee equity repayable contribution other',
- progress:'announced closed cancelled unconfirmed sold',
+ progress:'announced closed cancelled unconfirmed sold committed',
  paid:'announced committed paid', alert:'funding acquisition support leadership ipo'
 };
 
@@ -40,10 +40,10 @@ export function context(lang){
   [enums.kind]:t('Privée|Cotée|Coopérative|Sans but lucratif|À confirmer','Private|Listed|Cooperative|Nonprofit|Unconfirmed'),
   [enums.status]:t('Active|Dissoute|Inactive|À confirmer','Active|Dissolved|Inactive|Unconfirmed'),
   [enums.radar]:t('Surveillance|Signaux émergents|Préparation documentée|Dépôt officiel|Introduction confirmée|Introduction réalisée','Watching|Emerging signals|Documented preparation|Official filing|IPO confirmed|IPO completed'),
-  [enums.deals]:t('Participation|Dette privée|Croissance|Capital-investissement|Fusion|Acquisition|Investissement de production|Actions et dette|Financement|Relève|Infrastructure|Hybride|Engagement dans un fonds|Suivi','Equity|Private debt|Growth|Private equity|Merger|Acquisition|Production investment|Equity and debt|Financing|Succession|Infrastructure|Hybrid|Fund commitment|Follow-on'),
+  [enums.deals]:t('Participation|Dette privée|Croissance|Capital-investissement|Fusion|Acquisition|Investissement de production|Actions et dette|Financement|Relève|Infrastructure|Hybride|Engagement dans un fonds|Suivi|Immobilier','Equity|Private debt|Growth|Private equity|Merger|Acquisition|Production investment|Equity and debt|Financing|Succession|Infrastructure|Hybrid|Fund commitment|Follow-on|Real estate'),
   [enums.support]:t('Subvention|Prêt|Garantie|Participation|Remboursable|Contribution|Autre','Grant|Loan|Guarantee|Equity|Repayable|Contribution|Other'),
   'ipo_filing ipo_statement ipo_confirmed ipo_completed leadership partnership funding ipo':t('Dépôt réglementaire|Déclaration pré-IPO|Introduction confirmée|Introduction réalisée|Direction|Partenariat|Financement|Pré-IPO','Regulatory filing|IPO statement|IPO confirmed|IPO completed|Leadership|Partnership|Funding|Pre-IPO'),
-  [enums.progress]:t('Annoncée|Clôturée|Annulée|Non confirmée|Vente déclarée','Announced|Closed|Cancelled|Unconfirmed|Reported sold'),
+  [enums.progress]:t('Annoncée|Clôturée|Annulée|Non confirmée|Vente déclarée|Engagée','Announced|Closed|Cancelled|Unconfirmed|Reported sold|Committed'),
   [enums.paid]:t('Annoncée|Engagée|Versée','Announced|Committed|Paid'),
   'verified declared historical estimated insufficient partial available unavailable restricted':t('Vérifié|Déclaré|Historique|Estimé|Peu documenté|Partiel|Disponible|Indisponible|Accès limité','Verified|Reported|Historical|Estimated|Limited evidence|Partial|Available|Unavailable|Restricted'),
   'reported':t('Déclaré','Reported'),
@@ -66,4 +66,20 @@ export function context(lang){
  const empty=t('Aucune donnée documentée pour cette sélection.','No documented results for this selection.');
  const more=(k,p)=>link(href(k,p),(k==='watch'?t('Mon suivi','Watchlist'):l(k))+icon('ChevronRight'),'pm-more');
  return {lang,t,l,opts,fmt,date,cash,stage,src,ref,empty,more};
+}
+
+export const markets=t=>({
+ target:t('Cible canadienne','Canadian recipient'),all:t('Tous les marchés','All markets'),
+ asset:t('Actif canadien · cible hors Canada ou inconnue','Canadian asset · foreign or unknown recipient'),
+ abroad:t('Étranger','Abroad'),unknown:t('Indéterminé','Unknown'),canada:t('Cible ou actif canadien','Canadian recipient or asset')
+});
+export function valueLabel(t,basis){
+ return ({enterprise:t('Valeur d’entreprise, dette incluse','Enterprise value including debt'),
+  equity:t('Valeur des actions','Equity value'),ev:t('Valeur d’entreprise annoncée','Announced enterprise value'),
+  stake80:t('Prix de 80 % des actions, hors trésorerie et dette','Price for 80% of shares, cash and debt free'),
+  agreed:t('Prix convenu avant ajustements','Agreed price before adjustments')})[basis]||t('Valeur de la transaction','Transaction value');
+}
+export function precise(cash,n,unit='CAD'){
+ const short=cash(n,unit),full=cash(n,unit,false);
+ return short===full?short:`<button type="button" data-money="${full}" title="${full}" aria-label="${full}" style="font:inherit;color:inherit;background:none;border:0;padding:0;max-width:100%;overflow-wrap:anywhere;cursor:help">${short}</button>`;
 }

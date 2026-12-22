@@ -1,6 +1,6 @@
 import {escape as e,finite,select,source} from './eco-utils.mjs';
 import {regions} from './eco-finance.mjs';
-import {box,chip,small,icon,list,link,href,entity,company,grid,join,enums} from './pm-ui.mjs';
+import {box,chip,small,icon,list,link,href,entity,company,grid,join,enums,valueLabel,markets} from './pm-ui.mjs';
 import {plot,bind as tips} from './pm-visual.mjs';
 
 export function filters({lang,t,l,opts,stage,p,view:v,more},m){
@@ -13,11 +13,14 @@ export function filters({lang,t,l,opts,stage,p,view:v,more},m){
  const search=field('q',t('Recherche','Search'));
  const deal=v==='deals',aid=v==='support',funds=deal||aid||directory,investors=v==='investors';
  const sort=directory?'activity funding incorporated name':investors?'count name':aid||deal?'date amount':'';
- const main=search+set('province',provs,l('province'),CA)+pick('sector',m.sectors)+
+ const main=search+set('province',deal?{...provs,_:t('Province inconnue','Unknown province')}:provs,l('province'),CA)+pick('sector',deal?[...(m.sectors||[]),'_']:m.sectors,x=>x==='_'?t('Secteur non renseigné','Unclassified sector'):x)+
   (directory||deal||aid?set('kind',enums[directory?'kind':v]):v==='radar'?set('radar',enums.radar):'')+
   (sort?set('sort',sort,t('Trier par','Sort by'),directory?t('Pertinence','Relevance'):''):'');
  const years=Array.from({length:+m.as_of?.slice(0,4)-2015},(_,i)=>2016+i);
- const extra=(deal||investors||v==='news'?pick('period',years):'')+(deal?field('investor'):'')+(directory||deal?pick('stage',m.stages,stage):'')+
+ const extra=(deal||investors||v==='news'?pick('period',years):'')+(deal?field('investor')+
+  set('universe',{funding:t('Financements','Financing'),ma:t('Fusions et acquisitions','Mergers and acquisitions')},t('Périmètre','Scope'))+
+  set('market',{all:markets(t).all,...markets(t),production:t('Production','Production')},t('Marché','Market'),false)+
+  field('until',t('Jusqu’au','Through'),'date'):'')+(directory||deal?pick('stage',m.stages,stage):'')+
   (funds?set('status',enums[deal?'progress':aid?'paid':'status'])+field('since',t('Transaction depuis le','Deals since'),'date')+
   amount('min_amount','Opération min.','Min. deal')+amount('max_amount','Opération max.','Max. deal'):'')+
   (directory?field('city')+field('region')+field('subsector',t('Sous-secteur','Subsector'))+
@@ -36,12 +39,17 @@ export function filters({lang,t,l,opts,stage,p,view:v,more},m){
 
 export function timeline({l,t,stage,date,cash,ref,view},rows=[],show=true){
  return rows.length?'<div class="pm-line">'+list(rows,x=>{
-  const title=join([l(x.kind),e(stage(x.stage))]),money=x.kind==='production'?cash(x.participants[0]?.amount):cash(x.amount,x.currency)||(x.announcement_only?t('Total non précisé','No exact total'):'');
+  const value=x.transaction_value;
+  const label=valueLabel(t,value?.basis);
+  const stated=finite(value?.value)?cash(value.value,value.currency):'';
+  const title=join([l(x.kind),e(stage(x.stage))]),money=x.kind==='production'?cash(x.participants[0]?.amount):cash(x.amount,x.currency)||(stated?stated+small(label):'')||(x.announcement_only?t('Total non précisé','No exact total'):'');
   const people=(x.participants||[]).map(y=>join([entity(y,true),x.roles?.[y.name]==='credit'?t('Prêteur','Lender'):x.roles?.[y.name]==='preferred'?t('Actions privilégiées','Preferred shares'):'',x.roles?.[y.name]==='mandate'?t('Mandat','Mandate'):'',cash(y.amount,y.currency)||t("Part non documentée","Share undocumented")]));
   const direct=show&&view==='investor'&&x.company_id;
   return `<details><summary><time>${date(x.date)}</time><span>${direct?company(x):show?e(x.company):title}${small(show?title:e(x.title))}</span>
   <span>${chip(l(x.status))}</span><b>${money}</b></summary>
   <div class="pm-event">${show&&!direct&&x.company_id?company(x):''}
+  ${stated?'<p>'+join([label, cash(value.value,value.currency,false),source(value.source,t('Source du montant','Value source')),t('Hors financements','Excluded from financing')])+'</p>':''}
+  ${x.funding&&!finite(x.cad)?small(x.unresolved_dollars||x.unresolved_currency?t('Devise non confirmée','Unconfirmed currency'):finite(x.amount)?t('Change indisponible','FX unavailable'):t('Montant non documenté','Undisclosed amount')):''}
   ${show&&x.title?'<p>'+e(x.title)+'</p>':''}
   ${join([e(x.country),e(x.city),e(x.province),e(x.sector),x.currency&&x.currency!=='CAD'?cash(x.cad):'',x.fx_rate?e(x.fx_rate)+' · '+date(x.fx_date):''])}
   ${x.program||x.agency?'<b>'+join([e(x.agency),e(x.program),e(x.reference)])+'</b>':''}${e(x.purpose)}

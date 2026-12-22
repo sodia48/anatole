@@ -1,3 +1,4 @@
+import {valueLabel,precise} from './pm-ui.mjs';
 // Browser-only investor panel, loaded on demand by MarketsPanel.
 const base='/marches-prives';
 const list=(xs,f)=>xs.map(f).join('');
@@ -30,7 +31,7 @@ export function render({e,t,l,fmt,cash,date,lang,stage,more,p,empty},d){
  const types={VC:t('Capital de risque','Venture capital'),PE:l('pe'),Bank:t('Banque','Bank'),Industry:t('Entreprise','Corporate'),Public:t('Organisme public','Public agency'),Sovereign:t('Fonds souverain','Sovereign fund'),Pension:t('Retraite et épargne','Pensions and savings')};
  const display=new Intl.DisplayNames([lang+'-CA'],{type:'region'});
  const country=code=>/^[A-Z]{2}$/.test(code)?e(display.of(code)):na;
- const exact=(v,c='CAD')=>Number.isFinite(v)?`<span title="${cash(v,c,false)}">${cash(v,c)}</span>`:'';
+ const exact=(v,c='CAD')=>precise(cash,v,c);
  const identity=o=>o?join([types[o.type],country(o.country),o.manager_url?source(o.manager_url,e(o.manager)):e(o.manager),source(o.url,t('Origine','Origin'))]):areas.unknown;
  const capital=a=>exact(a.amount)||(a.known?noFX:none);
  const convention=t('Pays documenté du gestionnaire ou de l’investisseur direct. Le domicile du véhicule reste distinct. Un fonds mondial ne prouve pas une exposition au Canada.','Documented manager or direct investor country. Vehicle domicile is separate. A global fund does not establish Canadian exposure.');
@@ -127,6 +128,7 @@ export function render({e,t,l,fmt,cash,date,lang,stage,more,p,empty},d){
  };
  const role={lead:t('Chef de file','Lead'),credit:t('Prêteur','Lender'),mandate:t('Mandataire','Agent'),preferred:t('Privilégié','Preferred')};
  function event(a){
+  const value=a.transaction_value;
   const selected=a.participants.filter(z=>z.selected&&z.amount!=null);
   const stake=selected.length===1?selected[0]:null;
   const amount=v=>v.unresolved_dollars?cash(v.unresolved_dollars,'$')+' '+t('devise incertaine','currency unclear'):exact(v.amount,v.currency);
@@ -136,9 +138,10 @@ export function render({e,t,l,fmt,cash,date,lang,stage,more,p,empty},d){
    ${join([t('Bénéficiaire','Recipient')+' · '+country(a.beneficiary_country),a.asset_province&&t('Actif au Canada','Canadian asset')+' · '+e(a.asset_province),a.kind==='fund'&&l('fund'),e(a.title)])}
    ${small(join([a.published_at&&t('Publication ','Published ')+date(a.published_at),a.closed_at&&t('Clôture ','Closed ')+date(a.closed_at),a.effective_date&&t('Date effective ','Effective ')+date(a.effective_date),a.scope==='credit_facility'&&t('Facilité de crédit','Credit facility')]))}
    ${small(join([cash(a.amount,a.currency,false),a.fx_date&&date(a.fx_date)+' × '+fmt(a.fx_rate,7),a.currency!=='CAD'&&cash(a.cad,'CAD',false)]))}
+   ${value?small(join([valueLabel(t,value.basis),cash(value.value,value.currency,false),source(value.source,t('Hors financements','Excluded from financing'))])):''}
    ${people}${join([source(a.source_url,e(a.source_name||'Source')),...(a.other_sources||[]).map((s,i)=>source(s,'Source '+(i+2)))])}</details>`;
   const cells=[date(a.date),company(a.company_id,a.company)+small(e(a.sector)||na)+details,e(a.province)||na,
-    instrument(a.kind)+small(e(stage(a.stage))),amount(a)||'—',stake?exact(stake.amount,stake.currency):a.ambiguous?t('Voir véhicules','See vehicles'):na,l(a.status)];
+    instrument(a.kind)+small(e(stage(a.stage))),amount(a)||(value?exact(value.value,value.currency)+small(valueLabel(t,value.basis)):'—'),stake?exact(stake.amount,stake.currency):a.ambiguous?t('Voir véhicules','See vehicles'):na,l(a.status)];
   return `<tr>${list(cells,(cell,i)=>`<td data-label="${Object.values(heads)[i]}">${cell}</td>`)}</tr>`;
  }
  const table=`<section class="pm-card" id="deals">${title(l('count')+' · '+total+' / '+x.available)}${partner}${filters}
