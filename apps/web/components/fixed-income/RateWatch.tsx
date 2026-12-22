@@ -81,7 +81,7 @@ function Matrix({data}:{data:Data}){
     {market&&<p><a href={market.url}>{market.provider}</a> · {stamp(market.observed)} · {bp(market.move)} · {num(market.rate)} · {market.assumptions}
       {market.p&&market.bounds&&market.prior!=null&&<> · {t("Taux conditionnels","Conditional rates")} {market.bounds.map(x=>num(market.prior!+x/100)).map((x,i)=><span key={i}> {x}</span>)}</>}</p>}
     {a.leaders.length===1&&a.market_leaders.length===1&&a.leaders[0]!==a.market_leaders[0]&&<p>{t("Divergence marché / institutions","Market / panel divergence")} · {headline(a.market_leaders)} / {headline(a.leaders)}</p>}
-    {a.rows.length>0&&<div className="rw-table"><table><thead><tr><th>Source</th><th>{t("Avis","Call")}</th><th>{t("Taux","Rate")}</th><th>{t("Variation","Move")}</th><th>{t("Baisse / maintien / hausse","Cut / hold / hike")}</th><th>{t("Avis précédent","Previous call")}</th><th>{t("Expiration","Expiry")}</th></tr></thead>
+    {a.rows.length>0&&<div className="rw-table"><table data-mobile-scroll=""><thead><tr><th>Source</th><th>{t("Avis","Call")}</th><th>{t("Taux","Rate")}</th><th>{t("Variation","Move")}</th><th>{t("Baisse / maintien / hausse","Cut / hold / hike")}</th><th>{t("Avis précédent","Previous call")}</th><th>{t("Expiration","Expiry")}</th></tr></thead>
       <tbody>{a.rows.map(x=><tr key={x.provider}><th><a href={x.url}>{data.sources?.[x.provider]??x.provider}</a><br/>{stamp(x.published)}</th>
         <td>{x.direction?signs[x.direction]:"—"}</td><td>{num(x.rate)}</td><td>{bp(x.move)}</td><td>{x.p?.map((n,i)=><span key={i}> {num(n,1)} </span>)??"—"}</td>
         <td>{x.previous?signs[x.previous]:"—"}</td><td>{stamp(x.expires)}</td></tr>)}</tbody></table></div>}
@@ -120,7 +120,7 @@ function PathChart({data}:{data:Data}) {
       </svg>
     </div>
     <div className="rw-table" role="region" tabIndex={0} aria-label="P25 · P50 · P75">
-      <table><thead><tr><th>Date</th><th>P25</th><th>● {t("Médiane","Median")}</th><th>P75</th><th>n</th><th>■ {names.market}</th></tr></thead>
+      <table data-mobile-scroll=""><thead><tr><th>Date</th><th>P25</th><th>● {t("Médiane","Median")}</th><th>P75</th><th>n</th><th>■ {names.market}</th></tr></thead>
       <tbody>{rows.map(s=><tr key={s.date}><th>{stamp(s.date)}</th>{[0,1,2].map(i=><td key={i}>{num(s.v?.[i])}</td>)}<td>{s.v?.[3]??"—"}</td><td>{num(s.rate)} {s.method}</td></tr>)}</tbody></table>
     </div>
   </>;
@@ -130,7 +130,7 @@ function History({data}:{data:Data}){
   return <section id="rw-more" className="rw-box">
     <h3>{t("Trajectoire attendue","Expected path")}</h3><PathChart data={data}/>
     <h3>{t("Évolution en points de pourcentage","Change in percentage points")}</h3>
-    <div className="rw-table"><table><thead><tr><th>{t("Horizon","Horizon")}</th>{Object.values(names).map((name,i)=><th key={i}>{name}</th>)}</tr></thead>
+    <div className="rw-table"><table data-mobile-scroll=""><thead><tr><th>{t("Horizon","Horizon")}</th>{Object.values(names).map((name,i)=><th key={i}>{name}</th>)}</tr></thead>
       <tbody>{[1,7,30].map(day=><tr key={day}><th>{day===1?"24 h":day} {day>1?t("jours","days"):null}</th>
         {Object.keys(names).map(k=>{const item=data.changes[day][k];return <td key={k}>
           {item.delta?item.delta.map((d,i)=><div key={i}>{signs[directions[i]]} {d!=null&&d>0?"+":""}{num(d,2,"")}</div>):"—"}
@@ -142,7 +142,7 @@ function History({data}:{data:Data}){
     <h3>{t("Prévu / réalisé","Forecast vs actual")}</h3>
     <p>{t("Suivi prospectif depuis le","Prospective tracking since")} {stamp(data.start)}. {t("Rang après huit décisions documentées par source à horizon égal, avec au moins deux sources.","Ranks require eight covered decisions per source at the same horizon and two qualifying sources.")}</p>
     {!data.track.records.length?<p>{t("Aucune prévision archivée avant publication. Surprise indisponible.","No forecast archived before release. Surprise unavailable.")}</p>:
-      <div className="rw-table"><table><thead><tr><th>Source</th><th>Date</th><th>{t("Jours avant","Days before")}</th><th>{t("Prévu","Forecast")}</th><th>{t("Réalisé","Actual")}</th><th>Surprise</th></tr></thead>
+      <div className="rw-table"><table data-mobile-scroll=""><thead><tr><th>Source</th><th>Date</th><th>{t("Jours avant","Days before")}</th><th>{t("Prévu","Forecast")}</th><th>{t("Réalisé","Actual")}</th><th>Surprise</th></tr></thead>
         <tbody>{data.track.records.map((x,i)=><tr key={i}><th><a href={x.url}>{x.provider}</a> · {stamp(x.observed)}</th><td>{x.meeting}</td><td>{x.lag}</td><td>{x.vote&&signs[x.vote]} {num(x.expected)}</td><td>{signs[x.outcome]} {num(x.actual)}</td><td>{bp(x.surprise)}</td></tr>)}</tbody></table>
         {data.track.metrics.map((x,i)=><p key={i}>{x.provider} · {x.lag*24} h · {x.metric==="hit"?<>{t("Précision","Accuracy")} {num(100*x.value)}</>:x.metric==="mae"?<>MAE {bp(x.value)}</>:<>Brier {num(x.value,3,"")}</>} · {x.n}/{x.total} {x.rank&&" · #"+x.rank}</p>)}</div>}
   </section>;

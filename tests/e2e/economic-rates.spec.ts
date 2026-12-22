@@ -191,6 +191,9 @@ for (const language of ["fr","en"]) {
       expect(destination).toMatch(/meeting=\d{4}-\d{2}-\d{2}#ratewatch$/);
       await link.press("Enter");
       await expect(page.locator(".rw-dates [aria-current=date]")).toHaveAttribute("href", destination!);
+      await page.locator(".rw-open").press("Enter");
+      await expect(page.locator("#rw-more td").first()).toHaveCSS("font-size","14px");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     }
   });
 }
