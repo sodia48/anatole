@@ -1,4 +1,4 @@
-import {select,table,field,escape as e,stat,source,finite,read,save} from './eco-utils.mjs';
+import {notify,select,table,field,escape as e,stat,source,finite,read,save} from './eco-utils.mjs';
 import {matrix,scores,regions} from './eco-finance.mjs';
 const days=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000;
 export function premium(offer,ref){
@@ -155,7 +155,7 @@ async function alerts(root,ctx){
     const detail=obs?fmt(obs.x)+' '+obs.unit+' · '+obs.date+' '+(obs.tag||''):'';
     if(obs&&!obs.active)r.token='';
     if(obs?.active&&r.token!==obs.token&&window.Notification?.permission==='granted'){
-     try{new Notification('Anatole · '+kinds[r.kind],{body:detail,tag:'eco-'+r.id});r.token=obs.token}catch{msg.textContent=t('Affichage dans la page uniquement.','In-page notifications only.')}
+     if(notify(kinds[r.kind],detail,'eco-'+r.id))r.token=obs.token;else{msg.textContent=t('Affichage dans la page uniquement.','In-page notifications only.')}
     }
     return [h,state,e(detail),`<button data-delete="${index}">${t('Retirer','Remove')}</button>`]
    });

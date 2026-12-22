@@ -160,3 +160,37 @@ test("bond ETFs, matching closes and labelled duration simulation",async ({page}
   await panel.locator("[data-calculate]").click();
   await expect(panel.locator('[data-analysis]')).toContainText("-500 CAD");
 });
+
+for (const language of ["fr","en"]) {
+  test("RateWatch · " + language + " · navigation, units, keyboard and CSV", async ({page}) => {
+    await page.addInitScript(lang => {
+      localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({language:lang,theme:lang==="fr"?"dark":"blue"}));
+    }, language);
+    const panel=await open(page,"decisions");
+    const heading=page.locator(".eco-lab h1");
+    await expect(heading).toHaveAttribute("translate","no");
+    await expect(heading).toHaveText(/Politique monétaire/);
+    await expect(heading).toHaveText(/Monetary policy/);
+    await expect(page.locator("html")).toHaveAttribute("data-language",language);
+    const action=panel.locator("[data-fi=events] article h3").first();
+    await expect(action).toHaveAttribute("translate","no");
+    await expect(action).toContainText(language==="fr"?"Baisse":"Cut");
+    await expect(action).toContainText(language==="fr"?"pb":"bp");
+    await panel.locator("[name=move]").selectOption("up");
+    await expect(panel.locator("[data-export]")).toBeDisabled();
+    await panel.locator("[name=move]").selectOption("down");
+    const download=page.waitForEvent("download");
+    await panel.locator("[data-export]").press("Enter");
+    expect((await download).suggestedFilename()).toContain("Anatole-BoC");
+    // The server renders a link to the Bank when the API is still on the previous release.
+    await expect(page.locator("#ratewatch, .rw-fallback a").first()).toBeVisible();
+    const dates=page.locator("#ratewatch .rw-dates a");
+    if(await dates.count()>1) {
+      const link=dates.nth(1);
+      const destination=await link.getAttribute("href");
+      expect(destination).toMatch(/meeting=\d{4}-\d{2}-\d{2}#ratewatch$/);
+      await link.press("Enter");
+      await expect(page.locator(".rw-dates [aria-current=date]")).toHaveAttribute("href", destination!);
+    }
+  });
+}

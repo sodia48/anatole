@@ -166,7 +166,7 @@ function registryControls(ctx, rows, f) {
     ${select("currency",t("Devise","Currency"),wall ? Object.fromEntries(unique(rows.map(r=>r.currency)).map(x=>[x,x])) : choices(rows,"currency",all),f.currency)}
     ${select("bond_type",t("Type de titre","Security type"),choices(rows,"bond_type",all,codes),f.bond_type)}`;
   const title = wall ? t("Mur des échéances","Maturity wall") : view==="sustainable" ? t("Obligations responsables","Sustainable finance") : t("Titres canadiens","Canadian securities");
-  return `<section class="panel br-controls">${titleLine(title,resetButton(t))}
+  return `<section class="panel br-controls">${titleLine(wall?`<span translate="no">${title}</span>`:title,resetButton(t))}
     ${view==="registry"?`<div class="controls">${select("scope",t("Périmètre","Scope"),{
       active:t("Registre courant","Current register"), balance:t("Encours documenté","Reported outstanding"),
       matured:t("Échus","Matured"), taps:t("Avec réouvertures","With reopenings"), all:t("Registre et archives","Register and archives")
