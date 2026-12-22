@@ -63,7 +63,7 @@ function boot(){
  host.replaceChildren(root);
  const out=root.lastElementChild,nav=root.querySelector('.pm-tabs'),active=nav.querySelector('[aria-current]');
  if(active)nav.scrollLeft=active.offsetLeft-10;
- const loadingIndex=t('Mise à jour du répertoire et des aides en cours.','Directory and government support are updating.');
+ const loadingIndex=t('Reconstruction de l’index en cours.','Rebuilding index.');
  async function refresh(first,tries=0){
   request?.abort();
   const pending=request=new AbortController();
@@ -87,8 +87,15 @@ function boot(){
    const d=r?await r.json():{};
    signal.throwIfAborted();
    if(!root.isConnected)return;
+   // Never present the small bootstrap directory as the selected universe.
+   if(d.meta?.initializing&&['overview','deals','map','network'].includes(v)){
+    out.innerHTML='<p role="status">'+loadingIndex+' '+t('Actualisation automatique…','Refreshing automatically…')+'</p>';
+    if(tries>=90)throw Error();
+    setTimeout(()=>{if(root.isConnected&&!pending.signal.aborted)refresh(first,tries+1)},10000);
+    return;
+   }
    if(!supported(v,p,d.meta)){
-    out.innerHTML='<p class="pm-card" role="alert">'+t('Ces filtres ne sont pas encore disponibles sur le serveur. Aucun total affiché.','These filters are not yet available on the server. Totals withheld.')+' '+link(e(location.pathname+location.search),t('Réessayer','Retry'))+'</p>';
+    out.innerHTML='<p class="pm-card" role="alert">'+t('Filtres indisponibles. Totaux masqués.','Filters unavailable. Totals hidden.')+' '+link(e(location.pathname+location.search),t('Réessayer','Retry'))+'</p>';
     out.setAttribute('aria-busy','false');
     return;
    }
