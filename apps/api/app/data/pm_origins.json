@@ -1020,5 +1020,23 @@
     "country": "CA",
     "type": "Industry",
     "url": "https://www.newswire.ca/news-releases/ia-financial-group-announces-the-appointment-of-caroline-drouin-as-head-of-investor-relations-855275714.html"
+  },
+  "Onex Corporation": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://westjet.mediaroom.com/news-releases?item=122668"
+  },
+  "Essity": {
+    "checked": "2026-12-21",
+    "country": "SE",
+    "type": "Corporate",
+    "url": "https://www.essity.com/careers/jobs/JOB_POSTING-3-106005"
+  },
+  "Canada Growth Fund Inc.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Public",
+    "url": "https://www.cgf-fcc.ca/en/news/canada-growth-fund-invests-us-25-million-in-cyclic-materials-to-strengthen-canadas-rare-earth-supply-chain/"
   }
 }
