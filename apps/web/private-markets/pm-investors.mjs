@@ -28,7 +28,7 @@ export function render({e,t,l,fmt,cash,date,lang,stage,more,p,empty},d){
  const share=t('Part documentée','Documented stake');
  const instrument=k=>k==='property'?t('Immobilier','Real estate'):l(k);
  const areas={CA:'Canada',US:t('États-Unis','United States'),other:t('Autres pays','Other countries'),unknown:t('Origine inconnue','Unknown origin')};
- const types={VC:t('Capital de risque','Venture capital'),PE:l('pe'),Bank:t('Banque','Bank'),Industry:t('Entreprise','Corporate'),Public:t('Organisme public','Public agency'),Sovereign:t('Fonds souverain','Sovereign fund'),Pension:t('Retraite et épargne','Pensions and savings')};
+ const types={Manager:t('Gestionnaire','Asset manager'),VC:t('Capital de risque','Venture capital'),PE:l('pe'),Bank:t('Banque','Bank'),Industry:t('Entreprise','Corporate'),Public:t('Organisme public','Public agency'),Sovereign:t('Fonds souverain','Sovereign fund'),Pension:t('Retraite et épargne','Pensions and savings')};
  const display=new Intl.DisplayNames([lang+'-CA'],{type:'region'});
  const country=code=>/^[A-Z]{2}$/.test(code)?e(display.of(code)):na;
  const exact=(v,c='CAD')=>precise(cash,v,c);
