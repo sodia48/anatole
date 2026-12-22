@@ -32,6 +32,13 @@ test('Dashboard retries a cold start and exposes monthly observations to keyboar
   const main=await open(page,'?view=overview&period=MAX');
   await expect(main.locator('.pm-kpis strong')).toHaveCount(4);
   await expect(main.locator('tbody tr')).toHaveCount(10);
+  const amount=main.locator('.pm-kpis [data-money]').first();
+  const short=await amount.innerText();
+  const precise=await amount.getAttribute('data-money');
+  await amount.focus();
+  await expect(amount).toHaveText(precise!);
+  await amount.press('Tab');
+  await expect(amount).toHaveText(short);
   const bars=main.locator('.pm-bars button');
   await bars.first().focus();
   await expect(main.locator('.pm-tip')).toHaveText((await bars.first().getAttribute('aria-label'))!);

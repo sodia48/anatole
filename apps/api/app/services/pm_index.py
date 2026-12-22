@@ -409,6 +409,12 @@ def load_index(conn, companies, events, support, rates, sources, production=None
         ingestion = populate(conn, fx, production, sources)
         from app.services import pm_history
         ingestion["historical"] = pm_history.publish(conn, fx)
+        # Search reviewed trade names on the linked legal issuer without
+        # coalescing two different entities solely because a name matches.
+        conn.execute("""UPDATE c SET search=c.search||' '||a.names FROM
+            (SELECT company_id,group_concat(DISTINCT json_extract(info,'$.announced_name')) names
+             FROM events WHERE id LIKE 'pmh-%' AND json_extract(info,'$.announced_name') IS NOT NULL
+             GROUP BY company_id) a WHERE a.company_id=c.id""")
         portfolio = pm_nsff.portfolio(pm_nsff.snapshot(production))
         conn.execute("CREATE TABLE fiscal (payload TEXT NOT NULL)")
         conn.execute("INSERT INTO fiscal VALUES(?)", (encode(portfolio),))
@@ -505,6 +511,9 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, producti
         return None
     conn = None
     try:
+        if directory is None and path.is_file():
+            # Warm-up is never allowed to replace a published snapshot.
+            raise ValueError("Cannot replace a published index with a partial directory")
         dest.unlink(missing_ok=True)
         conn = sqlite3.connect(dest)
         conn.executescript(
@@ -526,6 +535,9 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, producti
         )
         if not counts["deals"] or (directory and not counts["support"]):
             raise ValueError("Incomplete private market inputs")
+        if directory:
+            from app.services.pm_reference import current
+            current()  # Validate the entire reference registry before publication.
         if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Invalid private index")
         conn.close()

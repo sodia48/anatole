@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {context,enums,entity} from '../public/pm-ui.mjs';
-import {params,retryDelay} from '../public/pm-lab.mjs';
+import {indexDate,params,retryDelay} from '../public/pm-lab.mjs';
 import {filters,render as browse,timeline} from '../public/pm-browse.mjs';
 import {render as profile} from '../public/pm-profile.mjs';
-import {map,network,plot,render as visual} from '../public/pm-visual.mjs';
+import {filters as visualFilters,map,network,plot,render as visual} from '../public/pm-visual.mjs';
 import {send,render as account} from '../public/pm-watch.mjs';
 import {mount as finance} from '../public/eco-finance.mjs';
 
@@ -183,4 +183,79 @@ test('Seller disclosure is separate from co-investors and links to the company',
  assert.match(html,/entreprise\/qc-123/);
  assert.match(html,/example.org\/exit/);
  assert.doesNotMatch(html,/Co-investors/);
+});
+
+test('Index timestamps use Toronto time without shifting civil dates',()=>{
+ const fr=context('fr'),en=context('en');
+ assert.match(indexDate(fr,'2026-12-22T00:47:00+00:00'),/21 déc.*2026.*19.*47.*HE/);
+ assert.match(indexDate(en,'2026-07-02T03:30:00Z'),/Jul 1, 2026.*11:30.*ET/);
+ assert.equal(indexDate(fr,'2026-12-22'),fr.date('2026-12-22'));
+ assert.equal(indexDate(fr,'unavailable'),'—');
+});
+
+test('Overview distinguishes unknown sector from Other and identifies its denominator',()=>{
+ for(const lang of ['fr','en']){
+  const ctx=c('overview',lang,{period:'YTD'});
+  const sectors=[null,'Autre','IA','B','C','D','E'].map((name,i)=>({name,amount:7-i}));
+  const html=visual(ctx,{meta,count:301,priced:288,amount:28,average:28/288,median:1,sectors,top:[round],history:[{date:'2026-01',amount:28,count:301}]});
+  assert.match(html,lang==='fr'?/Secteur non renseigné/:/Unclassified sector/);
+  assert.match(html,lang==='fr'?/13 sans montant en CAD/:/13 without CAD amount/);
+  assert.match(html,/288 \/ 301/);
+  assert.match(html,lang==='fr'?/6 premiers/:/top 6/);
+  assert.match(html,/sector=Autre/);
+  assert.match(html,/sector=E/);
+  assert.doesNotMatch(html,/sector=(null|undefined)|<a [^>]*><\/a>/);
+ }
+});
+
+test('Coverage links preserve filters, separate M&A and show the missing bucket',()=>{
+ const ctx=c('overview','fr',{period:'YTD',until:'2026-09-30',province:'QC'});
+ const d={meta,history:[{date:'2026-01',amount:10,count:2}],count:2,priced:1,amount:10,
+  sectors:[{name:null,count:2,amount:10}],funding_status:[{name:'closed',count:2,priced:1,amount:10}],
+  funding_market:[{name:'canada',amount:10,count:2}],combinations:[{name:'acquisition',count:1}]};
+ const html=visual(ctx,d);
+ for(const key of ['sector=_','status=closed','market=canada','universe=ma','kind=acquisition','until=2026-09-30','province=QC','universe=funding'])assert.ok(html.includes(key),key);
+ const query=params('?universe=ma&until=2026-09-30&market=canada&sector=_');
+ assert.equal(query.universe,'ma');
+ const form=filters(c('deals','fr',query),meta);
+ for(const field of ['market','universe','until','sector'])assert.match(form,new RegExp('name="'+field+'"'));
+ assert.match(form,/Secteur non renseigné/);
+});
+
+test('Capital structure labels never turn enterprise value into raised funds',()=>{
+ for(const lang of ['fr','en']){
+  const html=timeline(c('deals',lang),[{...round,kind:'acquisition',amount:null,transaction_value:{
+   value:9000000000,basis:'enterprise',currency:'CAD',source:'https://example.org/value'}}]);
+  assert.match(html,lang==='fr'?/dette incluse/:/including debt/);
+  assert.match(html,lang==='fr'?/Hors financements/:/Excluded from financing/);
+  assert.match(html,/example.org\/value/);
+ }
+});
+
+test('Overview period cut-off is supported only when the matching API is available',()=>{
+ const ctx=c('overview','fr',{period:'YTD',until:'2026-09-30',market:'canada'});
+ assert.equal(visualFilters(ctx,meta),'');
+ const form=visualFilters(ctx,{...meta,funding_filters:true});
+ assert.match(form,/name="market"/);
+ assert.match(form,/value="2026-09-30"/);
+});
+
+test('Unconfirmed scope during rolling deployments never produces a labelled total',async()=>{
+ const {supported}=await import('../public/pm-lab.mjs');
+ const args={market:'target',until:'2026-09-30',universe:'funding'};
+ const selection={market:'target',status:'',universe:'funding'};
+ assert.equal(supported('deals',args,meta),false);
+ assert.equal(supported('overview',{market:'target'},meta),false);
+ assert.equal(supported('map',{},meta),true);
+ assert.equal(supported('deals',args,{...meta,scope_version:6,selection}),true);
+ assert.equal(supported('deals',args,{...meta,scope_version:6,selection,end:'2026-10-01'}),false);
+ assert.equal(supported('deals',{...args,market:'abroad'},{...meta,scope_version:6,selection}),false);
+});
+
+test('Monthly export keeps gaps and matches the selected population',async()=>{
+ const {fundingCSV}=await import('../public/pm-visual.mjs');
+ const result=fundingCSV({meta:{...meta,selection:{market:'target',status:'closed'}},
+  history:[{date:'2026-01',amount:52.7,count:3},{date:'2026-02',amount:null,count:1}]});
+ assert.deepEqual(result[1],['2026-01-01','2026-09-30','target','closed','2026-01',3,'52.70']);
+ assert.equal(result[2].at(-1),null);
 });
