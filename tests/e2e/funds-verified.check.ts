@@ -107,6 +107,8 @@ for (const lang of ["fr","en"]) {
     const usd = panel.locator("table").filter({hasText:"USD"});
     await expect(usd).toContainText("USD · 3");
     await expect(usd.locator("td").first()).toHaveCSS("font-size", "14px");
+    // The app shell clips overflow. Check the actual panel, not only the document.
+    expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await expect(usd.locator("tbody tr").first()).toContainText("3 / 3");
     await expect(panel.locator("table").filter({hasText:"CAD"})).toContainText("CAD · 119");
     await noOverflow(page);
