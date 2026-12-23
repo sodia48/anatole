@@ -682,6 +682,7 @@ class DataQualitySource(BaseModel):
     cache_age_seconds: float | None = None
     coverage_percent: float | None = Field(default=None, ge=0, le=100)
     coverage_total: int | None = None
+    coverage_unit: Literal["feeds", "instruments"] | None = None
     coverage_count: int | None = None
     rights: Literal["unknown"] = "unknown"
     limitation: Literal["delayed", "on_demand", "feed", "unknown"] = "unknown"

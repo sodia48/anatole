@@ -16,7 +16,7 @@ import { useAssistantContext } from "@/components/assistant/AssistantContextProv
 import { CompanyEcosystem } from "@/components/company-network/CompanyEcosystem";
 import { FocusRangeChart } from "@/components/chart/FocusRangeChart";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
-import { listing, short, selectResearch } from "@/lib/research";
+import { listing, short, sameListing, selectResearch } from "@/lib/research";
 import { FocusFundamentals, type FundamentalView } from "@/components/stock/FocusFundamentals";
 import { FocusDiagnostic } from "@/components/stock/FocusDiagnostic";
 import { FocusPeers } from "@/components/stock/FocusPeers";
@@ -137,6 +137,10 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
   const [scripts, setScripts] = useState<FocusScript[]>([]);
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [quote, setQuote] = useState<Quote>(initialSnapshot.quote);
+  // The research bar must follow the current listing, including loss of metadata.
+  useEffect(() => {
+    if (!embedded && !replay) selectResearch({ symbol: listing(route) });
+  }, [embedded, replay, route, quote.currency, quote.exchange]);
   const [liveState, setLiveState] = useState<"connecting" | "live" | "offline">("connecting");
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -274,7 +278,10 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
       socket = new WebSocket(quoteWebSocketUrl(route));
       socket.onopen = () => setLiveState("live");
       socket.onmessage = (event) => {
-        try { setQuote(JSON.parse(event.data) as Quote); } catch { /* Ignore malformed ticks. */ }
+        try {
+          const tick = JSON.parse(event.data) as Quote;
+          if (sameListing(route, tick.ticker)) setQuote(tick);
+        } catch { /* Ignore malformed ticks. */ }
       };
       socket.onerror = () => socket?.close();
       socket.onclose = () => {
@@ -448,6 +455,7 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
   const a=selectedDrawing?.anchors;
   return (
     <div className="focus-page" data-focus-embedded={embedded ? "true" : "false"} data-focus-ready={clientReady ? "true" : "false"}>
+      {!embedded && <span hidden id="research-profile" data-name={quote.name} data-sector={quote.exchange ? snapshot.profile.sector : undefined} data-industry={snapshot.profile.industry} data-exchange={quote.exchange} data-currency={quote.currency} />}
       {!embedded ? <QuoteHeader quote={quote} stale={snapshot.stale} liveState={liveState} /> : null}
       {!embedded ? <nav className="fp-bottomTabs" aria-label="Focus sections">{SECTIONS.map((item) => <button key={item.id} className="fp-tabButton" aria-pressed={section === item.id} type="button" onClick={() => setSection(item.id)}>{pick(language, item.fr, item.en)}</button>)}<Link className="fp-button" href="/terminal">← Terminal Pro</Link></nav> : null}
       {section === "overview" || section === "fundamentals" ? (

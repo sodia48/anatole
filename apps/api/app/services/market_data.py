@@ -338,7 +338,7 @@ class YahooProvider:
             name=quote.name,
             exchange=quote.exchange,
             currency=quote.currency,
-            sector="Marché canadien",
+            sector=("Marché canadien" if quote.exchange and quote.ticker.endswith((".TO", ".V", ".CN", ".NE")) else None),
             industry=None,
             description=(
                 "Profil de base provenant du flux public. "

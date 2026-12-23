@@ -1356,6 +1356,7 @@ export type DataQualitySource = {
   coverage_percent: number | null;
   coverage_count?: number | null;
   coverage_total?: number | null;
+  coverage_unit?: "feeds" | "instruments" | null;
   cache_age_seconds?: number | null;
   technical_status?: "ok" | "degraded" | "unavailable" | "unknown";
   limitation?: "on_demand" | "feed" | "delayed" | "unknown";

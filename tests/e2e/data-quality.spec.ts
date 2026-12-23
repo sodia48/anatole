@@ -53,7 +53,9 @@ async function setup(page: Page, language: "fr" | "en") {
     overall_score: 68, overall_status: "Dégradé", provider_mode: "public", uptime_seconds: 42,
     metrics: [], endpoints: [], recommendations: [], generated_at: checked, refresh_after_seconds: 60,
     sources: [source, { ...source, key: "quotes", label: "Cotations", source: "TSX",
-      coverage_count: 0, coverage_total: 60, coverage_percent: 0 }],
+      coverage_count: 0, coverage_total: 60, coverage_percent: 0 },
+      { ...source, key: "calendar", coverage_unit: "feeds", source: "Calendar",
+        coverage_count: 1, coverage_total: 2, coverage_percent: 50 }],
   } }));
 }
 
@@ -89,6 +91,8 @@ for (const language of ["fr", "en"] as const) {
     await expect(card).toContainText(en ? "Unknown" : "Inconnue");
     await expect(card).toContainText(/0 (item|élément)/);
     await expect(page.getByText(/0\/60 · 0\.0 %/)).toBeVisible();
+    await expect(page.getByText(en ? "Working feeds" : "Flux opérationnels")).toBeVisible();
+    await expect(page.getByText(/1\/2 · 50\.0 %/)).toBeVisible();
     await capture("quality");
     await page.routeWebSocket(/\/ws\/v1\/quotes\//, ws => {
       ws.send(JSON.stringify({ ...tile, currency: "", exchange: "", volume: null,
@@ -98,6 +102,8 @@ for (const language of ["fr", "en"] as const) {
     await expect(stamp).toContainText(en ? "Currency unknown" : "Devise inconnue");
     await expect(page.locator(".quote-header")).toContainText("Volume —");
     await expect(page.locator(".quote-header .price-line")).not.toContainText("CAD");
+    await expect(page.locator(".pro-name")).toContainText("RY.TO");
+    await expect(page.locator(".pro-name")).not.toContainText(/CAD|TSX/);
     await capture("focus");
   });
 }

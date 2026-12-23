@@ -155,7 +155,11 @@ def test_data_quality_route() -> None:
     }
     for key in ("news", "calendar"):
         feed = sources[key]
-        assert feed["coverage_percent"] is None
+        if key == "news" or feed["coverage_total"] is None:
+            assert feed["coverage_percent"] is None
+        else:
+            assert feed["coverage_unit"] == "feeds"
+            assert feed["coverage_percent"] == 100 * feed["coverage_count"] / feed["coverage_total"]
         if feed["status"] == "unavailable":
             assert feed["quality"]["availability"] == "unavailable"
             assert feed["technical_status"] == "unavailable"

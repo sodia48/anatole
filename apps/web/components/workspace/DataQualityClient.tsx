@@ -206,7 +206,7 @@ export function DataQualityClient({ embedded = false, copy }: { embedded?: boole
                   </div>
                   <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 12, lineHeight: 1.55 }}>{language === "en" ? SOURCE_EN[source.key]?.detail ?? source.detail : source.detail}</p>
                   <div>
-                    <div className="anatole-ws_sourceMeta__"><span>{words.coverage}</span><strong>
+                    <div className="anatole-ws_sourceMeta__"><span>{source.coverage_unit === "feeds" ? pick(language, "Flux opérationnels", "Working feeds") : words.coverage}</span><strong>
                       {source.coverage_percent == null ? words.unknown_coverage :
                         `${source.coverage_count ?? "—"}/${source.coverage_total ?? "—"} · ${source.coverage_percent.toFixed(1)} %`}
                     </strong></div>

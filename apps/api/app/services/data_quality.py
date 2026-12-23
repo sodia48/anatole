@@ -110,12 +110,15 @@ def _cached_source(
     # Publication, planned event and build times are not observation times.
     seconds = ((checked - quality.as_of).total_seconds()
                if quality.as_of and quality.as_of <= checked else None)
-    covered, total = coverage if coverage and available else (None, None)
+    covered, total = coverage if coverage and (available or states) else (None, None)
     percent = 100 * covered / total if total and covered is not None else None
     if failed and not available:
         status = "unavailable"
     elif cached is None:
         status = "idle"
+    elif impaired and any(s in {"ok", "available"} for s in states):
+        # A single feed on fallback does not make the entire calendar stale.
+        status = "degraded"
     elif quality.freshness == "stale" or quality.fallback:
         status = "stale"
     elif (technical != "ok" or quality.freshness == "unknown"
@@ -126,6 +129,7 @@ def _cached_source(
     return DataQualitySource(
         key=key, label=label, category=category, status=status, technical_status=technical,
         coverage_percent=percent, coverage_count=covered, coverage_total=total,
+        coverage_unit=("feeds" if key == "calendar" else "instruments") if total else None,
         freshness_seconds=round(seconds, 1) if seconds is not None else None,
         cache_age_seconds=round(age, 1) if age is not None else None,
         quality=quality, item_count=count if available else None, source=source, detail=detail,
@@ -279,6 +283,8 @@ class DataQualityService:
                 detail=("Source(s) en repli ou indisponible(s) — " + ", ".join(impaired)
                         if impaired else "Événements officiels canadiens, importance et catégories."),
                 feeds=calendar_feeds, official=True,
+                coverage=(len(calendar_feeds) - len(impaired), len(calendar_feeds))
+                if calendar_feeds else None,
             ),
             _cached_source(
                 key="psychology",
