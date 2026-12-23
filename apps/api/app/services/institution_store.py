@@ -30,6 +30,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from pydantic_core import from_json
 from app.services.institution_markets import LOCAL_TICKERS, canadian_id
+from app.services.institution_lookup import PublicLookup
 
 from app.schemas.institutions import (
     InstitutionDetail,
@@ -91,6 +92,7 @@ class InstitutionStore:
 
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
+        self.public_lookup = PublicLookup()
         self.metadata = MetaData()
         self.snapshots = Table(
             "institution_snapshots", self.metadata,
