@@ -5,9 +5,10 @@ from datetime import date
 from pathlib import Path
 
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.services.institution_directory import BASE, identities, search, normal, names_for
-from app.services.institution_funds import current, read
+from app.services.institution_lookup import fund_matches
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CANADA = json.loads((DATA / "institution_canada.json").read_text(encoding="utf-8"))
@@ -113,27 +114,28 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
     mapped = {k for k, s in SECURITIES.items() if included(s)}
     suggestions, exact, matching = search(SECURITIES, needle, included)
     show_funds = bool(needle and not (offset or manager or status or filed_at))
-    reports = current([*BASE, *filter(bool, read(store).values())]) if show_funds else BASE
-    funds = []
+    funds, series, report_count = [], len({d["series"] for d in BASE}), len(BASE)
+    nport_state = "not_requested"
     if show_funds:
-        # A unique suggestion can surface its named fund cards, but never
-        # attribute ambiguous partial results to a single issuer.
-        fund_ids = matching if len(suggestions) == 1 else exact
-        for doc in reports:
-            for x in doc["rows"]:
-                if x["cusip"] in fund_ids or (
-                    not (manager or market or exchange or country or sector)
-                    and (needle in (x["cusip"], x["isin"]) or normal(needle) == normal(x["issuer"]))
-                ):
-                    funds.append({**{k: v for k, v in doc.items() if k != "rows"}, **x})
-        funds.sort(key=lambda r: r["observed"], reverse=True)
+        try:
+            funds, series, report_count = fund_matches(
+                store, needle, matching if len(suggestions) == 1 else exact,
+                not (market or exchange or country or sector),
+            )
+            nport_state = "available" if store.public_lookup.migrated else "bundle"
+        except (SQLAlchemyError, ValueError, TypeError, KeyError):
+            # Unavailable fund data must not be counted as zero or prevent
+            # the separately published 13F results from being read.
+            nport_state = "unavailable"
+            series = report_count = None
     h = store.holdings.c
     with store.engine.connect() as conn:
         # One MVCC snapshot for manager provenance and holdings during a cutover.
         if conn.dialect.name == "postgresql":
             conn = conn.execution_options(isolation_level="REPEATABLE READ")
-        payload = conn.scalar(select(store.snapshots.c.payload).where(
-            store.snapshots.c.period == period.isoformat()))
+        payload, publication = conn.execute(select(
+            store.snapshots.c.payload, store.snapshots.c.published_at,
+        ).where(store.snapshots.c.period == period.isoformat())).one()
         managers = {m["cik"]: m for m in json.loads(payload)["institutions"]
                     if (not manager or manager == m["cik"])
                     and (not filed_at or m["filed_at"] == filed_at.isoformat())}
@@ -151,9 +153,19 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
         if status:
             comparable = [cik for cik, m in managers.items() if m.get("comparison_available", True)]
             query = query.where(h.status == status, h.cik.in_(comparable))
-        rows = conn.execute(query.order_by(
-            h.value.desc(), h.cik, h.cusip, h.security_class, h.put_call
-        ).offset(offset).limit(limit + 1)).mappings().all()
+        fallback = bool(needle and not exact and (not suggestions or matching))
+        order = h.value.desc()
+        if fallback and len(needle) > 1 and not (manager or filed_at) and conn.dialect.name == "postgresql":
+            # Value is NOT NULL. Avoid walking the entire value index backwards
+            # for rare issuer substrings when the CUSIP alone is insufficient.
+            order = order.nulls_last()
+        page = query.order_by(order, h.cik, h.cusip, h.security_class, h.put_call).offset(offset).limit(limit + 1)
+        if fallback:
+            key = (period, publication, needle, market, country, exchange, sector, manager,
+                   status, filed_at, offset, limit, tuple(sorted(matching)))
+            rows = store.public_lookup.page(key, lambda: conn.execute(page).mappings().all())
+        else:
+            rows = conn.execute(page).mappings().all()
 
     results = []
     for row in rows[:limit]:
@@ -172,4 +184,5 @@ def market_positions(store, *, period, market, country, exchange, sector, manage
     return dict(stale=newest is not None and (date.today() - newest).days > 180,
                 period=period, periods=periods, results=results, more=len(rows) > limit,
                 disclosures=disclosures, funds=funds, suggestions=suggestions,
-                series=len({d["series"] for d in reports}), reports=len(reports))
+                series=series, reports=report_count, nport_state=nport_state,
+                quarter_stale=(date.today() - period).days > 180)

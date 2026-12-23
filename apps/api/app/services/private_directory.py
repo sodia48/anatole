@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from io import TextIOWrapper
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -71,9 +72,11 @@ def _sources(archive: ZipFile) -> dict:
 
 
 def _read(archive: ZipFile, key: str) -> Iterator[list]:
-    with archive.open(key + ".jsonl") as stream:
+    # Decode UTF-8 in buffered blocks, keeping strict per-line JSON boundaries.
+    decode = json.JSONDecoder().decode
+    with archive.open(key + ".jsonl") as raw, TextIOWrapper(raw, encoding="utf8", newline="\n") as stream:
         for line in stream:
-            yield json.loads(line)
+            yield decode(line)
 
 
 def registry_id(key: str, number: str) -> str:

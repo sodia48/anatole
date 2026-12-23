@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 from collections import defaultdict
 from datetime import UTC, date, datetime
@@ -13,6 +14,7 @@ from app.core.resilience import AsyncStaleCache, shared_http_client
 from app.data.etf_catalog import CBOE_CANADA_ETFS
 from app.schemas.stocks import Quote
 from app.services.currency_conversion import currency_conversion_service
+from app.services.observations import annotate, listing_conflict
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +47,8 @@ class SessionQuoteService:
             raw = value[3:].strip()
             if not raw:
                 raise ValueError("US ticker cannot be empty")
+            if raw.endswith((".TO", ".V", ".NE", ".CN")):
+                raise ValueError("US route conflicts with Canadian listing")
             return raw
         if value.startswith("INTL:"):
             raw = value[5:].strip()
@@ -65,7 +69,7 @@ class SessionQuoteService:
             parsed = float(value)
         except (TypeError, ValueError):
             return None
-        return parsed if parsed > 0 else None
+        return parsed if math.isfinite(parsed) and parsed > 0 else None
 
     @staticmethod
     def _safe_int(value: Any, fallback: int = 0) -> int:
@@ -87,7 +91,7 @@ class SessionQuoteService:
     def _valid_candles(
         self,
         result: dict[str, Any],
-    ) -> list[tuple[int, float, float, float, int]]:
+    ) -> list[tuple[int, float, float, float, int | None]]:
         timestamps = result.get("timestamp") or []
         raw_quote = (
             ((result.get("indicators") or {}).get("quote") or [{}])[0]
@@ -97,7 +101,7 @@ class SessionQuoteService:
         lows = raw_quote.get("low") or []
         volumes = raw_quote.get("volume") or []
 
-        valid: list[tuple[int, float, float, float, int]] = []
+        valid: list[tuple[int, float, float, float, int | None]] = []
         for index, raw_timestamp in enumerate(timestamps):
             try:
                 close = closes[index]
@@ -105,11 +109,9 @@ class SessionQuoteService:
                 low = lows[index]
                 if close is None or high is None or low is None:
                     continue
-                volume = (
-                    self._safe_int(volumes[index])
-                    if index < len(volumes)
-                    else 0
-                )
+                volume = int(volumes[index]) if index < len(volumes) and volumes[index] is not None else None
+                if not all(math.isfinite(float(v)) for v in (close, high, low)) or float(close) < 0:
+                    continue
                 valid.append(
                     (
                         int(raw_timestamp),
@@ -128,12 +130,12 @@ class SessionQuoteService:
 
     def _session_dates(
         self,
-        valid: list[tuple[int, float, float, float, int]],
+        valid: list[tuple[int, float, float, float, int | None]],
         timezone: ZoneInfo,
-    ) -> dict[date, list[tuple[int, float, float, float, int]]]:
+    ) -> dict[date, list[tuple[int, float, float, float, int | None]]]:
         sessions: dict[
             date,
-            list[tuple[int, float, float, float, int]],
+            list[tuple[int, float, float, float, int | None]],
         ] = defaultdict(list)
         for candle in valid:
             local_date = datetime.fromtimestamp(
@@ -146,7 +148,7 @@ class SessionQuoteService:
     def _previous_session_close(
         self,
         meta: dict[str, Any],
-        valid: list[tuple[int, float, float, float, int]],
+        valid: list[tuple[int, float, float, float, int | None]],
     ) -> float:
         for key in ("regularMarketPreviousClose", "previousClose"):
             value = self._positive_float(meta.get(key))
@@ -175,8 +177,8 @@ class SessionQuoteService:
     def _current_session_values(
         self,
         meta: dict[str, Any],
-        valid: list[tuple[int, float, float, float, int]],
-    ) -> tuple[float, float, int]:
+        valid: list[tuple[int, float, float, float, int | None]],
+    ) -> tuple[float, float, int | None]:
         timezone = self._timezone(meta)
         market_time = self._safe_int(
             meta.get("regularMarketTime"),
@@ -191,10 +193,10 @@ class SessionQuoteService:
 
         high = self._positive_float(meta.get("regularMarketDayHigh"))
         low = self._positive_float(meta.get("regularMarketDayLow"))
-        volume = self._safe_int(
-            meta.get("regularMarketVolume"),
-            sum(item[4] for item in current),
-        )
+        volumes = [item[4] for item in current if item[4] is not None]
+        volume = self._safe_int(meta.get("regularMarketVolume"), -1)
+        if volume < 0:
+            volume = sum(volumes) if len(volumes) == len(current) else None
         return (
             high if high is not None else max(item[2] for item in current),
             low if low is not None else min(item[3] for item in current),
@@ -209,17 +211,29 @@ class SessionQuoteService:
         meta = result.get("meta") or {}
         valid = self._valid_candles(result)
         last = valid[-1]
+        exchange = str(meta.get("exchangeName") or "").strip()
+        normalized = self.normalize_ticker(ticker)
+        if listing_conflict(normalized, exchange, str(meta.get("symbol") or "")):
+            raise RuntimeError("Yahoo listing conflicts with requested market")
+        timestamp = self._safe_int(meta.get("regularMarketTime"))
+        raw = meta.get("regularMarketPrice")
+        price = float(raw) if raw is not None else None
+        if price is None or timestamp <= 0:
+            price, timestamp = last[1], last[0]
+            meta = {**meta, "regularMarketTime": timestamp}
+        if not math.isfinite(price) or price < 0:
+            raise RuntimeError("Invalid market price")
         previous_close = self._previous_session_close(meta, valid)
-        price = self._positive_float(meta.get("regularMarketPrice")) or last[1]
+        if previous_close <= 0:
+            raise RuntimeError("Previous close is not positive")
         change = price - previous_close
         high, low, volume = self._current_session_values(meta, valid)
-        normalized = self.normalize_ticker(ticker)
-        timestamp = self._safe_int(
-            meta.get("regularMarketTime"),
-            last[0],
-        )
+        currency = str(meta.get("currency") or "").strip()
+        if len(currency) > 16:
+            currency = ""
 
         return Quote(
+            instrument_type=str(meta.get("instrumentType") or meta.get("quoteType") or "").upper() or None,
             ticker=normalized,
             symbol=normalized.removesuffix(".TO"),
             name=str(
@@ -227,17 +241,14 @@ class SessionQuoteService:
                 or meta.get("shortName")
                 or normalized.removesuffix(".TO")
             ),
-            exchange=str(meta.get("exchangeName") or "TSX"),
-            currency=str(meta.get("currency") or "CAD"),
+            exchange=exchange,
+            currency=currency,
+            native_currency=currency or None,
+            native_price=price,
             price=price,
             previous_close=previous_close,
             change=round(change, 6),
-            change_percent=round(
-                (change / previous_close * 100)
-                if previous_close
-                else 0.0,
-                6,
-            ),
+            change_percent=round(change / previous_close * 100, 6),
             day_high=high,
             day_low=low,
             volume=volume,
@@ -270,8 +281,9 @@ class SessionQuoteService:
             lambda: self._load_quote(ticker),
             fresh_seconds=_env_float("QUOTE_CACHE_TTL_SECONDS", 25.0),
             stale_seconds=_env_float("QUOTE_STALE_TTL_SECONDS", 1800.0),
+            on_stale=lambda value: annotate(value, fallback=True),
         )
-        return quote
+        return annotate(quote)
 
     async def get_quotes(
         self,

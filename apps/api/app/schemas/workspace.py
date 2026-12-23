@@ -3,7 +3,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+
+from app.schemas.stocks import Observation
 
 
 PortfolioMarket = Literal["CA", "US", "INTL"]
@@ -19,24 +21,30 @@ class StatementLine(BaseModel):
     fx_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     sector: str = Field(default="", max_length=60)
     kind: Literal["stock", "fund", "cash", "bond"] = "stock"
-    cost_known: bool = True
+    cost_known: bool = False
 
 
-class PortfolioPositionInput(BaseModel):
-    account: str = Field(default="", max_length=48)
-    statement: StatementLine | None = None
-    symbol: str
-    quantity: float = Field(gt=0, le=1_000_000_000)
-    average_cost: float = Field(ge=0, le=10_000_000)
+class _Listing(BaseModel):
     market: PortfolioMarket = "CA"
+    symbol: str
 
     @field_validator("symbol")
     @classmethod
-    def normalize_symbol(cls, value: str) -> str:
-        symbol = value.strip().upper().removesuffix(".TO")
+    def normalize_symbol(cls, value: str, info: ValidationInfo) -> str:
+        symbol = value.strip().upper()
+        if info.data.get("market") != "CA" and symbol.endswith((".TO", ".V", ".CN", ".NE")):
+            raise ValueError("Place de cotation incompatible avec le symbole.")
+        symbol = symbol.removesuffix(".TO")
         if not symbol or len(symbol) > 24:
             raise ValueError("Le symbole doit contenir de 1 à 24 caractères.")
         return symbol
+
+
+class PortfolioPositionInput(_Listing):
+    account: str = Field(default="", max_length=48)
+    statement: StatementLine | None = None
+    quantity: float = Field(gt=0, le=1_000_000_000)
+    average_cost: float = Field(ge=0, le=10_000_000)
 
 
 class PortfolioAnalyzeRequest(BaseModel):
@@ -137,18 +145,8 @@ class PortfolioContributor(BaseModel):
 PortfolioPerformanceRange = Literal["1w", "1m", "3m", "ytd", "1y", "5y", "10y", "max"]
 
 
-class PortfolioPerformanceWeight(BaseModel):
-    symbol: str
+class PortfolioPerformanceWeight(_Listing):
     weight_percent: float = Field(gt=0, le=100)
-    market: PortfolioMarket = "CA"
-
-    @field_validator("symbol")
-    @classmethod
-    def normalize_symbol(cls, value: str) -> str:
-        symbol = value.strip().upper().removesuffix(".TO")
-        if not symbol or len(symbol) > 24:
-            raise ValueError("Symbole de portefeuille invalide.")
-        return symbol
 
 
 class PortfolioPerformanceRequest(BaseModel):
@@ -499,6 +497,7 @@ class AlertEvaluateRequest(BaseModel):
 
 
 class AlertEvaluation(BaseModel):
+    quality: Observation | None = None
     id: str
     symbol: str
     name: str
@@ -675,7 +674,15 @@ class DataQualitySource(BaseModel):
     label: str
     category: str
     status: Literal["healthy", "degraded", "stale", "unavailable", "idle"]
-    coverage_percent: float = Field(ge=0, le=100)
+    quality: Observation | None = None
+    technical_status: Literal["ok", "degraded", "unavailable", "unknown"] = "unknown"
+    cache_age_seconds: float | None = None
+    coverage_percent: float | None = Field(default=None, ge=0, le=100)
+    coverage_total: int | None = None
+    coverage_unit: Literal["feeds", "instruments"] | None = None
+    coverage_count: int | None = None
+    rights: Literal["unknown"] = "unknown"
+    limitation: Literal["delayed", "on_demand", "feed", "unknown"] = "unknown"
     freshness_seconds: float | None = None
     item_count: int | None = None
     source: str

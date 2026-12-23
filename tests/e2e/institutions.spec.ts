@@ -458,3 +458,70 @@ test("5N Plus · fonds séparés et précision au clavier", async ({ page }) => 
   await expect(card.getByRole("link")).toContainText("2026-10-30");
   await expect(card).toContainText("2026-08-31");
 });
+
+for (const language of ["fr", "en"]) {
+  test(`Institutions · same-query revalidation and missing coverage (${language})`, async ({page}) => {
+    await page.addInitScript(lang => {
+      localStorage.setItem("anatole.appearance-choice.v1", "1");
+      localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
+        theme: lang === "fr" ? "dark" : "blue", density: "comfortable", decimals: 2,
+        defaultRange: "1y", defaultUniverse: "tsx60", language: lang,
+      }));
+    }, language);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let attempts = 0;
+    await page.route("**/discovery/institutions/markets?**", async route => {
+      const q = new URL(route.request().url()).searchParams.get("q");
+      if (q === "VNP.TO" && ++attempts > 1) {
+        await pending;
+        return route.fulfill({status: 503, json: {}});
+      }
+      if (q === "TOI.V") return route.fulfill({status: 503, json: {}});
+      return route.fulfill({json:{
+        period: "2026-06-30", periods: ["2026-06-30"], disclosures: [], more: false,
+        results: [], series: 7, quarter_stale: true,
+        nport_state: q === "ARTG.V" ? "unavailable" : "available",
+        suggestions: q === "ARTG.V" ? [{issuer: "Fixture", ticker: "ARTG", exchanges: ["TSXV"]}] : [],
+        funds: q === "VNP.TO" ? [{
+          manager: "Synthetic fund", series: "S1", issuer: "5N Plus Inc", cusip: "33833X101",
+          shares: "1.020", usd: "0", observed: "2026-08-31", filed: "2026-10-30",
+          source: "https://example.invalid/fixture", stale: true,
+        }] : [],
+      }});
+    });
+    await page.goto("/institutions");
+    await page.getByRole("button", {name: language === "fr" ? "Titres" : "Securities", exact: true}).click();
+    const box = page.getByLabel(/Ticker (ou|or) CUSIP/);
+    const panel = page.getByRole("heading", {name: /Positions (par marché|by market)/}).locator("..");
+    const card = panel.locator("article").filter({hasText: "Synthetic fund"});
+    await box.fill("VNP.TO");
+    await expect(card).toContainText("2026-08-31");
+    await expect(card.locator("b")).toContainText("0");
+    await expect(card).toContainText(/180 (jours|days)/);
+    await expect(panel).toContainText("13F · 2026-06-30");
+    await expect(panel).toContainText("N-PORT · 1 / 7");
+    await box.press("Enter");
+    try {
+      await expect.poll(() => attempts).toBe(2);
+      await expect(panel).toContainText(/Actualisation en cours|Updating/);
+      await expect(card).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(panel).toContainText(/Actualisation indisponible|Refresh unavailable/);
+    await expect(card).toContainText("2026-08-31");
+    await box.fill("TOI.V");
+    await expect(card).toHaveCount(0);
+    await expect(panel).toContainText(/Index indisponible|Index unavailable/);
+    await expect(panel).not.toContainText("33833X101");
+    await box.fill("ARTG.V");
+    await expect(panel).toContainText(/Annuaire uniquement|Directory only/);
+    await expect(panel).toContainText(/N-PORT (indisponible|unavailable)/);
+    await expect(panel).not.toContainText("N-PORT · 0");
+    await box.fill("ZZZINCONNU");
+    await expect(panel).toContainText(/Aucun titre reconnu|No security recognised/);
+    await expect(panel).toContainText(/Aucune position 13F vérifiée|No verified 13F/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  });
+}

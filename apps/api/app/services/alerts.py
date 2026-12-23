@@ -13,6 +13,7 @@ from app.schemas.workspace import (
 from app.schemas.backtest import BacktestRequest
 from app.services.backtest import strategy_signals
 from app.services.market_data import market_data_service
+from app.services.observations import alert_quality
 from app.services.technical_analysis import (
     calculate_indicator,
     crossed_above,
@@ -108,10 +109,6 @@ def _combined(rule, symbol, quote, candles, values, evaluated_at):
         message=description, source=quote.source, evaluated_at=evaluated_at,
         event_fingerprint=f"{symbol}:{candles[-1].time}" if triggered else None,
     )
-
-
-def _key(value: str) -> str:
-    return value.strip().upper().removesuffix(".TO").replace("-", ".")
 
 
 def _average_volume(candles, sessions: int = 20) -> float:
@@ -257,11 +254,20 @@ class AlertService:
             quotes, histories, annual_histories = await asyncio.gather(
                 market_data_service.get_quotes(enabled_symbols),
                 load_history(False), load_history(True),
+                return_exceptions=True,
             )
+            for result in (quotes, histories, annual_histories):
+                if isinstance(result, asyncio.CancelledError):
+                    raise result
+            if isinstance(quotes, Exception):
+                quotes = []
+            if isinstance(histories, Exception):
+                histories = {}
+            if isinstance(annual_histories, Exception):
+                annual_histories = {}
         else:
             quotes, histories, annual_histories = [], {}, {}
-        quote_by_symbol = {_key(item.symbol): item for item in quotes}
-        quote_by_symbol.update({_key(item.ticker): item for item in quotes})
+        quote_by_symbol = {item.ticker.upper(): item for item in quotes}
         evaluated_at = datetime.now(UTC)
         items: list[AlertEvaluation] = []
 
@@ -296,9 +302,11 @@ class AlertService:
                 )
                 continue
 
-            quote = quote_by_symbol.get(_key(symbol))
+            quote = quote_by_symbol.get(market_data_service.normalize_ticker(symbol))
             candles = (annual_histories if _needs_year(rule) else histories).get(symbol, [])
-            if quote is None or not candles:
+            quality = alert_quality(quote, candles, evaluated_at)
+            if (quality.session != "open" or quality.reason or quality.fallback or quality.provenance == "demo"
+                    or quality.freshness not in {"fresh", "delayed"}):
                 items.append(
                     AlertEvaluation(
                         id=rule.id,
@@ -315,6 +323,7 @@ class AlertService:
                         status="unavailable",
                         message="Donnée temporairement indisponible.",
                         source=quote.source if quote else None,
+                        quality=quality,
                         evaluated_at=evaluated_at,
                     )
                 )
@@ -341,7 +350,8 @@ class AlertService:
                         ) if momentum is not None and relative_volume is not None else None,
                     }
                     if rule.conditions or rule.metric in _SIGNALS:
-                        items.append(_combined(rule, symbol, quote, candles, values, evaluated_at))
+                        combined = _combined(rule, symbol, quote, candles, values, evaluated_at)
+                        items.append(combined.model_copy(update={"quality": quality}))
                         continue
                     current = values[rule.metric]
                     threshold = rule.threshold
@@ -471,6 +481,7 @@ class AlertService:
                         status="unavailable",
                         message=f"Règle invalide ou indisponible : {error}",
                         source=quote.source,
+                        quality=quality,
                         evaluated_at=evaluated_at,
                     )
                 )
@@ -492,6 +503,7 @@ class AlertService:
                         status="unavailable",
                         message="Métrique indisponible avec les observations actuelles.",
                         source=quote.source,
+                        quality=quality,
                         evaluated_at=evaluated_at,
                     )
                 )
@@ -518,6 +530,7 @@ class AlertService:
                     status="triggered" if triggered else "monitoring",
                     message=message,
                     source=quote.source,
+                    quality=quality,
                     evaluated_at=evaluated_at,
                 )
             )

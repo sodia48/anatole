@@ -1,6 +1,35 @@
 import type { PsychologyComponent as SharedPsychologyComponent, PsychologySnapshot as SharedPsychologySnapshot, ScreenerRow as SharedScreenerRow, ScreenerSnapshot as SharedScreenerSnapshot, TerminalAlert as SharedTerminalAlert, TerminalComponent as SharedTerminalComponent, TerminalOpportunity as SharedTerminalOpportunity, TerminalSector as SharedTerminalSector, TerminalSnapshot as SharedTerminalSnapshot } from "@anatole/shared";
 
+export type Observation = {
+  fx?: {
+    source: "Yahoo" | "BoC";
+    kind: "spot" | "reference" | "close";
+    pair: string;
+    rate_to_cad: number;
+    unit: string;
+    unit_scale: number;
+    inverse: boolean;
+    as_of: string;
+    checked_at: string;
+    fallback: boolean;
+    freshness: "fresh" | "delayed" | "stale" | "unknown";
+    eligible: boolean;
+  } | null;
+  availability: "available" | "unknown" | "unavailable";
+  freshness: "fresh" | "delayed" | "stale" | "unknown";
+  session: "open" | "closed" | "unknown";
+  as_of: string | null;
+  checked_at: string;
+  currency: string | null;
+  fallback: boolean;
+  provenance: "official" | "provider" | "derived" | "estimate" | "demo";
+  reason: "missing_currency" | "missing_exchange" | "market_conflict" | "fx_unavailable" | "fx_indicative" |
+    "cache_fallback" | "demo" | "history" | "missing_volume" | "source_unavailable" | null;
+};
+
 export type Quote = {
+  quality?: Observation | null;
+  native_price?: number | null;
   ticker: string;
   symbol: string;
   name: string;
@@ -14,7 +43,7 @@ export type Quote = {
   change_percent: number;
   day_high: number;
   day_low: number;
-  volume: number;
+  volume: number | null;
   timestamp: string;
   source: string;
   delayed: boolean;
@@ -54,6 +83,7 @@ export type StockProfile = {
 };
 
 export type FocusSnapshot = {
+  stale?: boolean;
   quote: Quote;
   history: Candle[];
   technicals: Technicals;
@@ -298,6 +328,8 @@ export type MarketBreadth = {
 };
 
 export type CockpitSnapshot = {
+  stale?: boolean;
+  quality?: Observation | null;
   universe: string;
   universe_as_of: string;
   universe_source: string;
@@ -1045,6 +1077,7 @@ export type AlertRule = {
 };
 
 export type AlertEvaluation = {
+  quality?: Observation | null;
   id: string;
   symbol: string;
   name: string;
@@ -1067,6 +1100,7 @@ export type AlertEvaluation = {
 
 export type AlertSnapshot = {
   items: AlertEvaluation[];
+  stale?: boolean;
   triggered_count: number;
   monitored_count: number;
   unavailable_count: number;
@@ -1332,7 +1366,14 @@ export type DataQualitySource = {
   label: string;
   category: string;
   status: "healthy" | "degraded" | "stale" | "unavailable" | "idle";
-  coverage_percent: number;
+  quality?: Observation | null;
+  coverage_percent: number | null;
+  coverage_count?: number | null;
+  coverage_total?: number | null;
+  coverage_unit?: "feeds" | "instruments" | null;
+  cache_age_seconds?: number | null;
+  technical_status?: "ok" | "degraded" | "unavailable" | "unknown";
+  limitation?: "on_demand" | "feed" | "delayed" | "unknown";
   freshness_seconds: number | null;
   item_count: number | null;
   source: string;
@@ -1348,6 +1389,7 @@ export type DataQualityMetric = {
 };
 
 export type DataQualitySnapshot = {
+  stale?: boolean;
   overall_score: number;
   overall_status: "Excellent" | "Bon" | "Dégradé" | "Critique";
   provider_mode: string;
@@ -1375,6 +1417,7 @@ export type ReliabilityRequestSample = {
 };
 
 export type ReliabilitySnapshot = {
+  stale?: boolean;
   status: "healthy" | "degraded" | "critical";
   uptime_seconds: number;
   total_requests: number;

@@ -4,10 +4,11 @@ import asyncio
 import hashlib
 import html
 import io
+import logging
 import os
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from time import monotonic
@@ -32,7 +33,11 @@ SEC_FORM_PREFIX = re.compile(
     r"^\s*(S-1MEF|S-1/A|S-1|F-1MEF|F-1/A|F-1|424B4)\s*[-:]\s*",
     re.IGNORECASE,
 )
+LOG = logging.getLogger(__name__)
 CACHE_SECONDS = 1800
+STALE_SECONDS = 6 * 3600
+RETRY_SECONDS = 60
+PUBLISHED = {"final", "range", "reference"}
 REQUEST_TIMEOUT_SECONDS = 22
 PRICE_ENRICHMENT_LIMIT = int(os.getenv("IPO_PRICE_ENRICHMENT_LIMIT", "90"))
 PRICE_CONCURRENCY = max(2, int(os.getenv("IPO_PRICE_CONCURRENCY", "8")))
@@ -49,6 +54,7 @@ INSTRUMENT_LABELS = {
 @dataclass(frozen=True)
 class PriceData:
     status: str = "not_published"
+    verified_at: datetime | None = None
     price: float | None = None
     low: float | None = None
     high: float | None = None
@@ -59,7 +65,11 @@ class PriceData:
 
     @property
     def published(self) -> bool:
-        return self.status != "not_published"
+        return self.status in PUBLISHED
+
+
+def unavailable(url: str) -> PriceData:
+    return PriceData(status="unavailable", label="Document indisponible", source_url=url)
 
 
 class TableParser(HTMLParser):
@@ -296,8 +306,8 @@ def parse_tmx_issue_price(
         flags=re.IGNORECASE,
     )
     default_currency = normalize_currency(
-        trading_currency_match.group(1) if trading_currency_match else "CAD",
-        "CAD",
+        trading_currency_match.group(1) if trading_currency_match else "",
+        "",
     )
     security, raw = _tmx_security(html_text, symbol) if symbol else ("", None)
     instrument: IpoInstrumentType | None = None
@@ -450,7 +460,8 @@ def extract_sec_primary_document_url(index_html: str, index_url: str) -> str | N
 
 
 def _currency_and_number(match: re.Match[str], default: str = "USD") -> tuple[str, float | None]:
-    currency = normalize_currency(match.groupdict().get("currency") or "", default)
+    token = match.groupdict().get("currency")
+    currency = normalize_currency(token, default) if token else ""
     value = parse_number(match.group("price"))
     return currency, value
 
@@ -482,10 +493,8 @@ def parse_sec_offer_price(html_text: str, source_url: str = "") -> PriceData:
         high = parse_number(match.group("high"))
         if low is None or high is None or low <= 0 or high < low:
             continue
-        currency = normalize_currency(
-            match.group("currency") or match.group("currency2") or "",
-            "USD",
-        )
+        token = match.group("currency") or match.group("currency2")
+        currency = normalize_currency(token, "USD") if token else ""
         return PriceData(
             status="range",
             low=low,
@@ -555,7 +564,10 @@ def apply_price(item: IpoItem, price: PriceData) -> IpoItem:
             "focus_available": False,
         })
     if not price.published:
-        return item
+        return item.model_copy(update={
+            "offer_price_status": price.status, "offer_price_label": price.label,
+            "price_source_url": price.source_url, "price_verified_at": price.verified_at,
+        })
     confidence = item.confidence_score
     if price.status == "final":
         confidence = max(confidence, 97)
@@ -565,6 +577,7 @@ def apply_price(item: IpoItem, price: PriceData) -> IpoItem:
         confidence = max(confidence, 78)
     return item.model_copy(
         update={
+            "price_verified_at": price.verified_at,
             "offer_price": price.price,
             "offer_price_low": price.low,
             "offer_price_high": price.high,
@@ -610,6 +623,10 @@ class IpoService:
     def __init__(self) -> None:
         self._cached: IpoSnapshot | None = None
         self._cached_at = 0.0
+        self._failed_lists: set[str] = set()
+        self._verified: dict[str, tuple[float, list[IpoItem], IpoSourceStatus]] = {}
+        self._refresh: asyncio.Task[IpoSnapshot] | None = None
+        self._enrichment: asyncio.Task[None] | None = None
         self._lock = asyncio.Lock()
         # All three feeds refresh together. Keep a single budget for detail documents.
         self._price_slots = asyncio.Semaphore(PRICE_CONCURRENCY)
@@ -649,7 +666,10 @@ class IpoService:
                     body.write(block)
             body.seek(0)
             with io.TextIOWrapper(body, encoding=encoding, errors="replace", newline="") as text:
-                return text.read()
+                document = text.read()
+                if not document.strip() or "<title>Access Denied" in document or "Undeclared Automated Tool" in document:
+                    raise ValueError("No readable official document")
+                return document
 
     async def tmx_price(
         self,
@@ -666,7 +686,8 @@ class IpoService:
             document = await self._document(client, item.source_url)
             price = parse_tmx_issue_price(document, item.source_url, symbol=item.symbol)
         except Exception:
-            price = PriceData(source_url=item.source_url)
+            return unavailable(item.source_url)
+        price = replace(price, verified_at=datetime.now(UTC))
         self._price_cache[cache_key] = (monotonic(), price)
         return price
 
@@ -685,15 +706,23 @@ class IpoService:
             source_text = await self._document(client, item.source_url, sec=True)
             if "-index." in item.source_url.lower() or "Filing Detail" in source_text:
                 primary = extract_sec_primary_document_url(source_text, item.source_url)
-                if primary:
-                    document_url = primary
-                    del source_text
-                    source_text = await self._document(client, primary, sec=True)
+                if not primary:
+                    return unavailable(item.source_url)
+                document_url = primary
+                del source_text
+                source_text = await self._document(client, primary, sec=True)
             price = parse_sec_offer_price(source_text, document_url)
         except Exception:
-            price = PriceData(source_url=document_url)
+            return unavailable(document_url)
+        price = replace(price, verified_at=datetime.now(UTC))
         self._price_cache[item.source_url] = (monotonic(), price)
         return price
+
+    async def _quote(self, client, item):
+        async with self._price_slots:
+            if item.country == "Canada":
+                return await self.tmx_price(client, item)
+            return await self.sec_price(client, item)
 
     async def enrich_prices(
         self,
@@ -710,13 +739,7 @@ class IpoService:
         async def enrich(item: IpoItem) -> IpoItem:
             if item.id not in candidate_ids:
                 return item
-            async with self._price_slots:
-                price = (
-                    await self.tmx_price(client, item)
-                    if item.country == "Canada"
-                    else await self.sec_price(client, item)
-                )
-                return apply_price(item, price)
+            return apply_price(item, await self._quote(client, item))
 
         return list(await asyncio.gather(*(enrich(item) for item in items)))
 
@@ -725,120 +748,200 @@ class IpoService:
             response = await client.get(TMX_URL, headers=self.headers())
             response.raise_for_status()
             items = parse_tmx_listings(response.text)
-            items = await self.enrich_prices(client, items)
-            price_count = sum(item.offer_price_status != "not_published" for item in items)
+            if not items and not re.search(
+                r"\bno (?:new )?listings (?:available|found)\b", html_to_text(response.text), re.I
+            ):
+                # An empty table (including a headings-only page) is not proof of zero listings.
+                return [], IpoSourceStatus(
+                    source="TMX", status="partial", count=0,
+                    detail="Table vide ou structure non reconnue.", url=TMX_URL,
+                )
             return items, IpoSourceStatus(
-                source="TMX",
-                status="available" if items else "partial",
-                count=len(items),
-                detail=(
-                    f"{price_count} prix d’émission officiels récupérés."
-                    if items
-                    else "Table vide ou structure modifiée."
-                ),
-                url=TMX_URL,
+                source="TMX", status="available", count=len(items), url=TMX_URL, verified_at=datetime.now(UTC),
             )
         except Exception as exc:
-            return [], IpoSourceStatus(
-                source="TMX",
-                status="unavailable",
-                count=0,
-                detail=(
-                    f"HTTP {exc.response.status_code}"
-                    if isinstance(exc, httpx.HTTPStatusError)
-                    else type(exc).__name__
-                ),
-                url=TMX_URL,
-            )
+            return self._failure("TMX", TMX_URL, exc)
+
+    @staticmethod
+    def _failure(source, url, exc):
+        return [], IpoSourceStatus(
+            source=source, url=url, status="unavailable", count=0,
+            detail=f"HTTP {exc.response.status_code}" if isinstance(exc, httpx.HTTPStatusError) else type(exc).__name__,
+        )
 
     async def download_sec(self, client: httpx.AsyncClient, form: str):
+        source = f"SEC {form}"
+        url = "https://www.sec.gov/search-filings"
         try:
             response = await client.get(
                 SEC_CURRENT_URL,
-                params={
-                    "action": "getcurrent",
-                    "type": form,
-                    "owner": "exclude",
-                    "count": "60",
-                    "output": "atom",
-                },
+                params={"action": "getcurrent", "type": form, "owner": "exclude", "count": "60", "output": "atom"},
                 headers=self.headers(sec=True),
             )
             response.raise_for_status()
+            root = ElementTree.fromstring(response.text)
             items = parse_sec_atom(response.text, form)
-            items = await self.enrich_prices(client, items)
-            price_count = sum(item.offer_price_status != "not_published" for item in items)
+            atom = "{http://www.w3.org/2005/Atom}"
+            entries = root.findall(f"{atom}entry") or root.findall("entry")
+            if (root.tag not in (f"{atom}feed", "feed") or len(entries) != len(items)
+                    or (not entries and root.tag == "feed" and not root.findtext("title"))):
+                return [], IpoSourceStatus(
+                    source=source, url=url, status="partial", count=0, detail="Structure Atom non reconnue.",
+                )
             return items, IpoSourceStatus(
-                source=f"SEC {form}",
-                status="available" if items else "partial",
-                count=len(items),
-                detail=(
-                    f"{price_count} prix ou fourchettes publiés dans les prospectus."
-                    if items
-                    else "Aucun dépôt récent dans le flux."
-                ),
-                url="https://www.sec.gov/search-filings",
+                source=source, url=url, status="available", count=len(items), verified_at=datetime.now(UTC),
             )
         except Exception as exc:
-            return [], IpoSourceStatus(
-                source=f"SEC {form}",
-                status="unavailable",
-                count=0,
-                detail=(
-                    f"HTTP {exc.response.status_code}"
-                    if isinstance(exc, httpx.HTTPStatusError)
-                    else type(exc).__name__
-                ),
-                url="https://www.sec.gov/search-filings",
+            return self._failure(source, url, exc)
+
+    @staticmethod
+    def _client():
+        return httpx.AsyncClient(
+            timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=10), follow_redirects=True,
+        )
+
+    @staticmethod
+    def _key(item):
+        return f"{item.source_url}#{item.symbol}" if item.country == "Canada" else item.source_url
+
+    def _publish(self, groups):
+        # Always replace the immutable view, never mutate a previously paged response.
+        sources = []
+        rows = []
+        for items, source in groups:
+            priced = sum(item.offer_price_status in PUBLISHED for item in items)
+            pending = sum(item.offer_price_status == "pending" for item in items)
+            failed = sum(item.offer_price_status == "unavailable" for item in items)
+            sources.append(source.model_copy(update={
+                "priced": priced, "pending": pending, "price_errors": failed,
+            }))
+            rows.extend(items)
+        rows = deduplicate_ipo_items(rows)
+        incomplete = any(s.status != "available" or s.price_errors for s in sources)
+        self._cached = IpoSnapshot(
+            items=rows, sources=sources, summary=summarize_ipo(rows), generated_at=datetime.now(UTC),
+            prices_pending=sum(item.offer_price_status == "pending" for item in rows),
+            refresh_after_seconds=RETRY_SECONDS if incomplete else CACHE_SECONDS,
+        )
+        return self._cached
+
+    async def _lists(self, force):
+        async with self._client() as client:
+            async def read(name, fetch, *args):
+                previous = self._verified.get(name)
+                if not force and previous and name not in self._failed_lists and monotonic() - previous[0] < CACHE_SECONDS:
+                    return previous[1:]
+                items, status = await fetch(client, *args)
+                if status.status == "available":
+                    self._failed_lists.discard(name)
+                    items = deduplicate_ipo_items(items)
+                    status = status.model_copy(update={"count": len(items)})
+                    self._verified[name] = (monotonic(), items, status)
+                    return items, status
+                self._failed_lists.add(name)
+                if previous and monotonic() - previous[0] < STALE_SECONDS:
+                    items = previous[1]
+                    status = status.model_copy(update={
+                        "stale": True, "count": len(items), "verified_at": previous[2].verified_at,
+                    })
+                else:
+                    self._verified.pop(name, None)
+                return items, status
+
+            results = await asyncio.gather(
+                read("TMX", self.download_tmx),
+                read("SEC S-1", self.download_sec, "S-1"),
+                read("SEC F-1", self.download_sec, "F-1"),
             )
 
-    async def snapshot(self, force_refresh: bool = False) -> IpoSnapshot:
         now = monotonic()
-        if (
-            not force_refresh
-            and self._cached
-            and now - self._cached_at < CACHE_SECONDS
-        ):
-            return self._cached
+        self._price_cache = {k: v for k, v in self._price_cache.items() if now - v[0] < CACHE_SECONDS * 4}
+        groups = []
+        jobs = {}
+        for items, status in results:
+            prepared = []
+            candidates = 0
+            for item in items:
+                key = self._key(item)
+                price = await self.cached_price(key)
+                if item.instrument_type == "company":
+                    candidates += 1
+                if price is None:
+                    eligible = (item.instrument_type == "company" and candidates <= PRICE_ENRICHMENT_LIMIT
+                                and item.source_url and item.source_url.rstrip("/") not in (
+                                    TMX_URL.rstrip("/"), "https://www.sec.gov/search-filings"))
+                    if eligible:
+                        # One document per listing (TMX includes the security symbol).
+                        jobs.setdefault(key, item)
+                        price = PriceData(status="pending", label="Vérification en cours")
+                    else:
+                        price = PriceData(status="not_checked", label="Prix non vérifié")
+                prepared.append(apply_price(item, price))
+            groups.append((prepared, status))
+        self._cached_at = monotonic()
+        initial = self._publish(groups)
+        if jobs:
+            self._enrichment = asyncio.create_task(self._prices(groups, list(jobs.values())))
+        return initial
+
+    async def _prices(self, groups, candidates):
+        # No queue of HTTP bodies: each worker requests one document at a time.
+        # Mutations are confined to the staging lists. The public snapshot owns
+        # a separate list of immutable row versions, replaced at most every 2s.
+        waiting = iter(candidates)
+        positions = {}
+        for rows, _ in groups:
+            for pos, row in enumerate(rows):
+                if row.offer_price_status == "pending":
+                    positions.setdefault(self._key(row), []).append((rows, pos))
+
+        async def worker(client):
+            for item in waiting:
+                price = await self._quote(client, item)
+                for rows, pos in positions.pop(self._key(item)):
+                    rows[pos] = apply_price(rows[pos], price)
+
+        try:
+            async with self._client() as client:
+                async with asyncio.TaskGroup() as group:
+                    running = {group.create_task(worker(client))
+                               for _ in range(min(PRICE_CONCURRENCY, len(candidates)))}
+                    outstanding = len(positions)
+                    while running:
+                        _, running = await asyncio.wait(running, timeout=2)
+                        if running and outstanding != len(positions):
+                            self._publish(groups)
+                            outstanding = len(positions)
+        except Exception as exc:
+            LOG.warning("ipo_price_refresh_failed reason=%s", type(exc).__name__)
+        finally:
+            # Cancellation cannot leave a permanently pending publication.
+            for occurrences in positions.values():
+                for rows, pos in occurrences:
+                    rows[pos] = apply_price(rows[pos], unavailable(rows[pos].source_url))
+            self._publish(groups)
+
+    async def snapshot(self, force_refresh: bool = False) -> IpoSnapshot:
+        # All callers, including simultaneous manual refreshes, share a single
+        # list request and price pass. A disconnected reader owns neither task.
         async with self._lock:
-            if (
-                not force_refresh
-                and self._cached
-                and monotonic() - self._cached_at < CACHE_SECONDS
-            ):
+            if self._enrichment and not self._enrichment.done():
                 return self._cached
-            async with httpx.AsyncClient(
-                timeout=httpx.Timeout(REQUEST_TIMEOUT_SECONDS, connect=10),
-                follow_redirects=True,
-            ) as client:
-                results = await asyncio.gather(
-                    self.download_tmx(client),
-                    self.download_sec(client, "S-1"),
-                    self.download_sec(client, "F-1"),
-                )
-            items: list[IpoItem] = []
-            sources: list[IpoSourceStatus] = []
-            for source_items, source_status in results:
-                items.extend(source_items)
-                sources.append(source_status)
-            items = deduplicate_ipo_items(items)
-            if not items and self._cached is not None:
-                return self._cached.model_copy(
-                    update={
-                        "sources": sources,
-                        "message": "Dernières données conservées; sources indisponibles.",
-                    }
-                )
-            snapshot = IpoSnapshot(
-                items=items,
-                summary=summarize_ipo(items),
-                sources=sources,
-                generated_at=datetime.now(UTC),
-                message=None if items else "Aucun événement officiel récupéré.",
-            )
-            self._cached = snapshot
-            self._cached_at = monotonic()
-            return snapshot
+            if self._refresh is None or self._refresh.done():
+                if (not force_refresh and self._cached and not self._cached.prices_pending
+                        and monotonic() - self._cached_at < self._cached.refresh_after_seconds):
+                    return self._cached
+                self._refresh = asyncio.create_task(self._lists(force_refresh))
+            task = self._refresh
+        return await asyncio.shield(task)
+
+    async def settled_snapshot(self, force_refresh=False):
+        current = await self.snapshot(force_refresh=force_refresh)
+        task = self._enrichment
+        if task and current.prices_pending:
+            await asyncio.shield(task)
+            return self._cached
+        return current
 
 
 ipo_service = IpoService()

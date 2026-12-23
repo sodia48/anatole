@@ -35,8 +35,10 @@ function header({t,l,view}){
  </header>`;
 }
 
+const scoped=['overview','map','deals','network'];
+
 export function supported(view,p,m){
- if(!['overview','map','deals','network'].includes(view))return true;
+ if(!scoped.includes(view))return true;
  if(!p.until&&!p.universe&&!p.market&&p.sector!=='_'&&p.province!=='_')return true;
  return m?.scope_version===6&&m.selection?.market===(p.market||'all')&&
   m.selection.universe===(p.universe||'')&&m.selection.status===(p.status||'')&&(!p.until||m.end<=p.until);
@@ -64,10 +66,12 @@ function boot(){
  const out=root.lastElementChild,nav=root.querySelector('.pm-tabs'),active=nav.querySelector('[aria-current]');
  if(active)nav.scrollLeft=active.offsetLeft-10;
  const loadingIndex=t('Reconstruction de l’index en cours.','Rebuilding index.');
+ const retryLink=()=>link(e(location.pathname+location.search),t('Réessayer','Retry'));
  async function refresh(first,tries=0){
   request?.abort();
   const pending=request=new AbortController();
   const signal=AbortSignal.any([pending.signal,AbortSignal.timeout(30000)]);
+  const again=ms=>setTimeout(()=>{if(root.isConnected&&!pending.signal.aborted)refresh(first,tries+1)},ms);
   const args={...p,lang};
   if(v==='map'){
    if(args.province)args.project_region=args.province;
@@ -80,7 +84,7 @@ function boot(){
    if(r?.status===503&&tries<12){
     const ms=retryDelay(r.headers.get('Retry-After'));
     out.innerHTML=`<p role="status">${loading} ${t('Nouvel essai dans','Retry in')} ${Math.ceil(ms/1000)} s</p>`;
-    setTimeout(()=>{if(root.isConnected&&!pending.signal.aborted)refresh(first,tries+1)},ms);
+    again(ms);
     return;
    }
    if(r&&!r.ok)throw Error();
@@ -88,14 +92,14 @@ function boot(){
    signal.throwIfAborted();
    if(!root.isConnected)return;
    // Never present the small bootstrap directory as the selected universe.
-   if(d.meta?.initializing&&['overview','deals','map','network'].includes(v)){
+   if(d.meta?.initializing&&scoped.includes(v)){
     out.innerHTML='<p role="status">'+loadingIndex+' '+t('Actualisation automatique…','Refreshing automatically…')+'</p>';
     if(tries>=90)throw Error();
-    setTimeout(()=>{if(root.isConnected&&!pending.signal.aborted)refresh(first,tries+1)},10000);
+    again(10000);
     return;
    }
    if(!supported(v,p,d.meta)){
-    out.innerHTML='<p class="pm-card" role="alert">'+t('Filtres indisponibles. Totaux masqués.','Filters unavailable. Totals hidden.')+' '+link(e(location.pathname+location.search),t('Réessayer','Retry'))+'</p>';
+    out.innerHTML='<p class="pm-card" role="alert">'+t('Filtres indisponibles. Totaux masqués.','Filters unavailable. Totals hidden.')+' '+retryLink()+'</p>';
     out.setAttribute('aria-busy','false');
     return;
    }
@@ -103,12 +107,12 @@ function boot(){
    if(first&&!modern&&module.filters)root.querySelector('[data-fields]').innerHTML=module.filters(ctx,d.meta);
    if(d[v]?.name)root.querySelector('h1').textContent=d[v].name;
    const m=d.meta;
-   const activeScope=['overview','map','deals','network'].includes(v)?join([
+   const activeScope=scoped.includes(v)?join([
     markets(t)[p.market],p.universe==='ma'?t('Fusions et acquisitions','Mergers and acquisitions'):p.universe==='funding'?l('funding'):'',
     p.status&&l(p.status),p.province==='_'?t('Province inconnue','Unknown province'):e(p.province),
     p.sector==='_'?t('Secteur non renseigné','Unclassified sector'):e(p.sector),p.kind&&l(p.kind)]):'';
    const stamp=m?`<div class="pm-row pm-stamp"><span>${join([activeScope,m.start&&m.end?(modern?t('Fenêtre de recherche · ','Search window · '):'')+date(m.start)+' – '+date(m.end):'',t('Couverture partielle','Partial coverage')])}</span>
-    <span>${icon('Clock3')}${m.updated_at?t('Index actualisé','Index updated'):t('Données au','As of')} ${indexDate(ctx,m.updated_at||m.as_of)}</span></div>`:'';
+    <span role="status">${icon('Clock3')}${m.initializing?t('Index partiel du','Partial index dated'):m.index_state==='stale'?t('Actualisation en attente · index du','Refresh pending · index dated'):m.updated_at?t('Index actualisé','Index updated'):t('Données au','As of')} ${indexDate(ctx,m.updated_at||(!m.index_state&&m.as_of))}</span></div>`:'';
    const panel=modern&&investors.render({...ctx,e},d);
    const html=v==='investor'&&panel||await module.render(ctx,d,panel);
    signal.throwIfAborted();
@@ -120,7 +124,7 @@ function boot(){
    out.setAttribute('aria-busy','false');
   }catch{
    if(signal.reason?.name==='AbortError')return;
-   out.innerHTML=`<div role="alert" class="pm-card">${t('Données indisponibles pour cette demande.','Data unavailable for this request.')} ${link(e(location.pathname+location.search),t('Réessayer','Retry'))} ${link(href(v),t('Réinitialiser','Reset'))}</div>`;
+   out.innerHTML=`<div role="alert" class="pm-card">${t('Données indisponibles pour cette demande.','Data unavailable for this request.')} ${retryLink()} ${link(href(v),t('Réinitialiser','Reset'))}</div>`;
    out.setAttribute('aria-busy','false');
   }
  }
@@ -137,10 +141,17 @@ function boot(){
   refresh(false);
  }
  root.oninput=ev=>{
-  if(!ev.target.closest('[data-filter]')||ev.isComposing)return;
+  const field=ev.target;
+  if(!field.closest('[data-filter]')||ev.isComposing)return;
+  // WebKit ports without a date picker expose the field as text and ignore min.
+  if(field.name==='until'&&field.min&&field.type==='text'){
+   const x=field.value;
+   field.setCustomValidity(x&&(x<field.min||new Date(x).toJSON()?.slice(0,10)!==x)
+    ?t('Date invalide','Invalid date')+' ≥ '+field.min:'');
+  }
+  // Only refresh() supersedes a request, after filter() validates the form.
   clearTimeout(timer);
-  request?.abort();
-  timer=setTimeout(()=>filter(ev.target.form),ev.target.tagName==='SELECT'?0:320);
+  timer=setTimeout(()=>filter(field.form),field.tagName==='SELECT'?0:320);
  };
  root.onsubmit=ev=>{
   if(ev.target.matches('[data-filter]')){ev.preventDefault();clearTimeout(timer);filter(ev.target)}

@@ -7,7 +7,7 @@ from statistics import median
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services import pm_investors, pm_reference
+from app.services import pm_index, pm_investors, pm_reference
 from app.services.pm_index import SLUG, norm, today
 from app.services.pm_sources import methodology
 from app.services.pm_transaction_values import disclosed_value
@@ -144,6 +144,7 @@ class Markets:
         anchor = min(self.now, filters.until) if filters.until else self.now
         self.end = anchor.isoformat()
         data = json.loads(conn.execute("SELECT value FROM meta").fetchone()[0])
+        data["index_state"] = pm_index.describe(data, self.now)
         self.sources = data.pop("sources")
         dates = [d for d in (start_on(filters.period, anchor), filters.since) if d]
         self.start = max(dates).isoformat() if dates else data["earliest"]

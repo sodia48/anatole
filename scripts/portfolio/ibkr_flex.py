@@ -61,7 +61,7 @@ def download(token, query, fetch=request, pause=time.sleep):
     raise TimeoutError
 
 
-def normalize(text):
+def normalize(text, choose=None):
     reader = csv.reader(io.StringIO(text), strict=True)
     headers = [re.sub("[^a-z0-9]", "", x.lower()) for x in next(reader)]
     if len(set(headers)) != len(headers):
@@ -89,6 +89,11 @@ def normalize(text):
                   "NYSE": "US", "ARCA": "US", "AMEX": "US", "NASDAQ": "US", "BATS": "US"}.get(exchange, "")
         if exchange and not market:
             raise ValueError
+        suffix = re.search(r"\.(TO|V|CN|NE)$", sym)
+        if suffix and ((market and market != "CA")
+                       or (exchange in {"TSXV", "VENTURE"} and suffix[1] != "V")
+                       or (exchange in {"TSE", "TSX"} and suffix[1] != "TO")):
+            raise ValueError
         if exchange in {"TSXV", "VENTURE"} and not sym.endswith(".V"):
             sym += ".V"
         day = field("reportdate")
@@ -106,7 +111,17 @@ def normalize(text):
             raise ValueError
         dates.add(dt.datetime.strptime(day, "%Y%m%d").date())
         seen.add((group, market, sym))
-        alias = accounts.setdefault(group, "Compte "+str(len(accounts)+1))
+        if group not in accounts:
+            # An offline conversion has no Anatole owner context. Ask for a
+            # stable, non-numeric label or mark it as file-relative for review.
+            label = choose(reader.line_num) if choose else ""
+            if label and not re.fullmatch("[A-Za-z]{1,16}", label):
+                raise ValueError
+            alias = "Flex-" + label.upper() if label else "Compte " + str(len(accounts)+1)
+            if alias in accounts.values():
+                raise ValueError
+            accounts[group] = alias
+        alias = accounts[group]
         rows.append([alias, sym, str(qty), str(price), currency, cost, kind, day, market])
     if not 0 < len(rows) <= 100 or len(dates) != 1:
         raise ValueError
@@ -133,7 +148,11 @@ def main():
         del token
     else:
         raise ValueError
-    csv_text, day = normalize(raw)
+    def choose(line):
+        return input(f"Ligne {line} · alias stable (1–16 lettres, sans nom ni numéro, "
+                     "Entrée pour une association manuelle) > ").strip()
+
+    csv_text, day = normalize(raw, choose if sys.stdin.isatty() else None)
     if any(not row[-1] for row in list(csv.reader(io.StringIO(csv_text)))[1:]):
         print("Place absente. Complète la colonne Marché avant import. La devise seule ne suffit pas.")
     path = Path("Anatole-positions-" + day.isoformat() + "-" + dt.datetime.now().strftime("%H%M%S") + ".csv")

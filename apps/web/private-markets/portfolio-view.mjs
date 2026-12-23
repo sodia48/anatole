@@ -1,4 +1,4 @@
-import {parseCSV,number,mapping,fields,preview,csv,identity,valueRows,sectors,allocation,ledger,performance} from "./portfolio-core.mjs?v=3";
+import {parseCSV,number,portfolio,bindings,csv,identity,ledger,performance} from "./portfolio-core.mjs?v=4";
 import {escape as esc} from "./eco-utils.mjs";
 const safe=x=>esc(String(x??""));
 const listing=row=>row.symbol?safe((row.market??"CA")+":"+row.symbol):"—";
@@ -9,11 +9,15 @@ const input=(key,label,type="text",v="")=>`<label>${label}<input name="${key}" t
 const btn=(k,label)=>`<button type="button" data-pf="${k}">${label}</button>`;
 const table=(cols,rows)=>`<div class="pft" tabindex="0"><table><thead><tr>${list(cols,x=>"<th>"+x+"</th>")}</tr></thead><tbody>${list(rows,row=>"<tr>"+list(row,x=>"<td>"+x+"</td>")+"</tr>")}</tbody></table></div>`;
 const details=(title,body,open=false)=>`<details ${open?"open":""}><summary>${title}</summary>${body}</details>`;
-const brokers=["CSV","Wealthsimple","IBKR","Questrade","RBC","Disnat","TD","BNCD","BMO"];
 const modes=["direct","look","fxTitle","asset","listing","issuer"];
 const pairs=a=>a.map(x=>[x,x]);
 const total=a=>a.length&&a.every(Number.isFinite)?a.reduce((x,y)=>x+y,0):null;
 export function mount(root,lang,w,owner,commit,manual){
+  const data=JSON.parse(w.catalog),{fields,brokers,sectors}=data;
+  const {mapping,preview,valueRows,allocation}=portfolio(data);
+  const bookKey="anatole:portfolio:aliases:v1:"+owner;
+  const salt=crypto.randomUUID();
+  let version=0;
   const fr=lang==="fr",locale=lang+"-CA";
   const money=new Intl.NumberFormat(locale,{style:"currency",currency:"CAD"});
   const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString(locale,{maximumFractionDigits:n}):"—";
@@ -25,11 +29,8 @@ export function mount(root,lang,w,owner,commit,manual){
   const key="anatole:portfolio:ledger:v1:"+owner;
   let positions=[],quotes=[],events=JSON.parse(localStorage.getItem(key)||"[]"),undo,choice="",mode="direct",tab="overview",begin="",end="",hidden=false,source,map,review,alive=true;
   const funds={},controller=new AbortController();
-  const guidance=details(w.read,w.disabled+`<p>
-    <a href="https://www.interactivebrokers.com/docs/web-api/flex-web-service/using-flex-web-service/generate-the-report" target="_blank" rel="noopener noreferrer">IBKR Flex ↗</a> ·
-    <a href="https://help.wealthsimple.com/hc/en-ca/articles/35654428540571-Request-a-custom-statement" target="_blank" rel="noopener noreferrer">Wealthsimple CSV ↗</a> ·
-    <a href="https://www.questrade.com/api/documentation/getting-started" target="_blank" rel="noopener noreferrer">Questrade API ↗</a>
-  </p>`);
+  const guidance=details(w.read,w.disabled+"<p>"+Object.entries(data.links).map(([label,url])=>
+    `<a href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(label)} ↗</a>`).join(" · ")+"</p>");
   const tabs=["overview","positions","Performance","income",fr?"Risque":"Risk","tx","accounts"];
   root.innerHTML=`<div class="pf-actions"><select name="filter" aria-label="${w.accounts}"></select>${btn("intro","+ "+w.intro)+btn("hide",w.hide)+btn("out",w.exportTitle)}<button data-pf="undo" hidden>${w.undo}</button></div>
     <div class="pf-nav">${select("tabs",w.overview,tabs.map((k,i)=>[i,w[k]||k]))}</div>
@@ -40,7 +41,7 @@ export function mount(root,lang,w,owner,commit,manual){
     <h3>${w.import}</h3><div class="pf-actions">
     ${select("broker",w.broker,pairs(brokers))+select("account",w.account,pairs(["CELI","REER","CELIAPP","REEE",fr?"Non enregistré":"Non-registered",fr?"Autre":"Other"]))+select("slot",w.slot,pairs(["","1","2","3","4","5"]))}
     ${select("market",w.market,pairs(["CA","US","INTL"]))+select("currency",w.currency,pairs(["","CAD","USD","EUR","GBP"]))+input("day",w.day,"date")+input("fx",w.fx)+input("fxDay",w.fxDay,"date")}
-    ${select("replace",w.review,[[0,w.append],[1,w.replace]])}
+    ${select("decimal",w.decimal,[["",w.auto],[".",w.point],[",",w.comma]])+select("replace",w.review,[[0,w.append],[1,w.replace]])}
     </div><p>${w.guide} • buy, sell, deposit, withdrawal, transfer, dividend, drip, tax, fee, split, rename, fx, balance, declared, estimate</p>
     ${input("file",w.import,"file")}<div class="pf-map"></div>
     ${details(w.edit,`<textarea aria-label="CSV" rows="6"></textarea>`)}
@@ -68,7 +69,7 @@ export function mount(root,lang,w,owner,commit,manual){
     const roll=new Map();
     for(const x of rows)roll.set(x.id,(roll.get(x.id)||0)+x.quantity);
     const grid=()=>table([w.account,w.positions,w.day,fr?"Qté":"Qty",fr?"Prix":"Price",w.currency,w.costprice,"CAD",w.direct],rows.map(x=>[
-      safe(x.account)||w.manual,`<a href="/focus/${encodeURIComponent(x.symbol)}">${safe(x.id)}</a>`,safe(x.statement?.date)||"—",fmt(x.quantity,8),fmt(x.price,6),safe(x.currency)||"—",x.statement?.cost_known===false?"—":fmt(x.average_cost,6),cash(x.value),name(x.category)]));
+      safe(x.account)||w.manual,`<a href="/focus/${encodeURIComponent(x.symbol)}">${safe(x.id)}</a>`,safe(x.statement?.date)||"—",fmt(x.quantity,8),fmt(x.price,6),safe(x.currency)||"—",x.statement&&!x.statement.cost_known?"—":fmt(x.average_cost,6),cash(x.value),name(x.category)]));
     let html=choice?"<p>"+w.filter+"</p>":"";
     if(tab==="overview"||tab==="positions"){
       if(rows.length&& (imported.length || tab==="positions")){
@@ -136,29 +137,53 @@ export function mount(root,lang,w,owner,commit,manual){
     await Promise.all([work(),work(),work()]);
     if(alive)render();
   }
-  function inspect(reset=false){
-    review=null;check.replaceChildren();
+  function invalidate(){review=null;version++;check.replaceChildren()}
+  function inspect(reset){
+    const id=++version;
+    review=null;
+    prepare(id,reset).catch(()=>{if(id===version)check.textContent=w.issue});
+  }
+  async function prepare(id,reset){
     const rows=parseCSV(text.value);
     if(reset||!map||JSON.stringify(rows[0])!==source){
       source=JSON.stringify(rows[0]);map=mapping(rows[0]);
       if(rows[0].includes("ClientAccountID"))field("broker").value="IBKR";
       get(".pf-map").innerHTML=details(w.map,'<div class="pf-actions">'+list(Object.keys(fields),k=>select("m-"+k,w[k]||k,[[-1,"—"],...rows[0].map((x,i)=>[i,x])],map[k]))+"</div>",map.symbol<0||Object.values(map).includes(-2));
     }else for(const k in map)map[k]=Number(field("m-"+k).value);
-    const result=preview(rows,map,{...Object.fromEntries(["broker","account","slot","day","fx","fxDay","market","currency"].map(k=>[k,field(k).value])),replace:field("replace").value==="1",events,positions});
-    const {items,issues,ledger,limit,next,valid}=result;
+    const opt={...Object.fromEntries(["broker","account","slot","day","fx","fxDay","market","currency","decimal"].map(k=>[k,field(k).value])),replace:field("replace").value==="1",events,positions};
+    const before=localStorage.getItem(bookKey);
+    const book=before?JSON.parse(before):{salt,links:{}};
+    const {aliases,controls,free}=await bindings(rows,map.account,opt,book,h=>field(h)?.value||"");
+    if(!alive||!dialog.open||id!==version)return;
+    const result=preview(rows,map,{...opt,aliases});
+    const {items,issues,ledger,limit,count,valid,removed,changed}=result;
+    // Share the destination list for large multi-account ledgers.
+    const choices=[["","—"],["+",w.newAccount],...pairs(free)];
+    const large=controls.length*free.length>5000;
+    const links=controls.length?w.linkAccount+
+      (large?'<datalist id="pf-links">'+options(choices)+'</datalist>':"")+
+      '<div class="pf-actions">'+list(controls,([h,i,v])=>large?
+        input(h,"#"+i,"text",v).replace("<input",'<input list="pf-links"'):select(h,"#"+i,choices,v))+"</div>":"";
+    const diff=removed.length?details(w.removed+" · "+removed.length,table([w.account,w.removed,w.incoming],[...changed].map(([k,n])=>[safe(k),list(removed.filter(p=>p.account===k),p=>listing(p)+" "+safe(p.date||p.quantity)+"<br>"),n])),true):"";
     const demo=table([w.account,w.positions,w.currency,ledger?w.tx:fr?"Qté":"Qty",ledger?"±":fr?"Valeur":"Value","CAD"],items.map(x=>[safe(x.account),listing(x),safe(x.currency||x.statement?.currency),ledger?safe(x.action):fmt(x.quantity,8),ledger?fmt(x.amount):x.statement.price==null?"—":fmt(x.quantity*x.statement.price),ledger?"—":cash(valueRows([x],[])[0].value)]));
-    check.innerHTML=`<p>${ledger?w.tx:w.positions} · ${w.valid} ${items.length} · ${next.length}/${limit} ${next.length>limit?w.limit:""}</p>${list(issues,([i,label,v])=>"<small>#"+i+" · "+w[label]+" "+(v==null?"":fmt(v))+"</small>")}${demo}${valid?btn("apply",w.apply):""}`;
-    review=result;
-  }
-  function save(isLedger,next){
-    if(owner!==(localStorage.getItem("anatole:portfolio:owner")||""))throw Error();
-    if(isLedger){
-      if(JSON.stringify(events)!==(localStorage.getItem(key)||"[]"))throw Error();
-      localStorage.setItem(key,JSON.stringify(next));events=next;
-    }else{
-      if(JSON.stringify(positions)!==(localStorage.getItem("anatole:portfolio:v1")||"[]"))throw Error();
-      commit(next);positions=next;
+    check.innerHTML=links+`<p>${ledger?w.tx:w.positions} · ${w.valid} ${items.length} · ${count}/${limit} ${count>limit?w.limit:""}</p>`+list(issues,([i,label,v])=>"<small>#"+i+" · "+w[label]+" "+(v==null?"":fmt(v))+"</small>")+diff+demo;
+    if(valid){
+      check.insertAdjacentHTML("beforeend",(diff?input("confirm",w.confirmReplace,"checkbox"):"")+btn("apply",w.apply));
+      if(diff)get('[data-pf=apply]').disabled=true;
+      review={...result,before,after:controls.length?JSON.stringify(book):before};
     }
+  }
+  function save(isLedger,next,before,after){
+    if(owner!==(localStorage.getItem("anatole:portfolio:owner")||"")
+      ||localStorage.getItem(bookKey)!==before
+      ||JSON.stringify(events)!==(localStorage.getItem(key)||"[]")
+      ||JSON.stringify(positions)!==(localStorage.getItem("anatole:portfolio:v1")||"[]"))throw Error();
+    const put=v=>v==null?localStorage.removeItem(bookKey):localStorage.setItem(bookKey,v);
+    if(before!==after)put(after);
+    try{
+      if(isLedger){localStorage.setItem(key,JSON.stringify(next));events=next}
+      else{commit(next);positions=next}
+    }catch(e){if(before!==after)put(before);throw e}
   }
   function change(e){
     const x=e.target;
@@ -179,13 +204,14 @@ export function mount(root,lang,w,owner,commit,manual){
         begin=d.toISOString().slice(0,10);
       }
     }else if(dialog.contains(x)){
+      if(x.name==="confirm"){if(review)get('[data-pf=apply]').disabled=!x.checked;return}
       if(x.type==="file"){
         const f=x.files[0];text.value="";check.textContent=w.issue;
         if(f?.size<=2e6)f.arrayBuffer().then(buf=>{
           if(!alive||x.files[0]!==f||!dialog.open)return;
           text.value=new TextDecoder("utf8",{fatal:true}).decode(buf);inspect(true);
         }).catch(()=>check.textContent=w.issue);
-      }else if(text.value)try{inspect()}catch{check.textContent=w.issue}
+      }else if(text.value)inspect()
       return;
     }else return;
     render();field(x.name)?.focus({preventScroll:true});
@@ -203,16 +229,17 @@ export function mount(root,lang,w,owner,commit,manual){
       }
       if(k==="review"){inspect();return}
       if(k==="apply"&&review?.valid){
-        const {ledger,next}=review,old=ledger?events:positions;
-        save(ledger,next);undo={ledger,old,next};
+        const {ledger,next,before,after}=review,old=ledger?events:positions;
+        if(review.removed.length&&!field("confirm")?.checked){field("confirm")?.focus();return}
+        save(ledger,next,before,after);undo={ledger,old,next,before,after};
         dialog.close();status.textContent=w.confirmed;choice="";tab=ledger?"tx":"overview";
       }
       if(k==="undo"&&undo){
-        save(undo.ledger,undo.old);undo=null;status.textContent="";
+        save(undo.ledger,undo.old,undo.after,undo.before);undo=null;status.textContent="";
       }
       if(k==="hide")hidden=!hidden;
       if(k==="out"){
-        const lines=visible().map(x=>[x.account,x.symbol,x.market,x.quantity,x.statement?.cost_known===false?null:x.average_cost,x.statement?.price??x.price,x.currency,x.statement?.date,x.statement?.fx,x.statement?.fx_date,x.kind,x.statement?.sector||name(x.category),x.value]);
+        const lines=visible().map(x=>[x.account,x.symbol,x.market,x.quantity,x.statement&&!x.statement.cost_known?null:x.average_cost,x.statement?.price??x.price,x.currency,x.statement?.date,x.statement?.fx,x.statement?.fx_date,x.kind,x.statement?.sector||name(x.category),x.value]);
         const a=document.createElement("a");
         a.href=URL.createObjectURL(new Blob([csv([["account","symbol","market","quantity","average_cost","price","currency","date","fx","fx_date","type","sector","CAD"],...lines])],{type:"text/csv;charset=utf-8"}));
         a.download="anatole-portfolio.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),800);return;
@@ -233,11 +260,16 @@ export function mount(root,lang,w,owner,commit,manual){
   }
   const opts={signal:controller.signal};
   root.addEventListener("click",click,opts);root.addEventListener("change",change,opts);
-  dialog.addEventListener("input",()=>{review=null;check.replaceChildren()},opts);
-  dialog.onclose=()=>{review=null;source=null;text.value="";field("file").value="";get(".pf-map").replaceChildren();check.replaceChildren()};
+  dialog.addEventListener("input",({target:x})=>{
+    if(x.name==="confirm")return;
+    if(check.contains(x)){review=null;version++}
+    else if(x===text||x.type==="file"||x.name==="m-account")invalidate();
+    else{review=null;version++;check.querySelector("button")?.remove()}
+  },opts);
+  dialog.onclose=()=>{invalidate();source=null;text.value="";field("file").value="";get(".pf-map").replaceChildren()};
   return {update(next,snapshot){
     if(undo&&!undo.ledger&&JSON.stringify(next)!==JSON.stringify(undo.next))undo=null;
-    if(dialog.open&&JSON.stringify(positions)!==JSON.stringify(next)){review=null;check.replaceChildren()}
+    if(dialog.open&&JSON.stringify(positions)!==JSON.stringify(next))invalidate();
     positions=next;quotes=snapshot?.positions||[];render();
   },dispose(){alive=false;controller.abort();root.closest("#pf")?.querySelector(".pf-balance")?.replaceChildren();root.replaceChildren()}};
 }
