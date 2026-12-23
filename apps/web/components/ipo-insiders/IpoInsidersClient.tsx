@@ -285,8 +285,7 @@ export function IpoInsidersClient({
     useState<IpoSnapshot>(EMPTY_IPO);
   const [ipoLoading, setIpoLoading] =
     useState(true);
-  const [ipoError, setIpoError] =
-    useState<string | null>(null);
+  const [ipoError, setIpoError] = useState(false);
   const [ipoQuery, setIpoQuery] =
     useState("");
   const [ipoCountry, setIpoCountry] =
@@ -358,7 +357,7 @@ export function IpoInsidersClient({
       }
       setIpoLoading(!current);
       setPreviousList(false);
-      setIpoError(null);
+      setIpoError(false);
 
       let attempts = 0;
       let timer: number;
@@ -374,7 +373,7 @@ export function IpoInsidersClient({
           const prior = lastComplete.current;
           const keep = failed && prior && prior.items.length > 0 && recentIpo(prior);
           setPreviousList(Boolean(keep));
-          setIpoError(null);
+          setIpoError(false);
           setIpo(keep ? prior : snapshot);
           if (!failed && current !== snapshot) {
             lastComplete.current = snapshot;
@@ -390,7 +389,7 @@ export function IpoInsidersClient({
           }
         } catch (caught) {
           if (signal.aborted || isAbortError(caught)) return;
-          setIpoError(words.the_ipo_radar);
+          setIpoError(true);
           if (lastComplete.current && !recentIpo(lastComplete.current)) {
             lastComplete.current = current = null;
             setIpo(EMPTY_IPO);
@@ -407,7 +406,7 @@ export function IpoInsidersClient({
       };
       await update();
     },
-    [words.the_ipo_radar],
+    [],
   );
 
   const loadInsiders = useCallback(
@@ -550,33 +549,17 @@ export function IpoInsidersClient({
     return () => window.clearTimeout(timer);
   }, [initialTab]);
 
-  /*
-   * Charger uniquement l’onglet visible. Le montage précédent lançait IPO et
-   * un balayage de 24 à 40 titres en même temps.
-   */
+  // Only the active loader drives requests. Hydrating language preferences
+  // can change the insider loader, but must not restart the IPO directory.
+  const loadActive = tab === "ipo" ? loadIpo : loadInsiders;
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (tab === "ipo") void loadIpo();
-      else void loadInsiders();
-    }, 0);
-
-    if (tab === "ipo") {
-
-      return () => {
-        window.clearTimeout(timer);
-        ipoAbortRef.current?.abort();
-      };
-    }
-
+    const timer = window.setTimeout(() => void loadActive(), 0);
+    const active = tab === "ipo" ? ipoAbortRef : insidersAbortRef;
     return () => {
       window.clearTimeout(timer);
-      insidersAbortRef.current?.abort();
+      active.current?.abort();
     };
-  }, [
-    tab,
-    loadInsiders,
-    loadIpo,
-  ]);
+  }, [tab, loadActive]);
 
   useEffect(() => {
     if (tab !== "insiders") return;
@@ -1032,7 +1015,7 @@ export function IpoInsidersClient({
               }
             >
               <span>
-                {ipoError} {ipo.items.length > 0 && words.the_latest_loaded}
+                {words.the_ipo_radar} {ipo.items.length > 0 && words.the_latest_loaded}
               </span>
               <button
                 type="button"

@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+test.beforeEach(async ({ page, locale }) => {
+  await page.addInitScript((language) => {
     localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
-      theme: "blue", language: "fr", density: "comfortable", decimals: 2,
+      theme: "blue", language, density: "comfortable", decimals: 2,
       defaultRange: "1y", defaultUniverse: "tsx60",
     }));
     localStorage.setItem("anatole.appearance-choice.v1", "1");
-  });
+  }, locale === "en-CA" ? "en" : "fr");
 });
 
 function trade(overrides: Record<string, unknown> = {}) {
@@ -410,4 +410,17 @@ test("IPO verified empty list replaces the previous directory with a true zero",
   await expect(page.getByRole("article").filter({ hasText: "Événements" }).locator("strong")).toHaveText("0");
   await expect(page.locator("[data-ipo-id]")).toHaveCount(0);
   await expect(page.getByText(/Liste partielle/)).toHaveCount(0);
+});
+
+test.describe("IPO with English preferences", () => {
+  test.use({ locale: "en-CA" });
+
+  test("first visit loads each page once during language hydration", async ({ page }) => {
+    const offsets = await mockIpoPages(page);
+    await page.goto("/ipo");
+    await expect(page.getByRole("combobox", { name: "COUNTRY" })).toHaveValue("all");
+    await expect(page.locator("[data-ipo-id]")).toHaveCount(221);
+    await expect(page.locator('[data-ipo-id="tmx-1"]')).toContainText(/12[.]00\s*CAD/);
+    expect(offsets).toEqual([0, 220]);
+  });
 });
