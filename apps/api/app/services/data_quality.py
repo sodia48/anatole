@@ -99,7 +99,9 @@ def _cached_source(
         dates = [getattr(q, "quote_as_of", None) or getattr(q, "timestamp", None) for q in quotes]
         oldest = min(dates) if all(isinstance(d, datetime) and d.tzinfo for d in dates) else None
         quality = market_observation(
-            oldest, checked, currency="CAD", eastern=True,
+            oldest, checked, currency="CAD",
+            # Mixed ETF lists have no common verified trading calendar.
+            exchange="TSX" if key in {"quotes", "screener-tsx60", "screener-composite"} else "",
             delayed=any(getattr(q, "delayed", True) for q in quotes),
             demo=any(getattr(q, "source", "").startswith("demo") for q in quotes),
             fallback=fallback or any(getattr(q, "fallback", False)

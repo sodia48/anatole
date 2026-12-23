@@ -305,7 +305,7 @@ class AlertService:
             quote = quote_by_symbol.get(market_data_service.normalize_ticker(symbol))
             candles = (annual_histories if _needs_year(rule) else histories).get(symbol, [])
             quality = alert_quality(quote, candles, evaluated_at)
-            if (quality.reason or quality.fallback or quality.provenance == "demo"
+            if (quality.session != "open" or quality.reason or quality.fallback or quality.provenance == "demo"
                     or quality.freshness not in {"fresh", "delayed"}):
                 items.append(
                     AlertEvaluation(

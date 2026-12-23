@@ -1,12 +1,12 @@
 """Market observations. Checking a cache must never re-date a trade."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from math import isfinite
-from zoneinfo import ZoneInfo
+from re import fullmatch
 
 from app.schemas.stocks import Observation, Quote
+from app.services.equity_sessions import EASTERN as _EASTERN, equity_window
 
-_EASTERN = ZoneInfo("America/Toronto")
 _CA = {"TOR", "TORONTO STOCK EXCHANGE", "TSX", "TSXV", "VAN", "CNQ", "NEO", "NEO-L", "CBOE CANADA"}
 _US = {"NYQ", "NYSE", "NMS", "NGM", "NCM", "NASDAQ", "PCX", "ASE", "AMEX", "NYSEARCA", "NASDAQGS", "NASDAQGM", "NASDAQCM"}
 
@@ -29,33 +29,31 @@ def market_observation(
     as_of: datetime | None,
     checked: datetime,
     *,
-    eastern: bool,
+    exchange: str,
     delayed: bool,
     demo: bool,
     fallback: bool,
     currency: str | None,
 ) -> Observation:
-    local = checked.astimezone(_EASTERN)
-    start = local.replace(hour=9, minute=30, second=0, microsecond=0)
-    end = start.replace(hour=16, minute=0)
-    opened = local.weekday() < 5 and start <= local < end
+    session, start, end = equity_window(exchange, checked)
     result = Observation(
         as_of=as_of, checked_at=checked, currency=currency or None,
         availability="available" if as_of else "unknown",
         provenance="demo" if demo else "provider",
         fallback=fallback, reason="cache_fallback" if fallback else "demo" if demo else None,
-        session=("open" if opened else "closed") if eastern else "unknown",
+        session=session,
     )
-    if as_of is None or as_of.tzinfo is None or as_of > checked:
+    if as_of is None or as_of.tzinfo is None or as_of > checked or start is None or end is None:
         return result
-    age = (checked - as_of).total_seconds()
-    # Normal hours, including weekends. Unknown holiday/early closes fail closed.
-    if eastern and not opened:
-        if local < start:
-            end -= timedelta(days=1)
-        while end.weekday() >= 5:
-            end -= timedelta(days=1)
-        age = min(age, (end - as_of.astimezone(_EASTERN)).total_seconds())
+    # A pre-market or extended-hours tick cannot stand in for a regular print.
+    # No elapsed time is charged to a verified close while the market is shut.
+    if as_of > end:
+        return result
+    if as_of < start:
+        if (checked - as_of).total_seconds() > 1800:
+            result.freshness = "stale"
+        return result
+    age = ((end if session == "closed" else checked) - as_of).total_seconds()
     result.freshness = "stale" if age > 1800 else "delayed" if delayed or age > 300 else "fresh"
     return result
 
@@ -64,15 +62,23 @@ def quote_quality(quote: Quote, checked: datetime, *, fallback: bool = False) ->
     prior = getattr(quote, "quality", None)
     currency = getattr(quote, "currency", None)
     exchange = getattr(quote, "exchange", "")
+    conflict = listing_conflict(quote.ticker, exchange) or (prior and prior.reason == "market_conflict")
+    # The stock contract can also carry special symbols and non-equity products.
+    equity = (
+        not conflict and currency not in {"PTS", "FX"}
+        and getattr(quote, "instrument_type", None) in {None, "EQUITY", "ETF"}
+        and not quote.ticker.startswith("^") and "=" not in quote.ticker
+        and not fullmatch(r"[A-Z.]+[0-9]{6}[CP][0-9]{8}", quote.ticker)
+    )
     result = market_observation(
         getattr(quote, "timestamp", None), checked, currency=currency,
-        eastern=exchange.upper() in _CA | _US, delayed=getattr(quote, "delayed", True),
+        exchange=exchange if equity else "", delayed=getattr(quote, "delayed", True),
         demo=quote.source.lower().startswith("demo"),
         fallback=fallback or bool(prior and prior.fallback),
     )
     native = getattr(quote, "native_currency", None)
     rate = getattr(quote, "fx_rate_to_cad", None)
-    if listing_conflict(quote.ticker, exchange) or (prior and prior.reason == "market_conflict"):
+    if conflict:
         result.reason = "market_conflict"
     elif not currency:
         result.reason = "missing_currency"

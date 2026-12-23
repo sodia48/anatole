@@ -134,7 +134,7 @@ def bar():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["normal", "stale", "future", "demo", "fallback", "old_bar",
                                   "cached_bar", "failed", "missing", "unknown_currency", "fx"])
-async def test_alert_guard(monkeypatch, case):
+async def test_alert_guard(monkeypatch, case, regular_session):
     quote = cad()
     candle = bar()
     if case == "stale":

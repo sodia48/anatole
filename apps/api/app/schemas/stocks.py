@@ -20,6 +20,8 @@ class Observation(BaseModel):
 
 
 class Quote(BaseModel):
+    # Internal session guard only. Never change the public quote payload.
+    instrument_type: str | None = Field(default=None, exclude=True)
     ticker: str
     symbol: str
     name: str

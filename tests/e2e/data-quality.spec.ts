@@ -84,6 +84,27 @@ for (const language of ["fr", "en"] as const) {
     await capture(page, info, "cockpit");
   });
 
+  test(`a closed regular session cannot issue a new price notification · ${language}`, async ({ page }, info) => {
+    await setup(page, language);
+    const close = "2026-12-24T18:00:00Z";
+    const check = "2026-12-28T15:00:00Z";
+    // Even a contradictory legacy trigger must not notify on the old close.
+    await page.route("**/api/v1/workspace/alerts/evaluate", r => r.fulfill({ json: {
+      items: [{ ...rule, name: "Royal", source: "fixture", triggered: true, status: "triggered",
+        message: "Fixture", unit: "$", current_value: 100, evaluated_at: check,
+        quality: { ...quality, session: "closed", freshness: "fresh", as_of: close, checked_at: check } }],
+      generated_at: check, triggered_count: 1, monitored_count: 0, unavailable_count: 0,
+      refresh_after_seconds: 30,
+    } }));
+    await page.goto("/alertes", { waitUntil: "domcontentloaded" });
+    const stamp = page.locator("article:visible [data-observation]");
+    await expect(stamp).toContainText(en ? "Market closed" : "Marché fermé");
+    await expect(stamp).toContainText(en ? "Observed" : "Observation");
+    await expect(stamp).not.toContainText(en ? "Stale" : "Périmé");
+    await expect(page.locator("body")).not.toHaveAttribute("data-notified", "true");
+    await capture(page, info, "closed-session");
+  });
+
   test(`stale evaluation does not notify · ${language}`, async ({ page }, info) => {
     await setup(page, language);
     await page.goto("/alertes", { waitUntil: "domcontentloaded" });

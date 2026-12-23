@@ -58,7 +58,7 @@ def test_cross_only_on_transition(direction, last):
 
 
 @pytest.mark.asyncio
-async def test_combined_thresholds_share_histories_and_distinguish_missing(monkeypatch):
+async def test_combined_thresholds_share_histories_and_distinguish_missing(monkeypatch, regular_session):
     calls = []
     quote = SimpleNamespace(symbol="NA", ticker="NA.TO", name="Bank", source="test",
                             timestamp=datetime.now(UTC), exchange="TSX", currency="CAD",

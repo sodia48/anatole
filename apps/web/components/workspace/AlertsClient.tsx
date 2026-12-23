@@ -224,7 +224,7 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
         let changed = false;
         for (const item of result.items) {
           const q = item.quality;
-          if (q && (q.fallback || q.reason || q.provenance === "demo" || q.availability !== "available" ||
+          if (q && (q.session !== "open" || q.fallback || q.reason || q.provenance === "demo" || q.availability !== "available" ||
             !["delayed", "fresh"].includes(q.freshness))) continue;
           const key = item.event_fingerprint ? `${item.id}:${item.event_fingerprint}` : `${item.id}:${item.triggered}:${Math.round((item.current_value ?? 0) * 100)}`;
           const rule = current.find((entry) => entry.id.toUpperCase() === item.id.toUpperCase());

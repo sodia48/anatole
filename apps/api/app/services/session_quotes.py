@@ -233,6 +233,7 @@ class SessionQuoteService:
             currency = ""
 
         return Quote(
+            instrument_type=str(meta.get("instrumentType") or meta.get("quoteType") or "").upper() or None,
             ticker=normalized,
             symbol=normalized.removesuffix(".TO"),
             name=str(
