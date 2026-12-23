@@ -1,3 +1,4 @@
+import { completeIpoList, missingIpoSource, readIpoPages } from "@anatole/shared/ipo";
 import { apiRequest } from "./base";
 import type { FundamentalDiagnostic, PeerComparison } from "@anatole/shared/fundamental-intelligence";
 import type { ScenarioRequest, ScenarioSimulation } from "@anatole/shared/fundamental-scenarios";
@@ -106,7 +107,24 @@ export const marketApi = {
   etfDirectory: (signal?: AbortSignal) => apiRequest<EtfDirectorySnapshot>("/api/v1/discovery/etfs", { timeoutMs: 12_000, signal }),
   etfHoldings: (ticker: string, limit = 25, signal?: AbortSignal) => apiRequest<EtfHoldingsSnapshot>(`/api/v1/discovery/etfs/${encodeURIComponent(ticker)}/holdings?limit=${limit}`, { timeoutMs: 18_000, signal }),
   etfHistory: (ticker: string, range: EtfHistoryRange, signal?: AbortSignal) => apiRequest<EtfHistorySnapshot>(`/api/v1/discovery/etfs/${encodeURIComponent(ticker)}/history?range=${encodeURIComponent(range)}`, { timeoutMs: 18_000, signal }),
-  ipo: (signal?: AbortSignal, refresh = false) => apiRequest<IpoSnapshot>(`/api/v1/discovery/ipo?country=all&instrument=all&limit=220${refresh ? "&refresh=true" : ""}`, { timeoutMs: 20_000, signal }),
+  ipo: async (signal?: AbortSignal, refresh = false, previous?: IpoSnapshot) => {
+    const read = (offset: number, limit: number) => apiRequest<IpoSnapshot>(
+      `/api/v1/discovery/ipo?country=all&instrument=all&progressive=true&limit=${limit}&offset=${offset}${refresh && !offset ? "&refresh=true" : ""}`,
+      { timeoutMs: 20_000, signal },
+    );
+    if (!refresh && previous?.prices_pending && completeIpoList(previous)) {
+      const probe = await read(0, 1);
+      if (probe.generated_at === previous.generated_at) return previous;
+    }
+    const snapshot = await readIpoPages(read, signal);
+    if ((!completeIpoList(snapshot) || missingIpoSource(snapshot)) && previous?.items.length &&
+        completeIpoList(previous) && !missingIpoSource(previous) &&
+        Date.now() - Date.parse(previous.generated_at) < 6 * 3600_000 &&
+        previous.sources.every(source => !source.verified_at || Date.now() - Date.parse(source.verified_at) < 6 * 3600_000)) {
+      return { ...previous, retained: true, refresh_after_seconds: 60 };
+    }
+    return snapshot;
+  },
   insiders: ({ market, ticker, days, scanLimit, refresh = false }: { market: "canada" | "us"; ticker?: string; days: number; scanLimit: number; refresh?: boolean }, signal?: AbortSignal) => {
     const query = new URLSearchParams({ market, days: String(days), scan_limit: String(scanLimit), limit: "220" });
     if (ticker?.trim()) query.set("ticker", ticker.trim().toUpperCase());
