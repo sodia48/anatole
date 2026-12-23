@@ -39,7 +39,7 @@ def cad(**meta):
 async def test_no_implicit_listing_currency_or_fx(monkeypatch, symbol):
     fx = CurrencyConversionService()
     rate = AsyncMock(side_effect=AssertionError("No implicit CAD"))
-    monkeypatch.setattr(fx, "rate_to_cad", rate)
+    monkeypatch.setattr(fx, "_cad_rate", rate)
     raw = session_quote_service._quote_from_result(symbol, result())
     value = annotate(await fx.quote_to_cad(raw))
     assert value.exchange == value.currency == ""
@@ -69,11 +69,13 @@ async def test_verified_rate_and_listing_identity(monkeypatch):
     raw = session_quote_service._quote_from_result("US:NA", result(currency="USD", exchangeName="NYQ"))
     fx = CurrencyConversionService()
     for rate in [None, 0, float("nan"), -1]:
-        monkeypatch.setattr(fx, "rate_to_cad", AsyncMock(return_value=rate))
+        monkeypatch.setattr(fx, "_cad_rate", AsyncMock(return_value=(rate, None)))
         value = annotate(await fx.quote_to_cad(raw))
         assert value.currency == "USD" and value.price == 100
         assert value.quality.reason == "fx_unavailable" and not usable_cad(value)
-    monkeypatch.setattr(fx, "rate_to_cad", AsyncMock(return_value=1.35))
+    leg = _verified_spot(dict(symbol="USDCAD=X", regularMarketTime=datetime.now(UTC).timestamp(),
+                              regularMarketPrice=1.35), "USDCAD=X", [])
+    monkeypatch.setattr(fx, "_cad_rate", AsyncMock(return_value=(1.35, leg)))
     value = annotate(await fx.quote_to_cad(raw))
     assert value.price == 135 and value.native_price == 100 and value.native_currency == "USD"
     assert usable_cad(value)
@@ -93,13 +95,14 @@ async def test_stale_fx_denied_then_recovers(monkeypatch):
     fx._spot_cache.store("USD", 1.3, age_seconds=1000)
     monkeypatch.setattr(fx, "_load_spot", AsyncMock(side_effect=RuntimeError()))
     assert await fx.rate_to_cad("USD") is None
-    monkeypatch.setattr(fx, "_load_spot", AsyncMock(return_value=1.4))
-    assert await fx.rate_to_cad("USD") == 1.4
     meta = {"symbol": "USDCAD=X", "regularMarketTime": 123, "regularMarketPrice": 1.4}
     assert _verified_spot(meta, "USDCAD=X", []) is None
     meta["regularMarketTime"] = int(datetime.now(UTC).timestamp())
     assert _verified_spot(meta, "EURCAD=X", []) is None
-    assert _verified_spot(meta, "USDCAD=X", []) == 1.4
+    recovered = _verified_spot(meta, "USDCAD=X", [])
+    assert recovered.rate_to_cad == 1.4
+    monkeypatch.setattr(fx, "_load_spot", AsyncMock(return_value=recovered))
+    assert await fx.rate_to_cad("USD") == 1.4
 
 
 @pytest.mark.asyncio

@@ -4,8 +4,9 @@ from datetime import UTC, datetime
 from math import isfinite
 from re import fullmatch
 
-from app.schemas.stocks import Observation, Quote
+from app.schemas.stocks import FxObservation, Observation, Quote
 from app.services.equity_sessions import EASTERN as _EASTERN, equity_window
+from app.services.fx_observations import currency_unit, review_fx
 
 _CA = {"TOR", "TORONTO STOCK EXCHANGE", "TSX", "TSXV", "VAN", "CNQ", "NEO", "NEO-L", "CBOE CANADA"}
 _US = {"NYQ", "NYSE", "NMS", "NGM", "NCM", "NASDAQ", "PCX", "ASE", "AMEX", "NYSEARCA", "NASDAQGS", "NASDAQGM", "NASDAQCM"}
@@ -58,7 +59,9 @@ def market_observation(
     return result
 
 
-def quote_quality(quote: Quote, checked: datetime, *, fallback: bool = False) -> Observation:
+def quote_quality(
+    quote: Quote, checked: datetime, *, fallback: bool = False, fx: FxObservation | None = None,
+) -> Observation:
     prior = getattr(quote, "quality", None)
     currency = getattr(quote, "currency", None)
     exchange = getattr(quote, "exchange", "")
@@ -78,6 +81,21 @@ def quote_quality(quote: Quote, checked: datetime, *, fallback: bool = False) ->
     )
     native = getattr(quote, "native_currency", None)
     rate = getattr(quote, "fx_rate_to_cad", None)
+    converted = currency == "CAD" and (
+        (bool(native) and currency_unit(native)[0] != "CAD") or rate not in (None, 1)
+    )
+    evidence = fx or getattr(prior, "fx", None)
+    if converted:
+        leg = review_fx(evidence, native, checked) if evidence and native else None
+        if leg and rate == leg.rate_to_cad * leg.unit_scale:
+            result.fx = leg
+        if result.provenance != "demo":
+            result.provenance = "derived"
+        if not result.fx or not result.fx.eligible:
+            if result.freshness != "stale":
+                result.freshness = "unknown"
+        elif result.freshness == "fresh" and result.fx.freshness == "delayed":
+            result.freshness = "delayed"
     if conflict:
         result.reason = "market_conflict"
     elif not currency:
@@ -85,8 +103,7 @@ def quote_quality(quote: Quote, checked: datetime, *, fallback: bool = False) ->
     elif not exchange:
         result.reason = "missing_exchange"
     elif currency not in {"CAD", "PTS", "FX"} or (
-        currency == "CAD" and native and native != "CAD"
-        and (not rate or not isfinite(rate) or rate <= 0)
+        converted and (not rate or not isfinite(rate) or rate <= 0 or (evidence and not result.fx))
     ):
         result.reason = "fx_unavailable"
     elif quote.volume is None:
@@ -108,8 +125,11 @@ def alert_quality(quote: Quote | None, candles, checked: datetime) -> Observatio
         return Observation(availability="unavailable", checked_at=checked,
                            provenance="provider", reason="source_unavailable")
     quality = quote_quality(quote, checked)
-    if quality.currency != "CAD" and not quality.reason:
-        quality.reason = "fx_unavailable"
+    if not quality.reason:
+        if quality.currency != "CAD" or (quality.provenance == "derived" and not quality.fx):
+            quality.reason = "fx_unavailable"
+        elif quality.fx and not quality.fx.eligible:
+            quality.reason = "fx_indicative"
     if not quality.reason and quality.freshness in {"fresh", "delayed"}:
         last = candles[-1] if candles else None
         if (not last or getattr(last, "fallback", False) or not getattr(last, "time", None)

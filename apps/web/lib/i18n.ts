@@ -252,6 +252,7 @@ const observationLabels = {
   demo: ["Démo", "Demo"], missing_currency: ["Devise inconnue", "Currency unknown"],
   missing_exchange: ["Bourse inconnue", "Exchange unknown"], market_conflict: ["Marché incohérent", "Market mismatch"],
   missing_volume: ["Volume inconnu", "Volume unknown"], fx_unavailable: ["Change indisponible", "FX unavailable"],
+  fx_indicative: ["Seuil suspendu", "Threshold paused"],
   history: ["Historique insuffisant", "History unavailable"], source_unavailable: ["Source indisponible", "Source unavailable"],
   cache_fallback: ["Repli sur cache", "Cached fallback"],
   available: ["Disponible", "Available"], unavailable: ["Indisponible", "Unavailable"],
@@ -266,6 +267,7 @@ export function observationText({ value, language, stale, source }: {
   const date = (s: string) => new Date(s).toLocaleString(language + "-CA");
   const q = value;
   if (!q && !stale) return null;
+  const fx = q?.fx;
   const parts = [
     (stale || q?.fallback) && label("cache_fallback"),
     q && (source || q.provenance === "demo") && label(q.provenance),
@@ -275,6 +277,13 @@ export function observationText({ value, language, stale, source }: {
     q && (q.freshness === "unknown" ? (en ? "Freshness unknown" : "Fraîcheur inconnue") : label(q.freshness)),
     q?.as_of && (en ? "Observed " : "Observation ") + date(q.as_of),
     q && (en ? "Checked " : "Contrôle ") + date(q.checked_at),
+    fx && [
+      fx.eligible ? "FX" : en ? "Indicative FX" : "Change indicatif",
+      fx.source === "BoC" ? (en ? "Bank of Canada" : "Banque du Canada") : "Yahoo",
+      "1", fx.unit, "=", (fx.rate_to_cad * fx.unit_scale).toLocaleString(language + "-CA", { maximumSignificantDigits: 8 }), "CAD",
+      fx.kind === "spot" ? date(fx.as_of) : fx.as_of.slice(0, 10),
+      fx.kind === "close" ? (en ? "Close" : "Clôture") : fx.freshness === "stale" && label("stale"),
+    ].filter(Boolean).join(" "),
   ];
   return parts.filter(Boolean).join(" · ");
 }

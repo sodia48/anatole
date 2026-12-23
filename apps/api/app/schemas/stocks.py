@@ -1,10 +1,33 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
+
+
+class FxObservation(BaseModel, frozen=True):
+    """Evidence for a CAD valuation, preserving a date-only reference as a date.
+
+    rate_to_cad is normalized to one major unit even for an inverse pair.
+    The quote multiplier is rate_to_cad * unit_scale (0.01 for GBp).
+    checked_at is the original lookup, not the last read from the cache.
+    """
+
+    source: Literal["Yahoo", "BoC"]
+    kind: Literal["spot", "close", "reference"]
+    pair: str = Field(max_length=12)
+    inverse: bool = False
+    rate_to_cad: float = Field(gt=0, allow_inf_nan=False)
+    unit: str = Field(max_length=4)
+    unit_scale: float = Field(default=1, gt=0, allow_inf_nan=False)
+    as_of: date | datetime
+    checked_at: AwareDatetime
+    fallback: bool = False
+    freshness: Literal["fresh", "delayed", "stale", "unknown"] = "unknown"
+    eligible: bool = False
 
 
 class Observation(BaseModel):
+    fx: FxObservation | None = None
     availability: Literal["unknown", "unavailable", "available"]
     freshness: Literal["fresh", "delayed", "stale", "unknown"] = "unknown"
     as_of: datetime | None = None
@@ -15,7 +38,7 @@ class Observation(BaseModel):
     session: Literal["open", "closed", "unknown"] = "unknown"
     reason: Literal[
         "missing_currency", "missing_exchange", "market_conflict", "fx_unavailable",
-        "cache_fallback", "demo", "history", "missing_volume", "source_unavailable",
+        "fx_indicative", "cache_fallback", "demo", "history", "missing_volume", "source_unavailable",
     ] | None = None
 
 

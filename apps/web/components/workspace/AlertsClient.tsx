@@ -215,21 +215,35 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
       const result = await evaluateAlerts(current, controller.signal);
       if (controller.signal.aborted) return;
       if (result.stale) throw new Error(labels.stale);
-      setSnapshot(result);
+      // Apply the same eligibility to the displayed crossing and the notification.
+      let blocked = 0;
+      const recent = (s: string) => s === "fresh" || s === "delayed";
+      const items = result.items.map((item): AlertEvaluation => {
+        const q = item.quality, fx = q?.fx;
+        if (item.triggered && q && (q.session !== "open" || q.fallback || q.reason ||
+            q.provenance === "demo" || q.availability !== "available" || !recent(q.freshness) ||
+            (q.provenance === "derived" && !fx) ||
+            (fx && (!fx.eligible || fx.kind !== "spot" || fx.fallback || !recent(fx.freshness))))) {
+          blocked++;
+          return { ...item, triggered: false, status: "unavailable", current_value: null,
+            event_fingerprint: null, message: strings.statusLabels[2] };
+        }
+        return item;
+      });
+      setSnapshot(blocked ? { ...result, items, unavailable_count: result.unavailable_count + blocked,
+        triggered_count: result.triggered_count - blocked } : result);
       if (permission === "granted") {
         const notified = new Set<string>(
           JSON.parse(window.localStorage.getItem(NOTIFIED_KEY) ?? "[]") as string[],
         );
         const lastNotified = JSON.parse(window.localStorage.getItem(NOTIFIED_AT_KEY) ?? "{}") as Record<string, number>;
         let changed = false;
-        for (const item of result.items) {
-          const q = item.quality;
-          if (q && (q.session !== "open" || q.fallback || q.reason || q.provenance === "demo" || q.availability !== "available" ||
-            !["delayed", "fresh"].includes(q.freshness))) continue;
+        for (const item of items) {
+          if (!item.triggered) continue;
           const key = item.event_fingerprint ? `${item.id}:${item.event_fingerprint}` : `${item.id}:${item.triggered}:${Math.round((item.current_value ?? 0) * 100)}`;
           const rule = current.find((entry) => entry.id.toUpperCase() === item.id.toUpperCase());
           const cooldownMs = (rule?.cooldown_minutes ?? 1_440) * 60_000;
-          if (item.triggered && !notified.has(key) && Date.now() - (lastNotified[item.id] ?? 0) >= cooldownMs) {
+          if (!notified.has(key) && Date.now() - (lastNotified[item.id] ?? 0) >= cooldownMs) {
             new Notification(pick(language, `Alerte Anatole · ${item.symbol}`, `Anatole alert · ${item.symbol}`), {
               body: language==="en" && rule ? alertRuleLabel(rule,strings) : item.message,
               tag: item.id,
