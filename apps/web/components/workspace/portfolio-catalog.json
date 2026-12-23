@@ -1,0 +1,150 @@
+{
+  "fields": {
+    "account": "account|compte|accounttype|typecompte|clientaccountid|accountid|accountname",
+    "symbol": "symbol|symbole|ticker|securitysymbol|symboledutitre",
+    "market": "market|marche|exchange|bourse|listingexchange",
+    "quantity": "quantity|quantite|position|shares|units|netquantity|openquantity",
+    "price": "prix|cours|price|markprice|marketprice|prixunitaire|currentprice",
+    "cost": "coutmoyen|coutunitaire|averagecost|averageprice|costbasisprice|avgcost|avgprice|averagecostperunit|averageentryprice",
+    "basis": "couttotal|totalcost|bookvalue|costbasis|bookcost|valeurcomptable",
+    "total": "valeurmarchande|marketvalue|currentvalue|marketvaluecurrency|valeurdemarche|currentmarketvalue",
+    "currency": "currency|devise|currencyprimary|accountcurrency|marketvaluecurrencycode",
+    "fx": "fx|fxrate|tauxdechange|exchangerate",
+    "fx_date": "fxdate|dateduchange",
+    "date": "date|transactiondate|reportdate|asof|tradedate|activitydate",
+    "type": "type|assetclass|assetcategory|typeactif|securitytype|instrumenttype",
+    "sector": "sector|secteur",
+    "event": "action|activity|activitytype|transactiontype|operation|activite|event",
+    "amount": "amount|netamount|montant|montantnet|cashflow",
+    "fee": "fee|fees|commission|frais",
+    "level": "levelofdetail",
+    "side": "side",
+    "multiplier": "multiplier",
+    "target": "newsymbol|nouveausymbole",
+    "ref": "transactionid|activityid|reference"
+  },
+  "actions": {
+    "buy": "buy|achat|b",
+    "sell": "sell|vente|s",
+    "deposit": "deposit|dep|depot|contribution|cont",
+    "withdrawal": "withdrawal|wd|retrait",
+    "transfer": "transfer|transfert|trfin|trfout",
+    "dividend": "div|dividend|dividende|distribution",
+    "drip": "drip|reinvesteddividend|reinvestissement",
+    "fee": "fee|fees|frais",
+    "tax": "tax|retenue|withholdingtax|wht",
+    "split": "split|fractionnement",
+    "rename": "rename|symbolchange|changementdesymbole",
+    "fx": "fx|conversion|exchange",
+    "balance": "balance|solde|valuation|valorisation",
+    "declared": "declared|declare",
+    "estimate": "estimate|estime"
+  },
+  "sectors": {
+    "financials": [
+      "Services financiers",
+      "Financials",
+      "finance",
+      "financialservices"
+    ],
+    "technology": [
+      "Technologies",
+      "Information Technology",
+      "technology",
+      "technologie"
+    ],
+    "industrials": [
+      "Industrie",
+      "Industrials",
+      "industrial"
+    ],
+    "materials": [
+      "Matériaux",
+      "Materials",
+      "basicmaterials"
+    ],
+    "healthcare": [
+      "Santé",
+      "Health Care",
+      "healthcare"
+    ],
+    "energy": [
+      "Énergie",
+      "Energy"
+    ],
+    "staples": [
+      "Consommation de base",
+      "Consumer Staples",
+      "consumerdefensive"
+    ],
+    "discretionary": [
+      "Consommation discrétionnaire",
+      "Consumer Discretionary",
+      "consumercyclical"
+    ],
+    "realestate": [
+      "Immobilier",
+      "Real Estate"
+    ],
+    "utilities": [
+      "Services publics",
+      "Utilities"
+    ],
+    "communication": [
+      "Communications",
+      "Communication Services",
+      "communication"
+    ],
+    "fund": [
+      "FNB non ventilé",
+      "Unallocated ETF"
+    ],
+    "unknown": [
+      "Non classé",
+      "Unclassified"
+    ],
+    "cash": [
+      "Liquidités",
+      "Cash"
+    ],
+    "bond": [
+      "Obligations",
+      "Bonds"
+    ],
+    "stock": [
+      "Actions",
+      "Stocks"
+    ],
+    "etf": [
+      "FNB",
+      "ETF"
+    ]
+  },
+  "exchanges": {
+    "TSX": "CA",
+    "TSE": "CA",
+    "TSXV": "CA",
+    "VENTURE": "CA",
+    "NYSE": "US",
+    "NASDAQ": "US",
+    "ARCA": "US",
+    "AMEX": "US",
+    "BATS": "US"
+  },
+  "brokers": [
+    "CSV",
+    "Wealthsimple",
+    "IBKR",
+    "Questrade",
+    "RBC",
+    "Disnat",
+    "TD",
+    "BNCD",
+    "BMO"
+  ],
+  "links": {
+    "IBKR Flex": "https://www.interactivebrokers.com/docs/web-api/flex-web-service/using-flex-web-service/generate-the-report",
+    "Wealthsimple CSV": "https://help.wealthsimple.com/hc/en-ca/articles/35654428540571-Request-a-custom-statement",
+    "Questrade API": "https://www.questrade.com/api/documentation/getting-started"
+  }
+}

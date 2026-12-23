@@ -47,6 +47,9 @@
 .pf dialog h2 {margin:0 auto 0 0}
 .pf dialog p,.pf-body p{margin:12px 0}
 .pf dialog h3{margin:15px 0}
+.pf-check label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:44px;margin:14px 0;font-size:15px}
+#pf .pf-check input[type=checkbox]{width:22px;min-height:22px;flex:none;margin:0}
+.pf-check button:disabled{opacity:.6;cursor:not-allowed}
 .pf dialog .pf-actions>label{flex:1 1 175px}
 .pf textarea{box-sizing:border-box;width:100%}
 #pf.pf-hide>:not(.pf),#pf.pf-hide .pf-body,#pf.pf-hide .pf-actions select{visibility:hidden}
