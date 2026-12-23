@@ -1,4 +1,8 @@
 // Localized page content supplied by the server. No client-side catalog import.
+import catalog from "./portfolio-catalog.json";
+
+const importCatalog = JSON.stringify(catalog);
+
 export const holdingsCopy = {
   PortfolioSectors: {
     Financials: ["Services financiers","Financials"],
@@ -12,6 +16,22 @@ export const holdingsCopy = {
     Autres: ["Non classé","Unclassified"],
   },
   PortfolioPanel: {
+    catalog: [importCatalog, importCatalog],
+    historyUnavailable: ["Certaines données historiques du portefeuille sont temporairement indisponibles.", "Some historical portfolio data is temporarily unavailable."],
+    valuationUnavailable: ["Certaines données du portefeuille sont temporairement indisponibles.", "Some portfolio data is temporarily unavailable."],
+    missingCost: ["Indiquez le coût moyen, ou utilisez le CSV pour un coût inconnu.","Enter the average cost, or use CSV for unknown cost."],
+    decimal: ["Séparateur décimal","Decimal separator"],
+    auto: ["Auto · refuser les ambiguïtés","Auto · reject ambiguities"],
+    point: ["Point (1,234.56)","Point (1,234.56)"],
+    comma: ["Virgule (1 234,56)","Comma (1 234,56)"],
+    ambiguousNumber: ["Nombre ambigu ou invalide. Vérifiez le séparateur décimal.","Ambiguous or invalid number. Check the decimal separator."],
+    exchangeConflict: ["Symbole et place incompatibles","Listing and exchange conflict"],
+    linkAccount: ["Associez chaque compte à partir de sa première ligne dans le fichier. Les associations restent sur cet appareil. Vérifiez les anciens alias avant de les réutiliser.","Match each account by its first file row. Links stay on this device. Check older aliases before reusing them."],
+    accountConflict: ["Association du compte manquante ou en double","Account mapping missing or duplicated"],
+    newAccount: ["Nouvel alias","New alias"],
+    removed: ["Lignes remplacées","Rows replaced"],
+    incoming: ["Lignes du fichier","Incoming rows"],
+    confirmReplace: ["Je confirme le remplacement de toutes les lignes indiquées, même celles absentes du fichier.","I confirm replacing all indicated rows, including those missing from the file."],
     intro: ["Ajouter un compte","Add account"],
     manual: ["Saisie manuelle","Manual entry"],
     accounts: ["Comptes","Accounts"],

@@ -42,6 +42,19 @@ class TestFlex(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize(mixed.replace("NYSE", "UNKNOWN"))
 
+    def test_stable_aliases_and_listing_check(self):
+        head, first, second = CSV.splitlines()
+        first_pass, _ = normalize(CSV, lambda line: {2: "bleu", 3: "vert"}[line])
+        subset, _ = normalize(head + "\n" + second, lambda _: "vert")
+        assert "Flex-VERT,ABC,3," in first_pass and "Flex-VERT,ABC,3," in subset
+        with self.assertRaises(ValueError):
+            normalize(CSV, lambda _: "same")
+        for market in ["NYSE", "TSXV"]:
+            with self.assertRaises(ValueError):
+                normalize(head + ",ListingExchange\n" + first.replace("ABC", "ABC.TO") + "," + market)
+        venture, _ = normalize(head + ",ListingExchange\n" + first + ",TSXV")
+        assert ",ABC.V," in venture
+
     def test_errors(self):
         with self.assertRaises(ValueError):
             download("TEST", "123", lambda *_: "<R><Status>Fail</Status></R>")

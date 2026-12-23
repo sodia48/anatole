@@ -1,3 +1,9 @@
+// Toronto's implicit suffix is the only one that can be removed.
+export function portfolioSymbol(value: string, market = "CA") {
+  const symbol = value.trim().toUpperCase();
+  return market === "CA" ? symbol.replace(/\.TO$/, "") : /\.(TO|V|CN|NE)$/.test(symbol) ? "" : symbol;
+}
+
 type Line = {
   symbol: string;
   market?: "CA" | "US" | "INTL";

@@ -1,6 +1,6 @@
 "use client";
 
-import { quotedLine } from "@anatole/shared/portfolio";
+import { portfolioSymbol, quotedLine } from "@anatole/shared/portfolio";
 import { usePageCopy } from "@/components/workspace/PageCopy";
 
 import Link from "next/link";
@@ -238,10 +238,6 @@ function visiblePortfolioNotes(snapshot: PortfolioSnapshot): string[] {
   return snapshot.notes.filter((note) => !historyIsUsable || !/couverture historique/i.test(note));
 }
 
-function normalizePortfolioSymbol(value: string, market: PortfolioMarket): string {
-  const clean = value.trim().toUpperCase();
-  return market === "CA" ? clean.replace(/\.TO$/, "") : clean;
-}
 
 function portfolioMarketLabel(market: PortfolioMarket, language: AnatoleLanguage): string {
   if (market === "US") return pick(language, "États-Unis", "United States");
@@ -321,10 +317,7 @@ export function PortfolioClient({
     if (!observationRef.current) observationRef.current = beginPortfolioObservation();
     const saved = loadPositions();
     const add = searchParams.get("add")?.toUpperCase().replace(/\.TO$/, "");
-    const nextRows = saved.length < 100 && add && !saved.some((item) => item.symbol === add)
-      ? [...saved, { symbol: add, quantity: 1, average_cost: 0 }]
-      : saved;
-    const nextPositions = nextRows.filter(quotedLine);
+    const nextPositions = saved.filter(quotedLine);
     const cached = loadCachedPortfolioSnapshot(nextPositions);
     let cancelled = false;
 
@@ -335,9 +328,13 @@ export function PortfolioClient({
       if (cancelled) return;
 
       setOwner(localStorage.getItem("anatole:portfolio:owner") || "");
-      setAll(nextRows);
-      if (add && nextRows === saved && saved.length >= 100) setError("100 positions maximum");
-      setBuilderOpen(nextRows.length === 0 || Boolean(add));
+      setAll(saved);
+      // A deep link cannot supply a verified acquisition cost.
+      if (add) {
+        if (saved.length >= 100) setError("100 positions maximum");
+        else { setSymbol(add); setQuantity("1"); setAverageCost(""); }
+      }
+      setBuilderOpen(saved.length === 0 || Boolean(add));
       if (cached) {
         const fingerprint = positionsFingerprint(nextPositions);
         snapshotRef.current = cached;
@@ -490,11 +487,7 @@ export function PortfolioClient({
         }));
       }
       if (!historyIsUsable) {
-        const message = pick(
-          language,
-          "Certaines données historiques du portefeuille sont temporairement indisponibles.",
-          "Some historical portfolio data is temporarily unavailable.",
-        );
+        const message = labels.historyUnavailable;
         setError(message);
         setHistoryError(message);
       } else {
@@ -580,11 +573,7 @@ export function PortfolioClient({
           snapshotPositionsRef.current === targetPositions
           && hasCompleteHistory(snapshotRef.current)
         ) return;
-        const message = pick(
-          language,
-          "Certaines données historiques du portefeuille sont temporairement indisponibles.",
-          "Some historical portfolio data is temporarily unavailable.",
-        );
+        const message = labels.historyUnavailable;
         setError(message);
         setHistoryError(message);
       }
@@ -596,21 +585,13 @@ export function PortfolioClient({
           snapshotPositionsRef.current === targetPositions
           && hasCompleteHistory(snapshotRef.current)
         ) return;
-        const message = pick(
-          language,
-          "Certaines données historiques du portefeuille sont temporairement indisponibles.",
-          "Some historical portfolio data is temporarily unavailable.",
-        );
+        const message = labels.historyUnavailable;
         setError(message);
         setHistoryError(message);
         return;
       }
       console.error("portfolio_valuation_failed", reason);
-      setError(pick(
-        language,
-        "Certaines données du portefeuille sont temporairement indisponibles.",
-        "Some portfolio data is temporarily unavailable.",
-      ));
+      setError(labels.valuationUnavailable);
     } finally {
       if (refreshControllerRef.current === controller) {
         refreshPositionsRef.current = "";
@@ -640,9 +621,10 @@ export function PortfolioClient({
   }, [hydrated, positions]);
 
   const addPosition = () => {
-    const clean = normalizePortfolioSymbol(symbol, market);
+    const clean = portfolioSymbol(symbol, market);
     const qty = Number(quantity.replace(",", "."));
-    const cost = Number(averageCost.replace(",", ".") || 0);
+    if (!averageCost.trim()) { setError(labels.missingCost); return; }
+    const cost = Number(averageCost.replace(",", "."));
     if (!clean || clean.length > 24 || qty > 1_000_000_000 || cost > 10_000_000 || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
       setError(words.enter_a_symbol);
       return;
@@ -697,7 +679,7 @@ export function PortfolioClient({
     if (!host || !hydrated || owner !== (localStorage.getItem("anatole:portfolio:owner") || "")) return;
     let disposed = false;
     let release: (() => void) | undefined;
-    const url = "/portfolio-view.mjs?v=3";
+    const url = "/portfolio-view.mjs?v=4";
     import(/* webpackIgnore: true */ url).then(({ mount }) => {
       if (disposed) return;
       const view = mount(host, language, labels, owner, (next: PortfolioPositionInput[]) => {
@@ -840,7 +822,7 @@ export function PortfolioClient({
                     const quote = snapshotBySymbol.get(listingKey(position));
                     // Analytics consolidate listings. The editor still describes one account.
                     const share = quote ? position.quantity / quote.quantity : 0;
-                    const basis = quote && position.statement?.cost_known !== false &&
+                    const basis = quote && (!position.statement || position.statement.cost_known) &&
                       (!position.statement || position.statement.currency === (quote.native_currency || quote.currency))
                       ? position.average_cost * position.quantity * quote.fx_rate : null;
                     const pnl = quote && basis != null ? quote.market_value * share - basis : null;
