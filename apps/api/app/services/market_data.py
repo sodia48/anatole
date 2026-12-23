@@ -21,6 +21,7 @@ from app.schemas.stocks import (
 )
 from app.services.currency_conversion import currency_conversion_service
 from app.services.indicators import calculate_technicals
+from app.services.observations import annotate, listing_conflict, usable_cad
 from app.services.session_quotes import session_quote_service
 
 logger = logging.getLogger(__name__)
@@ -145,7 +146,7 @@ class DemoProvider:
         last, previous = history[-1], history[-2]
         normalized = self.normalize_ticker(ticker)
         change = last.close - previous.close
-        return Quote(
+        return annotate(Quote(
             ticker=normalized,
             symbol=normalized.removesuffix(".TO"),
             name=f"{normalized.removesuffix('.TO')} — démonstration",
@@ -161,7 +162,7 @@ class DemoProvider:
             timestamp=datetime.now(UTC),
             source=source,
             delayed=True,
-        )
+        ))
 
     async def profile(self, ticker: str) -> StockProfile:
         normalized = self.normalize_ticker(ticker)
@@ -252,6 +253,7 @@ class YahooProvider:
             lambda: self._load_chart(symbol, range_, interval, attempts),
             fresh_seconds=fresh,
             stale_seconds=stale,
+            on_stale=lambda data: {**data, "_fallback": True},
         )
 
     async def quote(self, ticker: str) -> Quote:
@@ -304,9 +306,8 @@ class YahooProvider:
                         high=float(values[1]),
                         low=float(values[2]),
                         close=float(values[3]),
-                        volume=int(
-                            (raw_quote.get("volume") or [0])[index] or 0
-                        ),
+                        # An incomplete OHLCV row cannot establish a zero-volume session.
+                        volume=int(raw_quote.get("volume", [])[index]),
                     )
                 )
             except (IndexError, TypeError, ValueError):
@@ -314,13 +315,16 @@ class YahooProvider:
 
         if len(output) < 2:
             raise RuntimeError("Yahoo history contains insufficient candles")
-        native_currency = str(
-            (result.get("meta") or {}).get("currency") or "CAD"
-        )
+        meta = result.get("meta") or {}
+        native_currency = str(meta.get("currency") or "").strip()
+        if result.get("_fallback"):
+            output[-1].fallback = True
         if not normalize_symbol:
             # Exact-symbol callers compare source-native listing prices. Do not
             # convert a Nasdaq USD series to CAD before labeling its range USD.
             return output
+        if listing_conflict(symbol, meta.get("exchangeName") or "", meta.get("symbol") or ""):
+            raise RuntimeError("History listing conflict")
         return await currency_conversion_service.candles_to_cad(
             symbol,
             native_currency,
@@ -334,7 +338,7 @@ class YahooProvider:
             name=quote.name,
             exchange=quote.exchange,
             currency=quote.currency,
-            sector="Marché canadien",
+            sector=("Marché canadien" if quote.exchange and quote.ticker.endswith((".TO", ".V", ".CN", ".NE")) else None),
             industry=None,
             description=(
                 "Profil de base provenant du flux public. "
@@ -404,21 +408,14 @@ class MarketDataService:
         #   INTL:BMW.DE -> BMW.DE
         # The previous code looked the quote back up with the prefixed key,
         # so a valid foreign quote was fetched and then silently discarded.
-        public_by_symbol: dict[str, Quote] = {}
-        for quote in public_quotes:
-            for raw_key in (quote.ticker, quote.symbol):
-                key = raw_key.strip().upper().replace("-", ".")
-                if key:
-                    public_by_symbol[key] = quote
-
+        public_by_symbol = {
+            quote.ticker.upper(): quote for quote in public_quotes
+            if usable_cad(quote) or quote.currency in {"FX", "PTS"}
+        }
         output: list[Quote] = []
         for ticker in unique:
             normalized = session_quote_service.normalize_ticker(ticker)
-            key = normalized.strip().upper().replace("-", ".")
-            quote = (
-                public_by_symbol.get(key)
-                or public_by_symbol.get(key.removesuffix(".TO"))
-            )
+            quote = public_by_symbol.get(normalized)
             if quote is not None:
                 output.append(quote)
         return output
@@ -603,16 +600,26 @@ class MarketDataService:
         quote, history = await asyncio.gather(
             self.get_quote(ticker),
             self.get_history(ticker, range_, interval),
+            return_exceptions=True,
         )
+        if isinstance(quote, BaseException):
+            raise quote
+        if isinstance(history, asyncio.CancelledError):
+            raise history
+        if isinstance(history, Exception) or quote.currency not in {"CAD", "PTS", "FX"}:
+            history = []
+        if not history and quote.quality and not quote.quality.reason:
+            quote = quote.model_copy(update={"quality": quote.quality.model_copy(update={"reason": "history"})})
         profile = (
             await self.demo.profile(ticker)
             if self.demo_mode
             else self.yahoo.profile_from_quote(quote)
         )
         return FocusSnapshot(
+            stale=bool(history and history[-1].fallback),
             quote=quote,
             history=history,
-            technicals=self.calculate_technicals(history),
+            technicals=self.calculate_technicals(history) if history else Technicals(),
             profile=profile,
             generated_at=datetime.now(UTC),
         )

@@ -4,6 +4,21 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class Observation(BaseModel):
+    availability: Literal["unknown", "unavailable", "available"]
+    freshness: Literal["fresh", "delayed", "stale", "unknown"] = "unknown"
+    as_of: datetime | None = None
+    checked_at: datetime
+    provenance: Literal["official", "provider", "derived", "estimate", "demo"]
+    currency: str | None = Field(default=None, max_length=16)
+    fallback: bool = False
+    session: Literal["open", "closed", "unknown"] = "unknown"
+    reason: Literal[
+        "missing_currency", "missing_exchange", "market_conflict", "fx_unavailable",
+        "cache_fallback", "demo", "history", "missing_volume", "source_unavailable",
+    ] | None = None
+
+
 class Quote(BaseModel):
     ticker: str
     symbol: str
@@ -18,13 +33,16 @@ class Quote(BaseModel):
     change_percent: float
     day_high: float
     day_low: float
-    volume: int
+    volume: int | None
+    native_price: float | None = None
+    quality: Observation | None = None
     timestamp: datetime
     source: str
     delayed: bool = True
 
 
 class Candle(BaseModel):
+    fallback: bool = Field(default=False, exclude=True)
     time: int = Field(description="Unix timestamp in seconds")
     open: float
     high: float
@@ -65,6 +83,7 @@ class StockProfile(BaseModel):
 
 
 class FocusSnapshot(BaseModel):
+    stale: bool = False
     quote: Quote
     history: list[Candle]
     technicals: Technicals

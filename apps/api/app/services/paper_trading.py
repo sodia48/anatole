@@ -32,6 +32,7 @@ from app.schemas.paper_trading import (
 from app.schemas.stocks import Candle, Quote
 from app.services.accounts import AccountService, account_service
 from app.services.market_data import market_data_service
+from app.services.observations import usable_cad
 
 
 DEFAULT_INITIAL_CAPITAL = 100_000.0
@@ -187,6 +188,8 @@ class PaperTradingService:
     ) -> PaperOrderPreview:
         await self.start()
         quote = await market_data_service.get_quote(request.ticker)
+        if not usable_cad(quote):
+            raise ValueError("Cotation CAD non vérifiée.")
         account, position, reserved = await asyncio.to_thread(
             self._preview_rows_sync,
             user_id,
@@ -260,6 +263,8 @@ class PaperTradingService:
             self.preview(user_id, request),
             market_data_service.get_quote(request.ticker),
         )
+        if not usable_cad(quote):
+            raise ValueError("Cotation CAD non vérifiée.")
         if preview.estimated_notional > MAX_ORDER_NOTIONAL:
             raise ValueError("La valeur notionnelle dépasse la limite PAPER.")
         if not preview.sufficient_cash:

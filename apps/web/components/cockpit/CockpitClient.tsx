@@ -1,5 +1,6 @@
 "use client";
 
+import { ObservationLine } from "@/components/ObservationLine";
 import {
   useCallback,
   useEffect,
@@ -259,6 +260,7 @@ export function CockpitClient(copy: WorkspaceCopy) {
         <div className="cockpit-header-copy">
           <span className="eyebrow">ANATOLE COCKPIT</span>
           <h1>{snapshot.universe}</h1>
+          <ObservationLine value={snapshot.quality} language={language} stale={snapshot.stale || !!error} />
           <p>
             {words.automatedCanadianMarket} · {refreshDescription(snapshot.refresh_after_seconds, language)}
           </p>
