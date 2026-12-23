@@ -62,6 +62,28 @@ ROOT, _lease = _workspace()
 INDEX = ROOT / "markets.sqlite"
 _pending = INDEX.exists()
 BUILD = threading.Lock()
+# Process-local acknowledgement of a checked checkpoint. A scratch lease or a
+# valid SQLite file alone cannot attest to the freshness of its inputs.
+verified = None
+generation = 0
+
+
+def acknowledge(manifest):
+    global verified, generation
+    verified = manifest
+    generation += 1
+
+
+def describe(meta, day):
+    manifest = meta.pop("manifest", None)
+    if meta.get("initializing"):
+        return "initializing"
+    if (meta.get("initializing") is False and verified and manifest == verified
+            and verified["day"] == day.isoformat()):
+        return "complete"
+    return "stale"
+
+
 FINANCING = {"equity", "debt", "pe", "growth", "mixed"}
 HISTORICAL = {"fund", "succession", "investment", "infrastructure", "hybrid", "follow", "guarantee", "property"}
 DEALS = FINANCING | HISTORICAL | {"production", "merger", "acquisition"}
@@ -163,7 +185,6 @@ CREATE INDEX cp ON c(province);
 CREATE INDEX cst ON c(sector);
 CREATE INDEX ck ON c(kind);
 CREATE INDEX cd ON c(incorporation_year DESC,incorporated DESC);
-CREATE INDEX ca ON c(last_activity DESC,sort_name);
 CREATE INDEX cr ON c(radar) WHERE radar IS NOT NULL;
 CREATE INDEX cf ON c(amount DESC) WHERE amount IS NOT NULL;
 CREATE INDEX ev1 ON events(company_id,date);
@@ -186,8 +207,11 @@ INSERT INTO lookup(lookup) VALUES('rebuild');
 """
 
 
+_ENCODER = json.JSONEncoder(ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
 def encode(v):
-    return json.dumps(v, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    return _ENCODER.encode(v)
 
 
 def origin(row):
@@ -205,23 +229,21 @@ def origin(row):
 
 def compact(row):
     if row.get("source_key"):
-        for key in (
-            "source_name",
-            "source_url",
-            "source_license",
-            "retrieved_at",
-            "published_at",
-            "license_url",
-            "effective_date",
-        ):
+        for key in _SOURCE:
             row.pop(key, None)
         for key in list(row):
             if row[key] in (None, "", []):
                 row.pop(key)
 
 
-def company_values(item, fx):
-    r = dict(item)
+_COLUMNS = ("id", "name", "province", "city", "region", "sector", "sector_en", "kind", "status")
+_DIRECT = frozenset((*_COLUMNS, "incorporated", "incorporation_year", "status_date"))
+_SOURCE = frozenset(("source_name", "source_url", "source_license", "retrieved_at", "published_at",
+                     "license_url", "effective_date"))
+_COMPACT = _DIRECT | _SOURCE
+
+
+def company_values(r, fx, sort_name=None):
     origin(r)
     if r.get("kind", "unknown") not in ("unknown", "cooperative", "nonprofit", "private", "listed"):
         raise ValueError("Invalid company type")
@@ -248,21 +270,17 @@ def company_values(item, fx):
         r.get("ticker"),
         r.get("secondary"),
     ]
-    basic = [
-        r.pop(k, None)
-        for k in ("id", "name", "province", "city", "region", "sector", "sector_en", "kind", "status")
-    ]
-    r.pop("incorporated", None)
-    r.pop("incorporation_year", None)
-    compact(r)
+    # Keep insertion order and all non-column metadata, including new fields.
+    info = ({k: v for k, v in r.items() if k not in _COMPACT and v not in (None, "", [])}
+            if r.get("source_key") else {k: v for k, v in r.items() if k not in _DIRECT})
     return (
-        *basic,
+        *map(r.get, _COLUMNS),
         day,
         year,
-        valid_day(r.pop("status_date", None)),
-        norm(basic[1]),
+        valid_day(r.get("status_date")),
+        norm(r["name"]) if sort_name is None else sort_name,
         " ".join(str(x) for x in terms if x),
-        encode(r),
+        encode(info),
         value,
     )
 
@@ -387,7 +405,7 @@ def audit(db):
     return dict(zip(("linked", "participations", "priced", "beneficiaries", "investors", "converted"), result))
 
 
-def load_index(conn, companies, events, support, rates, sources, production=None):
+def load_index(conn, companies, events, support, rates, sources, production=None, manifest=None):
     fx = FX(rates)
     conn.executescript(SCHEMA)
     # Only join approved, unique (legal name or confirmed alias, jurisdiction)
@@ -396,20 +414,26 @@ def load_index(conn, companies, events, support, rates, sources, production=None
 
     def rows():
         for item in intelligence.companies(companies):
-            codes = {
-                (item.get("province"), norm(x)) for x in [item["name"], *(item.get("aliases") or [])] if x
-            }
+            folded = norm(item["name"])
+            province = item.get("province")
             priority = item.get("editorial") or item["id"].startswith("sec-")
-            matches = {keys[k] for k in codes if keys.get(k)}
-            if len(matches) == 1:
-                existing, lic = next(iter(matches))
+            if priority or item.get("aliases"):
+                codes = {(province, folded)}
+                codes.update((province, norm(x)) for x in item.get("aliases") or () if x)
+                matches = {keys[k] for k in codes if keys.get(k)}
+                match = next(iter(matches)) if len(matches) == 1 else None
+            else:
+                # A single legal name cannot produce a multi-alias collision.
+                match = keys.get((province, folded))
+            if match:
+                existing, lic = match
                 if lic != item["source_license"] and (priority or item.get("province")):
                     conn.execute("INSERT OR IGNORE INTO alias VALUES(?,?)", (item["id"], existing))
                     continue
             if priority:
                 for k in codes:
                     keys[k] = (item["id"], item["source_license"]) if k not in keys else None
-            yield company_values(item, fx)
+            yield company_values(item, fx, folded)
 
     conn.executemany(
         "INSERT INTO c(id,name,province,city,region,sector,sector_en,kind,status,incorporated,"
@@ -479,6 +503,7 @@ def load_index(conn, companies, events, support, rates, sources, production=None
       WHERE c.id=e.company_id""",
         ((today() - timedelta(days=730)).isoformat(),) * 2,
     )
+    conn.execute("CREATE INDEX ca ON c(last_activity DESC,sort_name)")
     conn.execute("CREATE INDEX c_support ON c(aid DESC) WHERE aid IS NOT NULL")
     conn.execute("CREATE INDEX c_enrich ON c(enriched DESC,last_activity DESC,sort_name)")
     conn.executemany("UPDATE c SET enriched=1 WHERE id=? AND json_extract(info,'$.reviewed') IS NOT NULL",
@@ -531,12 +556,14 @@ def load_index(conn, companies, events, support, rates, sources, production=None
         }
         for k, x in sources.items()
     }
+    if manifest is not None:
+        counts["manifest"] = manifest
     conn.execute("INSERT INTO meta VALUES(?)", (encode(counts),))
     conn.commit()
     return counts
 
 
-def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, production=None):
+def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, production=None, manifest=None):
     global _pending
     from app.services import private_deals as deals, pm_culture
     from itertools import chain
@@ -570,6 +597,7 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, producti
             fx["rates"],
             directory.manifest()["sources"] if directory else {},
             (production or json.loads(pm_culture.SEED.read_text("utf8"))) if directory else None,
+            manifest,
         )
         if not counts["deals"] or (directory and not counts["support"]):
             raise ValueError("Incomplete private market inputs")
@@ -578,6 +606,11 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, producti
             current()  # Validate the entire reference registry before publication.
         if conn.execute("PRAGMA quick_check").fetchone()[0] != "ok":
             raise ValueError("Invalid private index")
+        if manifest is not None:
+            from app.services import pm_manifest
+
+            if pm_manifest.create(source, fx_path, production) != manifest:
+                raise ValueError("Private market inputs changed during build")
         conn.close()
         conn = None
         os.replace(dest, path)
@@ -603,7 +636,8 @@ def restore():
             with closing(_open(INDEX)) as db:
                 if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                     return None
-                counts = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
+                (record,) = db.execute("SELECT value FROM meta LIMIT 2").fetchall()
+                counts = json.loads(record[0])
                 if counts["initializing"] is not False:
                     return None
                 for key, source in (
@@ -611,6 +645,8 @@ def restore():
                 ):
                     if not counts[key] or db.execute("SELECT count(*) FROM " + source).fetchone()[0] != counts[key]:
                         return None
+                if counts.get("manifest") and not db.execute("SELECT 1 FROM lookup_idx LIMIT 1").fetchone():
+                    return None
                 if not db.execute("SELECT 1 FROM lookup LIMIT 1").fetchone():
                     return None
         except (sqlite3.Error, ValueError, KeyError, TypeError, OSError):
