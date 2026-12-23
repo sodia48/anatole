@@ -29,7 +29,7 @@ import {
   getInstitutionSecurityHoldings,
   getInstitutionsSnapshot,
 } from "@/lib/api";
-import { localeFor, pick } from "@/lib/i18n";
+import { localeFor } from "@/lib/i18n";
 import type {
   InstitutionDetail,
   InstitutionFlow,
@@ -107,30 +107,6 @@ function countryLabel(country: string, language: "fr" | "en"): string {
   return country;
 }
 
-function statusLabel(status: InstitutionHoldingStatus, language: "fr" | "en"): string {
-  const labels: Record<InstitutionHoldingStatus, [string, string]> = {
-    new: ["Nouvelle position", "New position"],
-    increased: ["Position augmentée", "Increased position"],
-    reduced: ["Position réduite", "Reduced position"],
-    closed: ["Position fermée", "Closed position"],
-    unchanged: ["Position inchangée", "Unchanged position"],
-  };
-  return pick(language, ...labels[status]);
-}
-
-function StatusBadge({
-  status,
-  language,
-}: {
-  status: InstitutionHoldingStatus;
-  language: "fr" | "en";
-}) {
-  return (
-    <span className={`${styles.statusBadge} ${styles[`status_${status}`]}`}>
-      {statusLabel(status, language)}
-    </span>
-  );
-}
 
 function Disclosure({ language }: { language: "fr" | "en" }) {
   const tr=useCopy(language);
@@ -273,12 +249,7 @@ function Radar({
     reduced: snapshot.top_reduced,
     closed: snapshot.top_closed,
   };
-  const tabLabels: Record<RadarTab, [string, string]> = {
-    increased: ["Plus accumulés", "Most accumulated"],
-    new: ["Nouvelles positions", "New positions"],
-    reduced: ["Plus réduits", "Most reduced"],
-    closed: ["Plus fermés", "Most closed"],
-  };
+  const tabLabels = {increased:tr.rise,new:tr.newpositions,reduced:tr.drop,closed:tr.exits};
 
   return (
     <aside className={styles.radar}>
@@ -288,7 +259,7 @@ function Radar({
       <div className={styles.tabList} role="tablist" aria-label={tr.radarcategory}>
         {(Object.keys(tabLabels) as RadarTab[]).map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {pick(language, ...tabLabels[key])}
+            {tabLabels[key]}
           </button>
         ))}
       </div>
@@ -321,6 +292,7 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
   const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<InstitutionFlow | null>(null);
   const request = useRef(0);
+  const [refresh, retry] = useState(0);
   const [searchedQuery, setSearchedQuery] = useState("");
   const [positions, setPositions] = useState<InstitutionSecuritySearch | null>(null);
   const [positionsLoading, setPositionsLoading] = useState(false);
@@ -332,17 +304,16 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
     const ticket = ++request.current;
     setPositionsLoading(false);
     setLoading(true);
-    setSearchedQuery(value.trim());
-    setResult(null);
     setError(null);
-    setPositions(null);
     try {
       const activity = await getInstitutionSecurityActivity(value, signal);
       if (ticket !== request.current || signal?.aborted) return;
+      setPositions(null);
       setResult(activity);
       setSearchedQuery(value.trim());
     } catch (caught) {
       if (ticket !== request.current || signal?.aborted) return;
+      setSearchedQuery(value.trim());
       setError(caught instanceof Error ? caught.message : tr.searchunavailable);
       setResult(null);
     } finally {
@@ -359,7 +330,10 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!loading) void search(query);
+    if (!loading) {
+      retry(n => n + 1);
+      void search(query);
+    }
   }
 
   async function loadPositions(offset = 0) {
@@ -419,7 +393,7 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
               <p>{tr.reportedholdings} · {positions.total} · {quarterLabel(positions.report_period, language)}</p>
               <ul>{positions.results.map((position) => <li key={`${position.cik}-${position.cusip}-${position.security_class}-${position.put_call ?? ""}`}>
                 <Link href={`/institutions/${position.cik}`}>{position.institution_name}</Link>
-                <span>{statusLabel(position.status, language)} · {formatNumber(position.shares, locale)} · {formatMoney(position.value, locale)}</span>
+                <span>{tr[`position_${position.status}`]} · {formatNumber(position.shares, locale)} · {formatMoney(position.value, locale)}</span>
                 <a href={position.filing_url} target="_blank" rel="noreferrer">SEC <ExternalLink aria-hidden="true" size={12} /></a>
               </li>)}</ul>
               <div className={styles.pager}>
@@ -432,7 +406,7 @@ function ActivitySearch({ language, locale, managers, initialQuery = "" }: { lan
         )
       )}
     </section>
-    <Markets language={language} managers={managers} query={query.trim()} choose={value=>{setQuery(value);if(value) void search(value)}} /></>
+    <Markets refresh={refresh} language={language} managers={managers} query={query.trim()} choose={value=>{setQuery(value);if(value) void search(value)}} /></>
   );
 }
 
@@ -547,12 +521,7 @@ export function InstitutionsClient({ initialSecurity = "" }: { initialSecurity?:
         <div><span>{tr.latestfilings}</span><strong>{latestFilings.length}</strong></div>
       </section>
       <nav className={styles.viewTabs} aria-label={tr.institutionviews}>
-        {([
-          ["overview", "Vue d’ensemble", "Overview"],
-          ["managers", "Gestionnaires", "Managers"],
-          ["securities", "Titres", "Securities"],
-          ["radar", "Radar", "Radar"],
-        ] as const).map(([key, fr, en]) => <button key={key} type="button" aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>{pick(language, fr, en)}</button>)}
+        {(["overview","managers","securities","radar"] as const).map(key => <button key={key} type="button" aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}>{tr[key]}</button>)}
       </nav>
       {view === "overview" && <section className={styles.directory}>
           <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{tr.lATESTFILINGS}</span><h2>{tr.verifiedfilings}</h2></div><button className={styles.textButton} type="button" onClick={() => setView("managers")}>{tr.allmanagers} <ArrowUpRight aria-hidden="true" size={14} /></button></div>
@@ -670,12 +639,12 @@ export function InstitutionDetailClient() {
       <Disclosure language={language} />
       <section className={styles.holdingsPanel} aria-busy={loading}>
         <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{tr.rEPORTEDHOLDINGS}</span><h2>{tr.quarterlycomparison}</h2><p>{formatDate(detail.previous_report_period, locale)} → {formatDate(institution.report_period, locale)}</p></div><strong>{formatNumber(holdingsTotal, locale)}</strong></div>
-        <div className={styles.holdingTabs} role="tablist" aria-label={tr.holdingstatus}>{(["all", ...STATUS_ORDER.slice(0, 4)] as HoldingFilter[]).map((status) => <button key={status} type="button" role="tab" aria-selected={filter === status} onClick={() => { setOffset(0); setFilter(status); }}>{status === "all" ? tr.all : statusLabel(status, language)}</button>)}</div>
+        <div className={styles.holdingTabs} role="tablist" aria-label={tr.holdingstatus}>{(["all", ...STATUS_ORDER.slice(0, 4)] as HoldingFilter[]).map((status) => <button key={status} type="button" role="tab" aria-selected={filter === status} onClick={() => { setOffset(0); setFilter(status); }}>{status === "all" ? tr.all : tr[`position_${status}`]}</button>)}</div>
         <div className={styles.filters}>
           <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{tr.searchaholding}</span><input aria-label={tr.searchaholding} value={query} maxLength={80} onChange={(event) => { setOffset(0); setQuery(event.target.value); }} placeholder={tr.tickerissuerorCUSIP} /></label>
           <label><span>{tr.sortby}</span><select value={sort} onChange={(event) => { setOffset(0); setSort(event.target.value as HoldingSort); }}><option value="weight">{tr.weight}</option><option value="value">{tr.value}</option><option value="shares">∆ {tr.shares}</option><option value="percent">∆ %</option></select></label>
         </div>
-        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr><th>Ticker</th><th>{tr.issuer}</th><th>{tr.quantity}</th><th>{tr.sharechange}</th><th>{tr.change}</th><th>{tr.reportedvalue}</th><th>{tr.portfolioweight}</th><th>{tr.status}</th></tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td data-label="Ticker"><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td data-label={tr.issuer}>{holding.issuer}<small>{holding.security_class==='COM'?tr.commonshares:holding.security_class}</small></td><td data-label={tr.quantity}>{formatNumber(holding.shares, locale)} {holding.amount_type==="SH"?tr.shares:holding.amount_type==="PRN"?tr.principal:""}</td><td data-label={tr.sharechange} className={holding.share_change >= 0 ? styles.positive : styles.negative}>{formatSigned(holding.share_change, locale)}</td><td data-label={tr.change} className={(holding.share_change_percent ?? 0) >= 0 ? styles.positive : styles.negative}>{formatPercent(holding.share_change_percent, locale)}</td><td data-label={tr.reportedvalue}>{formatMoney(holding.value, locale)}</td><td data-label={tr.portfolioweight}>{formatPercent(holding.portfolio_weight_percent, locale)}</td><td data-label={tr.status}><StatusBadge status={holding.status} language={language} /></td></tr>)}</tbody></table></div></> : <p className={styles.emptyInline}>{tr.noholdingmatchesthese}</p>}
+        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr><th>Ticker</th><th>{tr.issuer}</th><th>{tr.quantity}</th><th>{tr.sharechange}</th><th>{tr.change}</th><th>{tr.reportedvalue}</th><th>{tr.portfolioweight}</th><th>{tr.status}</th></tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td data-label="Ticker"><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td data-label={tr.issuer}>{holding.issuer}<small>{holding.security_class==='COM'?tr.commonshares:holding.security_class}</small></td><td data-label={tr.quantity}>{formatNumber(holding.shares, locale)} {holding.amount_type==="SH"?tr.shares:holding.amount_type==="PRN"?tr.principal:""}</td><td data-label={tr.sharechange} className={holding.share_change >= 0 ? styles.positive : styles.negative}>{formatSigned(holding.share_change, locale)}</td><td data-label={tr.change} className={(holding.share_change_percent ?? 0) >= 0 ? styles.positive : styles.negative}>{formatPercent(holding.share_change_percent, locale)}</td><td data-label={tr.reportedvalue}>{formatMoney(holding.value, locale)}</td><td data-label={tr.portfolioweight}>{formatPercent(holding.portfolio_weight_percent, locale)}</td><td data-label={tr.status}><span className={`${styles.statusBadge} ${styles[`status_${holding.status}`]}`}>{tr[`position_${holding.status}`]}</span></td></tr>)}</tbody></table></div></> : <p className={styles.emptyInline}>{tr.noholdingmatchesthese}</p>}
         {typeof detail.holdings_total === "number" && (holdingsTotal > HOLDINGS_PER_PAGE || offset > 0) && <div className={styles.pager}><button type="button" disabled={loading || offset === 0} onClick={() => setOffset((current) => Math.max(0, current - HOLDINGS_PER_PAGE))}>{tr.previous}</button><span>{formatNumber(holdingsTotal ? offset + 1 : 0, locale)}–{formatNumber(Math.min(offset + HOLDINGS_PER_PAGE, holdingsTotal), locale)} / {formatNumber(holdingsTotal, locale)}</span><button type="button" disabled={loading || offset + HOLDINGS_PER_PAGE >= holdingsTotal} onClick={() => setOffset((current) => current + HOLDINGS_PER_PAGE)}>{tr.next}</button></div>}
       </section>
       <SourcePanel sources={detail.source_statuses} generatedAt={detail.generated_at} language={language} />
