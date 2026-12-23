@@ -1,5 +1,7 @@
 "use client";
 
+import type { QualityCopy } from "@/app/parametres/quality-copy";
+import { ObservationLine } from "@/components/ObservationLine";
 import { usePageCopy } from "@/components/workspace/PageCopy";
 
 import {
@@ -49,62 +51,15 @@ function sourceStatusLabel(status: DataQualitySource["status"], language: Anatol
   return pick(language, labels[status][0], labels[status][1]);
 }
 
-function ageLabel(seconds: number | null, language: AnatoleLanguage): string {
-  if (seconds === null) return pick(language, "Aucun cache actif", "No active cache");
+function ageLabel(seconds: number | null): string {
+  if (seconds == null) return "—";
   if (seconds < 60) return `${Math.round(seconds)} s`;
   if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
   return `${(seconds / 3600).toFixed(1)} h`;
 }
 
-const QUALITY_METRIC_EN: Record<string, { label: string; detail: (value: string) => string }> = {
-  provider: { label: "Provider mode", detail: () => "Active source for market quotes and history." },
-  coverage: { label: "Average coverage", detail: (value) => `${value.split(" ")[0]} healthy sources are currently tracked.` },
-  upstream: { label: "Upstream failures", detail: () => "Failed requests among external data calls." },
-  retries: { label: "External retries", detail: () => "Peak concurrent requests; the global limit is configured at 6." },
-  "api-5xx": { label: "API 5xx errors", detail: () => "5xx responses among requests received by the current process." },
-  "api-p95": { label: "API p95 latency", detail: () => "Requests exceeding the 2.5-second slow-request threshold." },
-  uptime: { label: "Process uptime", detail: () => "Elapsed time since the current FastAPI process started." },
-};
-
-const SOURCE_EN: Record<string, { label: string; category: string; detail: string }> = {
-  quotes: { label: "TSX 60 quotes", category: "Market", detail: "Price, session change, volume, and market breadth." },
-  "screener-tsx60": { label: "TSX 60 screener", category: "Analysis", detail: "History, RSI, momentum, relative volume, and score." },
-  "screener-composite": { label: "S&P/TSX Composite screener", category: "Analysis", detail: "Composite universe, history, RSI, momentum, relative volume, and score." },
-  "tsx-composite-universe": { label: "S&P/TSX Composite universe", category: "Market", detail: "Operational list of Canadian Composite companies, excluding cash and derivatives." },
-  "etf-directory": { label: "ETF directory", category: "ETF", detail: "The full directory remains available while quotes are enriched in the background." },
-  "etf-holdings": { label: "ETF holdings", category: "ETF", detail: "Holdings are loaded on demand and then cached." },
-  news: { label: "Official news", category: "Discovery", detail: "Official RSS/Atom feeds with deduplication and lexical sentiment." },
-  calendar: { label: "Economic calendar", category: "Discovery", detail: "Official Canadian events with importance and categories." },
-  psychology: { label: "Market psychology", category: "Analysis", detail: "Momentum, volatility, trend, and sector leadership." },
-  ipo: { label: "IPOs and new listings", category: "Discovery", detail: "Official Canadian and U.S. sources." },
-  insiders: { label: "Insider transactions", category: "Discovery", detail: "On-demand scans cached by market, period, and universe." },
-  fundamentals: { label: "Fundamentals", category: "Companies", detail: "Earnings, financial statements, and consensus loaded on demand." },
-};
-
-const ENDPOINT_EN: Record<string, { label: string; detail: string }> = {
-  "/health": { label: "API health", detail: "Local liveness with no external dependency." },
-  "/api/v1/market/cockpit": { label: "Cockpit", detail: "The cache is preserved during a temporary outage." },
-  "/api/v1/discovery/screener": { label: "Screener", detail: "Separate TSX 60 and Composite caches with batched history and concurrency limits." },
-  "/api/v1/discovery/etfs/{ticker}/holdings": { label: "ETF holdings", detail: "On-demand loading with holdings cache." },
-  "/api/v1/discovery/ipo": { label: "IPO", detail: "TMX and SEC EDGAR; latest data is retained as fallback." },
-  "/api/v1/discovery/insiders": { label: "Insiders", detail: "Limited scans protect the public API." },
-  "/api/v1/analysis/terminal": { label: "Pro Terminal", detail: "Reuses Cockpit and Screener caches." },
-  "/api/v1/workspace/portfolio": { label: "Portfolio", detail: "On-demand analysis; positions are stored only in the browser." },
-  "/api/v1/reliability/status": { label: "Observability v0.8", detail: "Latency, 5xx rate, recent errors, and beta reports for the current process." },
-};
-
-function recommendationLabel(value: string, language: AnatoleLanguage): string {
-  if (language === "fr") return value;
-  if (value.includes("mode démonstration")) return "The provider is in demo mode; enable MARKET_DATA_PROVIDER=yahoo in production.";
-  if (value.includes("échec upstream")) return "The upstream failure rate is high; inspect Render logs using the X-Request-ID.";
-  if (value.includes("nombreux retries")) return "Public sources require many retries; avoid repeated manual refreshes.";
-  if (value.includes("HTTP 5xx")) return "The process HTTP 5xx rate exceeds 1%; use the X-Request-ID to isolate affected routes.";
-  if (value.includes("p95")) return "The p95 response time exceeds 2.5 seconds; review slow routes before the next deployment.";
-  if (value.includes("cartes dégradées")) return "Review the degraded cards below to identify the affected source or cache.";
-  return "No urgent action. Inactive sources warm up when their section is first opened.";
-}
-
-export function DataQualityClient({ embedded = false }: { embedded?: boolean }) {
+export function DataQualityClient({ embedded = false, copy }: { embedded?: boolean; copy: QualityCopy }) {
+  const { SOURCE_EN, ENDPOINT_EN, QUALITY_METRIC_EN } = copy;
   const { preferences } = usePreferences();
   const language = preferences.language;
   const words = usePageCopy("DataQualityClient", language);
@@ -155,6 +110,7 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
     [snapshot],
   );
   const sources = snapshot?.sources.filter((item) => category === "Toutes" || item.category === category) ?? [];
+  const status = snapshot && (language === "en" ? ({ Excellent: "Excellent", Bon: "Good", "Dégradé": "Degraded", Critique: "Critical" } as Record<string, string>)[snapshot.overall_status] ?? snapshot.overall_status : snapshot.overall_status);
   const healthyCount = snapshot?.sources.filter((item) => item.status === "healthy").length ?? 0;
   const degradedCount = snapshot?.sources.filter((item) => ["degraded", "stale", "unavailable"].includes(item.status)).length ?? 0;
 
@@ -171,7 +127,7 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
         </div>
         <div className={"anatole-ws_heroMetric__"}>
           <strong>{snapshot ? snapshot.overall_score.toFixed(0) : "—"}</strong>
-          <span>{snapshot ? (language === "en" ? ({ Excellent: "Excellent", Bon: "Good", "Dégradé": "Degraded", Critique: "Critical" } as Record<string, string>)[snapshot.overall_status] ?? snapshot.overall_status : snapshot.overall_status) : words.analysis}</span>
+          <span>{snapshot ? status : words.analysis}</span>
           <small>{healthyCount} {pick(language, `source${healthyCount > 1 ? "s" : ""} saine${healthyCount > 1 ? "s" : ""}`, `healthy source${healthyCount === 1 ? "" : "s"}`)} · {degradedCount} {words.to_monitor}</small>
         </div>
       </section>
@@ -200,8 +156,8 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
               return (
               <article className={`panel ${"anatole-ws_kpiCard__"}`} key={metric.key}>
                 <span>{copy?.label ?? metric.label}</span>
-                <strong className={metric.status === "healthy" ? "anatole-ws_positive__" : metric.status === "critical" ? "anatole-ws_negative__" : metric.status === "degraded" ? "anatole-ws_info__" : ""}>{metric.value}</strong>
-                <small>{copy?.detail(metric.detail) ?? metric.detail}</small>
+                <strong className={metric.status === "healthy" ? "anatole-ws_positive__" : metric.status === "critical" ? "anatole-ws_negative__" : metric.status === "degraded" ? "anatole-ws_info__" : ""}>{metric.key === "provider" && language === "en" ? snapshot.provider_mode === "demo" ? "Demo" : "Public data" : metric.value}</strong>
+                <small>{copy?.detail ?? metric.detail}</small>
               </article>
               );
             })}
@@ -239,7 +195,7 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
           <section className={`panel ${"anatole-ws_panel__"}`}>
             <div className={"anatole-ws_sectionHeading__"}>
               <div><span className="eyebrow">SOURCES</span><h2>{words.coverage_and_freshness}</h2><p>{sources.length} {pick(language, `source${sources.length > 1 ? "s" : ""} affichée${sources.length > 1 ? "s" : ""}`, `source${sources.length === 1 ? "" : "s"} shown`)}</p></div>
-              <span className={`${"anatole-ws_statusPill__"} ${snapshot.overall_score >= 80 ? "anatole-ws_statusHealthy__" : snapshot.overall_score >= 55 ? "anatole-ws_statusDegraded__" : "anatole-ws_statusUnavailable__"}`}>{snapshot.overall_status}</span>
+              <span className={`${"anatole-ws_statusPill__"} ${snapshot.overall_score >= 80 ? "anatole-ws_statusHealthy__" : snapshot.overall_score >= 55 ? "anatole-ws_statusDegraded__" : "anatole-ws_statusUnavailable__"}`}>{status}</span>
             </div>
             <div className={"anatole-ws_sourceGrid__"}>
               {sources.map((source) => (
@@ -248,12 +204,20 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
                   <div><small>{language === "en" ? SOURCE_EN[source.key]?.category ?? source.category : source.category}</small><h3>{language === "en" ? SOURCE_EN[source.key]?.label ?? source.label : source.label}</h3></div>
                     <span className={`${"anatole-ws_statusPill__"} ${sourceStatusClass(source.status)}`}>{sourceStatusLabel(source.status, language)}</span>
                   </div>
-                  <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 10, lineHeight: 1.55 }}>{language === "en" ? SOURCE_EN[source.key]?.detail ?? source.detail : source.detail}</p>
+                  <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 12, lineHeight: 1.55 }}>{language === "en" ? SOURCE_EN[source.key]?.detail ?? source.detail : source.detail}</p>
                   <div>
-                    <div className={"anatole-ws_sourceMeta__"}><span>{words.coverage}</span><strong>{source.coverage_percent.toFixed(0)} %</strong></div>
-                    <div className={"anatole-ws_coverageBar__"} style={{ marginTop: 7 }}><i style={{ width: `${source.coverage_percent}%` }} /></div>
+                    <div className="anatole-ws_sourceMeta__"><span>{words.coverage}</span><strong>
+                      {source.coverage_percent == null ? words.unknown_coverage :
+                        `${source.coverage_count ?? "—"}/${source.coverage_total ?? "—"} · ${source.coverage_percent.toFixed(1)} %`}
+                    </strong></div>
+                    {source.coverage_percent != null && <div className="anatole-ws_coverageBar__" style={{ marginTop: 7 }}><i style={{ width: `${source.coverage_percent}%` }} /></div>}
+                    <ObservationLine value={source.quality} source language={language} stale={snapshot.stale || !!error} />
+                    <small>{words.technical_health} · {source.technical_status === "ok" ? "OK" : source.technical_status === "unknown" || !source.technical_status ? words.unknown : sourceStatusLabel(source.technical_status, language)}
+                      {" · Cache "}{ageLabel(source.cache_age_seconds ?? null)}
+                    </small>
+                    <small style={{ display: "block" }}>{words.rights} · {source.limitation === "on_demand" ? words.on_demand : source.limitation === "feed" ? words.feed : source.limitation === "delayed" ? words.may_delay : "—"}</small>
                   </div>
-                  <div className={"anatole-ws_sourceMeta__"}><span><Database size={11} /> {source.source}</span><span><Clock3 size={11} /> {ageLabel(source.freshness_seconds, language)}</span>{source.item_count !== null ? <span>{source.item_count} {pick(language, `élément${source.item_count > 1 ? "s" : ""}`, `item${source.item_count === 1 ? "" : "s"}`)}</span> : null}</div>
+                  <div className={"anatole-ws_sourceMeta__"}><span><Database size={11} /> {source.source}</span><span><Clock3 size={11} /> {words.age} {ageLabel(source.freshness_seconds)}</span>{source.item_count !== null ? <span>{source.item_count} {pick(language, `élément${source.item_count > 1 ? "s" : ""}`, `item${source.item_count === 1 ? "" : "s"}`)}</span> : null}</div>
                 </article>
               ))}
             </div>
@@ -278,7 +242,7 @@ export function DataQualityClient({ embedded = false }: { embedded?: boolean }) 
               <div className={"anatole-ws_compactList__"}>
                 {snapshot.recommendations.map((item, index) => (
                   <div className={"anatole-ws_recommendation__"} key={item}>
-                    <div className={"anatole-ws_instrument__"}><span className={"anatole-ws_symbolBadge__"}>{index + 1}</span><span><b>{recommendationLabel(item, language)}</b></span></div>
+                    <div className={"anatole-ws_instrument__"}><span className={"anatole-ws_symbolBadge__"}>{index + 1}</span><span><b>{language === "fr" ? item : copy.recommendations.find(([key]) => item.includes(key))?.[1] ?? item}</b></span></div>
                   </div>
                 ))}
               </div>

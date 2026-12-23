@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
+from app.schemas.stocks import Observation
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -499,6 +500,7 @@ class AlertEvaluateRequest(BaseModel):
 
 
 class AlertEvaluation(BaseModel):
+    quality: Observation | None = None
     id: str
     symbol: str
     name: str
@@ -675,7 +677,14 @@ class DataQualitySource(BaseModel):
     label: str
     category: str
     status: Literal["healthy", "degraded", "stale", "unavailable", "idle"]
-    coverage_percent: float = Field(ge=0, le=100)
+    quality: Observation | None = None
+    technical_status: Literal["ok", "degraded", "unavailable", "unknown"] = "unknown"
+    cache_age_seconds: float | None = None
+    coverage_percent: float | None = Field(default=None, ge=0, le=100)
+    coverage_total: int | None = None
+    coverage_count: int | None = None
+    rights: Literal["unknown"] = "unknown"
+    limitation: Literal["delayed", "on_demand", "feed", "unknown"] = "unknown"
     freshness_seconds: float | None = None
     item_count: int | None = None
     source: str

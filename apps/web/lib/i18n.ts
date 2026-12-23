@@ -1,3 +1,5 @@
+import type { Observation } from "@/lib/types";
+
 export type AnatoleLanguage =
   | "fr"
   | "en";
@@ -242,4 +244,37 @@ export function localizeFeedDetail(
   };
 
   return known[cleaned] ?? cleaned;
+}
+
+const observationLabels = {
+  unknown: ["Inconnu", "Unknown"], stale: ["Périmé", "Stale"], fresh: ["Récent", "Fresh"],
+  delayed: ["Différé", "Delayed"], closed: ["Marché fermé", "Market closed"], open: ["Marché ouvert", "Market open"],
+  demo: ["Démo", "Demo"], missing_currency: ["Devise inconnue", "Currency unknown"],
+  missing_exchange: ["Bourse inconnue", "Exchange unknown"], market_conflict: ["Marché incohérent", "Market mismatch"],
+  missing_volume: ["Volume inconnu", "Volume unknown"], fx_unavailable: ["Change indisponible", "FX unavailable"],
+  history: ["Historique insuffisant", "History unavailable"], source_unavailable: ["Source indisponible", "Source unavailable"],
+  cache_fallback: ["Repli sur cache", "Cached fallback"],
+  available: ["Disponible", "Available"], unavailable: ["Indisponible", "Unavailable"],
+  official: ["Officiel", "Official"], provider: ["Fournisseur", "Provider"], derived: ["Calcul", "Derived"], estimate: ["Estimation", "Estimate"],
+};
+
+export function observationText({ value, language, stale, source }: {
+  value?: Observation | null; language: "fr" | "en"; stale?: boolean; source?: boolean;
+}) {
+  const en = language === "en";
+  const label = (key: keyof typeof observationLabels) => observationLabels[key]?.[+en];
+  const date = (s: string) => new Date(s).toLocaleString(language + "-CA");
+  const q = value;
+  if (!q && !stale) return null;
+  const parts = [
+    (stale || q?.fallback) && label("cache_fallback"),
+    q && (source || q.provenance === "demo") && label(q.provenance),
+    q && source && label(q.availability),
+    q?.reason && !["demo", "cache_fallback"].includes(q.reason) && label(q.reason),
+    q && q.session !== "unknown" && label(q.session),
+    q && (q.freshness === "unknown" ? (en ? "Freshness unknown" : "Fraîcheur inconnue") : label(q.freshness)),
+    q?.as_of && (en ? "Observed " : "Observation ") + date(q.as_of),
+    q && (en ? "Checked " : "Contrôle ") + date(q.checked_at),
+  ];
+  return parts.filter(Boolean).join(" · ");
 }

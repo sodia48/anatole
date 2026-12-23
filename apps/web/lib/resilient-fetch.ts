@@ -136,7 +136,7 @@ function cacheStorage(url: string): Storage | null {
 
 async function storeLastGood(response: Response, url: string, id: string): Promise<void> {
   const storage = cacheStorage(url);
-  if (!storage || !response.ok) return;
+  if (!storage || !response.ok || response.headers.get("X-Anatole-Stale") === "true") return;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return;
 

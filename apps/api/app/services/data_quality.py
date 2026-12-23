@@ -6,6 +6,10 @@ from typing import Any
 
 from app.core.resilience import shared_http_client
 from app.core.telemetry import reliability_monitor
+from app.data.etf_catalog import ETF_CATALOG
+from app.schemas.stocks import Observation
+from app.services.observations import market_observation
+from app.services.tsx60 import TSX60
 from app.schemas.workspace import (
     DataQualityEndpoint,
     DataQualityMetric,
@@ -56,35 +60,83 @@ def _cached_source(
     label: str,
     category: str,
     cached,
-    cached_at: float,
-    ttl: float,
     count: int,
     source: str,
     detail: str,
-    coverage: float,
-    degraded: bool = False,
+    cached_at: float = 0,
+    ttl: float | None = None,
+    coverage: tuple[int, int] | None = None,
+    feeds=(),
+    quotes=None,
+    on_demand: bool = False,
+    official: bool = False,
 ) -> DataQualitySource:
+    checked = datetime.now(UTC)
     age = _age(cached_at)
-    if cached is None:
+    expired = age is not None and ttl is not None and age > ttl
+    states = [feed.status for feed in feeds]
+    failed = bool(states) and all(s == "unavailable" for s in states)
+    impaired = any(s not in {"ok", "available"} for s in states)
+    fallback = expired or "stale" in states or (failed and count > 0)
+    technical = "unknown"
+    if failed:
+        technical = "unavailable"
+    elif impaired or expired:
+        technical = "degraded"
+    elif states or (cached is not None and age is not None):
+        technical = "ok"
+
+    # Feed statuses can establish a successful empty response. For an
+    # unobserved or failed feed the number of actual records is unknown.
+    available = cached is not None and (count > 0 or bool(states) and not impaired)
+    availability = "available" if available else "unavailable" if failed else "unknown"
+    quality = Observation(
+        checked_at=checked, availability=availability, fallback=fallback,
+        provenance="official" if official else "derived" if category == "Analyse" else "provider",
+        reason="source_unavailable" if failed else "cache_fallback" if fallback else None,
+    )
+    if quotes:
+        dates = [getattr(q, "quote_as_of", None) or getattr(q, "timestamp", None) for q in quotes]
+        oldest = min(dates) if all(isinstance(d, datetime) and d.tzinfo for d in dates) else None
+        quality = market_observation(
+            oldest, checked, currency="CAD", eastern=True,
+            delayed=any(getattr(q, "delayed", True) for q in quotes),
+            demo=any(getattr(q, "source", "").startswith("demo") for q in quotes),
+            fallback=fallback or any(getattr(q, "fallback", False)
+                                     or getattr(getattr(q, "quality", None), "fallback", False)
+                                     for q in quotes),
+        )
+        quality.availability = availability
+    # Publication, planned event and build times are not observation times.
+    seconds = ((checked - quality.as_of).total_seconds()
+               if quality.as_of and quality.as_of <= checked else None)
+    covered, total = coverage if coverage and available else (None, None)
+    percent = 100 * covered / total if total and covered is not None else None
+    if failed and not available:
+        status = "unavailable"
+    elif cached is None:
         status = "idle"
-        detail = f"{detail} Pas encore réchauffé depuis le dernier démarrage."
-    elif age is not None and age > ttl * 2:
+    elif quality.freshness == "stale" or quality.fallback:
         status = "stale"
-    elif count <= 0 or degraded:
+    elif (technical != "ok" or quality.freshness == "unknown"
+          or quality.provenance == "demo" or percent is not None and percent < 100):
         status = "degraded"
     else:
         status = "healthy"
     return DataQualitySource(
-        key=key,
-        label=label,
-        category=category,
-        status=status,
-        coverage_percent=max(0.0, min(100.0, coverage)),
-        freshness_seconds=round(age, 1) if age is not None else None,
-        item_count=count,
-        source=source,
-        detail=detail,
+        key=key, label=label, category=category, status=status, technical_status=technical,
+        coverage_percent=percent, coverage_count=covered, coverage_total=total,
+        freshness_seconds=round(seconds, 1) if seconds is not None else None,
+        cache_age_seconds=round(age, 1) if age is not None else None,
+        quality=quality, item_count=count if available else None, source=source, detail=detail,
+        limitation="on_demand" if on_demand else "feed" if official else "delayed" if quotes else "unknown",
     )
+
+
+def _coverage(rows, expected: set[str]) -> tuple[int, int]:
+    symbols = {getattr(row, "symbol", "") for row in rows}
+    return len(symbols & expected), len(expected)
+
 
 
 class DataQualityService:
@@ -124,6 +176,9 @@ class DataQualityService:
         impaired = [feed.source for feed in calendar_feeds if feed.status != "ok"]
         psychology = psychology_service._cached
         ipo = ipo_service._cached
+        tsx_symbols = {entry.symbol for entry in TSX60}
+        etfs = {entry["ticker"] for entry in ETF_CATALOG}
+        etf_quotes = {k: q for k, q in etf_service._quote_cache.items() if k in etfs}
 
         sources: list[DataQualitySource] = [
             _cached_source(
@@ -136,7 +191,8 @@ class DataQualityService:
                 count=len(cockpit.constituents) if cockpit else 0,
                 source="Yahoo public + secours Anatole",
                 detail="Prix, variation de séance, volume et largeur du marché.",
-                coverage=(len(cockpit.constituents) / 60 * 100 if cockpit else 0),
+                quotes=cockpit.constituents if cockpit else None,
+                coverage=_coverage(cockpit.constituents, tsx_symbols) if cockpit else None,
             ),
             _cached_source(
                 key="screener-tsx60",
@@ -148,7 +204,8 @@ class DataQualityService:
                 count=len(tsx60_screener.items) if tsx60_screener else 0,
                 source="Yahoo public + moteur Anatole",
                 detail="Historique, RSI, momentum, volume relatif et score.",
-                coverage=(len(tsx60_screener.items) / 60 * 100 if tsx60_screener else 0),
+                quotes=tsx60_screener.items if tsx60_screener else None,
+                coverage=_coverage(tsx60_screener.items, tsx_symbols) if tsx60_screener else None,
             ),
             _cached_source(
                 key="screener-composite",
@@ -160,13 +217,7 @@ class DataQualityService:
                 count=len(composite_screener.items) if composite_screener else 0,
                 source="BlackRock XIC + Yahoo public + moteur Anatole",
                 detail="Univers Composite, historique, RSI, momentum, volume relatif et score.",
-                coverage=(
-                    len(composite_screener.items)
-                    / screener_service.composite_max_constituents
-                    * 100
-                    if composite_screener
-                    else 0
-                ),
+                quotes=composite_screener.items if composite_screener else None,
             ),
             _cached_source(
                 key="tsx-composite-universe",
@@ -178,37 +229,28 @@ class DataQualityService:
                 count=len(composite_universe) if composite_universe else 0,
                 source="Positions officielles BlackRock XIC",
                 detail="Liste opérationnelle des sociétés canadiennes du Composite, hors espèces et dérivés.",
-                coverage=(
-                    min(
-                        100.0,
-                        len(composite_universe)
-                        / screener_service.composite_max_constituents
-                        * 100,
-                    )
-                    if composite_universe
-                    else 0
-                ),
+                official=True,
             ),
             _cached_source(
                 key="etf-directory",
                 label="Répertoire ETF",
                 category="ETF",
-                cached=getattr(etf_service, "_quote_cache", None),
+                cached=etf_quotes or None,
                 cached_at=getattr(etf_service, "_last_full_refresh", 0.0),
                 ttl=300,
-                count=len(getattr(etf_service, "_quote_cache", {})),
+                count=len(etf_quotes),
                 source="Catalogue Anatole + Yahoo public",
                 detail="Catalogue complet toujours disponible; cotations enrichies en arrière-plan.",
-                coverage=min(100.0, len(getattr(etf_service, "_quote_cache", {})) / 172 * 100),
+                quotes=list(etf_quotes.values()),
+                coverage=(len(etf_quotes), len(etfs)),
             ),
-            DataQualitySource(
+            _cached_source(
                 key="etf-holdings",
                 label="Participations ETF",
                 category="ETF",
-                status="healthy" if etf_holdings_service._snapshot_cache else "idle",
-                coverage_percent=min(100.0, len(etf_holdings_service._snapshot_cache) / 10 * 100),
-                freshness_seconds=None,
-                item_count=len(etf_holdings_service._snapshot_cache),
+                cached=etf_holdings_service._snapshot_cache or None,
+                on_demand=True,
+                count=len(etf_holdings_service._snapshot_cache),
                 source="Fournisseurs ETF + yfinance",
                 detail="Compositions chargées à la demande puis mises en cache.",
             ),
@@ -222,7 +264,8 @@ class DataQualityService:
                 count=len(news.items) if news else 0,
                 source="Banque du Canada + Statistique Canada",
                 detail="Flux RSS/Atom officiels avec déduplication et sentiment lexical.",
-                coverage=(100 if news and news.items else 0),
+                feeds=getattr(news, "source_statuses", ()),
+                official=True,
             ),
             _cached_source(
                 key="calendar",
@@ -235,9 +278,7 @@ class DataQualityService:
                 source="Banque du Canada + Statistique Canada",
                 detail=("Source(s) en repli ou indisponible(s) — " + ", ".join(impaired)
                         if impaired else "Événements officiels canadiens, importance et catégories."),
-                coverage=(100 * (len(calendar_feeds) - len(impaired)) / len(calendar_feeds)
-                          if calendar_feeds and calendar.events else 0),
-                degraded=bool(impaired),
+                feeds=calendar_feeds, official=True,
             ),
             _cached_source(
                 key="psychology",
@@ -249,7 +290,6 @@ class DataQualityService:
                 count=len(psychology.components) if psychology else 0,
                 source="TSX Composite + largeur TSX 60",
                 detail="Momentum, volatilité, tendance et leadership sectoriel.",
-                coverage=(100 if psychology else 0),
             ),
             _cached_source(
                 key="ipo",
@@ -261,40 +301,32 @@ class DataQualityService:
                 count=len(ipo.items) if ipo else 0,
                 source="TMX + SEC EDGAR",
                 detail="Sources officielles canadiennes et américaines.",
-                coverage=(100 if ipo and ipo.items else 0),
+                feeds=getattr(ipo, "sources", ()), official=True,
             ),
-            DataQualitySource(
+            _cached_source(
                 key="insiders",
                 label="Transactions d’initiés",
                 category="Découverte",
-                status="healthy" if insider_service._snapshot_cache else "idle",
-                coverage_percent=min(100.0, len(insider_service._snapshot_cache) * 20),
-                freshness_seconds=None,
-                item_count=len(insider_service._snapshot_cache),
+                cached=insider_service._snapshot_cache or None, on_demand=True,
+                count=len(insider_service._snapshot_cache),
                 source="SEDI/Yahoo + SEC Form 4",
                 detail="Scans à la demande avec cache par marché, période et univers.",
             ),
-            DataQualitySource(
+            _cached_source(
                 key="fundamentals",
                 label="Fondamentaux",
                 category="Sociétés",
-                status="healthy" if fundamentals_service._cache else "idle",
-                coverage_percent=min(100.0, len(fundamentals_service._cache) / 10 * 100),
-                freshness_seconds=None,
-                item_count=len(fundamentals_service._cache),
+                cached=fundamentals_service._cache or None, on_demand=True,
+                count=len(fundamentals_service._cache),
                 source="Documents officiels + Yahoo statements",
                 detail="Résultats, états financiers et consensus chargés à la demande.",
             ),
         ]
 
-        healthy = sum(item.status == "healthy" for item in sources)
         degraded = sum(item.status in {"degraded", "stale", "unavailable"} for item in sources)
         active_sources = sum(item.status != "idle" for item in sources)
-        average_coverage = (
-            sum(item.coverage_percent for item in sources) / len(sources)
-            if sources
-            else 0.0
-        )
+        measured = [item.coverage_percent for item in sources if item.coverage_percent is not None]
+        average_coverage = sum(measured) / len(measured) if measured else None
 
         provider_penalty = 20 if market_data_service.demo_mode else 0
         failure_penalty = min(25.0, failure_rate * 2.5)
@@ -366,36 +398,36 @@ class DataQualityService:
             DataQualityMetric(
                 key="coverage",
                 label="Couverture moyenne",
-                value=f"{average_coverage:.0f} %",
-                status="healthy" if average_coverage >= 70 else "degraded",
-                detail=f"{healthy} sources saines sur {len(sources)} suivies.",
+                value=f"{average_coverage:.0f} %" if measured else "—",
+                status="neutral" if not measured else "healthy" if average_coverage >= 70 else "degraded",
+                detail=f"{len(measured)} sources avec un dénominateur vérifiable.",
             ),
             DataQualityMetric(
                 key="upstream",
                 label="Échecs upstream",
-                value=f"{failure_rate:.1f} %",
-                status="healthy" if failure_rate < 2 else "degraded" if failure_rate < 8 else "critical",
+                value=f"{failure_rate:.1f} %" if metrics.requests else "—",
+                status="neutral" if not metrics.requests else "healthy" if failure_rate < 2 else "degraded" if failure_rate < 8 else "critical",
                 detail=f"{metrics.failures} échecs sur {metrics.requests} requêtes externes.",
             ),
             DataQualityMetric(
                 key="retries",
                 label="Retries externes",
-                value=f"{retry_rate:.1f} %",
-                status="healthy" if retry_rate < 8 else "degraded",
+                value=f"{retry_rate:.1f} %" if metrics.requests else "—",
+                status="neutral" if not metrics.requests else "healthy" if retry_rate < 8 else "degraded",
                 detail=f"Pic de {metrics.peak_active} requêtes simultanées; limite globale configurée à 6.",
             ),
             DataQualityMetric(
                 key="api-5xx",
                 label="Erreurs API 5xx",
-                value=f"{api_error_rate:.2f} %",
-                status="healthy" if api_error_rate < 1 else "degraded" if api_error_rate < 5 else "critical",
+                value=f"{api_error_rate:.2f} %" if reliability['total_requests'] else "—",
+                status="neutral" if not reliability['total_requests'] else "healthy" if api_error_rate < 1 else "degraded" if api_error_rate < 5 else "critical",
                 detail=f"{reliability['total_5xx']} réponses 5xx sur {reliability['total_requests']} requêtes reçues.",
             ),
             DataQualityMetric(
                 key="api-p95",
                 label="Latence API p95",
-                value=f"{float(reliability['p95_duration_ms']):.0f} ms",
-                status="healthy" if float(reliability["p95_duration_ms"]) < 1500 else "degraded" if float(reliability["p95_duration_ms"]) < 4000 else "critical",
+                value=f"{float(reliability['p95_duration_ms']):.0f} ms" if reliability['total_requests'] else "—",
+                status="neutral" if not reliability['total_requests'] else "healthy" if float(reliability["p95_duration_ms"]) < 1500 else "degraded" if float(reliability["p95_duration_ms"]) < 4000 else "critical",
                 detail=f"{reliability['slow_requests']} requêtes ont dépassé 2,5 secondes.",
             ),
             DataQualityMetric(

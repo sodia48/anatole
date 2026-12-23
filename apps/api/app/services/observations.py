@@ -1,0 +1,114 @@
+"""Market observations. Checking a cache must never re-date a trade."""
+
+from datetime import UTC, datetime, timedelta
+from math import isfinite
+from zoneinfo import ZoneInfo
+
+from app.schemas.stocks import Observation, Quote
+
+_EASTERN = ZoneInfo("America/Toronto")
+_CA = {"TOR", "TORONTO STOCK EXCHANGE", "TSX", "TSXV", "VAN", "CNQ", "NEO", "NEO-L", "CBOE CANADA"}
+_US = {"NYQ", "NYSE", "NMS", "NGM", "NCM", "NASDAQ", "PCX", "ASE", "AMEX", "NYSEARCA", "NASDAQGS", "NASDAQGM", "NASDAQCM"}
+
+
+def listing_conflict(symbol: str, exchange: str, returned: str = "") -> bool:
+    if returned and returned.upper() != symbol.upper():
+        return True
+    if symbol.startswith("^") or symbol.endswith(("=F", "=X")):
+        return False
+    venue = exchange.strip().upper()
+    canadian = symbol.endswith((".TO", ".V", ".NE", ".CN"))
+    if canadian:
+        return venue in _US or venue in {"LSE", "GER", "FRA", "PAR", "TYO", "HKG", "ASX", "AMS"}
+    return venue in _CA or (venue in _US and symbol.endswith(
+        (".L", ".DE", ".PA", ".T", ".HK", ".AX", ".AS")
+    ))
+
+
+def market_observation(
+    as_of: datetime | None,
+    checked: datetime,
+    *,
+    eastern: bool,
+    delayed: bool,
+    demo: bool,
+    fallback: bool,
+    currency: str | None,
+) -> Observation:
+    local = checked.astimezone(_EASTERN)
+    start = local.replace(hour=9, minute=30, second=0, microsecond=0)
+    end = start.replace(hour=16, minute=0)
+    opened = local.weekday() < 5 and start <= local < end
+    result = Observation(
+        as_of=as_of, checked_at=checked, currency=currency or None,
+        availability="available" if as_of else "unknown",
+        provenance="demo" if demo else "provider",
+        fallback=fallback, reason="cache_fallback" if fallback else "demo" if demo else None,
+        session=("open" if opened else "closed") if eastern else "unknown",
+    )
+    if as_of is None or as_of.tzinfo is None or as_of > checked:
+        return result
+    age = (checked - as_of).total_seconds()
+    # Normal hours, including weekends. Unknown holiday/early closes fail closed.
+    if eastern and not opened:
+        if local < start:
+            end -= timedelta(days=1)
+        while end.weekday() >= 5:
+            end -= timedelta(days=1)
+        age = min(age, (end - as_of.astimezone(_EASTERN)).total_seconds())
+    result.freshness = "stale" if age > 1800 else "delayed" if delayed or age > 300 else "fresh"
+    return result
+
+
+def quote_quality(quote: Quote, checked: datetime, *, fallback: bool = False) -> Observation:
+    prior = getattr(quote, "quality", None)
+    currency = getattr(quote, "currency", None)
+    exchange = getattr(quote, "exchange", "")
+    result = market_observation(
+        getattr(quote, "timestamp", None), checked, currency=currency,
+        eastern=exchange.upper() in _CA | _US, delayed=getattr(quote, "delayed", True),
+        demo=quote.source.lower().startswith("demo"),
+        fallback=fallback or bool(prior and prior.fallback),
+    )
+    native = getattr(quote, "native_currency", None)
+    rate = getattr(quote, "fx_rate_to_cad", None)
+    if listing_conflict(quote.ticker, exchange) or (prior and prior.reason == "market_conflict"):
+        result.reason = "market_conflict"
+    elif not currency:
+        result.reason = "missing_currency"
+    elif not exchange:
+        result.reason = "missing_exchange"
+    elif currency not in {"CAD", "PTS", "FX"} or (
+        currency == "CAD" and native and native != "CAD"
+        and (not rate or not isfinite(rate) or rate <= 0)
+    ):
+        result.reason = "fx_unavailable"
+    elif quote.volume is None:
+        result.reason = "missing_volume"
+    return result
+
+
+def annotate(quote: Quote, *, fallback: bool = False) -> Quote:
+    return quote.model_copy(update={"quality": quote_quality(quote, datetime.now(UTC), fallback=fallback)})
+
+
+def usable_cad(quote: Quote) -> bool:
+    quality = quote_quality(quote, datetime.now(UTC))
+    return quote.currency == "CAD" and quality.reason in {None, "cache_fallback", "demo"}
+
+
+def alert_quality(quote: Quote | None, candles, checked: datetime) -> Observation:
+    if not quote:
+        return Observation(availability="unavailable", checked_at=checked,
+                           provenance="provider", reason="source_unavailable")
+    quality = quote_quality(quote, checked)
+    if quality.currency != "CAD" and not quality.reason:
+        quality.reason = "fx_unavailable"
+    if not quality.reason and quality.freshness in {"fresh", "delayed"}:
+        last = candles[-1] if candles else None
+        if (not last or getattr(last, "fallback", False) or not getattr(last, "time", None)
+                or last.time > checked.timestamp()
+                or datetime.fromtimestamp(last.time, UTC).date() < quote.timestamp.astimezone(_EASTERN).date()):
+            quality.reason = "history"
+            quality.fallback = bool(getattr(last, "fallback", False))
+    return quality

@@ -448,7 +448,7 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
   const a=selectedDrawing?.anchors;
   return (
     <div className="focus-page" data-focus-embedded={embedded ? "true" : "false"} data-focus-ready={clientReady ? "true" : "false"}>
-      {!embedded ? <QuoteHeader quote={quote} liveState={liveState} /> : null}
+      {!embedded ? <QuoteHeader quote={quote} stale={snapshot.stale} liveState={liveState} /> : null}
       {!embedded ? <nav className="fp-bottomTabs" aria-label="Focus sections">{SECTIONS.map((item) => <button key={item.id} className="fp-tabButton" aria-pressed={section === item.id} type="button" onClick={() => setSection(item.id)}>{pick(language, item.fr, item.en)}</button>)}<Link className="fp-button" href="/terminal">← Terminal Pro</Link></nav> : null}
       {section === "overview" || section === "fundamentals" ? (
         <>

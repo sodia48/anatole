@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from bisect import bisect_right
+from datetime import UTC, datetime
 from typing import Iterable
 
 from app.core.data_hub import shared_data_hub
 from app.core.resilience import AsyncStaleCache, shared_http_client
 from app.schemas.fundamentals import FundamentalSnapshot
 from app.schemas.stocks import Candle, Quote
+from app.services.observations import listing_conflict
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +135,25 @@ def _multiply(value: float | None, rate: float | None) -> float | None:
     return round(float(value) * rate, 8)
 
 
+def _verified_spot(meta, pair: str, points, *, inverse: bool = False) -> float | None:
+    # A chartPreviousClose has no matching observation timestamp. A dated
+    # daily close is preferable, but do not roll it forward indefinitely.
+    if str(meta.get("symbol", "")).upper() != pair:
+        return None
+    now = datetime.now(UTC).timestamp()
+    candidates = [(meta.get("regularMarketTime"), meta.get("regularMarketPrice"))]
+    if points:
+        candidates.append(points[-1])
+    for i, (stamp, value) in enumerate(candidates):
+        try:
+            rate = float(value)
+            if 0 <= now - float(stamp) <= 4 * 86400 and math.isfinite(rate) and rate > 0:
+                return 1 / rate if inverse and i == 0 else rate
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
 class CurrencyConversionService:
     # CAD is Anatole's display currency. Native/source currencies are kept
     # as metadata. Index points and FX ratios are not monetary amounts.
@@ -181,18 +203,9 @@ class CurrencyConversionService:
                 points.append((int(timestamp), float(value)))
             except (IndexError, TypeError, ValueError):
                 continue
-        spot = None
-        for key in ("regularMarketPrice", "chartPreviousClose"):
-            try:
-                candidate = float(meta.get(key))
-            except (TypeError, ValueError):
-                continue
-            if candidate > 0:
-                spot = candidate
-                break
-        if spot is None and points:
-            spot = points[-1][1]
-        return points, spot
+        if meta.get("symbol") and meta["symbol"].upper() != direct:
+            raise RuntimeError("Unexpected FX pair")
+        return points, _verified_spot(meta, direct, points)
 
     async def _yahoo_inverse(
         self,
@@ -227,18 +240,9 @@ class CurrencyConversionService:
             if value > 0:
                 points.append((int(timestamp), 1.0 / value))
         meta = result.get("meta") or {}
-        spot = None
-        for key in ("regularMarketPrice", "chartPreviousClose"):
-            try:
-                value = float(meta.get(key))
-            except (TypeError, ValueError):
-                continue
-            if value > 0:
-                spot = 1.0 / value
-                break
-        if spot is None and points:
-            spot = points[-1][1]
-        return points, spot
+        if meta.get("symbol") and meta["symbol"].upper() != inverse:
+            raise RuntimeError("Unexpected FX pair")
+        return points, _verified_spot(meta, inverse, points, inverse=True)
 
     async def _bank_of_canada_spot(self, base: str) -> float:
         series = f"FX{base}CAD"
@@ -253,6 +257,9 @@ class CurrencyConversionService:
             if not isinstance(raw, dict):
                 continue
             try:
+                observed = datetime.fromisoformat(observation.get("d", "")).date()
+                if not 0 <= (datetime.now(UTC).date() - observed).days <= 4:
+                    continue
                 value = float(raw.get("v"))
             except (TypeError, ValueError):
                 continue
@@ -289,7 +296,7 @@ class CurrencyConversionService:
             return None
         if base == "CAD":
             return unit_scale
-        if base in {"FX", "PTS", "POINTS"}:
+        if len(base) != 3 or not base.isascii() or not base.isalpha() or base == "PTS":
             return None
         try:
             value = await self._spot_cache.get_or_load(
@@ -297,6 +304,7 @@ class CurrencyConversionService:
                 lambda: self._load_spot(base),
                 fresh_seconds=900,
                 stale_seconds=86_400,
+                on_stale=lambda _: math.nan,
             )
         except Exception as error:
             logger.warning(
@@ -306,7 +314,7 @@ class CurrencyConversionService:
                 error,
             )
             return None
-        return value * unit_scale
+        return value * unit_scale if math.isfinite(value) and value > 0 else None
 
     async def _load_history(self, base: str) -> list[tuple[int, float]]:
         for loader in (self._yahoo_pair, self._yahoo_inverse):
@@ -341,31 +349,29 @@ class CurrencyConversionService:
                 lambda: self._load_history(base),
                 fresh_seconds=21_600,
                 stale_seconds=604_800,
+                on_stale=lambda _: [],
             )
         except Exception:
-            spot = await self.rate_to_cad(currency)
-            if spot is None:
-                return None
-            return {timestamp: spot for timestamp in requested}
-
+            return None
+        if not points:
+            return None
         keys = [item[0] for item in points]
-        values = [item[1] for item in points]
-        spot: float | None = None
         result: dict[int, float] = {}
         for timestamp in requested:
             index = bisect_right(keys, timestamp) - 1
-            if index >= 0:
-                result[timestamp] = values[index] * unit_scale
-                continue
-            if spot is None:
-                spot = await self.rate_to_cad(currency)
-            if spot is None:
+            # Never substitute today's spot for an unobserved historical rate.
+            if index < 0 or timestamp - keys[index] > 7 * 86400:
                 return None
-            result[timestamp] = spot
+            rate = points[index][1] * unit_scale
+            if not math.isfinite(rate) or rate <= 0:
+                return None
+            result[timestamp] = rate
         return result
 
     async def quote_to_cad(self, quote: Quote) -> Quote:
         native_currency = quote.native_currency or quote.currency
+        if quote.native_price is None:
+            quote = quote.model_copy(update={"native_price": quote.price})
         if quote.ticker.startswith("^"):
             return quote.model_copy(
                 update={
@@ -383,8 +389,11 @@ class CurrencyConversionService:
                 }
             )
 
+        if (not native_currency or not quote.exchange or listing_conflict(quote.ticker, quote.exchange)
+                or (quote.quality and quote.quality.reason == "market_conflict")):
+            return quote
         rate = await self.rate_to_cad(native_currency)
-        if rate is None:
+        if rate is None or not math.isfinite(rate) or rate <= 0:
             return quote.model_copy(
                 update={"native_currency": native_currency}
             )
@@ -416,8 +425,11 @@ class CurrencyConversionService:
             currency,
             (candle.time for candle in candles),
         )
-        if rates is None:
-            return candles
+        if not rates or any(
+            not math.isfinite(rates.get(c.time, 0)) or rates.get(c.time, 0) <= 0
+            for c in candles
+        ):
+            raise RuntimeError("History has no verified CAD conversion")
         return [
             candle.model_copy(
                 update={
