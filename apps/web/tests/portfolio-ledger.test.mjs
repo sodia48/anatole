@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { allocation, csv, ledger, mapping, parseCSV, performance, preview, valueRows } from "../public/portfolio-core.mjs";
+import { readFileSync } from "node:fs";
+import { bindings, csv, ledger, number, parseCSV, performance, portfolio } from "../public/portfolio-core.mjs";
+const catalog=JSON.parse(readFileSync(new URL("../components/workspace/portfolio-catalog.json",import.meta.url)));
+const { allocation, mapping, preview, valueRows }=portfolio(catalog);
 const head="Compte,Symbole,Quantité,Prix,Devise,Coût moyen,Secteur,Type\n";
 const load=(source,positions=[],opts={})=>{
   const rows=parseCSV(source);
-  return preview(rows,mapping(rows[0]),{broker:"CSV",account:"CELI",market:"CA",positions,events:[],...opts});
+  return preview(rows,mapping(rows[0]),{broker:"CSV",account:"CELI",market:"CA",positions,events:[],aliases:new Map([["U999TEST","CSV · Ptest"]]),...opts});
 };
 test("Positions survive round trips, refused before writing at 101",()=>{
   for (const n of [11,30,31,100,101]){
@@ -12,8 +15,9 @@ test("Positions survive round trips, refused before writing at 101",()=>{
     const a=load(text);
     assert.equal(a.valid,n<=100);
     assert.equal(a.items.length,n);
-    assert.equal(allocation(valueRows(JSON.parse(JSON.stringify(a.next)),[])).total,100*n);
-    assert.equal(load(text,a.next).next.length,n);
+    assert.equal(allocation(valueRows(JSON.parse(JSON.stringify(a.items)),[])).total,100*n);
+    assert.deepEqual(a.next,n<=100?a.items:[]);
+    assert.equal(load(text,a.next).next.length,n<=100?n:0);
   }
 });
 test("Quoted CSV, fractional units, no double FX, missing basis and per-account identities",()=>{
@@ -77,7 +81,8 @@ test("Unreferenced activities keep listing identity across batches, storage and 
   assert.equal(replay.items.length,0);
   assert.deepEqual(replay.next,batch.next);
   assert.deepEqual(run([ca,ca]).issues,[[3,"duplicate"]]);
-  const legacy=persisted.map(({market,...event})=>event);
+  const legacy=structuredClone(persisted);
+  delete legacy[0].market;
   assert.deepEqual(run([ca],legacy).issues,[[2,"skip"]]);
   assert.equal(run([us],legacy).next.length,2);
 });
@@ -107,4 +112,89 @@ test("explicit listing exchanges distinguish cross-listed imports even in one cu
   assert.equal(result.valid,true);
   assert.deepEqual(result.items.map(x=>[x.market,x.symbol,x.statement.cost_known]),[["CA","NA",true],["US","NA",false],["CA","TEST.V",false]]);
   assert.equal(load(input.replace("NYSE","unknown")).valid,false);
+});
+
+test("decimal grouping must be explicit when ambiguous, dates and FX cannot invent values",()=>{
+  for(const v of ["1,234","1.234","1 23","1.2,3","1,,9","$","(-1)"])assert.throws(()=>number(v));
+  for(const [input,d,value] of [["1,234",".",1234],["1,234",",",1.234],["1.234",",",1234],
+    ["1,234.00","",1234],["1\u202f234,50","",1234.5],["($1,234.50)","",-1234.5],["0","",0],["","",null]]){
+    assert.equal(number(input,d),value);
+  }
+  const row="symbol;quantity;price;currency;date;fx;fx_date;average_cost\nAA;1;0;USD;2024-02-29;1,35;2024-02-29;";
+  const [line]=valueRows(load(row).next,[]);
+  assert.equal(line.value,0);
+  assert.equal(line.basis,null);
+  assert.equal(valueRows(load(row+"0").next,[])[0].basis,0);
+  for(const bad of [row.replace("1,35","0"),row.replace("USD",""),row.replace("2024","2025"),row.replace("1,35","1,234")])
+    assert.equal(load(bad).valid,false);
+});
+
+test("listing routes, including rename targets, are identical in holdings and activities",()=>{
+  const h="account,symbol,market,quantity,currency\n";
+  const tx="date,account,symbol,market,action,quantity,amount,currency,new_symbol\n";
+  for(const pair of ["A.TO,US","A.V,NYSE","A.V,TSX","A.TO,TSXV","A.TO,INTL","A.CN,US","BMW.DE,CA"]){
+    assert.deepEqual(load(h+"CELI,"+pair+",1,CAD").issues,[[2,"exchangeConflict"]]);
+    assert.equal(load(tx+"2026-01-01,CELI,"+pair+",buy,1,-10,CAD,").valid,false);
+  }
+  const positions=load(h+"CELI,A,TSXV,1,CAD\nCELI,A,CA,2,CAD\nCELI,A,US,3,USD\nCELI,A,INTL,4,EUR").next;
+  assert.equal(positions.length,4);
+  const buy="2026-01-01,CELI,A,TSXV,buy,1,-10,CAD,";
+  const first=load(tx+buy).next;
+  assert.equal(first[0].symbol,positions[0].symbol);
+  const rename=load(tx+"2026-01-02,CELI,A,TSXV,rename,,,CAD,B",positions,{events:first});
+  assert.deepEqual([...ledger(rename.next).lots.keys()],["CSV · CELI:CA:B.V"]);
+  assert.equal(load(tx+"2026-01-02,CELI,A,TSXV,rename,,,CAD,B.TO").valid,false);
+  assert.deepEqual(load(tx+buy.replace(",A,",",A.V,"),positions,{events:first}).issues,[[2,"skip"]]);
+});
+
+test("old aliases require explicit links, no raw IDs, scoped replacement and fail-closed batches",async()=>{
+  const prior=load("account,symbol,quantity,currency\nCELI,X,3,CAD\nREER,Y,4,CAD")
+    .next.map((x,i)=>({...x,account:"CSV · A"+(i+1)}));
+  const h="account,symbol,quantity,currency\n";
+  const a="opaque1,F,6,CAD", b="opaque2,G,8,CAD";
+  const options={positions:prior,events:[],broker:"CSV",market:"CA",replace:true};
+  const book={salt:"guest",links:{}};
+  async function review(text,db,choice=()=>""){
+    const rows=parseCSV(h+text);
+    const {aliases}=await bindings(rows,0,options,db,choice);
+    return preview(rows,mapping(rows[0]),{...options,aliases});
+  }
+  const blocked=await review(b,book);
+  assert.equal(blocked.valid,false);
+  assert.deepEqual(blocked.next,prior);
+  const both=a+"\n"+b;
+  assert.equal((await review(both,structuredClone(book),()=>prior[0].account)).valid,false);
+  const choices=prior.map(x=>x.account);
+  const accepted=await review(both,book,()=>choices.shift());
+  assert.equal(accepted.valid,true);
+  assert.doesNotMatch(JSON.stringify([book,accepted]),/opaque/);
+  const reverse=await review(b+"\n"+a,book);
+  assert.deepEqual(reverse.items,[...accepted.items].reverse());
+  const subset=await review(b,book);
+  assert.deepEqual(subset.removed,[prior[1]]);
+  assert.deepEqual(subset.next,[prior[0],accepted.items[1]]);
+  assert.deepEqual((await review(b+"\n"+a.replace(",6,",",0,"),book)).next,prior);
+  assert.equal((await review(b,{salt:"other",links:{}})).valid,false);
+  const linked=load("date,account,symbol,market,action,quantity,amount,currency\n2026-02-01,opaque2,G,CA,buy,8,-80,CAD",[],{
+    aliases:(await bindings(parseCSV(h+b),0,options,book,()=>assert.fail())).aliases,
+  });
+  assert.equal(linked.items[0].account,subset.items[0].account);
+  const relative={salt:"old-flex",links:{}};
+  const old=b.replace("opaque2","Compte 1");
+  assert.equal((await review(old,relative,()=>prior[1].account)).valid,true);
+  assert.equal((await review(old,relative)).valid,false);
+  const fresh=async()=> (await review(old,relative,()=>"+")).items[0].account;
+  assert.notEqual(await fresh(),await fresh());
+  const leaked=b.replace("G","opaque2");
+  assert.equal((await review(leaked,book)).valid,false);
+});
+
+test("5,000 ledger rows fit and an additional row cannot change the persisted ledger",()=>{
+  const header="date,action,currency,amount,reference\n";
+  const entries=Array.from({length:5000},(_,i)=>"2026-01-01,deposit,CAD,0,r"+i);
+  const full=load(header+entries.join("\n"));
+  assert.equal(full.next.length,5000);
+  const overflow=load(header+"2026-01-01,deposit,CAD,1,last",[],{events:full.next});
+  assert.equal(overflow.valid,false);
+  assert.equal(overflow.next,full.next);
 });

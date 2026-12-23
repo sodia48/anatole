@@ -11,7 +11,7 @@ import re
 import secrets
 import time
 from threading import RLock
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 
 from cryptography.fernet import Fernet, MultiFernet
 
@@ -34,7 +34,7 @@ def request(host, path, *, form=None, bearer=None):
         raw = response.read(2_000_001)
         if not 200 <= response.status < 300 or len(raw) > 2_000_000:
             raise PermissionError
-        return json.loads(raw) if raw and path != "/oauth2/revoke" else {}
+        return json.loads(raw) if raw else {}
     except Exception:
         raise PermissionError("Broker unavailable") from None
     finally:
@@ -55,6 +55,7 @@ class Questrade:
         self._state = self._sealed = None
         self._until = 0
         self.status = "disconnected"
+        self.revocation = "not_requested"
 
     def _check(self, owner):
         if not self._enabled or owner != self._owner:
@@ -76,31 +77,60 @@ class Questrade:
         self._sealed = self._box.encrypt(json.dumps(record).encode())
 
     def _token(self, form, record):
-        data = self._send(LOGIN, "/oauth2/token", form=form)
-        url = urlsplit(data.get("api_server", ""))
-        if (data.get("scope", record.get("scope")) != "read_acc" or url.scheme != "https"
-                or not re.fullmatch(r"api\d+\.iq\.questrade\.com", url.netloc)
-                or url.path.rstrip("/") not in ("", "/v1") or url.query or url.fragment
-                or not data.get("refresh_token") or not data.get("access_token")):
-            raise PermissionError
-        record.update(access=data["access_token"], refresh=data["refresh_token"], host=url.netloc,
-                      until=time.monotonic() + int(data["expires_in"]) - 30, scope="read_acc")
-        self._store(record)
-        return record
+        # Validate the whole response before storing anything or using its host.
+        try:
+            data = self._send(LOGIN, "/oauth2/token", form=form)
+            host = re.fullmatch(r"https://(api[0-9]+\.iq\.questrade\.com)(?:/v1)?/?",
+                                data["api_server"])
+            ttl = data["expires_in"]
+            tokens = data["access_token"], data["refresh_token"]
+            if (not host or data.get("scope", record.get("scope")) != "read_acc"
+                    or data.get("token_type", "Bearer").lower() != "bearer"
+                    or type(ttl) is not int or not 0 < ttl <= 86400
+                    or any(not re.fullmatch(r"[!-~]{1,8192}", value) for value in tokens)):
+                raise PermissionError
+            return dict(record, access=tokens[0], refresh=tokens[1], host=host[1],
+                        until=time.monotonic() + ttl - 30, scope="read_acc")
+        except Exception:
+            raise PermissionError("Broker unavailable") from None
+
+    def _retire(self, refresh):
+        self.revocation = "unconfirmed"
+        try:
+            response = self._send(LOGIN, "/oauth2/revoke", form={"token": refresh})
+            if response == {}:
+                self.revocation = "confirmed"
+        except Exception:
+            # Always disconnect locally. No credential or provider error is logged.
+            pass
+        return self.revocation
 
     def callback(self, owner, state, code):
         with self._lock:
             self._check(owner)
-            if (not self._state or not state or not secrets.compare_digest(state, self._state)
-                    or time.monotonic() > self._until or not code):
+            if (not self._state or not isinstance(state, str) or not state.isascii()
+                    or not secrets.compare_digest(state, self._state)):
                 raise PermissionError
             self._state = None
+            if (time.monotonic() >= self._until or not isinstance(code, str)
+                    or not code.strip() or len(code) > 8192):
+                raise PermissionError
             r = self._token({"grant_type": "authorization_code", "code": code,
                              "client_id": self._client, "redirect_uri": self._redirect}, {})
-            accounts = self._send(r["host"], "/v1/accounts", bearer=r["access"])["accounts"]
-            r["accounts"] = {secrets.token_urlsafe(16): str(a["number"]) for a in accounts
-                             if str(a["number"]).isascii() and str(a["number"]).isdigit()}
-            self._store(r)
+            try:
+                accounts = self._send(r["host"], "/v1/accounts", bearer=r["access"])["accounts"]
+                if not isinstance(accounts, list) or not accounts:
+                    raise PermissionError
+                numbers = [str(item["number"]) for item in accounts]
+                if (len(set(numbers)) != len(numbers)
+                        or any(not re.fullmatch("[0-9]{1,32}", n) for n in numbers)):
+                    raise PermissionError
+                r["accounts"] = {secrets.token_urlsafe(16): n for n in numbers}
+                self._store(r)
+            except Exception:
+                self._retire(r["refresh"])
+                raise PermissionError("Account discovery failed") from None
+            self.revocation = "not_requested"
             self.status = "authorized"
             return {alias: f"Account {i}" for i, alias in enumerate(r["accounts"], 1)}
 
@@ -116,6 +146,7 @@ class Questrade:
                 if time.monotonic() >= record["until"]:
                     record = self._token({"grant_type": "refresh_token",
                                           "refresh_token": record["refresh"]}, record)
+                    self._store(record)
                 return {alias: self._send(record["host"], "/v1/accounts/" + record["accounts"][alias]
                         + "/positions", bearer=record["access"])["positions"] for alias in set(selected)}
             except PermissionError:
@@ -134,7 +165,7 @@ class Questrade:
             chosen = tuple(dict.fromkeys(selected))
             accounts = self.positions(owner, chosen)
             all_accounts = json.loads(self._box.decrypt(self._sealed))["accounts"]
-            for index, alias in enumerate(all_accounts, 1):
+            for alias in all_accounts:
                 if alias not in accounts:
                     continue
                 for item in accounts[alias]:
@@ -155,7 +186,7 @@ class Questrade:
                     if not qty or (value is not None and (price is None or abs(price * qty - value) > .011)):
                         raise ValueError("Incomplete statement")
                     row = PortfolioPositionInput(
-                        account=f"Questrade · A{index}", symbol=symbol, market=market, quantity=qty,
+                        account=f"Questrade · P{alias}", symbol=symbol, market=market, quantity=qty,
                         average_cost=cost if cost is not None else 0,
                         statement=dict(broker="Questrade", currency=currency, kind=kind,
                                        price=price, cost_known=cost is not None),
@@ -174,4 +205,5 @@ class Questrade:
             self.status = "disconnected"
             if sealed:
                 record = json.loads(self._box.decrypt(sealed))
-                self._send(LOGIN, "/oauth2/revoke", form={"token": record["refresh"]})
+                return self._retire(record["refresh"])
+            return self.revocation

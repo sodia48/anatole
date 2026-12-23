@@ -45,7 +45,7 @@ def test_broker_consent_isolation_rotation_and_disconnect():
     with pytest.raises(PermissionError):
         link.positions("a", ["12345"])
     assert link.positions("a", [alias]) == {alias: []}
-    link.revoke("a")
+    assert link.revoke("a") == "confirmed"
     with pytest.raises(PermissionError):
         link.positions("a", [alias])
     assert calls == ["/oauth2/token", "/v1/accounts", "/oauth2/token",
@@ -84,3 +84,106 @@ def test_preview_needs_verified_instrument_and_does_not_expose_account():
     link.revoke("user")
     with pytest.raises(PermissionError):
         link.preview("user", [alias], reference)
+
+
+def simulated_link(send):
+    return Questrade("owner", "app", "https://example.org/callback",
+                     [Fernet.generate_key()], enabled=True, send=send)
+
+
+def consent(link):
+    url = link.authorize("owner", consent=True)
+    return parse_qs(urlsplit(url).query)["state"][0]
+
+
+def token():
+    return dict(scope="read_acc", api_server="https://api01.iq.questrade.com/v1/",
+                refresh_token="synthetic-refresh", access_token="synthetic-access", expires_in=3600)
+
+
+@pytest.mark.parametrize("discovery", [None, [], [{"number": None}], [{"number": "1"}, {"number": "1"}]])
+def test_discovery_failure_consumes_state_but_allows_new_consent(discovery, caplog):
+    replies = iter([discovery, [{"number": "91"}]])
+    calls = []
+
+    def send(host, path, **kwargs):
+        calls.append(path)
+        if path == "/oauth2/token":
+            return token()
+        if path == "/v1/accounts":
+            items = next(replies)
+            if items is None:
+                raise TimeoutError("synthetic-access")
+            return {"accounts": items}
+        assert path == "/oauth2/revoke"
+        return {}
+
+    link = simulated_link(send)
+    state = consent(link)
+    with pytest.raises(PermissionError, match="discovery failed"):
+        link.callback("owner", state, "code")
+    assert link.status == "disconnected" and link._sealed is None
+    assert link.revocation == "confirmed"
+    with pytest.raises(PermissionError):
+        link.callback("owner", state, "retry")
+    assert calls == ["/oauth2/token", "/v1/accounts", "/oauth2/revoke"]
+    assert len(link.callback("owner", consent(link), "retry")) == 1
+    assert "synthetic-" not in caplog.text
+
+
+@pytest.mark.parametrize("bad", [
+    {"api_server": "https://api1.iq.questrade.com.example.org"},
+    {"api_server": "http://api1.iq.questrade.com"},
+    {"api_server": "https://api1.iq.questrade.com/v1/?debug"},
+    {"api_server": "https://api1.iq.questrade.com/other"},
+    {"api_server": None}, {"scope": "trade"}, {"expires_in": 0}, {"expires_in": True},
+    {"access_token": "invalid token"}, {"refresh_token": ""}, {"token_type": "other"},
+])
+def test_invalid_grant_never_requests_accounts(bad):
+    calls = []
+
+    def send(host, path, **kwargs):
+        calls.append(path)
+        return {**token(), **bad}
+
+    link = simulated_link(send)
+    with pytest.raises(PermissionError):
+        link.callback("owner", consent(link), "code")
+    assert calls == ["/oauth2/token"]
+    assert link._sealed is None and link.status == "disconnected"
+
+
+def test_expired_and_declined_callbacks_are_single_use(monkeypatch):
+    link = simulated_link(lambda *args, **kwargs: pytest.fail("unexpected request"))
+    state = consent(link)
+    monkeypatch.setattr(link, "_until", 0)
+    with pytest.raises(PermissionError):
+        link.callback("owner", state, "code")
+    state = consent(link)
+    for code in ["", "retry"]:
+        with pytest.raises(PermissionError):
+            link.callback("owner", state, code)
+
+
+@pytest.mark.parametrize("failure", ["timeout", "rejected"])
+def test_local_logout_does_not_claim_provider_revocation(failure, caplog):
+    def send(host, path, **kwargs):
+        if path == "/oauth2/token":
+            return token()
+        if path == "/v1/accounts":
+            return {"accounts": [{"number": "91"}]}
+        assert path == "/oauth2/revoke"
+        if failure == "timeout":
+            raise TimeoutError("synthetic-refresh")
+        return {"error": "declined"}
+
+    link = simulated_link(send)
+    accounts = link.callback("owner", consent(link), "code")
+    with pytest.raises(PermissionError):
+        link.revoke("stranger")
+    assert link.status == "authorized"
+    assert link.revoke("owner") == "unconfirmed"
+    assert link.status == "disconnected" and link._sealed is None
+    with pytest.raises(PermissionError):
+        link.positions("owner", list(accounts))
+    assert "synthetic-" not in caplog.text
