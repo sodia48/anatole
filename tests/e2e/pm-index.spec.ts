@@ -34,12 +34,13 @@ for (const language of ['fr', 'en']) {
     // Only the transition flags and timestamp are synthetic. Reuse this
     // project's actual response so every figure is checked across states.
     let loading = true;
+    let undated = false;
     await page.route(pattern, async route => {
       const response = await route.fetch();
       const json = await response.json();
       Object.assign(json.meta, {
         initializing: loading, index_state: loading ? 'initializing' : 'stale',
-        updated_at: '2025-01-20T15:00:00+00:00',
+        updated_at: undated ? null : '2025-01-20T15:00:00+00:00',
       });
       loading = false;
       await route.fulfill({response, json});
@@ -53,6 +54,13 @@ for (const language of ['fr', 'en']) {
     await expect(values).toHaveText(original);
     expect(await main.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(2);
 
+    // Legacy metadata has no reliable build date. The selected period
+    // (as_of) must never pass as the timestamp of this index.
+    undated = true;
+    await page.reload();
+    await expect(status).toContainText(pending);
+    await expect(status).toContainText('—');
+    await expect(status).not.toContainText(/\d/);
     await page.unroute(pattern);
     await page.reload();
     await expect(status).toContainText(checked);

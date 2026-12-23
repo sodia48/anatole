@@ -112,7 +112,7 @@ function boot(){
     p.status&&l(p.status),p.province==='_'?t('Province inconnue','Unknown province'):e(p.province),
     p.sector==='_'?t('Secteur non renseigné','Unclassified sector'):e(p.sector),p.kind&&l(p.kind)]):'';
    const stamp=m?`<div class="pm-row pm-stamp"><span>${join([activeScope,m.start&&m.end?(modern?t('Fenêtre de recherche · ','Search window · '):'')+date(m.start)+' – '+date(m.end):'',t('Couverture partielle','Partial coverage')])}</span>
-    <span role="status">${icon('Clock3')}${m.initializing?t('Index partiel du','Partial index dated'):m.index_state==='stale'?t('Actualisation en attente · index du','Refresh pending · index dated'):m.updated_at?t('Index actualisé','Index updated'):t('Données au','As of')} ${indexDate(ctx,m.updated_at||m.as_of)}</span></div>`:'';
+    <span role="status">${icon('Clock3')}${m.initializing?t('Index partiel du','Partial index dated'):m.index_state==='stale'?t('Actualisation en attente · index du','Refresh pending · index dated'):m.updated_at?t('Index actualisé','Index updated'):t('Données au','As of')} ${indexDate(ctx,m.updated_at||(!m.index_state&&m.as_of))}</span></div>`:'';
    const panel=modern&&investors.render({...ctx,e},d);
    const html=v==='investor'&&panel||await module.render(ctx,d,panel);
    signal.throwIfAborted();

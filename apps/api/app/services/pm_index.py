@@ -76,9 +76,10 @@ def acknowledge(manifest):
 
 def describe(meta, day):
     manifest = meta.pop("manifest", None)
-    if meta["initializing"]:
+    if meta.get("initializing"):
         return "initializing"
-    if verified and manifest == verified and verified["day"] == day.isoformat():
+    if (meta.get("initializing") is False and verified and manifest == verified
+            and verified["day"] == day.isoformat()):
         return "complete"
     return "stale"
 

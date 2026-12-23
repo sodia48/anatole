@@ -83,6 +83,8 @@ def test_same_revision_validated_restore_skips_only_the_rebuild(slot, caplog):
     assert job.bootstrap(engine)
     assert len(builds) == 2 and builds[0] is None and builds[1]["external"] == []
     assert idx.describe({"initializing": True}, idx.today()) == "initializing"
+    assert idx.describe({}, idx.today()) == "stale"
+    assert idx.describe({"manifest": idx.verified}, idx.today()) == "stale"
     old = idx.INDEX.stat()
     job.save(engine, {"runs": [{"at": idx.iso_now()}]})
     with caplog.at_level(logging.INFO):
