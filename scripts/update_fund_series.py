@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
-from app.services.funds import DATA, SeriesStore  # noqa: E402
+from app.services.funds import DATA, SeriesStore, _read, merge_series  # noqa: E402
 
 DIRECTORY = DATA / "funds_directory.json"
 
@@ -55,17 +55,16 @@ def update(source: Path, target: Path) -> int:
     if target.is_relative_to(DIRECTORY.parent) or target.is_relative_to(ROOT / "apps/web/public"):
         raise ValueError("Private files must stay outside public directories")
 
-    # Separate stores prevent the refresh interval or identical file timestamps
-    # from hiding the delta. Never merge onto a stale fallback.
-    previous = SeriesStore(DIRECTORY, target if target.exists() else None)
-    rows, stale = previous.snapshot()
-    if stale:
-        raise ValueError("Cannot load the previous snapshot")
-    delta = SeriesStore(DIRECTORY, source)
-    delta.rows = rows
-    merged, stale = delta.snapshot()
-    if stale:
-        raise ValueError("Delta rejected by the series store")
+    # Private staging only. The reader independently verifies the completed
+    # snapshot and its permissions. Do not auto-authorize the import here.
+    previous = SeriesStore(DIRECTORY)
+    merged = previous.base.copy()
+    try:
+        for path in ([target, source] if target.exists() else [source]):
+            for code, item in _read(path).items():
+                merged[code] = merge_series(merged[code], item)
+    except KeyError as exc:
+        raise ValueError("Unknown series") from exc
     records = [row.model_dump(mode="json", exclude_none=True)
                for code, row in merged.items() if row != previous.base[code]]
     if not records:
@@ -87,9 +86,24 @@ def update(source: Path, target: Path) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True, help="Authorized local JSON delta")
-    parser.add_argument("--target", type=Path, required=True, help="Private funds.private*.json file")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--source", type=Path, help="Authorized local JSON delta")
+    source.add_argument("--remote", action="store_true", help="Fetch contracted JSON from FUNDS_FEED_URL")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--target", type=Path, help="Private funds.private*.json file")
+    target.add_argument("--postgres", action="store_true", help="Use FUNDS_WRITER_DATABASE_URL and per-series grants")
     args = parser.parse_args()
+    if args.remote and not args.postgres:
+        parser.error("A remote update requires --postgres")
+    if args.postgres:
+        from app.services.fund_storage import publish, refresh
+        try:
+            count = refresh() if args.remote else publish(
+                os.environ["FUNDS_WRITER_DATABASE_URL"], _local(args.source).read_bytes())
+        except Exception as exc:
+            parser.error(f"funds_sync_failed error={type(exc).__name__}")
+        print(f"Approved observations updated ({count} series).")
+        return
     try:
         count = update(args.source, args.target)
     except (OSError, ValueError) as exc:
