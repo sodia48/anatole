@@ -35,15 +35,17 @@ function summaryRows(headers,rows){
  return list(rows,row=>'<div class="pm-row">'+list(row,(cell,i)=>'<span>'+small(headers[i])+cell+'</span>')+'</div>');
 }
 
+const range=(date,r)=>date(r.start)+' – '+date(r.end);
+const reset=t=>link(href('overview'),t('Réinitialiser','Reset'));
+
 function reference({t,date,cash,fmt},d){
  const refs=[...(d.references||[])].reverse();
  if(!refs.length)return '';
  const last=refs[0],matching=refs.filter(r=>r.start===d.meta.start&&r.end===d.meta.end);
- const period=r=>date(r.start)+' – '+date(r.end);
- const row=r=>[period(r),r.segment,source(r.url,r.provider+' · '+r.edition),
+ const row=r=>[range(date,r),r.segment,source(r.url,r.provider+' · '+r.edition),
   r.expired?t('À revérifier','Review overdue'):finite(r.amount)?join([cash(r.amount),fmt(r.count)]):t('Lien uniquement','Link only'),date(r.checked)];
  return box(t('Marché canadien de référence','Canadian market benchmarks'),
- '<p>'+join([period(last),...refs.filter(r=>r.end===last.end).map(r=>source(r.url,r.segment==='VC'?t('Capital de risque','Venture capital'):t('Capital-investissement','Private equity')))])+'</p>'+
+ '<p>'+join([range(date,last),...refs.filter(r=>r.end===last.end).map(r=>source(r.url,r.segment==='VC'?t('Capital de risque','Venture capital'):t('Capital-investissement','Private equity')))])+'</p>'+
  small(t('Droits de redistribution non confirmés. Périmètre distinct de l’index.','Redistribution rights unconfirmed. Different scope from the index.')+' '+
  (!matching.length?t('Les périodes diffèrent.','Periods also differ.'):'')+' '+link(href('overview',{period:'YTD',market:'target',until:last.end}),t('Aligner les dates','Align dates')))+
  '<details><summary>'+t('Éditions et sources','Editions and sources')+'</summary>'+
@@ -51,7 +53,7 @@ function reference({t,date,cash,fmt},d){
 }
 
 function coverage({p,t,l,cash,fmt},d){
- const rows=d.funding_status||[],areas=d.bridge||d.funding_market||[],ma=d.combinations||[];
+ const rows=d.funding_status||[],areas=d.bridge||d.funding_market||[],ma=d.combinations;
  const detail=(args,title)=>link(href('deals',{...p,page:1,...args}),title);
  const market=markets(t);
  const status=rows.length?summaryRows([t('État','Status'),l('count'),t('Chiffrées en CAD','Priced in CAD'),l('amount')],rows.map(x=>[
@@ -64,7 +66,7 @@ function coverage({p,t,l,cash,fmt},d){
  const reasons={currency:t('Devise incertaine','Uncertain currency'),fx:t('Change indisponible','Missing FX'),missing:t('Sans montant','Undisclosed')};
  const gaps=join((d.funding_gaps||[]).map(x=>reasons[x.name]+' · '+fmt(x.count)));
  const exclusions=join((d.excluded||[]).map(x=>(x.name==='secondary'?t('Secondaire inclus','Includes secondary'):l(x.name))+' × '+fmt(x.count)));
- const note=t('Répartition selon la cible ou l’actif, indépendamment du domicile des investisseurs. Le tableau géographique rétablit tous les marchés en gardant les autres filtres.','Recipient or asset location is independent of investor domicile. The geographic table restores all markets, keeping other filters.');
+ const note=t('Géographie par cible ou actif, hors domicile des investisseurs. Tous marchés, autres filtres conservés.','By recipient or asset, regardless of investor domicile. All markets, other filters retained.');
  return (status||geo||exclusions?'<details class="pm-card"><summary>'+t('Rapprocher les chiffres','Reconcile totals')+'</summary>'+status+small(gaps)+small(note)+geo+
  (exclusions?small(t('Opérations hors financement dans la sélection · ','Selected deals outside financing · ')+exclusions):'')+'</details>':'')+separate;
 }
@@ -76,17 +78,18 @@ export function fundingCSV(d){
 }
 
 function overview(c,d){
- const {t,lang,cash,fmt,l,date,more,p,stage,ref,empty}=c,provs=regions(lang);
+ const {t,lang,cash,fmt,l,date,more,p,stage,ref}=c,provs=regions(lang);
+ if(!Number.isInteger(d.count)||d.count<0||!Array.isArray(d.history)||!Array.isArray(d.combinations))throw Error();
  const period=p.period;
  const periods=reference(c,d)+`<div class="pm-row"><h2>${t('Financements recensés par Anatole','Financings tracked by Anatole')}</h2>
  <div class="pm-period">${list('1M 3M 6M YTD 1Y 3Y 5Y 10Y MAX'.split(' '),k=>`<a href="${href('overview',{...p,period:k})}" ${k===period?'aria-current="true"':''}>${k==='YTD'&&p.until?t('Depuis janvier','Since January'):k!=='YTD'?k.replace('Y',t('A','Y')):k}</a>`)}</div></div>`;
- const scope=join([p.until?t('Au ','As of ')+date(p.until):e(period),p.province&&e(p.province),e(p.sector)]);
+ const scope=join([p.until?date(p.until):e(period),e(p.province),e(p.sector)]);
  const priced=finite(d.priced)?fmt(d.priced)+' '+t('montants en CAD','CAD amounts'):'';
- const missing=finite(d.count)&&finite(d.priced)&&d.count>d.priced?fmt(d.count-d.priced)+' '+t('sans montant en CAD','without CAD amount'):'';
- const sample=finite(d.count)&&finite(d.priced)?fmt(d.priced)+' / '+fmt(d.count)+' '+t('opérations','deals'):scope;
+ const missing=finite(d.priced)&&d.count>d.priced?fmt(d.count-d.priced)+' '+t('sans montant en CAD','without CAD amount'):'';
+ const sample=finite(d.priced)?fmt(d.priced)+' / '+fmt(d.count)+' '+t('opérations','deals'):scope;
  const money=n=>precise(cash,n);
  const stats=[['Banknote',t('Capitaux recensés','Recorded capital'),money(d.amount),priced],
-  ['Activity',l('deals'),finite(d.count)?fmt(d.count):'',missing||scope],
+  ['Activity',l('deals'),fmt(d.count),missing||scope],
   ['BarChart3',t('Financement moyen','Average financing'),money(d.average),sample],
   ['ChartNoAxesCombined',t('Financement médian','Median financing'),money(d.median),sample]];
  const statsHtml=`<div class="pm-kpis">${list(stats.filter(x=>x[2]),([id,label,val,note])=>`<div class="pm-card"><div>${icon(id)}${label}</div><strong>${val}</strong>${small(note)}</div>`)}</div>`;
@@ -96,12 +99,14 @@ function overview(c,d){
   company(x)+small(join([e(x.sector),e(x.province)])),date(x.date),join([l(x.kind),e(stage(x.stage))])+small(l(x.status)),precise(cash,x.amount,x.currency)+small(x.currency!=='CAD'&&money(x.cad)),small(ref(x))
  ]));
  const cover=box(t('Couverture du répertoire','Directory coverage'),facts(['companies','private','investors','support'].filter(k=>finite(d.meta[k])).map(k=>[k==='private'?t('Privées confirmées','Confirmed private'):l(k),fmt(d.meta[k])])),more('companies'));
- if(!hist&&!top)return periods+checks+box(t('Activité recensée','Recorded activity'),empty,more('overview',{...p,period:'MAX'}))+cover;
- const actions='<div class="pm-row">'+link(href('deals',{...p,universe:'funding'}),t('Voir tous les financements','View all financings'))+'<button type="button" data-months>CSV · '+t('Par mois','Monthly')+'</button></div>';
- return periods+statsHtml+actions+small(p.status==='closed'?t('Clôtures documentées uniquement. Les montants sont convertis en CAD lorsque le taux est disponible.','Documented closings only. Values converted to CAD when rates are available.'):t('Annonces, clôtures et ventes déclarées (Form D), émetteurs cotés inclus. Calculs sur montants disponibles en CAD.','Announcements, closings and reported sales (Form D), including listed issuers. Calculations use available CAD values.'))+checks+`<div class="pm-wide">${hist}${box(t('Capitaux par secteur','Capital by sector')+(d.sectors?.filter(x=>x.amount>0).length>6?t(' · 6 premiers',' · top 6'):''),ranks(c,d.sectors||[],sector),more('deals',{...p,universe:'funding'}))}</div>`+
- box(t('Principales transactions','Top deals'),top,more('deals',{...p,universe:'funding'}))+
- `<div class="pm-grid">${box(t('Capitaux par province','Capital by province')+(d.regions?.filter(x=>x.amount>0).length>6?t(' · 6 premières',' · top 6'):''),ranks(c,d.regions||[],x=>link(href('deals',{...p,universe:'funding',province:x.name||'_'}),e(provs[x.name]||x.name||t('Province inconnue','Unknown province')))),more('map',p))}
- ${box(t('Investisseurs actifs · opérations','Active investors · deals'),ranks(c,d.investors||[],x=>entity(x,true),'count'),more('network',{...p,universe:'funding'}))}</div>`+cover;
+ if(!d.count)return periods+box(t('Aucun financement recensé','No recorded financing'),
+  join([markets(t)[p.market],range(date,d.meta)]),reset(t))+checks+cover;
+ const funding={...p,universe:'funding'};
+ const actions='<div class="pm-row">'+link(href('deals',funding),t('Voir tous les financements','View all financings'))+'<button type="button" data-months>CSV · '+t('Par mois','Monthly')+'</button></div>';
+ return periods+statsHtml+actions+small(p.status==='closed'?t('Clôtures documentées seulement. Conversion en CAD si le taux est disponible.','Documented closings only. CAD conversion when rates are available.'):t('Annonces, clôtures et ventes déclarées (Form D), émetteurs cotés inclus. Calculs sur montants disponibles en CAD.','Announcements, closings and reported sales (Form D), including listed issuers. Calculations use available CAD values.'))+checks+`<div class="pm-wide">${hist}${box(t('Capitaux par secteur','Capital by sector')+(d.sectors?.filter(x=>x.amount>0).length>6?t(' · 6 premiers',' · top 6'):''),ranks(c,d.sectors||[],sector),more('deals',funding))}</div>`+
+ box(t('Principales transactions','Top deals'),top,more('deals',funding))+
+ `<div class="pm-grid">${box(t('Capitaux par province','Capital by province')+(d.regions?.filter(x=>x.amount>0).length>6?t(' · 6 premières',' · top 6'):''),ranks(c,d.regions||[],x=>link(href('deals',{...funding,province:x.name||'_'}),e(provs[x.name]||x.name||t('Province inconnue','Unknown province')))),more('map',p))}
+ ${box(t('Investisseurs actifs · opérations','Active investors · deals'),ranks(c,d.investors||[],x=>entity(x,true),'count'),more('network',funding))}</div>`+cover;
 }
 
 export function inventory({t,fmt},data){
@@ -137,10 +142,10 @@ export async function map(c,d,boundaries){
 
 export function filters({view,p,t,l},m){
  if(view==='overview'&&m.funding_filters)return `<form data-filter class="pm-card"><div class="pm-fields">
-  ${select('market',t('Marché','Market'),markets(t),p.market||'target')}
+  <div data-asset="${markets(t).asset}">${select('market',t('Marché','Market'),markets(t),p.market||'target')}</div>
   ${select('status',t('Activité','Activity'),{'':t('Tous les états admissibles','All eligible statuses'),closed:t('Clôtures uniquement','Closings only')},p.status)}
   <label>${t('Fin de période','Period end')}<input type="date" name="until" min="2016-01-01" value="${e(p.until)}"></label>
-  ${link(href('overview'),t('Réinitialiser','Reset'))}</div></form>`;
+  ${reset(t)}</div></form>`;
  if(view!=='network')return '';
  const pick=(k,xs)=>select(k,l(k),{'':t('Tous','All'),...Object.fromEntries(xs.map(x=>[x,x]))},p[k]);
  return '<form data-filter class="pm-card"><div class="pm-fields">'+pick('province',m.regions)+pick('sector',m.sectors)+link(href(view),t('Effacer','Clear'))+'</div></form>';

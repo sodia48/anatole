@@ -137,10 +137,17 @@ function boot(){
   refresh(false);
  }
  root.oninput=ev=>{
-  if(!ev.target.closest('[data-filter]')||ev.isComposing)return;
+  const field=ev.target;
+  if(!field.closest('[data-filter]')||ev.isComposing)return;
+  // WebKit ports without a date picker expose the field as text and ignore min.
+  if(field.name==='until'&&field.min&&field.type==='text'){
+   const x=field.value;
+   field.setCustomValidity(x&&(x<field.min||new Date(x).toJSON()?.slice(0,10)!==x)
+    ?t('Date invalide','Invalid date')+' ≥ '+field.min:'');
+  }
+  // Only refresh() supersedes a request, after filter() validates the form.
   clearTimeout(timer);
-  request?.abort();
-  timer=setTimeout(()=>filter(ev.target.form),ev.target.tagName==='SELECT'?0:320);
+  timer=setTimeout(()=>filter(field.form),field.tagName==='SELECT'?0:320);
  };
  root.onsubmit=ev=>{
   if(ev.target.matches('[data-filter]')){ev.preventDefault();clearTimeout(timer);filter(ev.target)}
