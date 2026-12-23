@@ -6,6 +6,7 @@ import os
 import random
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
+from functools import partial
 from time import monotonic
 from typing import Any, Awaitable, Callable, Generic, Hashable, Protocol, TypeVar
 from urllib.parse import urlsplit
@@ -489,6 +490,26 @@ class AsyncStaleCache(Generic[K, T]):
         )
         return _CacheLoadResult(value=value, age_seconds=0.0)
 
+    def _finish_load(
+        self,
+        key: K,
+        started_at: float,
+        task: asyncio.Task[_CacheLoadResult[T]],
+    ) -> None:
+        # Runs once on the owning event loop, even if every shielded waiter
+        # timed out. Retrieve failures so their tracebacks aren't held by us.
+        failed = task.cancelled() or task.exception() is not None
+        if self._inflight.get(key) is not task:
+            return
+        del self._inflight[key]
+        if failed:
+            return
+        current = self._entries.get(key)
+        if current is not None and current.stored_at > started_at:
+            return  # A newer local write won the race.
+        loaded = task.result()
+        self.store(key, loaded.value, age_seconds=loaded.age_seconds)
+
     async def get_or_load(
         self,
         key: K,
@@ -544,6 +565,7 @@ class AsyncStaleCache(Generic[K, T]):
                     )
                 )
                 self._inflight[key] = task
+                task.add_done_callback(partial(self._finish_load, key, now))
             else:
                 joined_inflight = True
                 performance_monitor.record(
@@ -562,11 +584,6 @@ class AsyncStaleCache(Generic[K, T]):
                     "peer_hit",
                     duration_ms=(monotonic() - wait_started) * 1000,
                 )
-            self.store(
-                key,
-                loaded.value,
-                age_seconds=loaded.age_seconds,
-            )
             return loaded.value
         except asyncio.CancelledError:
             raise
@@ -583,14 +600,6 @@ class AsyncStaleCache(Generic[K, T]):
                 )
                 return entry.value
             raise
-        finally:
-            if task.done():
-                if self._lock is None:
-                    self._inflight.pop(key, None)
-                else:
-                    async with self._lock:
-                        if self._inflight.get(key) is task:
-                            self._inflight.pop(key, None)
 
 
 shared_http_client = SharedHttpClient()
