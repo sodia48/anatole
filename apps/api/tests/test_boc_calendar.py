@@ -207,6 +207,11 @@ def test_api_preserves_statcan_and_caches_each_locale_separately(monkeypatch):
     calendar_quality = next(s for s in data_quality.DataQualityService().snapshot().sources if s.key == "calendar")
     assert calendar_quality.status == "degraded"
     assert calendar_quality.coverage_percent == 50
+    assert calendar_quality.coverage_unit == "feeds"
+    assert (calendar_quality.coverage_count, calendar_quality.coverage_total) == (1, 2)
+    assert calendar_quality.technical_status == "degraded"
+    assert calendar_quality.quality.fallback
+    assert calendar_quality.quality.as_of is None
 
 
 def test_archived_statcan_rows_do_not_delay_boc_and_keep_same_day_grace(monkeypatch):

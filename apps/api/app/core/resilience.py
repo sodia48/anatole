@@ -496,6 +496,7 @@ class AsyncStaleCache(Generic[K, T]):
         *,
         fresh_seconds: float,
         stale_seconds: float,
+        on_stale: Callable[[T], T] | None = None,
     ) -> T:
         current_loop = asyncio.get_running_loop()
         if self._loop is not current_loop:
@@ -567,6 +568,8 @@ class AsyncStaleCache(Generic[K, T]):
                 loaded.value,
                 age_seconds=loaded.age_seconds,
             )
+            if on_stale is not None and loaded.age_seconds > fresh_seconds:
+                return on_stale(loaded.value)
             return loaded.value
         except asyncio.CancelledError:
             raise
@@ -581,7 +584,7 @@ class AsyncStaleCache(Generic[K, T]):
                     f"memory:{self._metric_namespace}",
                     "stale",
                 )
-                return entry.value
+                return on_stale(entry.value) if on_stale is not None else entry.value
             raise
         finally:
             if task.done():
