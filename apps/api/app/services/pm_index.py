@@ -6,14 +6,17 @@ from app.services import pm_intelligence as intelligence
 
 import bisect
 import hashlib
+import itertools
 import json
 import math
 import os
 import re
 import sqlite3
+import sys
 import tempfile
 import threading
 import unicodedata
+from contextlib import closing
 from datetime import date, datetime, timedelta, UTC
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -21,9 +24,43 @@ from zoneinfo import ZoneInfo
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 TORONTO = ZoneInfo("America/Toronto")
-_files = tempfile.TemporaryDirectory(prefix="anatole-public-pm-", ignore_cleanup_errors=True)
-ROOT = Path(_files.name)
+
+
+def _workspace():
+    """Reuse only our own crash remnants on the same Render revision.
+
+    The open directory descriptor holds a Linux flock until process exit.
+    Another live worker owns a different slot, even during rolling restarts.
+    """
+    service = os.getenv("RENDER_SERVICE_ID")
+    revision = os.getenv("RENDER_GIT_COMMIT")
+    if service and revision and sys.platform == "linux":
+        import fcntl
+
+        key = hashlib.sha256(f"{service}:{revision}".encode()).hexdigest()[:24]
+        for slot in itertools.count():
+            root = Path(tempfile.gettempdir()) / f"anatole-public-pm-{key}-{slot}"
+            root.mkdir(mode=0o700, exist_ok=True)
+            fd = os.open(root, os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                info = os.fstat(fd)
+                if info.st_uid != os.geteuid() or info.st_mode & 0o077:
+                    raise PermissionError("Unsafe private market workspace")
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                os.close(fd)
+                continue
+            except BaseException:
+                os.close(fd)
+                raise
+            return root, fd
+    files = tempfile.TemporaryDirectory(prefix="anatole-public-pm-", ignore_cleanup_errors=True)
+    return Path(files.name), files
+
+
+ROOT, _lease = _workspace()
 INDEX = ROOT / "markets.sqlite"
+_pending = INDEX.exists()
 BUILD = threading.Lock()
 FINANCING = {"equity", "debt", "pe", "growth", "mixed"}
 HISTORICAL = {"fund", "succession", "investment", "infrastructure", "hybrid", "follow", "guarantee", "property"}
@@ -500,6 +537,7 @@ def load_index(conn, companies, events, support, rates, sources, production=None
 
 
 def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, production=None):
+    global _pending
     from app.services import private_deals as deals, pm_culture
     from itertools import chain
 
@@ -543,18 +581,52 @@ def build(path=INDEX, *, deals_path=None, directory=None, fx_path=None, producti
         conn.close()
         conn = None
         os.replace(dest, path)
+        if path == INDEX:
+            _pending = False
         return counts
     finally:
-        if conn:
-            conn.close()
-        dest.unlink(missing_ok=True)
-        BUILD.release()
+        try:
+            if conn:
+                conn.close()
+            dest.unlink(missing_ok=True)
+        finally:
+            BUILD.release()
+
+
+def restore():
+    """Never serve a recovered database before validation in the worker thread."""
+    global _pending
+    with BUILD:
+        if not _pending:
+            return None
+        try:
+            with closing(_open(INDEX)) as db:
+                if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    return None
+                counts = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
+                if counts["initializing"] is not False:
+                    return None
+                for key, source in (
+                    ("companies", "c"), ("support", "support"), ("deals", "events WHERE deal=1")
+                ):
+                    if not counts[key] or db.execute("SELECT count(*) FROM " + source).fetchone()[0] != counts[key]:
+                        return None
+                if not db.execute("SELECT 1 FROM lookup LIMIT 1").fetchone():
+                    return None
+        except (sqlite3.Error, ValueError, KeyError, TypeError, OSError):
+            return None
+        _pending = False
+        return counts
 
 
 def connect(path=None):
     path = path or INDEX
-    if not path.is_file():
+    if (path == INDEX and _pending) or not path.is_file():
         raise FileNotFoundError
+    return _open(path)
+
+
+def _open(path):
     conn = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA query_only=ON")

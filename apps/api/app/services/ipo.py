@@ -3,8 +3,10 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import html
+import io
 import os
 import re
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html.parser import HTMLParser
@@ -609,6 +611,8 @@ class IpoService:
         self._cached: IpoSnapshot | None = None
         self._cached_at = 0.0
         self._lock = asyncio.Lock()
+        # All three feeds refresh together. Keep a single budget for detail documents.
+        self._price_slots = asyncio.Semaphore(PRICE_CONCURRENCY)
         self._price_cache: dict[str, tuple[float, PriceData]] = {}
 
     @staticmethod
@@ -633,6 +637,20 @@ class IpoService:
             return cached[1]
         return None
 
+    async def _document(self, client: httpx.AsyncClient, url: str, *, sec: bool = False) -> str:
+        # HTTPX .get() retains both the entire body and its decoded text. Spool
+        # large responses until complete, then decode only the document being
+        # parsed. Cancellation and read errors close both stream and scratch.
+        with tempfile.SpooledTemporaryFile(max_size=128 * 1024) as body:
+            async with client.stream("GET", url, headers=self.headers(sec=sec)) as response:
+                response.raise_for_status()
+                encoding = response.encoding or "utf-8"
+                async for block in response.aiter_bytes(chunk_size=65536):
+                    body.write(block)
+            body.seek(0)
+            with io.TextIOWrapper(body, encoding=encoding, errors="replace", newline="") as text:
+                return text.read()
+
     async def tmx_price(
         self,
         client: httpx.AsyncClient,
@@ -645,9 +663,8 @@ class IpoService:
         if not item.source_url or item.source_url.rstrip("/") == TMX_URL.rstrip("/"):
             return PriceData()
         try:
-            response = await client.get(item.source_url, headers=self.headers())
-            response.raise_for_status()
-            price = parse_tmx_issue_price(response.text, item.source_url, symbol=item.symbol)
+            document = await self._document(client, item.source_url)
+            price = parse_tmx_issue_price(document, item.source_url, symbol=item.symbol)
         except Exception:
             price = PriceData(source_url=item.source_url)
         self._price_cache[cache_key] = (monotonic(), price)
@@ -665,19 +682,13 @@ class IpoService:
             return PriceData()
         document_url = item.source_url
         try:
-            response = await client.get(item.source_url, headers=self.headers(sec=True))
-            response.raise_for_status()
-            source_text = response.text
+            source_text = await self._document(client, item.source_url, sec=True)
             if "-index." in item.source_url.lower() or "Filing Detail" in source_text:
                 primary = extract_sec_primary_document_url(source_text, item.source_url)
                 if primary:
                     document_url = primary
-                    document_response = await client.get(
-                        primary,
-                        headers=self.headers(sec=True),
-                    )
-                    document_response.raise_for_status()
-                    source_text = document_response.text
+                    del source_text
+                    source_text = await self._document(client, primary, sec=True)
             price = parse_sec_offer_price(source_text, document_url)
         except Exception:
             price = PriceData(source_url=document_url)
@@ -695,12 +706,11 @@ class IpoService:
             if item.instrument_type == "company"
         ][:PRICE_ENRICHMENT_LIMIT]
         candidate_ids = {item.id for item in candidates}
-        semaphore = asyncio.Semaphore(PRICE_CONCURRENCY)
 
         async def enrich(item: IpoItem) -> IpoItem:
             if item.id not in candidate_ids:
                 return item
-            async with semaphore:
+            async with self._price_slots:
                 price = (
                     await self.tmx_price(client, item)
                     if item.country == "Canada"

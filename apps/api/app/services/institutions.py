@@ -420,6 +420,7 @@ class InstitutionService:
         finnhub_transport: httpx.AsyncBaseTransport | None = None,
         universe_path: Path = UNIVERSE_PATH,
         store: InstitutionStore | None = None,
+        cache_submissions: bool = True,
     ) -> None:
         self._sec_transport = sec_transport
         self._finnhub_transport = finnhub_transport
@@ -430,6 +431,7 @@ class InstitutionService:
         self._rate_lock = asyncio.Lock()
         self._last_sec_request_at: float | None = None
         self._locks: dict[str, asyncio.Lock] = {}
+        self._cache_submissions = cache_submissions
         self._submissions_cache: dict[str, CacheEntry[dict[str, Any]]] = {}
         self._filing_cache: dict[str, CacheEntry[list[InstitutionHolding]]] = {}
         self._detail_cache: dict[str, CacheEntry[InstitutionDetail]] = {}
@@ -544,7 +546,7 @@ class InstitutionService:
             return payload
 
         return await self._cached(
-            self._submissions_cache,
+            self._submissions_cache if self._cache_submissions else {},
             f"submissions:{normalized}",
             ttl=SUBMISSIONS_TTL_SECONDS,
             loader=load,
