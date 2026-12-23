@@ -1,6 +1,20 @@
 import type { PsychologyComponent as SharedPsychologyComponent, PsychologySnapshot as SharedPsychologySnapshot, ScreenerRow as SharedScreenerRow, ScreenerSnapshot as SharedScreenerSnapshot, TerminalAlert as SharedTerminalAlert, TerminalComponent as SharedTerminalComponent, TerminalOpportunity as SharedTerminalOpportunity, TerminalSector as SharedTerminalSector, TerminalSnapshot as SharedTerminalSnapshot } from "@anatole/shared";
 
 export type Observation = {
+  fx?: {
+    source: "Yahoo" | "BoC";
+    kind: "spot" | "reference" | "close";
+    pair: string;
+    rate_to_cad: number;
+    unit: string;
+    unit_scale: number;
+    inverse: boolean;
+    as_of: string;
+    checked_at: string;
+    fallback: boolean;
+    freshness: "fresh" | "delayed" | "stale" | "unknown";
+    eligible: boolean;
+  } | null;
   availability: "available" | "unknown" | "unavailable";
   freshness: "fresh" | "delayed" | "stale" | "unknown";
   session: "open" | "closed" | "unknown";
@@ -9,7 +23,7 @@ export type Observation = {
   currency: string | null;
   fallback: boolean;
   provenance: "official" | "provider" | "derived" | "estimate" | "demo";
-  reason: "missing_currency" | "missing_exchange" | "market_conflict" | "fx_unavailable" |
+  reason: "missing_currency" | "missing_exchange" | "market_conflict" | "fx_unavailable" | "fx_indicative" |
     "cache_fallback" | "demo" | "history" | "missing_volume" | "source_unavailable" | null;
 };
 

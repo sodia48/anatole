@@ -16,7 +16,7 @@ const tile = {
   day_low: 98, change_percent: 1.01, volume: 0, timestamp: at, source: "fixture", delayed: true,
 };
 
-async function setup(page: Page, language: "fr" | "en") {
+async function setup(page: Page, language: "fr" | "en", activeRule = rule) {
   await page.addInitScript(({ language, rule }) => {
     localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
       theme: "blue", language, density: "comfortable", decimals: 2,
@@ -28,7 +28,7 @@ async function setup(page: Page, language: "fr" | "en") {
       static permission = "granted";
       constructor() { document.body.dataset.notified = "true"; }
     } });
-  }, { language, rule });
+  }, { language, rule: activeRule });
   await page.route("**/api/account/me", r => r.fulfill({ status: 401, json: {} }));
   await page.route("**/api/v1/market/cockpit**", r => r.fulfill({
     headers: { "X-Anatole-Stale": "true" },
@@ -103,6 +103,31 @@ for (const language of ["fr", "en"] as const) {
     await expect(stamp).not.toContainText(en ? "Stale" : "Périmé");
     await expect(page.locator("body")).not.toHaveAttribute("data-notified", "true");
     await capture(page, info, "closed-session");
+  });
+
+  test(`indicative FX cannot notify even on a contradictory trigger · ${language}`, async ({ page }, info) => {
+    const usdRule = { ...rule, symbol: "US:IBM", threshold: 130 };
+    await setup(page, language, usdRule);
+    const fx = { source: "BoC", kind: "reference", pair: "FXUSDCAD", unit: "USD", inverse: false,
+      rate_to_cad: 1.35, unit_scale: 1, as_of: "2026-12-03", checked_at: checked,
+      freshness: "unknown", eligible: false, fallback: true };
+    await page.route("**/api/v1/workspace/alerts/evaluate", r => r.fulfill({ json: {
+      items: [{ ...usdRule, name: "Fixture", source: "fixture", triggered: true, status: "triggered",
+        message: "Fixture", unit: "$", current_value: 135, evaluated_at: checked,
+        quality: { ...quality, provenance: "derived", freshness: "delayed", fx } }],
+      generated_at: checked, triggered_count: 1, monitored_count: 0, unavailable_count: 0,
+      refresh_after_seconds: 30,
+    } }));
+    await page.goto("/alertes", { waitUntil: "domcontentloaded" });
+    const stamp = page.locator("article:visible [data-observation]");
+    await expect(stamp).toContainText(en ? "Indicative FX" : "Change indicatif");
+    await expect(stamp).toContainText(en ? "Bank of Canada" : "Banque du Canada");
+    await expect(stamp).toContainText("2026-12-03");
+    await expect(stamp).toContainText(en ? "1 USD = 1.35 CAD" : "1 USD = 1,35 CAD");
+    await expect(page.locator("body")).not.toHaveAttribute("data-notified", "true");
+    await expect(page.locator("article:visible[class*=alertCardTriggered]")).toHaveCount(0);
+    await expect(page.locator("article:visible:has([data-observation])")).not.toContainText("135.00 $");
+    await capture(page, info, "indicative-fx");
   });
 
   test(`stale evaluation does not notify · ${language}`, async ({ page }, info) => {
