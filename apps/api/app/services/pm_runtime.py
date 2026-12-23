@@ -81,13 +81,14 @@ def publish(source, rates, initial=False, production=None):
     if not counts:
         raise RuntimeError("Concurrent index build")
     LOG.info(
-        "pm_ready initial=%s companies=%s deals=%s support=%s elapsed_s=%.2f size_mb=%s",
+        "pm_ready initial=%s companies=%s deals=%s support=%s elapsed_s=%.2f size_mb=%s reusable=%s",
         initial,
         counts["companies"],
         counts["deals"],
         counts["support"],
         time.monotonic() - start,
         idx.INDEX.stat().st_size // 1048576,
+        isinstance(idx._lease, int),
     )
 
 
@@ -142,6 +143,12 @@ def audit_monthly(engine, cache, now):
 
 
 def bootstrap(engine):
+    restored = idx.restore()
+    if restored:
+        LOG.info(
+            "pm_restored companies=%s deals=%s support=%s",
+            restored["companies"], restored["deals"], restored["support"],
+        )
     cache = {}
     try:
         cache = read(engine)
