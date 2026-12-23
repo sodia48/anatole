@@ -77,7 +77,9 @@ def _cached_source(
     states = [feed.status for feed in feeds]
     failed = bool(states) and all(s == "unavailable" for s in states)
     impaired = any(s not in {"ok", "available"} for s in states)
-    fallback = expired or "stale" in states or (failed and count > 0)
+    # IPO can retain just one verified list while its siblings are current.
+    retained = key == "ipo" and any(getattr(feed, "stale", False) for feed in feeds)
+    fallback = expired or retained or "stale" in states or (failed and count > 0)
     technical = "unknown"
     if failed:
         technical = "unavailable"
@@ -303,7 +305,7 @@ class DataQualityService:
                 category="Découverte",
                 cached=ipo,
                 cached_at=ipo_service._cached_at,
-                ttl=3600,
+                ttl=getattr(ipo, "refresh_after_seconds", 3600),
                 count=len(ipo.items) if ipo else 0,
                 source="TMX + SEC EDGAR",
                 detail="Sources officielles canadiennes et américaines.",

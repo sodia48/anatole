@@ -371,3 +371,37 @@ def test_undocumented_price_currency_and_date_are_not_filled_in():
     assert parse_tmx_issue_price("Issue price per security: 8.50").currency == ""
     assert parse_sec_offer_price("Public offering price is 8.50 per share").currency == ""
     assert parse_sec_atom(SEC_ATOM.replace("2026-07-20T16:15:00-04:00", ""), "S-1")[0].event_date is None
+
+
+async def test_ipo_quality_tracks_each_source_fallback_and_the_snapshot_ttl(monkeypatch):
+    from app.services import data_quality
+
+    wire = Listings()
+    service = wire.service()
+    monkeypatch.setattr(data_quality, "ipo_service", service)
+
+    def quality():
+        snapshot = data_quality.DataQualityService().snapshot()
+        return next(s for s in snapshot.sources if s.key == "ipo")
+
+    good = await service.settled_snapshot()
+    assert not quality().quality.fallback
+    wire.html = None
+    retained = await service.settled_snapshot(True)
+    assert retained.sources[0].stale and not retained.sources[1].stale
+    calls = len(wire.calls)
+    mixed = quality()
+    assert mixed.status == mixed.technical_status == "degraded"
+    assert mixed.quality.fallback and mixed.quality.reason == "cache_fallback"
+    assert mixed.coverage_percent is None and len(wire.calls) == calls
+
+    wire.html = "<p>No new listings available</p>"
+    wire.sec = '<feed xmlns="http://www.w3.org/2005/Atom"/>'
+    empty = await service.settled_snapshot(True)
+    assert not empty.items and empty.refresh_after_seconds == good.refresh_after_seconds
+    assert quality().quality.availability == "available"
+    assert not quality().quality.fallback
+
+    monkeypatch.setattr(data_quality, "monotonic",
+                        lambda: service._cached_at + empty.refresh_after_seconds + 1)
+    assert quality().quality.fallback and quality().status == "stale"
