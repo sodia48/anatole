@@ -278,7 +278,7 @@ class CockpitService:
         return CockpitSnapshot(
             quality=market_observation(
                 min(tile.timestamp for tile in tiles), datetime.now(UTC), currency="CAD",
-                delayed=any(tile.delayed for tile in tiles), eastern=True,
+                delayed=any(tile.delayed for tile in tiles), exchange="TSX",
                 demo=any(tile.source.startswith("demo") for tile in tiles),
                 fallback=any(tile.fallback for tile in tiles) or "repli" in universe,
             ),

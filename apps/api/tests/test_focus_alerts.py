@@ -31,7 +31,7 @@ def test_drawing_level_interpolates_real_anchor_prices() -> None:
 
 @pytest.mark.asyncio
 async def test_advanced_alerts_use_indicator_drawing_and_strategy_engines(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, regular_session,
 ) -> None:
     quote = Quote(
         ticker="RY.TO",
@@ -126,7 +126,7 @@ async def test_advanced_alerts_use_indicator_drawing_and_strategy_engines(
 
 @pytest.mark.asyncio
 async def test_invalid_custom_rule_isolated_as_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, regular_session,
 ) -> None:
     quote = Quote(
         ticker="RY.TO", symbol="RY", name="RY", exchange="TSX",
