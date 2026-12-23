@@ -150,13 +150,11 @@
   display: grid;
   grid-template-columns:
     minmax(0, 1fr)
-    repeat(2, minmax(218px, 0.22fr));
+    repeat(2, minmax(234px, 0.22fr));
   align-items: end;
   gap: 12px;
   padding: 13px;
 }
-
-.filters select { padding-right: 10px; }
 
 .search {
   height: 43px;
@@ -214,6 +212,8 @@
   color: var(--text);
   font: inherit;
 }
+
+.filters .selectField select { padding-inline: 12px; }
 
 .warning {
   padding: 11px 14px;
