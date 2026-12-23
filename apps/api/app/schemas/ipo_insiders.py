@@ -7,7 +7,9 @@ from pydantic import BaseModel, Field
 
 
 IpoInstrumentType = Literal["company", "etf", "cdr", "fund", "other"]
-IpoPriceStatus = Literal["final", "range", "reference", "not_published"]
+IpoPriceStatus = Literal[
+    "final", "range", "reference", "not_published", "pending", "unavailable", "not_checked",
+]
 
 
 class IpoItem(BaseModel):
@@ -37,9 +39,15 @@ class IpoItem(BaseModel):
     offer_price_status: IpoPriceStatus = "not_published"
     offer_price_label: str = "Prix non publié"
     price_source_url: str | None = None
+    price_verified_at: datetime | None = None
 
 
 class IpoSourceStatus(BaseModel):
+    verified_at: datetime | None = None
+    stale: bool = False
+    pending: int = 0
+    priced: int = 0
+    price_errors: int = 0
     source: str
     status: Literal["available", "partial", "unavailable"]
     count: int = Field(ge=0)
@@ -57,6 +65,7 @@ class IpoSummary(BaseModel):
 
 
 class IpoSnapshot(BaseModel):
+    prices_pending: int = 0
     items: list[IpoItem] = Field(default_factory=list)
     total_available: int | None = None
     summary: IpoSummary

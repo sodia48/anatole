@@ -1,3 +1,4 @@
+import { completeIpoList, missingIpoSource } from "@anatole/shared/ipo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -80,22 +81,42 @@ function IpoPanel() {
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState<IpoCountryFilter>("all");
   const [instrument, setInstrument] = useState<IpoTypeFilter>("all");
-  const query = useQuery({ queryKey: ["ipo"], queryFn: ({ signal }) => marketApi.ipo(signal), staleTime: 30 * 60_000 });
+  const query = useQuery({
+    queryKey: ["ipo"],
+    queryFn: ({ signal, client }) => marketApi.ipo(signal, false, client.getQueryData(["ipo"])),
+    staleTime: 30 * 60_000,
+    refetchInterval: ({ state: { data } }) =>
+      !data ? 60_000 : data.prices_pending || !completeIpoList(data) ? 5_000
+        : Math.max(30, data.refresh_after_seconds || 1800) * 1000,
+  });
   const items = query.data?.items ?? EMPTY_IPO_ITEMS;
   const filtered = useMemo(() => filterIpoItems(items, search, country, instrument), [country, instrument, items, search]);
   const summary = query.data?.summary;
+  const partial = query.data && (!completeIpoList(query.data) || missingIpoSource(query.data));
+  const metric = (value?: number) => partial && !value ? "—" : value ?? "—";
   const header = <View style={styles.headerStack}>
+    {query.data && <Text style={styles.meta}>
+      {query.data.retained ? pick("Dernière liste complète", "Last complete list")
+        : partial ? pick("Liste partielle", "Partial list") : pick("Relevé", "Snapshot")}
+      {" · "}{new Date(query.data.generated_at).toLocaleString()}
+      {!!query.data.prices_pending && pick(" · Prix en vérification", " · Checking prices")}
+    </Text>}
+    {query.data?.sources.map(source => <Text key={source.source} style={styles.meta}>
+      {source.source} · {source.stale ? pick("Dernier relevé", "Last verified")
+        : source.status === "available" ? source.count : pick("Indisponible", "Unavailable")}
+      {source.verified_at && " · " + new Date(source.verified_at).toLocaleString()}
+    </Text>)}
     {query.data && query.isError ? <Text accessibilityRole="alert" style={styles.stale}>{pick("Dernières données disponibles", "Latest available data")}</Text> : null}
     <View style={styles.metrics}>
-      <Metric label={pick("Événements", "Events")} value={summary?.total ?? "—"} /><Metric label="Canada" value={summary?.canada ?? "—"} /><Metric label={pick("États-Unis", "United States")} value={summary?.united_states ?? "—"} />
-      <Metric label={pick("Nouvelles inscriptions", "New listings")} value={summary?.newly_listed ?? "—"} /><Metric label={pick("Dépôts réglementaires", "Regulatory filings")} value={summary?.regulatory_filings ?? "—"} /><Metric label={pick("Sociétés", "Companies")} value={summary?.companies ?? "—"} />
+      <Metric label={pick("Événements", "Events")} value={metric(summary?.total)} /><Metric label="Canada" value={metric(summary?.canada)} /><Metric label={pick("États-Unis", "United States")} value={metric(summary?.united_states)} />
+      <Metric label={pick("Nouvelles inscriptions", "New listings")} value={metric(summary?.newly_listed)} /><Metric label={pick("Dépôts réglementaires", "Regulatory filings")} value={metric(summary?.regulatory_filings)} /><Metric label={pick("Sociétés", "Companies")} value={metric(summary?.companies)} />
     </View>
     <Field label={pick("Rechercher", "Search")} onChangeText={setSearch} placeholder={pick("Symbole ou société", "Symbol or company")} value={search} />
     <Text style={styles.filterLabel}>{pick("Pays", "Country")}</Text><FilterRow><FilterChip active={country === "all"} label={pick("Canada + États-Unis", "Canada + USA")} onPress={() => setCountry("all")} /><FilterChip active={country === "Canada"} label="Canada" onPress={() => setCountry("Canada")} /><FilterChip active={country === "États-Unis"} label={pick("États-Unis", "USA")} onPress={() => setCountry("États-Unis")} /></FilterRow>
     <Text style={styles.filterLabel}>{pick("Instruments", "Instruments")}</Text><FilterRow>{(["all", "company", "etf", "cdr", "fund", "other"] as ("all" | IpoInstrumentType)[]).map((value) => <FilterChip active={instrument === value} key={value} label={{ all: pick("Tous", "All"), company: pick("Sociétés", "Companies"), etf: "ETF", cdr: "CDR", fund: pick("Fonds", "Funds"), other: pick("Autres", "Other") }[value]} onPress={() => setInstrument(value)} />)}</FilterRow>
     <QueryState error={!query.data ? query.error : null} loading={query.isLoading} onRetry={() => void query.refetch()} />
   </View>;
-  return <FlatList ListEmptyComponent={!query.isLoading && !query.error ? <Text style={styles.empty}>{pick("Aucun événement ne correspond aux filtres.", "No event matches these filters.")}</Text> : null} ListHeaderComponent={header} contentContainerStyle={styles.content} data={filtered} initialNumToRender={12} keyExtractor={(item) => item.id} maxToRenderPerBatch={16} refreshControl={<RefreshControl onRefresh={() => void query.refetch()} refreshing={query.isRefetching} tintColor={colors.primary} />} removeClippedSubviews renderItem={({ item }) => <IpoCard item={item} />} windowSize={7} />;
+  return <FlatList ListEmptyComponent={!query.isLoading && !query.error ? <Text style={styles.empty}>{partial && !items.length ? pick("Sources indisponibles", "Sources unavailable") : pick("Aucun événement ne correspond aux filtres.", "No event matches these filters.")}</Text> : null} ListHeaderComponent={header} contentContainerStyle={styles.content} data={filtered} initialNumToRender={12} keyExtractor={(item) => item.id} maxToRenderPerBatch={16} refreshControl={<RefreshControl onRefresh={() => void query.refetch()} refreshing={query.isRefetching} tintColor={colors.primary} />} removeClippedSubviews renderItem={({ item }) => <IpoCard item={item} />} windowSize={7} />;
 }
 
 function InsiderCard({ trade }: { trade: InsiderTrade }) {

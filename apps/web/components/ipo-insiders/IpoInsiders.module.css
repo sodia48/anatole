@@ -149,13 +149,14 @@
 .filters {
   display: grid;
   grid-template-columns:
-    minmax(280px, 1fr)
-    minmax(200px, 0.22fr)
-    minmax(200px, 0.22fr);
+    minmax(0, 1fr)
+    repeat(2, minmax(218px, 0.22fr));
   align-items: end;
   gap: 12px;
   padding: 13px;
 }
+
+.filters select { padding-right: 10px; }
 
 .search {
   height: 43px;
@@ -1097,3 +1098,16 @@
   .mainTab, .mainTabActive, .metricGrid article { padding: 12px 10px; }
   .warning { flex-wrap: wrap; }
 }
+
+.ipoProgress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 30px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ipoProgress time { font-size: 13px; }
+.ipoProgress span { font-weight: 600; }
+.ipoCard .priceBlock { min-height: 94px; overflow-wrap: anywhere; }
