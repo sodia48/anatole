@@ -484,7 +484,8 @@ async def discover_recent_13f(
     run_id = str(uuid.uuid4())
     if not await asyncio.to_thread(store.start_run, run_id, SUBMISSIONS_SOURCE):
         return DiscoveryResult(0, 0, 0, snapshot.partial_report_period)
-    service = worker or InstitutionService()
+    # One forced read per CIK. Only retain the selected filing metadata.
+    service = worker or InstitutionService(cache_submissions=False)
     semaphore = asyncio.Semaphore(2)
     failures = 0
     staged: list[dict[str, str]] = []

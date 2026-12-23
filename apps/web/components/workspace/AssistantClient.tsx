@@ -1,5 +1,6 @@
 "use client";
 
+import { analysisLines, quotedLine } from "@anatole/shared/portfolio";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
@@ -42,6 +43,7 @@ import type {
 
 import { WORKSPACE_SYNC_EVENT } from "@/lib/workspace-sync";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
+import { useAdviceCopy } from "./AdviceCopy";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
 import { debtProjection } from "@/lib/conseil12-math";
 import type { ShoppingCategoryId } from "@/lib/shopping";
@@ -224,7 +226,7 @@ function loadPortfolio(): PortfolioPositionInput[] {
   try {
     const raw = window.localStorage.getItem(PORTFOLIO_KEY);
     const parsed = raw ? (JSON.parse(raw) as PortfolioPositionInput[]) : [];
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? analysisLines(parsed.filter(quotedLine)) : [];
   } catch {
     return [];
   }
@@ -369,6 +371,7 @@ function priorityClass(level: "low" | "medium" | "high"): string {
 export function AssistantClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const copy = useAdviceCopy("AssistantClient", language);
   const searchParams = useSearchParams();
   const contextSymbol = searchParams.get("symbol")?.toUpperCase() ?? undefined;
   const [portfolio, setPortfolio] = useState<PortfolioPositionInput[]>([]);
@@ -546,7 +549,7 @@ export function AssistantClient() {
       setPlan(snapshot);
     } catch {
       setPlanError(
-        pick(language, "Le plan est temporairement indisponible.", "The plan is temporarily unavailable."),
+        copy.plan_temporaril,
       );
     } finally {
       setPlanLoading(false);
@@ -603,7 +606,7 @@ export function AssistantClient() {
       ]);
     } catch {
       setError(
-        pick(language, "Anatole Conseil est temporairement indisponible.", "Anatole Advice is temporarily unavailable."),
+        copy.anatole_advice,
       );
     } finally {
       setLoading(false);
@@ -624,8 +627,8 @@ export function AssistantClient() {
     <main className="anatole-ws_page__ anatole-conseil-page">
       <header className="anatole-conseil-hero">
         <div><span className="eyebrow">ANATOLE CONSEIL</span>
-          <h1>{pick(language, "Avancer simplement", "Move forward simply")}</h1>
-          <p>{pick(language, "Une étape à la fois, avec vos données disponibles.", "One step at a time, using the information you have.")}</p></div>
+          <h1>{copy.move_forward}</h1>
+          <p>{copy.one_step}</p></div>
         <div className="anatole-conseil-mode" role="group" aria-label={pick(language, "Niveau de détail", "Detail level")} data-testid="conseil-mode">
           <button type="button" disabled={!hydrated} data-testid="conseil-mode-simple" aria-pressed={mode === "simple"} onClick={() => selectMode("simple")}>{pick(language, "Simple", "Simple")}</button>
           <button type="button" disabled={!hydrated} data-testid="conseil-mode-explorer" aria-pressed={mode === "explorer"} onClick={() => selectMode("explorer")}>{pick(language, "Explorer", "Explore")}</button>
@@ -644,33 +647,33 @@ export function AssistantClient() {
 
       <section id="conseil-today" className={`anatole-conseil-space${journeyMode ? "" : " anatole-conseil-established"}`} data-testid="conseil-today"
         hidden={space !== "today"} style={space !== "today" ? { display: "none" } : undefined}>
-        {!hydrated ? <div className="anatole-conseil-loading" role="status">{pick(language, "Chargement de votre espace…", "Loading your space…")}</div> : (
+        {!hydrated ? <div className="anatole-conseil-loading" role="status">{copy.loading_space}</div> : (
           <>
             {!journeyMode ? (
               <div className="anatole-conseil-metrics" data-testid="conseil-priority-metrics">
-                <article><span>{pick(language, "Déjà mis de côté", "Already saved")}</span><strong>{formatMoney(savedAmount, profile.currency, language)}</strong><small>{goalLabel}</small><details><summary>{pick(language, "Comprendre ce chiffre", "About this figure")}</summary><p>{pick(language, "Montant d’épargne que vous avez déclaré dans Mon dossier. Il n’inclut pas de rendement estimé.", "Savings amount you entered in My file. It includes no estimated return.")}</p></details></article>
-                <article><span>{pick(language, "Reste à atteindre", "Remaining to goal")}</span><strong>{formatMoney(remainingAmount, profile.currency, language)}</strong><small>{pick(language, "Selon les montants saisis", "From your entered amounts")}</small><details><summary>{pick(language, "Comprendre ce chiffre", "About this figure")}</summary><p>{pick(language, "Cible déclarée moins épargne déclarée, avec un minimum de zéro. Les données manquantes affichent N/D.", "Stated target minus stated savings, floored at zero. Missing data appears as N/A.")}</p></details></article>
-                <article><span>{pick(language, "Réserve disponible", "Available reserve")}</span><strong>{reserveMonths === null ? pick(language, "À préciser", "To add") : `${reserveMonths.toFixed(1)} ${pick(language, "mois", "months")}`}</strong><small>{pick(language, "Dépenses essentielles couvertes", "Essential expenses covered")}</small><details><summary>{pick(language, "Comprendre ce chiffre", "About this figure")}</summary><p>{pick(language, "Réserve liquide déclarée divisée par vos dépenses mensuelles essentielles déclarées.", "Stated liquid reserve divided by stated essential monthly expenses.")}</p></details></article>
+                <article><span>{pick(language, "Déjà mis de côté", "Already saved")}</span><strong>{formatMoney(savedAmount, profile.currency, language)}</strong><small>{goalLabel}</small><details><summary>{copy.about_figure}</summary><p>{copy.savings_amount}</p></details></article>
+                <article><span>{copy.remaining_goal}</span><strong>{formatMoney(remainingAmount, profile.currency, language)}</strong><small>{copy.from_entered}</small><details><summary>{copy.about_figure}</summary><p>{copy.stated_target}</p></details></article>
+                <article><span>{copy.available_reser}</span><strong>{reserveMonths === null ? pick(language, "À préciser", "To add") : `${reserveMonths.toFixed(1)} ${pick(language, "mois", "months")}`}</strong><small>{copy.essential_expen}</small><details><summary>{copy.about_figure}</summary><p>{copy.stated_liquid}</p></details></article>
               </div>
             ) : null}
             {!journeyMode ? <div className="anatole-conseil-attention" data-testid="conseil-priority-alert">
               <span className="eyebrow">{pick(language, "POINT D’ATTENTION", "POINT TO WATCH")}</span>
-              <p>{priorityAlert ? pick(language, priorityAlert.fr, priorityAlert.en) : pick(language, "Aucune alerte prioritaire selon les informations fournies.", "No priority alert based on the information provided.")}</p>
+              <p>{priorityAlert ? pick(language, priorityAlert.fr, priorityAlert.en) : copy.no_priority}</p>
             </div> : null}
             <div className="anatole-conseil-next" data-testid="conseil-next-action">
-              <div><span className="eyebrow">{pick(language, "PROCHAINE ACTION", "NEXT STEP")}</span><h2>{!profile.goal_type ? pick(language, "Quel projet avez-vous en tête ?", "What would you like to plan?") : pick(language, nextAction.fr, nextAction.en)}</h2>
-                <p>{!profile.goal_type ? pick(language, "Commencez par une intention simple ; vous pourrez préciser les chiffres ensuite.", "Start with a simple intention; add the numbers later.") : pick(language, "Vos réponses restent disponibles et modifiables.", "Your answers remain available and editable.")}</p></div>
+              <div><span className="eyebrow">{pick(language, "PROCHAINE ACTION", "NEXT STEP")}</span><h2>{!profile.goal_type ? copy.what_would : pick(language, nextAction.fr, nextAction.en)}</h2>
+                <p>{!profile.goal_type ? copy.start_with : copy.answers_remain}</p></div>
               <div className="anatole-conseil-nextActions">
                 <button type="button" className="anatole-ws_primaryButton__" onClick={!profile.goal_type ? startHomeProject : () => selectSpace(nextAction.space)}>{!profile.goal_type ? pick(language, "Acheter une maison", "Buy a home") : pick(language, "Continuer", "Continue")} <ArrowRight size={16} /></button>
-                {!profile.goal_type ? <button type="button" className="anatole-conseil-secondary" onClick={() => selectSpace("dossier")}>{pick(language, "Autre projet", "Another project")}</button> : profile.goal_type === "home" ? <button type="button" className="anatole-conseil-secondary" onClick={openMortgageShopping}>{pick(language, "Comparer des hypothèques", "Compare mortgages")}</button> : null}
+                {!profile.goal_type ? <button type="button" className="anatole-conseil-secondary" onClick={() => selectSpace("dossier")}>{pick(language, "Autre projet", "Another project")}</button> : profile.goal_type === "home" ? <button type="button" className="anatole-conseil-secondary" onClick={openMortgageShopping}>{copy.compare_mortgag}</button> : null}
               </div>
             </div>
-            {profileProgress < 100 ? <p className="anatole-conseil-completion">{pick(language, "À compléter : les informations manquantes sont visibles dans Mon dossier.", "To complete: missing information is shown in My file.")}</p> : null}
+            {profileProgress < 100 ? <p className="anatole-conseil-completion">{copy.complete_missin}</p> : null}
           </>
         )}
         {mode === "explorer" ? <details className="anatole-conseil-advanced" data-testid="advisor-v9-advanced"
           onToggle={(event) => { if (event.currentTarget.open) setAdvancedOpen((current) => ({ ...current, v9: true })); }}>
-          <summary>{pick(language, "Analyses avancées : signaux, événements et décisions", "Advanced analysis: signals, events and decisions")}</summary>
+          <summary>{copy.advanced_analys}</summary>
           {hydrated && advancedOpen.v9 ? <ConseilModuleBoundary language={language}><AdvisorV9Layer profile={profile} goalLabel={goalLabel} language={language} portfolioCount={portfolio.length} /></ConseilModuleBoundary> : null}
         </details> : null}
       </section>
@@ -680,17 +683,17 @@ export function AssistantClient() {
         <div className="conseil-whatif" data-testid="conseil-simulator">
           <span className="eyebrow">{pick(language, "SIMULATION", "SIMULATION")}</span>
           <h2>{pick(language, "Et si… ?", "What if…?")}</h2>
-          <p>{pick(language, "Hypothèses théoriques, jamais des rendements promis. Modifiez un paramètre et comparez les trajectoires.", "Theoretical assumptions, never promised returns. Change an input and compare the paths.")}</p>
+          <p>{copy.theoretical_ass}</p>
           <div className="conseil-whatif-tabs" role="group" aria-label={pick(language, "Type de simulation", "Simulation type")}>
             {([
               ["savings", "Épargner plus", "Save more"], ["home", "Projet immobilier", "Home project"],
               ["debt", "Rembourser une dette", "Repay debt"], ["wealth", "Patrimoine futur", "Future wealth"],
             ] as const).map(([id, fr, en]) => <button key={id} type="button" aria-pressed={scenarioKind === id} onClick={() => selectScenario(id)}>{pick(language, fr, en)}</button>)}
           </div>
-          {scenarioKind === "home" && profile.goal_type !== "home" ? <p role="status">{pick(language, "Définissez une cible immobilière dans Mon dossier pour interpréter la trajectoire comme mise de fonds.", "Set a home target in My file to interpret the path as a down payment.")}</p> : null}
+          {scenarioKind === "home" && profile.goal_type !== "home" ? <p role="status">{copy.set_home}</p> : null}
           {scenarioKind === "debt" ? <ConseilDebtPrepayment language={language} currency={profile.currency} /> : null}
         </div>
-        {mode === "simple" && (profile.current_savings === null || profile.monthly_contribution === null) ? <div role="status" className="anatole-conseil-projectStart"><p>{pick(language, "Ajoutez votre épargne actuelle et votre versement mensuel pour voir une projection. Les autres simulations restent accessibles.", "Add current savings and monthly contributions to see a projection. Other simulations remain available.")}</p><button type="button" onClick={() => { setStep(2); selectSpace("dossier"); }}>{pick(language, "Compléter ces données", "Add these details")}</button></div> : null}
+        {mode === "simple" && (profile.current_savings === null || profile.monthly_contribution === null) ? <div role="status" className="anatole-conseil-projectStart"><p>{copy.add_current}</p><button type="button" onClick={() => { setStep(2); selectSpace("dossier"); }}>{copy.add_these}</button></div> : null}
         {hydrated && visitedSpaces.has("projects") && (mode === "explorer" || (profile.current_savings !== null && profile.monthly_contribution !== null)) ? <ConseilModuleBoundary language={language}><div hidden={mode === "simple" && scenarioKind === "debt"} style={mode === "simple" && scenarioKind === "debt" ? { display: "none" } : undefined}><AdvisorCommandCenter
           profile={profile} plan={plan} profileProgress={profileProgress} goalLabel={goalLabel}
           language={language} portfolioCount={portfolio.length} dashboardMode={!journeyMode} compact={mode === "simple"}
@@ -699,10 +702,10 @@ export function AssistantClient() {
           onApplyProfile={(nextProfile) => { setProfile(nextProfile); setPlan(null); setStep(1); setJourneyMode(false); }}
           onOpenAnalysis={() => { setStep(4); setJourneyMode(true); selectSpace("dossier"); }}
         /></div></ConseilModuleBoundary> : null}
-        {scenarioKind === "home" ? <div className="anatole-conseil-projectBridge"><div><strong>{pick(language, "Comparer pour votre projet", "Compare for your project")}</strong><p>{pick(language, "Le montant à financer restera une hypothèse à confirmer ; aucune offre n'est un taux en direct.", "Confirm the amount to finance as an assumption; offers are not live rates.")}</p></div><button type="button" onClick={openMortgageShopping}>{pick(language, "Comparer des hypothèques", "Compare mortgages")}</button></div> : null}
+        {scenarioKind === "home" ? <div className="anatole-conseil-projectBridge"><div><strong>{copy.compare_project}</strong><p>{copy.confirm_amount}</p></div><button type="button" onClick={openMortgageShopping}>{copy.compare_mortgag}</button></div> : null}
         {mode === "explorer" ? <details className="anatole-conseil-advanced" data-testid="advisor-v4-advanced"
           onToggle={(event) => { if (event.currentTarget.open) setAdvancedOpen((current) => ({ ...current, v4: true })); }}>
-          <summary>{pick(language, "Atelier avancé : objectifs, dettes, fiscalité et décisions", "Advanced workbench: goals, debt, tax and decisions")}</summary>
+          <summary>{copy.advanced_workbe}</summary>
           {hydrated && advancedOpen.v4 ? <ConseilModuleBoundary language={language}><AdvisorV4Layer profile={profile} goalLabel={goalLabel} language={language}
             portfolioCount={portfolio.length} dashboardMode={!journeyMode}
             onApplyProfile={(nextProfile) => { setProfile(nextProfile); setPlan(null); setStep(1); setJourneyMode(false); }} /></ConseilModuleBoundary> : null}
@@ -718,19 +721,19 @@ export function AssistantClient() {
         hidden={space !== "dossier"} style={space !== "dossier" ? { display: "none" } : undefined}>
         <div className="anatole-conseil-dossierIntro">
           <div><span className="eyebrow">{pick(language, "MON DOSSIER", "MY FILE")}</span>
-            <h2>{pick(language, "Vos informations, à votre rythme.", "Your information, at your pace.")}</h2>
-            <p>{pick(language, "Le profil et les données des anciennes versions restent disponibles sur cet appareil.", "Your profile and data from earlier versions remain available on this device.")}</p></div>
-          <span><LockKeyhole size={15} /> {pick(language, "Enregistré sur cet appareil", "Saved on this device")}</span>
+            <h2>{copy.information_at}</h2>
+            <p>{copy.profile_data}</p></div>
+          <span><LockKeyhole size={15} /> {copy.saved_device}</span>
         </div>
         {journeyMode && profile.goal_type ? <button type="button" className="anatole-conseil-closeForm"
           onClick={() => { setJourneyMode(false); selectSpace("today"); }}>
-          {pick(language, "Revenir à Aujourd’hui", "Back to Today")}
+          {copy.back_today}
         </button> : null}
         {!journeyMode ? <div className="anatole-conseil-profileSummary">
           <div><span>{pick(language, "Projet actuel", "Current project")}</span><strong>{profile.goal_name || goalLabel}</strong></div>
           <div><span>{pick(language, "Horizon", "Horizon")}</span><strong>{profile.horizon_years ?? "—"}</strong></div>
           <div><span>{pick(language, "Profil", "Profile")}</span><strong>{profileProgress}%</strong></div>
-          <button type="button" className="anatole-ws_secondaryButton__" onClick={() => { setStep(1); setJourneyMode(true); }}>{pick(language, "Modifier mon profil", "Edit my profile")}</button>
+          <button type="button" className="anatole-ws_secondaryButton__" onClick={() => { setStep(1); setJourneyMode(true); }}>{copy.edit_my}</button>
         </div> : null}
 
         {journeyMode ? <nav className={`panel ${"anatole-ws_guideStepper__"}`} aria-label={pick(language, "Étapes du plan", "Plan steps")}>
@@ -748,7 +751,7 @@ export function AssistantClient() {
 
         {mode === "explorer" ? <details className="anatole-conseil-advanced" data-testid="advisor-v8-legacy"
           onToggle={(event) => { if (event.currentTarget.open) setAdvancedOpen((current) => ({ ...current, v8: true })); }}>
-          <summary>{pick(language, "Outils avancés : historique, scénarios et dossier exportable", "Advanced tools: history, scenarios and exportable file")}</summary>
+          <summary>{copy.advanced_tools}</summary>
           {hydrated && advancedOpen.v8 ? <ConseilModuleBoundary language={language}><AdvisorV8Layer profile={profile} goalLabel={goalLabel} language={language} portfolioCount={portfolio.length} /></ConseilModuleBoundary> : null}
         </details> : null}
 
@@ -760,8 +763,8 @@ export function AssistantClient() {
               <header className={"anatole-ws_guideHeader__"}>
                 <div>
                   <span className="eyebrow">{pick(language, "ÉTAPE 1 SUR 4", "STEP 1 OF 4")}</span>
-                  <h2>{pick(language, "Qu’est-ce que tu veux accomplir ?", "What do you want to achieve?")}</h2>
-                  <p>{pick(language, "Cette étape donne une direction au plan. Tu pourras modifier les réponses plus tard.", "This step gives the plan a direction. You can change your answers later.")}</p>
+                  <h2>{copy.what_do}</h2>
+                  <p>{copy.step_gives}</p>
                 </div>
                 <Target size={28} />
               </header>
@@ -787,12 +790,12 @@ export function AssistantClient() {
                   <input
                     value={profile.goal_name ?? ""}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateProfile("goal_name", event.target.value || null)}
-                    placeholder={pick(language, "Ex. Mise de fonds", "E.g. Down payment")}
+                    placeholder={copy.eg_down}
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "Un nom simple pour reconnaître ton objectif.", "A simple name to identify your goal.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.simple_name}</small>
                 </label>
                 <label className={"anatole-ws_field__"}>
-                  <span>{pick(language, "Combien veux-tu atteindre ?", "How much do you want to reach?")}</span>
+                  <span>{copy.how_much}</span>
                   <input
                     type="number"
                     min="0"
@@ -800,10 +803,10 @@ export function AssistantClient() {
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateNumber("target_amount", event.target.value)}
                     placeholder="Ex. 100000"
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "Le montant final visé, même s’il est approximatif.", "The final target amount, even if approximate.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.final_target}</small>
                 </label>
                 <label className={"anatole-ws_field__"}>
-                  <span>{pick(language, "Dans combien d’années ?", "In how many years?")}</span>
+                  <span>{copy.in_how}</span>
                   <input
                     type="number"
                     min="1"
@@ -812,7 +815,7 @@ export function AssistantClient() {
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateNumber("horizon_years", event.target.value)}
                     placeholder="Ex. 8"
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "Quand tu penses avoir besoin de cet argent.", "When you expect to need this money.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.when_you}</small>
                 </label>
                 <label className={"anatole-ws_field__"}>
                   <span>{pick(language, "Devise", "Currency")}</span>
@@ -820,10 +823,10 @@ export function AssistantClient() {
                     value={profile.currency}
                     onChange={(event: ChangeEvent<HTMLSelectElement>) => updateProfile("currency", event.target.value as "CAD" | "USD")}
                   >
-                    <option value="CAD">{pick(language, "Dollar canadien (CAD)", "Canadian dollar (CAD)")}</option>
-                    <option value="USD">{pick(language, "Dollar américain (USD)", "U.S. dollar (USD)")}</option>
+                    <option value="CAD">{copy.canadian_dollar}</option>
+                    <option value="USD">{copy.us_dollar}</option>
                   </select>
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "La devise utilisée dans les calculs.", "The currency used in calculations.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.currency_used}</small>
                 </label>
               </div>
             </>
@@ -834,15 +837,15 @@ export function AssistantClient() {
               <header className={"anatole-ws_guideHeader__"}>
                 <div>
                   <span className="eyebrow">{pick(language, "ÉTAPE 2 SUR 4", "STEP 2 OF 4")}</span>
-                  <h2>{pick(language, "Quelle est ta marge financière aujourd’hui ?", "What is your financial capacity today?")}</h2>
-                  <p>{pick(language, "Ces données servent à séparer l’argent disponible à court terme du capital prévu pour ton objectif.", "This data separates money available in the short term from capital intended for your goal.")}</p>
+                  <h2>{copy.what_financial}</h2>
+                  <p>{copy.data_separates}</p>
                 </div>
                 <WalletCards size={28} />
               </header>
 
               <div className={"anatole-ws_simpleFormGrid__"}>
                 <label className={"anatole-ws_field__"}>
-                  <span>{pick(language, "Capital déjà disponible", "Capital already available")}</span>
+                  <span>{copy.capital_already}</span>
                   <input
                     type="number"
                     min="0"
@@ -850,10 +853,10 @@ export function AssistantClient() {
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateNumber("current_savings", event.target.value)}
                     placeholder="Ex. 25000"
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "L’argent déjà consacré à ton objectif.", "Money already allocated to your goal.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.money_already}</small>
                 </label>
                 <label className={"anatole-ws_field__"}>
-                  <span>{pick(language, "Montant ajouté chaque mois", "Amount added each month")}</span>
+                  <span>{copy.amount_added}</span>
                   <input
                     type="number"
                     min="0"
@@ -861,10 +864,10 @@ export function AssistantClient() {
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateNumber("monthly_contribution", event.target.value)}
                     placeholder="Ex. 500"
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "Le montant que tu penses pouvoir maintenir.", "The amount you believe you can sustain.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.amount_you}</small>
                 </label>
                 <label className={"anatole-ws_field__"}>
-                  <span>{pick(language, "Dépenses essentielles par mois", "Essential monthly expenses")}</span>
+                  <span>{copy.essential_month}</span>
                   <input
                     type="number"
                     min="0"
@@ -872,10 +875,10 @@ export function AssistantClient() {
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateNumber("essential_monthly_expenses", event.target.value)}
                     placeholder="Ex. 2400"
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "Logement, nourriture, transport et obligations essentielles.", "Housing, food, transportation, and essential obligations.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.housing_food}</small>
                 </label>
                 <label className={"anatole-ws_field__"}>
-                  <span>{pick(language, "Argent disponible en réserve", "Available reserve")}</span>
+                  <span>{copy.available_reser2}</span>
                   <input
                     type="number"
                     min="0"
@@ -883,14 +886,14 @@ export function AssistantClient() {
                     onChange={(event: ChangeEvent<HTMLInputElement>) => updateNumber("liquid_reserve", event.target.value)}
                     placeholder="Ex. 12000"
                   />
-                  <small className={"anatole-ws_fieldHint__"}>{pick(language, "Une somme accessible rapidement, hors placements à long terme.", "An amount available quickly, excluding long-term investments.")}</small>
+                  <small className={"anatole-ws_fieldHint__"}>{copy.an_amount}</small>
                 </label>
               </div>
 
               <div className={"anatole-ws_questionBlock__"}>
                 <div>
-                  <strong>{pick(language, "As-tu une dette à taux élevé ?", "Do you have high-interest debt?")}</strong>
-                  <span>{pick(language, "Par exemple une carte de crédit ou un prêt coûteux.", "For example, a credit card or expensive loan.")}</span>
+                  <strong>{copy.do_you}</strong>
+                  <span>{copy.example_credit}</span>
                 </div>
                 <div className={"anatole-ws_segmentedChoices__"}>
                   <button
@@ -919,8 +922,8 @@ export function AssistantClient() {
 
               <div className={"anatole-ws_questionBlock__"}>
                 <div>
-                  <strong>{pick(language, "Tes revenus sont-ils réguliers ?", "Is your income regular?")}</strong>
-                  <span>{pick(language, "Cette réponse aide à mesurer ta capacité à traverser une période difficile.", "This answer helps assess your capacity to navigate a difficult period.")}</span>
+                  <strong>{copy.income_regular}</strong>
+                  <span>{copy.answer_helps}</span>
                 </div>
                 <div className={"anatole-ws_choiceGridCompact__"}>
                   {INCOME_CHOICES.map((choice) => (
@@ -944,16 +947,16 @@ export function AssistantClient() {
               <header className={"anatole-ws_guideHeader__"}>
                 <div>
                   <span className="eyebrow">{pick(language, "ÉTAPE 3 SUR 4", "STEP 3 OF 4")}</span>
-                  <h2>{pick(language, "Comment réagirais-tu face au risque ?", "How would you react to risk?")}</h2>
-                  <p>{pick(language, "Il n’y a pas de bonne réponse. Le but est d’éviter un plan que tu ne pourrais pas suivre.", "There is no right answer. The goal is to avoid a plan you could not follow.")}</p>
+                  <h2>{copy.how_would}</h2>
+                  <p>{copy.there_no}</p>
                 </div>
                 <CircleHelp size={28} />
               </header>
 
               <div className={"anatole-ws_questionBlock__"}>
                 <div>
-                  <strong>{pick(language, "Auras-tu besoin de cet argent prochainement ?", "Will you need this money soon?")}</strong>
-                  <span>{pick(language, "Un besoin rapide réduit la marge disponible face aux variations.", "A near-term need reduces the capacity to absorb fluctuations.")}</span>
+                  <strong>{copy.will_you}</strong>
+                  <span>{copy.nearterm_need}</span>
                 </div>
                 <div className={"anatole-ws_choiceGridCompact__"}>
                   {LIQUIDITY_CHOICES.map((choice) => (
@@ -973,8 +976,8 @@ export function AssistantClient() {
               {requiresMarketRisk ? (
                 <div className={"anatole-ws_questionBlock__"}>
                   <div>
-                    <strong>{pick(language, "Comment vivrais-tu une baisse temporaire de 20 % ?", "How would you experience a temporary 20% decline?")}</strong>
-                    <span>{pick(language, "Cette question mesure ton confort déclaré, pas ta capacité financière réelle.", "This question measures stated comfort, not actual financial capacity.")}</span>
+                    <strong>{copy.how_would2}</strong>
+                    <span>{copy.question_measur}</span>
                   </div>
                   <div className={"anatole-ws_choiceGridCompact__"}>
                     {LOSS_CHOICES.map((choice) => (
@@ -992,11 +995,11 @@ export function AssistantClient() {
                 </div>
               ) : (
                 <details className={"anatole-ws_resultDetails__"}>
-                  <summary>{pick(language, "Question optionnelle · confort face aux variations de marché", "Optional question · comfort with market fluctuations")}</summary>
+                  <summary>{copy.optional_questi}</summary>
                   <div className={"anatole-ws_questionBlock__"}>
                     <div>
-                      <strong>{pick(language, "Si une partie de cet argent variait temporairement de 20 %, comment le vivrais-tu ?", "If part of this money temporarily fluctuated by 20%, how would you feel?")}</strong>
-                      <span>{pick(language, "Pour cet objectif et cet horizon, Anatole privilégie d’abord la liquidité. Cette réponse reste disponible si elle est pertinente pour toi.", "For this goal and horizon, Anatole prioritizes liquidity first. This question remains available if relevant to you.")}</span>
+                      <strong>{copy.if_part}</strong>
+                      <span>{copy.goal_horizon}</span>
                     </div>
                     <div className={"anatole-ws_choiceGridCompact__"}>
                       {LOSS_CHOICES.map((choice) => (
@@ -1017,8 +1020,8 @@ export function AssistantClient() {
 
               <div className={"anatole-ws_questionBlock__"}>
                 <div>
-                  <strong>{pick(language, "Quel niveau d’explication te convient ?", "What level of explanation suits you?")}</strong>
-                  <span>{pick(language, "Anatole adapte le vocabulaire, pas le résultat des calculs.", "Anatole adapts the vocabulary, not the calculation results.")}</span>
+                  <strong>{copy.what_level}</strong>
+                  <span>{copy.anatole_adapts}</span>
                 </div>
                 <div className={"anatole-ws_choiceGridCompact__"}>
                   {EXPERIENCE_CHOICES.map((choice) => (
@@ -1042,8 +1045,8 @@ export function AssistantClient() {
               <header className={"anatole-ws_guideHeader__"}>
                 <div>
                   <span className="eyebrow">{pick(language, "ÉTAPE 4 SUR 4", "STEP 4 OF 4")}</span>
-                  <h2>{pick(language, "Voici ce que ton plan montre", "What your plan shows")}</h2>
-                  <p>{pick(language, "Commence par les prochaines étapes. Les scénarios et le détail du risque viennent ensuite.", "Start with the next steps. Scenarios and risk details follow.")}</p>
+                  <h2>{copy.what_plan}</h2>
+                  <p>{copy.start_with2}</p>
                 </div>
                 <button
                   className={"anatole-ws_secondaryButton__"}
@@ -1060,8 +1063,8 @@ export function AssistantClient() {
               {planLoading ? (
                 <div className={"anatole-ws_simpleLoading__"}>
                   <Sparkles size={22} />
-                  <strong>{pick(language, "Anatole construit ton plan…", "Anatole is building your plan…")}</strong>
-                  <span>{pick(language, "Objectif, liquidité, risque et portefeuille sont en cours d’analyse.", "Goal, liquidity, risk, and portfolio are being analyzed.")}</span>
+                  <strong>{copy.anatole_buildin}</strong>
+                  <span>{copy.goal_liquidity}</span>
                 </div>
               ) : null}
 
@@ -1073,7 +1076,7 @@ export function AssistantClient() {
                     </div>
                     <div>
                       <span className="eyebrow">{pick(language, "SYNTHÈSE DU PLAN", "PLAN SUMMARY")}</span>
-                      <h3>{pick(language, "Ce que les données montrent maintenant", "What the data shows now")}</h3>
+                      <h3>{copy.what_data}</h3>
                       <p>
                         {pick(
                           language,
@@ -1088,17 +1091,17 @@ export function AssistantClient() {
                     <article>
                       <span>{pick(language, "Objectif", "Goal")}</span>
                       <strong>{goalLabel}</strong>
-                      <small>{profile.horizon_years ? pick(language, `${profile.horizon_years} an${profile.horizon_years > 1 ? "s" : ""}`, `${profile.horizon_years} year${profile.horizon_years === 1 ? "" : "s"}`) : pick(language, "Horizon à préciser", "Horizon to define")}</small>
+                      <small>{profile.horizon_years ? pick(language, `${profile.horizon_years} an${profile.horizon_years > 1 ? "s" : ""}`, `${profile.horizon_years} year${profile.horizon_years === 1 ? "" : "s"}`) : copy.horizon_define}</small>
                     </article>
                     <article>
                       <span>{pick(language, "Marge face au risque", "Risk capacity")}</span>
                       <strong>{capacityLabel(plan.capacity_profile, language)}</strong>
-                      <small>{pick(language, "Basée sur ton horizon, ta liquidité et tes réponses", "Based on your horizon, liquidity, and answers")}</small>
+                      <small>{copy.based_horizon}</small>
                     </article>
                     <article>
                       <span>{pick(language, "Réserve de sécurité", "Safety reserve")}</span>
                       <strong>{plan.reserve_months !== null ? `${plan.reserve_months.toFixed(1)} ${pick(language, "mois", "months")}` : pick(language, "À calculer", "To calculate")}</strong>
-                      <small>{pick(language, "Nombre de mois de dépenses couverts", "Months of expenses covered")}</small>
+                      <small>{copy.months_expenses}</small>
                     </article>
                     <article>
                       <span>{pick(language, "Portefeuille", "Portfolio")}</span>
@@ -1111,8 +1114,8 @@ export function AssistantClient() {
                     <div className={"anatole-ws_cardHeader__"}>
                       <div>
                         <span className="eyebrow">{pick(language, "COMMENCE ICI", "START HERE")}</span>
-                        <h3>{pick(language, "Tes 3 prochaines étapes", "Your next 3 steps")}</h3>
-                        <p>{pick(language, "Des actions de planification, jamais des instructions de placement.", "Planning actions, never investment instructions.")}</p>
+                        <h3>{copy.next_3}</h3>
+                        <p>{copy.planning_action}</p>
                       </div>
                     </div>
                     <div className={"anatole-ws_nextSteps__"}>
@@ -1136,8 +1139,8 @@ export function AssistantClient() {
                     <div className={"anatole-ws_cardHeader__"}>
                       <div>
                         <span className="eyebrow">{pick(language, "SCÉNARIOS", "SCENARIOS")}</span>
-                        <h3>{pick(language, "Où ton objectif pourrait se situer", "Where your goal could stand")}</h3>
-                        <p>{pick(language, "Trois hypothèses pour comprendre l’effet du temps et des contributions. Ce ne sont pas des prévisions.", "Three assumptions illustrate the effect of time and contributions. They are not forecasts.")}</p>
+                        <h3>{copy.where_goal}</h3>
+                        <p>{copy.three_assumptio}</p>
                       </div>
                     </div>
                     <div className={"anatole-ws_scenarioSimpleGrid__"}>
@@ -1145,13 +1148,13 @@ export function AssistantClient() {
                         <article className={"anatole-ws_scenarioSimple__"} key={scenario.key}>
                           <span>{language === "fr" ? scenario.label : ({ "Sans croissance": "No growth", "Croissance modérée": "Moderate growth", "Croissance soutenue": "Sustained growth" } as Record<string, string>)[scenario.label] ?? scenario.label}</span>
                           <strong>{formatMoney(scenario.projected_value, plan.currency, language)}</strong>
-                          <small>{pick(language, "Hypothèse de calcul", "Calculation assumption")}: {scenario.annual_return_percent.toFixed(0)}% {pick(language, "par an", "per year")}</small>
+                          <small>{copy.calculation_ass}: {scenario.annual_return_percent.toFixed(0)}% {pick(language, "par an", "per year")}</small>
                           <div className={"anatole-ws_progress__"}>
                             <i style={{ width: `${Math.min(100, scenario.progress_percent ?? 0)}%` }} />
                           </div>
                           <p>
                             {scenario.gap_to_target === null
-                              ? pick(language, "Ajoute un montant cible pour mesurer l’écart.", "Add a target amount to measure the gap.")
+                              ? copy.add_target
                               : scenario.gap_to_target >= 0
                                 ? pick(language, `Objectif dépassé de ${formatMoney(scenario.gap_to_target, plan.currency, language)}`, `Target exceeded by ${formatMoney(scenario.gap_to_target, plan.currency, language)}`)
                                 : pick(language, `Il manquerait ${formatMoney(Math.abs(scenario.gap_to_target), plan.currency, language)}`, `Shortfall of ${formatMoney(Math.abs(scenario.gap_to_target), plan.currency, language)}`)}
@@ -1162,10 +1165,10 @@ export function AssistantClient() {
                   </section>
 
                   <details className={"anatole-ws_resultDetails__"}>
-                    <summary>{pick(language, "Voir le détail du risque et les simulations de baisse", "View risk details and decline simulations")}</summary>
+                    <summary>{copy.view_risk}</summary>
                     <div className={"anatole-ws_resultDetailGrid__"}>
                       <section>
-                        <h3>{pick(language, "Ce qui influence ta marge", "What affects your capacity")}</h3>
+                        <h3>{copy.what_affects}</h3>
                         <div className={"anatole-ws_advisorDimensionList__"}>
                           {plan.risk_dimensions.map((rawDimension) => {
                             const dimension = dimensionCopy(rawDimension, language);
@@ -1179,7 +1182,7 @@ export function AssistantClient() {
                         </div>
                       </section>
                       <section>
-                        <h3>{pick(language, "Si la valeur baissait temporairement", "If the value declined temporarily")}</h3>
+                        <h3>{copy.if_value}</h3>
                         <div className={"anatole-ws_advisorStressGrid__"}>
                           {plan.stress_tests.map((test) => (
                             <article className={"anatole-ws_advisorStress__"} key={test.label}>
@@ -1189,7 +1192,7 @@ export function AssistantClient() {
                             </article>
                           ))}
                           {!plan.stress_tests.length ? (
-                            <div className={"anatole-ws_notice__"}>{pick(language, "Ajoute un capital actuel ou des positions au Portefeuille pour activer cette simulation.", "Add current capital or Portfolio positions to enable this simulation.")}</div>
+                            <div className={"anatole-ws_notice__"}>{copy.add_current2}</div>
                           ) : null}
                         </div>
                       </section>
@@ -1203,8 +1206,8 @@ export function AssistantClient() {
                   >
                     <Bot size={18} />
                     <span>
-                      <strong>{pick(language, "Besoin d’une explication ?", "Need an explanation?")}</strong>
-                      <small>{pick(language, "Pose une question sur ton plan, ton risque ou tes scénarios.", "Ask a question about your plan, risk, or scenarios.")}</small>
+                      <strong>{copy.need_an}</strong>
+                      <small>{copy.ask_question}</small>
                     </span>
                     <ArrowRight size={17} />
                   </button> : null}
@@ -1215,8 +1218,8 @@ export function AssistantClient() {
                         {!messages.length ? (
                           <div className={"anatole-ws_emptyState__"}>
                             <Bot size={30} />
-                            <strong>{pick(language, "Que veux-tu comprendre ?", "What would you like to understand?")}</strong>
-                            <span>{pick(language, "Anatole répond avec des explications simples et sans recommandation de placement.", "Anatole provides simple explanations without investment recommendations.")}</span>
+                            <strong>{copy.what_would2}</strong>
+                            <span>{copy.anatole_provide}</span>
                             <div className={"anatole-ws_chipRow__"} style={{ justifyContent: "center" }}>
                               {STARTERS.map((prompt) => (
                                 <button className={"anatole-ws_promptChip__"} type="button" key={prompt} onClick={() => void send(prompt)}>{language === "fr" ? prompt : (["Explain my plan simply", "What should I monitor first?", "Show me the effect of a 20% decline", "Why is my score not higher?"][STARTERS.indexOf(prompt)] ?? prompt)}</button>
@@ -1255,13 +1258,13 @@ export function AssistantClient() {
 
                         {loading ? (
                           <article className={`${"anatole-ws_chatMessage__"} ${"anatole-ws_chatMessageAssistant__"}`}>
-                            <div className={"anatole-ws_inlineBetween__"}><span>{pick(language, "Anatole prépare une explication simple…", "Anatole is preparing a simple explanation…")}</span><Sparkles size={16} /></div>
+                            <div className={"anatole-ws_inlineBetween__"}><span>{copy.anatole_prepari}</span><Sparkles size={16} /></div>
                           </article>
                         ) : null}
                       </div>
 
                       <form className={"anatole-ws_composer__"} onSubmit={submit}>
-                        <label className="conseil-context-consent"><input type="checkbox" checked={legacyConsent} onChange={(event) => setLegacyConsent(event.target.checked)} />{pick(language, "Utiliser mon profil et mes positions pour personnaliser cette réponse", "Use my profile and positions to personalize this answer")}</label>
+                        <label className="conseil-context-consent"><input type="checkbox" checked={legacyConsent} onChange={(event) => setLegacyConsent(event.target.checked)} />{copy.use_my}</label>
                         {error ? <div className={"anatole-ws_errorNotice__"} style={{ marginBottom: 10 }}>{error}</div> : null}
                         <div className={"anatole-ws_composerBox__"}>
                           <textarea
@@ -1269,7 +1272,7 @@ export function AssistantClient() {
                             rows={2}
                             value={input}
                             onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setInput(event.target.value)}
-                            placeholder={pick(language, "Ex. Explique-moi pourquoi ma réserve est importante…", "E.g. Explain why my reserve matters…")}
+                            placeholder={copy.eg_explain}
                           />
                           <button className={"anatole-ws_primaryButton__"} type="submit" disabled={loading || !input.trim()}><Send size={16} /> {pick(language, "Envoyer", "Send")}</button>
                         </div>
@@ -1289,9 +1292,9 @@ export function AssistantClient() {
               {!planLoading && !plan && !planError ? (
                 <div className={"anatole-ws_simpleLoading__"}>
                   <Sparkles size={22} />
-                  <strong>{pick(language, "Ton plan n’a pas encore été calculé", "Your plan has not been calculated yet")}</strong>
-                  <span>{pick(language, "Clique sur « Calculer mon plan » pour obtenir une lecture claire de tes réponses.", "Select “Calculate my plan” for a clear reading of your answers.")}</span>
-                  <button className={"anatole-ws_primaryButton__"} type="button" onClick={() => void refreshPlan(4)}>{pick(language, "Calculer mon plan", "Calculate my plan")}</button>
+                  <strong>{copy.plan_has}</strong>
+                  <span>{copy.select_calculat}</span>
+                  <button className={"anatole-ws_primaryButton__"} type="button" onClick={() => void refreshPlan(4)}>{copy.calculate_my}</button>
                 </div>
               ) : null}
             </>
@@ -1307,7 +1310,7 @@ export function AssistantClient() {
               </button>
             ) : (
               <button className={"anatole-ws_secondaryButton__"} type="button" onClick={() => setStep(1)}>
-                {pick(language, "Modifier mes réponses", "Edit my answers")}
+                {copy.edit_my2}
               </button>
             )}
           </footer>
@@ -1315,12 +1318,12 @@ export function AssistantClient() {
 
         <aside className={"anatole-ws_guideAside__"}>
           <section className={`panel ${"anatole-ws_helpCard__"}`}>
-            <span className="eyebrow">{pick(language, "CE QUE TU FAIS ICI", "WHAT YOU DO HERE")}</span>
+            <span className="eyebrow">{copy.what_you}</span>
             <h3>{advisorText(STEPS[step - 1].label, language)}</h3>
-            {step === 1 ? <p>{pick(language, "Tu précises le but, le montant et le délai. Anatole pourra ensuite mesurer l’écart entre aujourd’hui et ton objectif.", "Define the purpose, amount, and timeframe. Anatole can then measure the gap between today and your goal.")}</p> : null}
-            {step === 2 ? <p>{pick(language, "Tu indiques les ressources et les contraintes réelles. Cela évite de construire un plan qui utiliserait de l’argent nécessaire à court terme.", "Enter real resources and constraints. This avoids building a plan that uses money needed in the short term.")}</p> : null}
-            {step === 3 ? <p>{pick(language, "Tu décris ta réaction probable face aux variations. Le plan doit être financièrement possible et émotionnellement supportable.", "Describe your likely reaction to fluctuations. The plan should be financially possible and emotionally sustainable.")}</p> : null}
-            {step === 4 ? <p>{pick(language, "Tu lis d’abord les prochaines étapes, puis les scénarios. Les détails techniques restent disponibles sans encombrer l’écran.", "Review the next steps first, then the scenarios. Technical details remain available without cluttering the screen.")}</p> : null}
+            {step === 1 ? <p>{copy.define_purpose}</p> : null}
+            {step === 2 ? <p>{copy.enter_real}</p> : null}
+            {step === 3 ? <p>{copy.describe_likely}</p> : null}
+            {step === 4 ? <p>{copy.review_next}</p> : null}
           </section>
 
           <section className={`panel ${"anatole-ws_helpCard__"}`}>
@@ -1336,11 +1339,11 @@ export function AssistantClient() {
       </section>
       {hydrated && (mode === "simple" || !(space === "dossier" && journeyMode && step === 4)) ? <section className="conseil-context" data-testid="conseil-context-assistant">
         <button type="button" className="conseil-context-toggle" aria-expanded={showContextAssistant} onClick={() => setShowContextAssistant((value) => !value)}>
-          <strong>{pick(language, "Demander à Anatole", "Ask Anatole")}</strong><span>{pick(language, "À propos de cet espace", "About this space")} {showContextAssistant ? "−" : "+"}</span>
+          <strong>{pick(language, "Demander à Anatole", "Ask Anatole")}</strong><span>{copy.about_space} {showContextAssistant ? "−" : "+"}</span>
         </button>
         {showContextAssistant ? <div className="conseil-context-panel">
-          <p>{pick(language, "Anatole connaît l’espace ouvert. Les données du profil et du portefeuille nécessitent votre accord pour cette session.", "Anatole knows the open space. Profile and portfolio data require your consent for this session.")}</p>
-          <label className="conseil-context-consent"><input type="checkbox" checked={legacyConsent} onChange={(event) => setLegacyConsent(event.target.checked)} />{pick(language, "Utiliser mon profil, mon projet et mes positions", "Use my profile, project and positions")}</label>
+          <p>{copy.anatole_knows}</p>
+          <label className="conseil-context-consent"><input type="checkbox" checked={legacyConsent} onChange={(event) => setLegacyConsent(event.target.checked)} />{copy.use_my2}</label>
           <form onSubmit={submit}><label htmlFor="conseil-context-question">{pick(language, "Votre question", "Your question")}</label>
             <textarea id="conseil-context-question" value={input} maxLength={1200} rows={3} onChange={(event) => setInput(event.target.value)} />
             <button type="submit" disabled={loading || !input.trim()}>{loading ? pick(language, "Analyse…", "Analyzing…") : pick(language, "Envoyer", "Send")}</button></form>

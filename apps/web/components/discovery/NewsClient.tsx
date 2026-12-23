@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
+import { listing, previousResearch } from "@/lib/research";
 import {
   useEffect,
   useMemo,
@@ -27,7 +29,7 @@ import {
   localeFor,
   pick,
 } from "@/lib/i18n";
-import { getNewsSnapshot } from "@/lib/api";
+import { getNewsSnapshot, getStockNewsSnapshot } from "@/lib/api";
 import {
   REFRESH_INTERVALS,
 } from "@/lib/refresh";
@@ -38,7 +40,7 @@ import {
   regionSummary,
   type RegionCode,
 } from "@/lib/regions";
-import type { NewsSnapshot } from "@/lib/types";
+import type { NewsSnapshot, StockNewsSnapshot } from "@/lib/types";
 import {
   getProvincialMacroSnapshot,
   isProvinceRegion,
@@ -69,6 +71,38 @@ type ProvinceModule = { provinceItems: (releases: ProvincialMacroSnapshot["lates
   official: NewsSnapshot["items"], region: RegionCode, provinceName: string) => NewsDisplayItem[];
   provinceStatuses: (items: NewsDisplayItem[], language: "fr" | "en") => Array<{
     key: string; label: string; status: string; detail: string; lastSuccessAt: null }> };
+
+export function SecurityNews() {
+  const ticker=listing(useSearchParams()?.get("security"));
+  const {language}=usePreferences().preferences;
+  return ticker && !/[\^=]/.test(ticker)
+    ? <Headlines key={ticker+language} ticker={ticker} lang={language}/> : null;
+}
+
+function Headlines({ticker,lang}:{ticker:string;lang:"fr"|"en"}) {
+  const [feed,setFeed]=useState<StockNewsSnapshot|null>();
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    const ctx=previousResearch();
+    const name=ctx.symbol===ticker && ctx.name?.trim() || (ticker==="NA.TO"?"National Bank of Canada":ticker);
+    void getStockNewsSnapshot(ticker,name.slice(0,160),lang,ctrl.signal,1,4,"direct")
+      .then(value=>{if(!ctrl.signal.aborted)setFeed(value);})
+      .catch(()=>{if(!ctrl.signal.aborted)setFeed(null);});
+    return ()=>ctrl.abort();
+  },[ticker,lang]);
+  const fr=lang==="fr";
+  return <section className="pro-panel" data-testid="security-news" aria-live="polite">
+    <h2>{ticker} · {fr?"Actualités de l’entreprise":"Company news"}</h2>
+    {feed===undefined ? "…" : !feed || feed.status==="unavailable" ? (fr?"Source indisponible.":"Source unavailable.")
+      : !feed.items.length ? (fr?"Aucun titre directement associé.":"No directly related headlines.")
+      : <><small>{fr?"Sélection partielle":"Partial selection"} · {feed.stale ? (fr?"archive":"cached") : feed.generated_at?.slice(0,10)}</small>
+        {feed.items.map(item=><div className="pro-row" key={item.id}>
+          {/^https:\/\/[a-z0-9.-]+(?:\/|$)/i.test(item.url) ?
+            <a target="_blank" rel="noopener noreferrer" href={item.url}>{item.title} ↗</a>:item.title}
+          <small>{item.publisher} · {item.published_at?.slice(0,10)}</small>
+        </div>)}</>}
+  </section>;
+}
 
 export function NewsClient() {
   const { preferences } =

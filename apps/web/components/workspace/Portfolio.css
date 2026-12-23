@@ -1,0 +1,117 @@
+/* Portfolio surfaces inherit the workspace palette. */
+#pf { --pf-line: var(--border); --pf-ink: var(--text-primary); --pf-blue: #2460cf; font-variant-numeric: tabular-nums; min-width:0; padding-bottom: 110px }
+#pf :is(.pf,.pf-body,.pf-bars,section,article) { min-width:0; max-width:100% }
+#pf .anatole-ws_hero__ { padding: 20px 24px; gap: 16px; background: linear-gradient(115deg,rgba(37,115,230,.1),transparent 65%),var(--panel) }
+#pf .anatole-ws_hero__ h1 { font-size:clamp(1.75rem,2.7vw,2.3rem);letter-spacing:-.04em }
+#pf .anatole-ws_hero__ p { font-size:14px }
+#pf .anatole-ws_heroMetric__ {padding:8px 16px;min-width:min(220px,100%);box-sizing:border-box}
+#pf .anatole-ws_heroMetric__ strong {font-size:30px}
+#pf .anatole-ws_portfolioStatus__ {flex-wrap:wrap}
+#pf .anatole-ws_kpiCard__ strong{font-size:clamp(21px,2vw,29px);overflow-wrap:anywhere}
+#pf :is(button,select,input){min-height:40px;max-width:100%;box-sizing:border-box}
+#pf .pf {font-size:14px;line-height:1.48;overflow-wrap:anywhere}
+.pf .pf-actions,.pf nav {display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.pf .pf-actions>select:first-child {margin-right:auto;min-width:min(195px,100%)}
+.pf :is(button,select,input,textarea) {font:inherit;color:inherit;background:var(--surface-raised);padding:8px 12px;border-radius:10px;border:1px solid var(--pf-line);min-width:0}
+.pf button {cursor:pointer;font-weight:600}
+.pf button:hover {border-color:var(--pf-blue)}
+#pf :is(button,summary,input,select,a,textarea):focus-visible {outline:3px solid #4587e5;outline-offset:2px}
+.pf :is([data-pf="intro"],[data-pf="apply"],[aria-pressed=true]){background:var(--pf-blue);color:white;border-color:var(--pf-blue)}
+.pf nav {margin:14px 0;padding-block:6px;border-block:1px solid var(--pf-line)}
+.pf nav button:not([aria-pressed=true]){border-color:transparent;background:none}
+.pf label,.pf small {display:block;font-size:13px;line-height:1.5;max-width:100%;font-weight:500}
+.pf label :is(input,select) {display:block;width:100%;margin-top:4px;font-size:15px}
+.pf .pf-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.pf .pf-grid article,.pf-bars,.pf-body>details {border:1px solid var(--pf-line);border-radius:16px;padding:16px;background:var(--panel);margin-block:6px}
+.pf .pf-grid b {font-size:clamp(22px,1.78vw,31px);letter-spacing:-.04em}
+.pf summary {cursor:pointer;font-weight:600;padding:12px 2px}
+.pf-bars label {display:inline-flex;white-space:nowrap;align-items:center;gap:12px;margin-right:18px;margin-bottom:12px}
+.pf-bars summary {display:grid;grid-template-columns:minmax(110px,1fr) 3fr minmax(66px,auto);align-items:center;gap:16px;border-top:1px solid var(--pf-line)}
+.pf-bars summary span:before{content:"＋ ";font-size:12px}
+.pf-bars details[open] span:before{content:"− "}
+.pf-bars summary b{text-align:right}
+.pf meter {width:100%;height:19px;accent-color:var(--pf-blue)}
+.pf meter::-webkit-meter-bar{background:rgba(100,130,170,.14);border:0}
+.pf meter::-webkit-meter-optimum-value {background:#4782e6;border-radius:8px}
+.pf .pft {overflow:auto;max-height:440px;margin-block:12px}
+.pf table {border-spacing:0;width:100%;font-size:14px}
+.pf :is(th,td){padding:12px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--pf-line)}
+.pf th,.pf tr>:first-child {position:sticky;background:var(--surface-raised,var(--panel));z-index:1}
+.pf th {top:0}
+.pf tr>:first-child{left:0;text-align:left}
+.pf th:first-child{z-index:2}
+.pf tbody tr:nth-child(even){background:rgba(110,140,170,.05)}
+.pf tbody tr:hover{background:rgba(46,123,230,.1)}
+.pf dialog{box-sizing:border-box;width:min(900px,96vw);max-height:90dvh;overflow:auto;background:var(--panel);color:inherit;border:1px solid var(--pf-line);border-radius:18px;padding:clamp(12px,3vw,28px)}
+.pf dialog::backdrop{background:rgba(8,20,42,.6)}
+.pf dialog h2 {margin:0 auto 0 0}
+.pf dialog p,.pf-body p{margin:12px 0}
+.pf dialog h3{margin:15px 0}
+.pf dialog .pf-actions>label{flex:1 1 175px}
+.pf textarea{box-sizing:border-box;width:100%}
+#pf.pf-hide>:not(.pf),#pf.pf-hide .pf-body,#pf.pf-hide .pf-actions select{visibility:hidden}
+#pf.pf-hide .pf [data-pf]:not([data-pf=hide]){display:none}
+@media(max-width:760px){
+ #pf .anatole-ws_hero__{padding:16px}
+ #pf :is(button,input,select){min-height:44px}
+ .pf nav{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ .pf .pf-actions>*{flex:1 1 auto}
+ .pf .pf-actions>select:first-child,.pf .pf-actions>[data-pf=intro]{width:100%}
+ .pf :is(input,select,textarea){font-size:16px}
+ .pf-bars summary{grid-template-columns:1fr auto;gap:4px}
+ .pf-bars meter{grid-area:2/1/3/3}
+ .pf-bars label{flex-wrap:wrap;gap:0;white-space:normal}
+ .pf :is(th,td){padding:10px}
+ .pf tr>:first-child{max-width:115px;white-space:normal}
+ .pf .pf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .pf .pf-grid article{padding:10px;margin:0}
+ .pf .pf-grid b{font-size:18px}
+}
+
+.pf dialog {color:var(--text)}
+.pf dialog :is(select,input,textarea) {color:var(--text)}
+#pf .pf-bars label select {width:auto}
+#pf .pf [hidden]{display:none}
+#pf .pf .pf-map .pf-actions {align-items:stretch}
+#pf .pf .pf-map label{min-width:0}
+#pf .pf .pf-body{container-type:inline-size}
+@container (min-width:1160px) { .pf .pf-grid {grid-template-columns:repeat(6,minmax(0,1fr))} }
+@media(min-width:761px){#pf {padding-inline-end:58px}}
+@media(max-width:760px){
+ body:has(#pf) :is(button[class*="GlobalAssistant-"][class*="launcher"],button[class*="FeedbackButton-"][class*="trigger"]) {position:relative;inset:auto;display:inline-flex;vertical-align:middle;margin:10px 14px 90px;z-index:auto}
+}
+
+#pf .pf-nav,.pf-balance:empty {display:none}
+#pf .anatole-ws_hero__ {flex-wrap:wrap}
+#pf .pf-balance {max-width:100%}
+#pf #pf-live :is(small,span),#pf .anatole-ws_heroMetric__ :is(small,span) {font-size:13px;line-height:1.45}
+#pf #pf-live strong {overflow-wrap:anywhere}
+html[data-theme="blue"] #pf .anatole-ws_positive__ {color:var(--positive-text)!important}
+html[data-theme="blue"] #pf .anatole-ws_negative__ {color:var(--negative-text)!important}
+@media(max-width:760px){
+ #pf .anatole-ws_hero__:has(.pf-balance:not(:empty)){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:center}
+ #pf .anatole-ws_heroCopy__ {grid-column:1/-1}
+ #pf .pf-balance:not(:empty)+div {min-width:0;padding:6px;width:auto}
+ #pf .pf-balance:not(:empty)+div strong,#pf .pf-balance strong {font-size:22px}
+ #pf #pf-live {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+ #pf #pf-positions tbody tr {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px;padding:12px!important}
+ #pf #pf-positions tbody td {font-size:14px!important;grid-column:auto!important;padding:6px!important;overflow-wrap:anywhere}
+ #pf #pf-positions tbody td::before {font-size:12px!important;letter-spacing:normal}
+ #pf #pf-positions tbody td:first-child,#pf #pf-positions tbody td:last-child {grid-column:1/-1!important}
+ #pf #pf-positions tbody td:last-child {text-align:right}
+ #pf #pf-positions small {font-size:12px!important}
+ #pf #pf-live article {padding:12px 9px}
+ #pf #pf-live article:first-child {grid-column:1/-1}
+ #pf #pf-live strong {font-size:clamp(17px,4.7vw,23px)}
+}
+.pf-balance strong {font-size:clamp(25px,2.1vw,36px);display:block;letter-spacing:-.03em;overflow-wrap:anywhere}
+.pf-balance small {font-size:14px}
+@media(max-width:760px){
+ #pf .pf-nav {display:block;margin:10px 0}
+ #pf .pf-nav label {font-size:0}
+ #pf .pf-nav select {font-size:16px;font-weight:700}
+ #pf .pf nav {display:none}
+ #pf .anatole-ws_hero__ {gap:10px;padding:12px 15px}
+ #pf .anatole-ws_hero__ p {display:none}
+ #pf .pf-grid article {padding:12px 9px}
+}

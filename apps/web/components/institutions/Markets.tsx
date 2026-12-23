@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {useCopy} from "./Copy";
+import {amount} from "./Amount";
 import styles from "./Markets.module.css";
 
 type Security = {
-  issuer: string; ticker: string; exchanges: string[]; isin?: string; source: string;
+  cusip?:string; issuer: string; ticker: string; exchanges: string[]; isin?: string; source: string;
 };
 type Position = {
   cik: string; manager: string; cusip: string; issuer: string; filed_at: string; source: string;
@@ -12,19 +14,22 @@ type Position = {
   security_class: string; put_call: string; amount_type: string; value: number;
 };
 type Disclosure = {
-  kind: string; manager: string; observed: string; weight: number; shares?: number;
+  stale?:boolean; kind: string; manager: string; observed: string; weight?:number;rank?:number;cad_millions?:number; shares?: number;
   change?: number; source: string; security: Security;
 };
-type Result = { periods: string[]; period: string; results: Position[]; more: boolean; disclosures: Disclosure[] };
-type Props = { language: "fr" | "en"; managers: { cik: string; name: string }[] };
+type Result = { series?:number; suggestions?:Security[];funds?:{stale?:boolean;series:string; manager:string;observed:string;filed:string;source:string;shares:string;usd:string;issuer:string;cusip:string}[]; periods: string[]; period: string; results: Position[]; more: boolean; disclosures: Disclosure[] };
+type Props = {query:string;choose:(q:string)=>void; language: "fr" | "en"; managers: { cik: string; name: string }[] };
 
-export default function Markets({ language, managers }: Props) {
-  const t = (fr: string, en: string) => language === "fr" ? fr : en;
-  const n = (value: number) => value.toLocaleString(language === "fr" ? "fr-CA" : "en-CA");
+export default function Markets({ language, managers, query, choose }: Props) {
+  const tr=useCopy(language);
+  const n = (value:number|string,unit="",sign=false)=>amount(value,language,unit,sign);
+  const shares=tr.shares;
   const [filters, setFilters] = useState<Record<string, string>>({});
-  const [offset, setOffset] = useState(0);
+  const [page,setPage]=useState({query,offset:0});
+  const offset=page.query===query?page.offset:0;
+  const setOffset=(offset:number)=>setPage({query,offset});
   const [data, setData] = useState<{ key: string; result?: Result }>({ key: "-" });
-  const params = new URLSearchParams({ ...filters, offset: String(offset) }).toString();
+  const params = new URLSearchParams({ ...filters, q:query, offset: String(offset) }).toString();
   const loading = params !== data.key;
   const result = data.result;
   const update = (key: string, value: string) => {
@@ -52,63 +57,102 @@ export default function Markets({ language, managers }: Props) {
   }, [params]);
 
   const movements: Record<string, string> = {
-    new: t("Nouvelles", "New"), increased: t("Augmentées", "Increased"),
-    reduced: t("Réduites", "Reduced"), closed: t("Fermées", "Closed"), unchanged: t("Stables", "Unchanged"),
+    new: tr.new, increased: tr.increased,
+    reduced: tr.reduced, closed: tr.closed, unchanged: tr.unchanged,
   };
   function select(key: string, label: string, options: Record<string,string>) {
     return <label>{label}<select value={filters[key] ?? ""} onChange={e => update(key, e.target.value)}>
-      <option value="">{key === "period" ? t("Dernier publié", "Latest published") : t("Tous", "All")}</option>
+      <option value="">{key === "period" ? tr.latestpublished : tr.allMore}</option>
       {Object.entries(options).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
     </select></label>;
   }
   return <section className={styles.panel} aria-busy={loading}>
-    <h2>{t("Positions par marché", "Positions by market")}</h2>
+    <h2>{tr.positionsbymarket}</h2>
     <div className={styles.tabs}>
-      {[["CA","Canada"], ["US",t("États-Unis","United States")], ["",t("Tous les marchés","All markets")]].map(([id,label]) =>
+      {[["CA","Canada"], ["US",tr.unitedStates], ["",tr.allmarkets]].map(([id,label]) =>
         <button type="button" aria-pressed={(filters.market ?? "") === id} key={id} onClick={() => update("market",id)}>{label}</button>)}
     </div>
-    <small>{t("Couverture partielle. Le marché désigne une cotation vérifiée, pas le lieu d’achat. Un titre intercoté compte une seule fois par position.", "Partial coverage. Markets refer to verified listings, not execution venues. Each interlisted position appears once.")}</small>
+    <small>{tr.partialcoverageMarkets}</small>
+    <small>{filters.manager || filters.status || filters.filed_at ? tr.only13 : tr.separate}</small>
     <div className={styles.fields}>
-      <label>{t("Entreprise ou identifiant","Company or identifier")}<input type="search" placeholder="RY.TO, CUSIP, ISIN…" maxLength={80} value={filters.q ?? ""} onChange={e => update("q",e.target.value)} /></label>
-      {select("manager",t("Gestionnaire","Manager"),Object.fromEntries(managers.map(m => [m.cik,m.name])))}
-      {select("period",t("Trimestre 13F","13F quarter"),Object.fromEntries((result?.periods ?? []).map(d => [d,d])))}
-      {select("status",t("Variation","Change"),movements)}
+      {select("manager",tr.manager,Object.fromEntries(managers.map(m => [m.cik,m.name])))}
+      {select("period",tr.text13Fquarter,Object.fromEntries((result?.periods ?? []).map(d => [d,d])))}
+      {select("status",tr.changeMore,movements)}
     </div>
-    <details><summary>{t("Pays, bourse, secteur et date","Country, exchange, sector and date")}</summary>
+    <details><summary>{tr.countryexchangesectora}</summary>
       <div className={styles.fields}>
-        {select("country",t("Pays de l’émetteur","Issuer country"),{CA:"Canada",US:t("États-Unis","United States")})}
-        {select("exchange",t("Bourse","Exchange"),{TSX:"TSX",TSXV:"TSXV",NYSE:"NYSE",NASDAQ:"NASDAQ"})}
-        {select("sector",t("Secteur","Sector"),{financials:t("Finance","Financials"),materials:t("Matériaux","Materials"),technology:t("Technologie","Technology"),energy:t("Énergie","Energy"),consumer:t("Consommation","Consumer"),funds:t("Fonds","Funds")})}
-        <label>{t("Date du dépôt SEC","SEC filing date")}<input type="date" value={filters.filed_at ?? ""} onChange={e => update("filed_at",e.target.value)} /></label>
+        {select("country",tr.issuercountry,{CA:"Canada",US:tr.unitedStates})}
+        {select("exchange",tr.exchange,{TSX:"TSX",TSXV:"TSXV",NYSE:"NYSE",NASDAQ:"NASDAQ"})}
+        {select("sector",tr.sector,{financials:tr.financials,materials:tr.materials,technology:tr.technology,energy:tr.energy,consumer:tr.consumer,funds:tr.funds})}
+        <label>{tr.sECfilingdate}<input type="date" value={filters.filed_at ?? ""} onChange={e => update("filed_at",e.target.value)} /></label>
       </div>
     </details>
     <div className={styles.tabs}>
-      <button type="button" onClick={() => { setFilters({}); setOffset(0); }}>{t("Réinitialiser","Reset")}</button>
-      <span role="status">{loading ? t("Chargement…","Loading…") : !result ? t("Index indisponible","Index unavailable") :
-        result.results.length ? "13F · " + result.period : t("Aucune position 13F vérifiée pour ces filtres.","No verified 13F position for these filters.")}</span>
+      <button type="button" onClick={() => { choose(''); setFilters({}); setOffset(0); }}>{tr.reset}</button>
+      <span role="status">{loading ? tr.loading : !result ? tr.indexunavailable :
+        result.results.length ? "13F · " + result.period : tr.noverified13Fposition}</span>
     </div>
     {result && !loading && <>
+      <div className={styles.tabs}>{result.suggestions?.map(s=>{
+        const id=s.ticker+(s.exchanges.includes("TSXV")?".V":s.exchanges.includes("TSX")?".TO":"");
+        return <button key={id} onClick={()=>choose(id)}>{id} · {s.issuer} · {s.exchanges.join(" / ")}</button>
+      })}</div>
+      {query&&!offset&&!result.results.length&&!result.disclosures.length&&!result.funds?.length&&
+        <small>{result.suggestions?.length?result.suggestions.some(s=>s.cusip)?null:tr.noID:tr.unknown}</small>}
+      {query && <aside className={styles.coverage}>
+        <strong>{tr.breakdown}</strong>
+        <div className={styles.tabs}>
+          <span>13F · {new Set(result.results.map(row => row.cik)).size}</span>
+          {!offset && !filters.manager && !filters.status && !filters.filed_at && <>
+            <span>N-PORT · {new Set(result.funds?.map(row => row.series)).size} / {result.series ?? "—"}</span>
+            {Object.entries({fund:tr.funds, pension:tr.pensions, ownership:tr.ownership}).map(([kind,title]) =>
+              <span key={kind}>{title} · {new Set(result.disclosures.filter(row => row.kind === kind).map(row => row.manager)).size}</span>)}
+          </>}
+        </div>
+        <a target="_blank" rel="noreferrer" href="https://systems.securities-administrators.ca/onlinehelp/general-help/search-sedar/general-help-for-searching-sedar/">{tr.manual} ↗</a>
+        <small>{tr.manualHelp}</small>
+      </aside>}
+      {!!result.funds?.length && <>
+        <h3>N-PORT · {tr.separatefundsexcludedf}</h3>
+        <div className={styles.grid}>{result.funds.map(d=><article key={d.series+d.observed+d.cusip}>
+          <strong>{d.issuer}</strong>{d.manager}
+          <b>{n(d.usd,"USD")}</b>
+          <div>{n(d.shares)} {shares}</div>
+          <small>{d.stale&&tr.archived+' · '}{tr.asof} {d.observed} · {d.cusip}</small>
+          <a href={d.source} target="_blank" rel="noreferrer">SEC N-PORT · {d.filed} ↗</a>
+        </article>)}</div>
+      </>}
       {!!result.disclosures.length && <details>
-        <summary>{t("Publications canadiennes hors 13F • dates indépendantes","Canadian disclosures outside 13F • separate dates")} ({result.disclosures.length})</summary>
+        <summary>{tr.canadiandisclosuresout} ({result.disclosures.length})</summary>
         <div className={styles.grid}>{result.disclosures.map(d => <article key={d.manager+d.security.ticker}>
           <strong>{d.security.ticker} · {d.manager}</strong>
-          <span>{d.kind === "fund" ? t("Poids du fonds","Fund weight") : t("Participation non diluée","Undiluted stake")} · {n(d.weight)} %</span>
-          {d.shares != null && d.change != null && <span>{n(d.shares)} {t("actions","shares")} (+{n(d.change)})</span>}
-          <a href={d.source} target="_blank" rel="noreferrer">{t("Publication","Disclosure")} · {d.observed} ↗</a>
+          {d.stale && <small>{tr.archived}</small>}
+          {d.weight!=null&&<span>{d.kind === "fund" ? tr.fundweight : tr.undilutedstake} · {n(d.weight,"%")}</span>}
+          {d.rank!=null&&<span>{tr.rank} · {d.rank}</span>}
+          {d.cad_millions!=null&&<span>{tr.exposure} · {d.cad_millions.toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}</span>}
+          {d.shares != null && <span>{n(d.shares)} {shares} {d.change!=null&&n(d.change,"",true)}</span>}
+          <a href={d.source} target="_blank" rel="noreferrer">{tr.disclosure} · {d.observed} ↗</a>
         </article>)}</div>
       </details>}
-      <div className={styles.grid}>{result.results.map(r => <article key={[r.cik,r.cusip,r.security_class,r.put_call].join("/")}>
-        <small>{r.manager}</small>
+      <div className={styles.grid}>{result.results.map(r => {
+        const prev=r.shares-r.share_change;
+        return <article key={[r.cik,r.cusip,r.security_class,r.put_call].join("/")}>
+
         <strong>{r.security ? r.security.ticker + " · " + r.security.issuer : r.issuer}</strong>
-        <span>{r.security?.exchanges.join(" / ") ?? t("Cotation non vérifiée","Listing unverified")} · {r.security_class} {r.put_call}</span>
-        <b>{n(r.shares)} {r.amount_type} · {n(r.value)} USD</b>
-        <span>{r.comparable ? movements[r.status] + " · " + (r.share_change > 0 ? "+" : "") + n(r.share_change) : t("Sans comparaison","No comparison")}</span>
-        {r.security ? <a href={r.security.source} target="_blank" rel="noreferrer">{r.security.isin ?? r.cusip} ↗</a> : <small>{r.cusip}</small>}
+        {r.manager}
+        <span>{r.security?.exchanges.join(" / ") ?? tr.listingunverified} · {r.security_class==="COM"?tr.commonshares:r.security_class} {r.put_call}</span>
+        <b>{n(r.value,"USD")}</b>
+        <div>{n(r.shares)} {r.amount_type==="SH"?shares:r.amount_type==="PRN"?tr.principal:r.amount_type}</div>
+        <div data-sign={r.comparable?Math.sign(r.share_change):0}>
+          {r.comparable?<>{r.share_change>0?"↑ ":r.share_change<0?"↓ ":""}{movements[r.status]} · {n(r.share_change,"",true)} {prev>0&&<>· {n(100*r.share_change/prev,"%",true)}</>}</>:tr.nocomparison}
+        </div>
+        <details><summary>{tr.identifiers}</summary>{r.cusip} <a href={r.security?.source}>{r.security?.isin}</a></details>
+        <small>{tr.q}{Math.ceil(+result.period.slice(5,7)/3)} {result.period.slice(0,4)}</small>
         <a href={r.source} target="_blank" rel="noreferrer">SEC 13F · {r.filed_at} ↗</a>
-      </article>)}</div>
+      </article>})}</div>
       <div className={styles.tabs}>
-        {offset > 0 && <button type="button" onClick={() => setOffset(offset-20)}>{t("Positions précédentes","Previous positions")}</button>}
-        {result.more && <button type="button" onClick={() => setOffset(offset+20)}>{t("Positions suivantes","Next positions")}</button>}
+        {offset > 0 && <button type="button" onClick={() => setOffset(offset-20)}>{tr.previouspositions}</button>}
+        {result.more && <button type="button" onClick={() => setOffset(offset+20)}>{tr.nextpositions}</button>}
       </div>
     </>}
   </section>;

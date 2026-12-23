@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -100,6 +100,9 @@ class Settings(BaseSettings):
     account_admin_emails: str = ""
 
     notification_email_enabled: bool = False
+    macro_vapid_private_key: SecretStr = SecretStr("")
+    macro_vapid_subject: str = ""
+    macro_push_storage_key: SecretStr = SecretStr("")
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""

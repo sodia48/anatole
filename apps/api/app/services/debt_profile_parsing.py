@@ -13,6 +13,33 @@ from app.core.resilience import shared_http_client
 
 MAX_HTML = 1_000_000
 _pages = shared_data_hub.cache("official-debt-profile-pages", max_entries=32)
+_FRESH_SECONDS = 900
+
+
+class StalePage(str):
+    """An older observation served after an upstream failure, never a live verification."""
+
+
+# Cold-start fallback, verified on 2026-12-20. Retain only the dated, labelled facts
+# from the official term sheet and provincial tables. Parse and validate them through
+# the same issuer-specific code as the live documents. Never refresh their dates.
+_ARCHIVED_FACTS = {
+    "https://vancouver.ca/your-government/investor-relations.aspx": StalePage(
+        "Inaugural Green Bond term sheet Amount: $85,000,000 Settlement date: September 21, 2018 "
+        "Maturity date: September 21, 2028 Coupon: 3.10% Price: $99.991 Yield: 3.101% CUSIP: 921577RM6"
+    ),
+    "https://investorrelations.gov.nl.ca/": StalePage(
+        "2026-27 Borrowing Program Borrowing Requirement as of Budget 2026 $3.900 billion "
+        "Borrowed as of November 12th, 2026 $2.600 billion "
+        "Most Recent Bond Issue Bond Type: Domestic Series: 7V Date Issued: November 12, 2026 "
+        "Coupon: 4.950% Yield: 4.981% Date of Maturity: October 17, 2057 Amount: 500 million Currency: CAD"
+    ),
+    "https://investorrelations.gov.nl.ca/debtportfolio.aspx": StalePage(
+        "Debt Portfolio As of November 12, 2026 "
+        "<table><tr><th></th><th>$ (millions)</th></tr>"
+        "<tr><td>Gross Debentures and Treasury Bills Outstanding:</td><td>26,118</td></tr></table>"
+    ),
+}
 
 
 class Document(HTMLParser):
@@ -78,12 +105,13 @@ def number(raw: str, *, french: bool = False) -> float | None:
 
 def dated(raw: str) -> datetime | None:
     value = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", raw.strip())
+    value = re.sub(r"^Sept ", "Sep ", value)
     months = {"janvier": "January", "février": "February", "mars": "March", "avril": "April",
               "mai": "May", "juin": "June", "juillet": "July", "août": "August",
               "septembre": "September", "octobre": "October", "novembre": "November", "décembre": "December"}
     for fr, en in months.items():
         value = re.sub(rf"\b{fr}\b", en, value, flags=re.I)
-    for fmt in ("%Y-%m-%d", "%B %d, %Y", "%d %B %Y", "%d-%b-%Y"):
+    for fmt in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d-%b-%Y"):
         try:
             return datetime.strptime(value, fmt).replace(tzinfo=UTC)
         except ValueError:
@@ -112,6 +140,9 @@ async def official_html(url: str) -> str | None:
         return response.text
 
     try:
-        return await _pages.get_or_load(url, load, fresh_seconds=900, stale_seconds=900)
+        page = await _pages.get_or_load(url, load, fresh_seconds=_FRESH_SECONDS, stale_seconds=86_400)
+        if _pages.peek(url, max_age_seconds=_FRESH_SECONDS) is None:
+            return StalePage(page)
+        return page
     except Exception:
-        return None
+        return _ARCHIVED_FACTS.get(url)

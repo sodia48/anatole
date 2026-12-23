@@ -30,6 +30,7 @@ import {
   readLocalWorkspace,
   workspaceFingerprint,
   writeLocalWorkspace,
+  switchPortfolio,
 } from "@/lib/workspace-sync";
 
 export type AccountSyncState =
@@ -91,6 +92,7 @@ function fullyPresent(data: SyncedWorkspaceData) {
       advisor_profile: true,
       advisor_workspace: true,
       cockpit_universe: true,
+      pro_cockpit: true,
       comparator_symbols: true,
       focus_layouts: true,
       focus_scripts: true,
@@ -129,6 +131,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const saveWorkspace = useCallback(async (
     expectedRevision: number,
     data: SyncedWorkspaceData,
+    owner: string,
   ): Promise<WorkspaceSnapshot> => {
     try {
       return await putRemoteWorkspace(expectedRevision, data);
@@ -136,7 +139,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       if (!(reason instanceof WorkspaceConflict)) throw reason;
       const remote = await getRemoteWorkspace();
       const merged = mergeWorkspace(remote.data, fullyPresent(data));
-      writeLocalWorkspace(merged);
+      writeLocalWorkspace(merged, owner);
       return await putRemoteWorkspace(remote.revision, merged);
     }
   }, []);
@@ -148,8 +151,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     setError(null);
 
     try {
-      const local = readLocalWorkspace();
-      const saved = await saveWorkspace(revisionRef.current, local.data);
+      const local = readLocalWorkspace(user.id);
+      const saved = await saveWorkspace(revisionRef.current, local.data, user.id);
       rememberWorkspace(saved);
       setSyncState("synced");
     } catch (reason) {
@@ -163,13 +166,14 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [rememberWorkspace, saveWorkspace, user]);
 
   const activateSession = useCallback(async (session: AccountSession) => {
+    switchPortfolio(session.user.id);
     setUser(session.user);
     revisionRef.current = session.workspace.revision;
     setWorkspaceRevision(session.workspace.revision);
 
-    const local = readLocalWorkspace();
+    const local = readLocalWorkspace(session.user.id);
     const merged = mergeWorkspace(session.workspace.data, local);
-    writeLocalWorkspace(merged);
+    writeLocalWorkspace(merged, session.user.id);
     setLastSyncedAt(session.workspace.updated_at);
 
     if (workspaceFingerprint(merged) === workspaceFingerprint(session.workspace.data)) {
@@ -180,7 +184,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
     setSyncState("syncing");
     try {
-      const saved = await saveWorkspace(session.workspace.revision, merged);
+      const saved = await saveWorkspace(session.workspace.revision, merged, session.user.id);
       rememberWorkspace(saved);
       setSyncState("synced");
     } catch (reason) {
@@ -208,7 +212,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
             if (cancelled) return;
 
             if (isMissingSession(reason)) {
-              setUser(null);
+              switchPortfolio();
+    setUser(null);
               setWorkspaceRevision(0);
               setLastSyncedAt(null);
               setError(null);
@@ -234,6 +239,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (cancelled) return;
+        switchPortfolio(status.user.id);
         setUser(status.user);
         setError(null);
 
@@ -244,16 +250,16 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
         try {
           const remote = await getRemoteWorkspace();
-          if (cancelled) return;
+          if (cancelled || localStorage.getItem("anatole:portfolio:owner") !== status.user.id) return;
           revisionRef.current = remote.revision;
           setWorkspaceRevision(remote.revision);
 
-          const local = readLocalWorkspace();
+          const local = readLocalWorkspace(status.user.id);
           const merged = mergeWorkspace(remote.data, local);
-          writeLocalWorkspace(merged);
+          writeLocalWorkspace(merged, status.user.id);
           const saved = workspaceFingerprint(merged) === workspaceFingerprint(remote.data)
             ? remote
-            : await saveWorkspace(remote.revision, merged);
+            : await saveWorkspace(remote.revision, merged, status.user.id);
           if (cancelled) return;
           rememberWorkspace(saved);
           setSyncState("synced");
@@ -281,7 +287,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
     const checkLocalChanges = () => {
       if (syncingRef.current || !online()) return;
-      const current = readLocalWorkspace().data;
+      const current = readLocalWorkspace(user.id).data;
       if (workspaceFingerprint(current) !== lastFingerprintRef.current) {
         void pushLocal().catch(() => undefined);
       }
@@ -289,12 +295,13 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
     const pullRemote = async () => {
       if (syncingRef.current || !online()) return;
-      const current = readLocalWorkspace().data;
+      const current = readLocalWorkspace(user.id).data;
       if (workspaceFingerprint(current) !== lastFingerprintRef.current) return;
       try {
         const remote = await getRemoteWorkspace();
-        if (remote.revision > revisionRef.current) {
-          writeLocalWorkspace(remote.data);
+        if (remote.revision > revisionRef.current &&
+            workspaceFingerprint(readLocalWorkspace(user.id).data) === lastFingerprintRef.current) {
+          writeLocalWorkspace(remote.data, user.id);
           rememberWorkspace(remote);
           setSyncState("synced");
         }
@@ -326,6 +333,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [pushLocal, rememberWorkspace, user]);
 
   const clearAccountState = useCallback(() => {
+    switchPortfolio();
     setUser(null);
     setWorkspaceRevision(0);
     setLastSyncedAt(null);

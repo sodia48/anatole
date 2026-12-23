@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import date
 from typing import Literal
+from unicodedata import combining, normalize
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas.fixed_income import (
     CanadaYieldCurveSnapshot, CanadaYieldHistory, FixedIncomeDataQuality,
-    FixedIncomeIssuesResponse, MunicipalDebtProfile, ProvincialDebtProfile,
+    FixedIncomeIssuesResponse, GovernmentBondIssue, MunicipalDebtProfile, ProvincialDebtProfile,
 )
 from app.services.bank_of_canada import bank_of_canada_valet_service
 from app.services.municipal_debt_sources import MUNICIPALITIES, municipal_debt_service
@@ -56,6 +57,11 @@ async def municipality(slug: str) -> MunicipalDebtProfile:
     return result
 
 
+def _issue_terms(text: str) -> str:
+    text = normalize("NFKD", text.casefold()).replace("-", " ")
+    return "".join(char for char in text if not combining(char))
+
+
 @router.get("/issues", response_model=FixedIncomeIssuesResponse)
 async def issues(
     province: str | None = Query(default=None, max_length=2),
@@ -64,24 +70,59 @@ async def issues(
     currency: str | None = Query(default=None, max_length=3),
     bond_type: str | None = Query(default=None, max_length=30, alias="type"),
     query: str | None = Query(default=None, max_length=80),
+    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=500),
 ) -> FixedIncomeIssuesResponse:
-    toronto = await municipal_debt_service.profile("toronto")
-    rows = toronto.recent_issues if toronto else []
-    rows = [row for row in rows if
-            (not province or row.jurisdiction == province.upper()) and
-            (not city or row.city and city.casefold() in row.city.casefold()) and
-            (not maturity_year or row.maturity_date and row.maturity_date.year == maturity_year) and
-            (not currency or row.currency == currency.upper()) and
-            (not bond_type or row.bond_type == bond_type) and
-            (not query or query.casefold() in " ".join(filter(None, [row.city, str(row.maturity_date.year) if row.maturity_date else None, row.cusip])).casefold())]
-    now = datetime.now(UTC)
+    # Only issuers with structured issue disclosures. Keep the other sources
+    # usable when one site fails, and stay within the web request timeout.
+    sources = {"ON": "toronto", "BC": "vancouver", "NB": None, "NL": None}
+    city = (city or "").strip()
+    selected = [(code, slug) for code, slug in sources.items()
+                if (not province or code == province.upper()) and (not city or slug and city.casefold() in slug)]
+    profiles = await asyncio.gather(*(
+        asyncio.wait_for(municipal_debt_service.profile(slug) if slug else provincial_profile(code), 6)
+        for code, slug in selected
+    ), return_exceptions=True)
+    rows = [
+        row for (code, _), profile in zip(selected, profiles)
+        if isinstance(profile, (MunicipalDebtProfile, ProvincialDebtProfile))
+        for row in profile.recent_issues if row.jurisdiction == code
+    ]
+    rows.sort(key=lambda row: row.settlement_date or row.issue_date or date.min, reverse=True)
+    represented = {row.jurisdiction for row in rows}
+    stale_sources = {code for (code, _), profile in zip(selected, profiles)
+                     if isinstance(profile, (MunicipalDebtProfile, ProvincialDebtProfile))
+                     and profile.quality.freshness == "stale"}
+    unavailable = [code for code, _ in selected if code not in represented]
+    coverage = f"{len(represented)}/{len(selected)} issuers supplied issues; {len(rows)} published"
+    if unavailable:
+        coverage += "; no issue data for " + ", ".join(unavailable)
+    terms = _issue_terms(query or "").split()
+    aliases = {"NL": "Terre-Neuve-et-Labrador", "NB": "Nouveau-Brunswick", "BC": "Colombie-Britannique"}
+
+    def matches(row: GovernmentBondIssue) -> bool:
+        province_name = PROVINCES[row.jurisdiction][0] if row.jurisdiction in PROVINCES else None
+        fields = [row.issuer, row.city, row.jurisdiction, province_name, row.currency, row.isin, row.cusip,
+                  str(row.maturity_date or ""), aliases.get(row.jurisdiction or "")]
+        searchable = _issue_terms(" ".join(filter(None, fields)))
+        return (all(term in searchable for term in terms)
+                and (not province or row.jurisdiction == province.upper())
+                and (not city or row.city is not None and city.casefold() in row.city.casefold())
+                and (not maturity_year or row.maturity_date and row.maturity_date.year == maturity_year)
+                and (not currency or row.currency == currency.upper())
+                and (not bond_type or (row.bond_type or "").casefold() == bond_type.casefold()))
+
+    matched = [row for row in rows if matches(row)]
+    page = matched[offset:offset + limit if limit is not None else None]
+    observed = max((row.observed_at for row in matched if row.observed_at), default=None)
+    stale = any(row.jurisdiction in stale_sources for row in matched)
+    urls = {row.official_url for row in matched}
     return FixedIncomeIssuesResponse(
-        issues=rows,
+        issues=page, total=len(matched),
         quality=FixedIncomeDataQuality(
-            scope="municipal_issues", status="partial" if toronto and toronto.recent_issues else "unavailable",
-            source=toronto.quality.source if toronto else None,
-            observed_at=toronto.quality.observed_at if toronto else None,
-            freshness="delayed" if toronto and toronto.recent_issues else "unavailable",
-            coverage=f"{len(rows)} matched of {len(toronto.recent_issues) if toronto else 0} official Toronto issues; secondary yields unavailable as of {now.date()}",
+            scope="official_issues", status="partial" if rows else "limited" if not selected else "unavailable",
+            source=next(iter(urls)) if len(urls) == 1 else None,
+            observed_at=observed, freshness="stale" if stale else "delayed" if observed else "unavailable",
+            coverage=f"{len(matched)} matched; {coverage}; no secondary market prices",
         ),
     )

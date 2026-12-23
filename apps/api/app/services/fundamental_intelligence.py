@@ -18,6 +18,7 @@ from app.schemas.fundamental_intelligence import (
     FundamentalMeasure,
     FundamentalObservation,
     FundamentalScoreContribution,
+    ResearchInput,
     SectorInsight,
 )
 from app.schemas.fundamentals import FinancialPeriod, FundamentalSnapshot
@@ -98,8 +99,19 @@ DIMENSIONS = (
 
 def sector_family(snapshot: FundamentalSnapshot) -> str:
     context = f"{snapshot.sector or ''} {snapshot.industry or ''}".casefold()
-    if any(value in context for value in ("bank", "banque")):
+    if any(value in context for value in ("bank", "banque")) or snapshot.ticker.upper() in {
+        "RY.TO", "TD.TO", "BMO.TO", "BNS.TO", "CM.TO", "NA.TO"
+    }:
         return "bank"
+    for family, names in {
+        "airline": ("airline", "transport aérien"),
+        "telecom": ("telecom", "télécom", "wireless services"),
+        "oil_gas": ("oil & gas", "oil and gas", "pétrole", "hydrocarbures"),
+        "utility": ("utilities", "utility", "services publics"),
+        "retail": ("retail", "discount stores", "commerce de détail"),
+    }.items():
+        if any(value in context for value in names):
+            return family
     if any(value in context for value in ("insurance", "assurance")):
         return "insurance"
     if any(value in context for value in ("reit", "real estate", "immobilier")):
@@ -300,6 +312,7 @@ def _findings(measures: list[FundamentalMeasure]) -> list[FundamentalFinding]:
 
 
 _BANK_EN = {
+    "loans": "Gross loans",
     "cet1": "CET1 capital ratio", "pcl": "Credit loss provisions", "roe": "Reported ROE",
     "efficiency_ratio": "Efficiency ratio", "impaired_loans": "Gross impaired loans",
     "nim": "Net interest margin", "loans_to_deposits": "Loans / deposits",
@@ -312,14 +325,27 @@ def _sector_insights(snapshot: FundamentalSnapshot, family: str) -> list[SectorI
         registry = {key: (label, _BANK_EN[key], unit) for key, (label, unit) in BANK_KEYS.items()}
     else:
         registry = SECTOR_KEYS.get(family, {})
-    reported = {item.key: item for item in snapshot.sector_metrics
-                if item.source.confidence == "official" and item.source.source_url
-                and item.source.source_url.startswith("https://")}
     output: list[SectorInsight] = []
     for key, (label_fr, label_en, unit) in registry.items():
-        item = reported.get(key)
-        if item is not None and item.unit != unit:
-            item = None  # Never present an incompatible unit under the same label.
+        reported = sorted((point for point in snapshot.sector_metrics
+                           if point.key == key and point.unit == unit and math.isfinite(point.value)
+                           and point.source.confidence == "official" and point.source.source_url
+                           and point.source.source_type in {"sec_edgar_xbrl", "issuer_official_document", "issuer_official_normalized"}
+                           and point.source.source_url.startswith("https://")),
+                          key=lambda point: (str(point.period_end or ""), str(point.source.filed_at or "")),
+                          reverse=True)
+        item = reported[0] if reported else None
+        history = [
+            ResearchInput(label_fr=label_fr, label_en=label_en, period_end=prior.period_end, value=prior.value,
+                          unit=unit, native_currency=None, source=prior.source)
+            for prior in reported[1:] if item.period_type and item.period_end and prior.period_end
+            and prior.period_type == item.period_type and prior.period_end.date() < item.period_end.date()
+        ]
+        change = None
+        if history and "currency" not in unit and "devise" not in unit and "cents" not in unit:
+            days = (item.period_end.date() - history[0].period_end.date()).days
+            if (70 <= days <= 110 if item.period_type == "quarterly" else 300 <= days <= 430):
+                change = item.value - history[0].value
         output.append(SectorInsight(
             key=key, label_fr=label_fr, label_en=label_en, unit=unit,
             value=item.value if item else None, status="available" if item else "unavailable",
@@ -328,6 +354,7 @@ def _sector_insights(snapshot: FundamentalSnapshot, family: str) -> list[SectorI
             source_url=item.source.source_url if item else None,
             source_confidence="official" if item else "unclassified",
             filed_at=item.source.filed_at if item else None,
+            history=history, period_type=item.period_type if item else None, change=change,
         ))
     return output
 

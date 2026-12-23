@@ -160,7 +160,11 @@ class FundamentalsService:
         self._cache: dict[str, tuple[float, FundamentalSnapshot]] = {}
         self._refresh_tasks: dict[str, asyncio.Task[None]] = {}
         self._fast_tasks: dict[str, asyncio.Task[FundamentalSnapshot]] = {}
-        self._persistent = redis_snapshot_store.namespace("fundamentals-v3")
+        # v3 snapshots may contain a US homonym for a Canadian listing.
+        self._persistent = redis_snapshot_store.namespace("fundamentals-v4")
+        # Bound overlapping document downloads in the background. Fast quotes
+        # and requests for an already validated snapshot never wait on this gate.
+        self._enrichment_slots = asyncio.Semaphore(2)
 
     @staticmethod
     def _report_failure(symbol: str, stage: str, error: Exception) -> None:
@@ -1175,8 +1179,9 @@ class FundamentalsService:
                     upstream_failed = True
                     self._report_failure(symbol, "background_summary", exc)
             async with asyncio.timeout(self.deep_budget_seconds):
-                snapshot = await official_financials_service.enrich(
-                    snapshot, upstream_failed=upstream_failed)
+                async with self._enrichment_slots:
+                    snapshot = await official_financials_service.enrich(
+                        snapshot, upstream_failed=upstream_failed)
                 # EPS history remains available, but is no longer on the interactive path.
                 if settings.market_data_provider.strip().lower() != "demo":
                     try:
@@ -1209,6 +1214,16 @@ class FundamentalsService:
                 await self._persist(symbol, snapshot)
             finally:
                 self._refresh_tasks.pop(symbol, None)
+
+    def recent_snapshot(self, ticker: str) -> FundamentalSnapshot | None:
+        """Use fresh native observations already loaded. Never fan out across a whole index."""
+        cached = self._cache.get(market_data_service.normalize_ticker(ticker))
+        if not cached:
+            return None
+        since, snapshot = cached
+        if snapshot.stale or snapshot.status == "unavailable" or monotonic() - since >= snapshot.refresh_after_seconds:
+            return None
+        return snapshot
 
     async def get_snapshot(self, ticker: str) -> FundamentalSnapshot:
         symbol = market_data_service.normalize_ticker(ticker)

@@ -1,0 +1,3831 @@
+[
+  {
+    "cik": 1944285,
+    "series": "S000102192",
+    "manager": "Tema Space Innovators ETF",
+    "observed": "2026-08-31",
+    "filed": "2026-10-30",
+    "accession": "0001193125-26-441388",
+    "source": "https://www.sec.gov/Archives/edgar/data/1944285/000119312526441388/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "09263B207",
+        "isin": "US09263B2079",
+        "issuer": "BlackSky Technology Inc",
+        "ticker": "BKSY",
+        "shares": "1155501.000000000000",
+        "usd": "26692073.100000000000"
+      },
+      {
+        "cusip": "33833X101",
+        "isin": "CA33833X1015",
+        "issuer": "5N Plus Inc",
+        "ticker": "VNP",
+        "shares": "1744151.000000000000",
+        "usd": "32090515.890000000000"
+      },
+      {
+        "cusip": "420201105",
+        "isin": "US4202011056",
+        "issuer": "Hawkeye 360 Inc",
+        "ticker": "HAWK",
+        "shares": "229712.000000000000",
+        "usd": "4355339.520000000000"
+      },
+      {
+        "cusip": "46125A100",
+        "isin": "US46125A1007",
+        "issuer": "Intuitive Machines Inc",
+        "ticker": "LUNR",
+        "shares": "2657182.000000000000",
+        "usd": "40814315.520000000000"
+      },
+      {
+        "cusip": "80401C100",
+        "isin": "US80401C1009",
+        "issuer": "Satellogic Inc",
+        "ticker": "SATL",
+        "shares": "3170822.000000000000",
+        "usd": "15441903.140000000000"
+      },
+      {
+        "cusip": "84615Q103",
+        "isin": "US84615Q1031",
+        "issuer": "SPACEX",
+        "ticker": "SPCX",
+        "shares": "474096.000000000000",
+        "usd": "68122854.240000000000"
+      },
+      {
+        "cusip": "987084100",
+        "isin": "US9870841007",
+        "issuer": "York Space Systems Inc",
+        "ticker": "YSS",
+        "shares": "1556694.000000000000",
+        "usd": "14150348.460000000000"
+      },
+      {
+        "cusip": "55293N109",
+        "isin": "CA55293N1096",
+        "issuer": "MDA Space Ltd",
+        "ticker": "MDA",
+        "shares": "1109823.000000000000",
+        "usd": "32062786.470000000000"
+      },
+      {
+        "cusip": "72703X106",
+        "isin": "US72703X1063",
+        "issuer": "Planet Labs PBC",
+        "ticker": "PL",
+        "shares": "1347868.000000000000",
+        "usd": "26755179.800000000000"
+      },
+      {
+        "cusip": "773121108",
+        "isin": "US7731211089",
+        "issuer": "Rocket Lab Corp",
+        "ticker": "RKLB",
+        "shares": "1618266.000000000000",
+        "usd": "103439562.720000000000"
+      },
+      {
+        "cusip": "65487K100",
+        "isin": "US65487K1007",
+        "issuer": "nLight Inc",
+        "ticker": "LASR",
+        "shares": "251335.000000000000",
+        "usd": "10623930.450000000000"
+      },
+      {
+        "cusip": "92259N302",
+        "isin": "US92259N3026",
+        "issuer": "Velo3D Inc",
+        "ticker": "VELO",
+        "shares": "671056.000000000000",
+        "usd": "7992276.960000000000"
+      },
+      {
+        "cusip": "92552V100",
+        "isin": "US92552V1008",
+        "issuer": "Viasat Inc",
+        "ticker": "VSAT",
+        "shares": "850380.000000000000",
+        "usd": "57205062.600000000000"
+      },
+      {
+        "cusip": "92835K103",
+        "isin": "US92835K1034",
+        "issuer": "Vishay Precision Group Inc",
+        "ticker": "VPG",
+        "shares": "233275.000000000000",
+        "usd": "14418727.750000000000"
+      },
+      {
+        "cusip": "00217D100",
+        "isin": "US00217D1000",
+        "issuer": "AST SpaceMobile Inc",
+        "ticker": "ASTS",
+        "shares": "986730.000000000000",
+        "usd": "58315743.000000000000"
+      },
+      {
+        "cusip": "482738101",
+        "isin": "US4827381017",
+        "issuer": "KVH Industries Inc",
+        "ticker": "KVHI",
+        "shares": "182006.000000000000",
+        "usd": "1375965.360000000000"
+      },
+      {
+        "cusip": "55024U109",
+        "isin": "US55024U1097",
+        "issuer": "Lumentum Holdings Inc",
+        "ticker": "LITE",
+        "shares": "24659.000000000000",
+        "usd": "22557066.840000000000"
+      },
+      {
+        "cusip": "75776W103",
+        "isin": "US75776W1036",
+        "issuer": "Redwire Corp",
+        "ticker": "RDW",
+        "shares": "546906.000000000000",
+        "usd": "5851894.200000000000"
+      },
+      {
+        "cusip": "87169M105",
+        "isin": "US87169M1053",
+        "issuer": "Syntec Optics Holdings Inc",
+        "ticker": "OPTX",
+        "shares": "541996.000000000000",
+        "usd": "4438947.240000000000"
+      },
+      {
+        "cusip": "31816X106",
+        "isin": "US31816X1063",
+        "issuer": "Firefly Aerospace Inc",
+        "ticker": "FLY",
+        "shares": "1910708.000000000000",
+        "usd": "40354152.960000000000"
+      },
+      {
+        "cusip": "12619F104",
+        "isin": "US12619F1049",
+        "issuer": "CPS Technologies Corp",
+        "ticker": "CPSH",
+        "shares": "1506077.000000000000",
+        "usd": "5858639.530000000000"
+      },
+      {
+        "cusip": "278768106",
+        "isin": "US2787681061",
+        "issuer": "EchoStar Corp",
+        "ticker": "ECHO",
+        "shares": "202061.000000000000",
+        "usd": "17466152.840000000000"
+      },
+      {
+        "cusip": "532257805",
+        "isin": "US5322578056",
+        "issuer": "LightPath Technologies Inc",
+        "ticker": "LPTH",
+        "shares": "1661841.000000000000",
+        "usd": "16718120.460000000000"
+      },
+      {
+        "cusip": "55293N109",
+        "isin": "CA55293N1096",
+        "issuer": "MDA Space Ltd",
+        "ticker": "MDA",
+        "shares": "301624.000000000000",
+        "usd": "8711720.280000000000"
+      },
+      {
+        "cusip": "92892B103",
+        "isin": "US92892B1035",
+        "issuer": "Voyager Technologies Inc",
+        "ticker": "VOYG",
+        "shares": "1162253.000000000000",
+        "usd": "39086568.390000000000"
+      }
+    ]
+  },
+  {
+    "cik": 912147,
+    "series": "912147",
+    "manager": "ROYCE MICRO-CAP TRUST, INC.",
+    "observed": "2026-09-30",
+    "filed": "2026-11-24",
+    "accession": "0001410368-26-120602",
+    "source": "https://www.sec.gov/Archives/edgar/data/912147/000141036826120602/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "00091E109",
+        "isin": "US00091E1091",
+        "issuer": "Absci Corp",
+        "ticker": "",
+        "shares": "283342.00000000",
+        "usd": "3051593.34000000"
+      },
+      {
+        "cusip": "00091G104",
+        "isin": "US00091G1040",
+        "issuer": "ACV Auctions Inc",
+        "ticker": "",
+        "shares": "141987.00000000",
+        "usd": "1480924.41000000"
+      },
+      {
+        "cusip": "001744101",
+        "isin": "US0017441017",
+        "issuer": "AMN Healthcare Services Inc",
+        "ticker": "",
+        "shares": "277263.00000000",
+        "usd": "9945423.81000000"
+      },
+      {
+        "cusip": "004816104",
+        "isin": "US0048161048",
+        "issuer": "Acme United Corp",
+        "ticker": "",
+        "shares": "66045.00000000",
+        "usd": "4188573.90000000"
+      },
+      {
+        "cusip": "00486H105",
+        "isin": "US00486H1059",
+        "issuer": "ADTRAN Holdings Inc",
+        "ticker": "",
+        "shares": "760209.00000000",
+        "usd": "5196028.52000000"
+      },
+      {
+        "cusip": "011532108",
+        "isin": "CA0115321089",
+        "issuer": "Alamos Gold Inc",
+        "ticker": "",
+        "shares": "151044.00000000",
+        "usd": "4889573.89000000"
+      },
+      {
+        "cusip": "01626W200",
+        "isin": "US01626W2008",
+        "issuer": "Alight Inc",
+        "ticker": "",
+        "shares": "134724.00000000",
+        "usd": "1201738.08000000"
+      },
+      {
+        "cusip": "01644J108",
+        "isin": "US01644J1088",
+        "issuer": "Alkami Technology Inc",
+        "ticker": "",
+        "shares": "223622.00000000",
+        "usd": "3061385.18000000"
+      },
+      {
+        "cusip": "01988P108",
+        "isin": "US01988P1084",
+        "issuer": "Veradigm Inc",
+        "ticker": "",
+        "shares": "613790.00000000",
+        "usd": "3007571.00000000"
+      },
+      {
+        "cusip": "02080L102",
+        "isin": "US02080L1026",
+        "issuer": "Alpha Teknova Inc",
+        "ticker": "",
+        "shares": "1018303.00000000",
+        "usd": "9062896.70000000"
+      },
+      {
+        "cusip": "020936100",
+        "isin": "CA0209361009",
+        "issuer": "Altius Minerals Corp",
+        "ticker": "",
+        "shares": "171100.00000000",
+        "usd": "7770223.10000000"
+      },
+      {
+        "cusip": "02128L106",
+        "isin": "US02128L1061",
+        "issuer": "Alta Equipment Group Inc",
+        "ticker": "",
+        "shares": "735494.00000000",
+        "usd": "4471803.52000000"
+      },
+      {
+        "cusip": "02215R107",
+        "isin": "CA02215R1073",
+        "issuer": "Altus Group Ltd/Canada",
+        "ticker": "",
+        "shares": "139832.00000000",
+        "usd": "4338953.11000000"
+      },
+      {
+        "cusip": "02361E108",
+        "isin": "US02361E1082",
+        "issuer": "Ameresco Inc",
+        "ticker": "",
+        "shares": "240900.00000000",
+        "usd": "4989039.00000000"
+      },
+      {
+        "cusip": "02875D109",
+        "isin": "US02875D1090",
+        "issuer": "American Outdoor Brands Inc",
+        "ticker": "",
+        "shares": "622465.00000000",
+        "usd": "10083933.00000000"
+      },
+      {
+        "cusip": "030111207",
+        "isin": "US0301112076",
+        "issuer": "American Superconductor Corp",
+        "ticker": "",
+        "shares": "182478.00000000",
+        "usd": "5311934.58000000"
+      },
+      {
+        "cusip": "03213A104",
+        "isin": "US03213A1043",
+        "issuer": "Amplitude Inc",
+        "ticker": "",
+        "shares": "644179.00000000",
+        "usd": "8921879.15000000"
+      },
+      {
+        "cusip": "03475V101",
+        "isin": "US03475V1017",
+        "issuer": "AngioDynamics Inc",
+        "ticker": "",
+        "shares": "326442.00000000",
+        "usd": "5020677.96000000"
+      },
+      {
+        "cusip": "03823U102",
+        "isin": "US03823U1025",
+        "issuer": "Applied Optoelectronics Inc",
+        "ticker": "",
+        "shares": "24036.00000000",
+        "usd": "2385813.36000000"
+      },
+      {
+        "cusip": "03837C106",
+        "isin": "US03837C1062",
+        "issuer": "Apyx Medical Corp",
+        "ticker": "",
+        "shares": "1145031.00000000",
+        "usd": "2805325.95000000"
+      },
+      {
+        "cusip": "04206A101",
+        "isin": "US04206A1016",
+        "issuer": "Arlo Technologies Inc",
+        "ticker": "",
+        "shares": "187109.00000000",
+        "usd": "2320151.60000000"
+      },
+      {
+        "cusip": "046433108",
+        "isin": "US0464331083",
+        "issuer": "Astronics Corp",
+        "ticker": "",
+        "shares": "85848.00000000",
+        "usd": "5787872.16000000"
+      },
+      {
+        "cusip": "04649U102",
+        "isin": "US04649U1025",
+        "issuer": "Asure Software Inc",
+        "ticker": "",
+        "shares": "487476.00000000",
+        "usd": "3690193.32000000"
+      },
+      {
+        "cusip": "07272M107",
+        "isin": "US07272M1071",
+        "issuer": "BayCom Corp",
+        "ticker": "",
+        "shares": "154311.00000000",
+        "usd": "4681795.74000000"
+      },
+      {
+        "cusip": "077347300",
+        "isin": "US0773473006",
+        "issuer": "Bel Fuse Inc",
+        "ticker": "",
+        "shares": "38157.00000000",
+        "usd": "9314886.84000000"
+      },
+      {
+        "cusip": "09062W204",
+        "isin": "US09062W2044",
+        "issuer": "BioLife Solutions Inc",
+        "ticker": "",
+        "shares": "233943.00000000",
+        "usd": "9088685.55000000"
+      },
+      {
+        "cusip": "114340102",
+        "isin": "US1143401024",
+        "issuer": "Azenta Inc",
+        "ticker": "",
+        "shares": "90673.00000000",
+        "usd": "3163580.97000000"
+      },
+      {
+        "cusip": "125141101",
+        "isin": "US1251411013",
+        "issuer": "CECO Environmental Corp",
+        "ticker": "",
+        "shares": "126315.00000000",
+        "usd": "8796576.60000000"
+      },
+      {
+        "cusip": "125919308",
+        "isin": "US1259193084",
+        "issuer": "CPI Aerostructures Inc",
+        "ticker": "",
+        "shares": "477870.00000000",
+        "usd": "2475366.60000000"
+      },
+      {
+        "cusip": "134801109",
+        "isin": "CA1348011091",
+        "issuer": "Canaccord Genuity Group Inc",
+        "ticker": "",
+        "shares": "626671.00000000",
+        "usd": "6155964.29000000"
+      },
+      {
+        "cusip": "14167L103",
+        "isin": "US14167L1035",
+        "issuer": "CareDx Inc",
+        "ticker": "",
+        "shares": "198483.00000000",
+        "usd": "12901395.00000000"
+      },
+      {
+        "cusip": "156492100",
+        "isin": "US1564921005",
+        "issuer": "Century Casinos Inc",
+        "ticker": "",
+        "shares": "960557.00000000",
+        "usd": "1008584.85000000"
+      },
+      {
+        "cusip": "15687V109",
+        "isin": "US15687V1098",
+        "issuer": "Certara Inc",
+        "ticker": "",
+        "shares": "1082133.00000000",
+        "usd": "9955623.60000000"
+      },
+      {
+        "cusip": "15746L100",
+        "isin": "US15746L1008",
+        "issuer": "Chain Bridge Bancorp Inc",
+        "ticker": "",
+        "shares": "134432.00000000",
+        "usd": "6194626.56000000"
+      },
+      {
+        "cusip": "17306X102",
+        "isin": "US17306X1028",
+        "issuer": "Citi Trends Inc",
+        "ticker": "",
+        "shares": "148636.00000000",
+        "usd": "7663672.16000000"
+      },
+      {
+        "cusip": "18482P103",
+        "isin": "US18482P1030",
+        "issuer": "Clearfield Inc",
+        "ticker": "",
+        "shares": "160175.00000000",
+        "usd": "4987849.50000000"
+      },
+      {
+        "cusip": "19046P209",
+        "isin": "US19046P2092",
+        "issuer": "Coastal Financial Corp/WA",
+        "ticker": "",
+        "shares": "22099.00000000",
+        "usd": "882634.06000000"
+      },
+      {
+        "cusip": "192576106",
+        "isin": "US1925761066",
+        "issuer": "Cohu Inc",
+        "ticker": "",
+        "shares": "187320.00000000",
+        "usd": "12763984.80000000"
+      },
+      {
+        "cusip": "202608105",
+        "isin": "US2026081057",
+        "issuer": "Commercial Vehicle Group Inc",
+        "ticker": "",
+        "shares": "788397.00000000",
+        "usd": "2310003.21000000"
+      },
+      {
+        "cusip": "20454B104",
+        "isin": "US20454B1044",
+        "issuer": "Compass Therapeutics Inc",
+        "ticker": "",
+        "shares": "769739.00000000",
+        "usd": "800528.56000000"
+      },
+      {
+        "cusip": "205249105",
+        "isin": "CA2052491057",
+        "issuer": "Computer Modelling Group Ltd",
+        "ticker": "",
+        "shares": "218463.00000000",
+        "usd": "630912.36000000"
+      },
+      {
+        "cusip": "206704108",
+        "isin": "US2067041085",
+        "issuer": "Concrete Pumping Holdings Inc",
+        "ticker": "",
+        "shares": "437800.00000000",
+        "usd": "4242282.00000000"
+      },
+      {
+        "cusip": "218683100",
+        "isin": "US2186831002",
+        "issuer": "Core Molding Technologies Inc",
+        "ticker": "",
+        "shares": "179826.00000000",
+        "usd": "4091041.50000000"
+      },
+      {
+        "cusip": "22284P105",
+        "isin": "US22284P1057",
+        "issuer": "Covenant Logistics Group Inc",
+        "ticker": "",
+        "shares": "218363.00000000",
+        "usd": "7057492.16000000"
+      },
+      {
+        "cusip": "228903100",
+        "isin": "US2289031005",
+        "issuer": "Artivion Inc",
+        "ticker": "",
+        "shares": "240547.00000000",
+        "usd": "5489282.54000000"
+      },
+      {
+        "cusip": "229050307",
+        "isin": "US2290503075",
+        "issuer": "CryoPort Inc",
+        "ticker": "",
+        "shares": "258237.00000000",
+        "usd": "4493323.80000000"
+      },
+      {
+        "cusip": "23285D109",
+        "isin": "US23285D1090",
+        "issuer": "Cytek Biosciences Inc",
+        "ticker": "",
+        "shares": "1320357.00000000",
+        "usd": "7869327.72000000"
+      },
+      {
+        "cusip": "23331S100",
+        "isin": "US23331S1006",
+        "issuer": "DHI Group Inc",
+        "ticker": "",
+        "shares": "770234.00000000",
+        "usd": "3620099.80000000"
+      },
+      {
+        "cusip": "253798102",
+        "isin": "US2537981027",
+        "issuer": "Digi International Inc",
+        "ticker": "",
+        "shares": "122144.00000000",
+        "usd": "9311037.12000000"
+      },
+      {
+        "cusip": "25820R105",
+        "isin": "US25820R1059",
+        "issuer": "Dorchester Minerals LP",
+        "ticker": "",
+        "shares": "59481.00000000",
+        "usd": "1667847.24000000"
+      },
+      {
+        "cusip": "26929N102",
+        "isin": "US26929N1028",
+        "issuer": "EVI Industries Inc",
+        "ticker": "",
+        "shares": "374247.00000000",
+        "usd": "7181799.93000000"
+      },
+      {
+        "cusip": "29270J100",
+        "isin": "US29270J1007",
+        "issuer": "Energy Recovery Inc",
+        "ticker": "",
+        "shares": "478146.00000000",
+        "usd": "3189233.82000000"
+      },
+      {
+        "cusip": "29667J101",
+        "isin": "US29667J1016",
+        "issuer": "Esquire Financial Holdings Inc",
+        "ticker": "",
+        "shares": "47385.00000000",
+        "usd": "5514192.45000000"
+      },
+      {
+        "cusip": "302301106",
+        "isin": "US3023011063",
+        "issuer": "EZCORP Inc",
+        "ticker": "",
+        "shares": "358823.00000000",
+        "usd": "10678572.48000000"
+      },
+      {
+        "cusip": "33748L101",
+        "isin": "US33748L1017",
+        "issuer": "First Watch Restaurant Group Inc",
+        "ticker": "",
+        "shares": "368934.00000000",
+        "usd": "3752058.78000000"
+      },
+      {
+        "cusip": "338307101",
+        "isin": "US3383071012",
+        "issuer": "Five9 Inc",
+        "ticker": "",
+        "shares": "249007.00000000",
+        "usd": "8468728.07000000"
+      },
+      {
+        "cusip": "33833X101",
+        "isin": "CA33833X1015",
+        "issuer": "5N Plus Inc",
+        "ticker": "",
+        "shares": "227188.00000000",
+        "usd": "4840206.70000000"
+      },
+      {
+        "cusip": "35138V102",
+        "isin": "US35138V1026",
+        "issuer": "Fox Factory Holding Corp",
+        "ticker": "",
+        "shares": "244420.00000000",
+        "usd": "4489995.40000000"
+      },
+      {
+        "cusip": "384556106",
+        "isin": "US3845561063",
+        "issuer": "Graham Corp",
+        "ticker": "",
+        "shares": "112907.00000000",
+        "usd": "9745003.17000000"
+      },
+      {
+        "cusip": "404111106",
+        "isin": "US4041111067",
+        "issuer": "HBT Financial Inc",
+        "ticker": "",
+        "shares": "146887.00000000",
+        "usd": "5195393.19000000"
+      },
+      {
+        "cusip": "408549103",
+        "isin": "CA4085491039",
+        "issuer": "Hammond Power Solutions Inc",
+        "ticker": "",
+        "shares": "31585.00000000",
+        "usd": "6267951.87000000"
+      },
+      {
+        "cusip": "433323102",
+        "isin": "US4333231029",
+        "issuer": "Hingham Institution For Savings The",
+        "ticker": "",
+        "shares": "18374.00000000",
+        "usd": "5192308.66000000"
+      },
+      {
+        "cusip": "437872104",
+        "isin": "US4378721041",
+        "issuer": "HomeTrust Bancshares Inc",
+        "ticker": "",
+        "shares": "87260.00000000",
+        "usd": "3993890.20000000"
+      },
+      {
+        "cusip": "442487401",
+        "isin": "US4424874018",
+        "issuer": "Hovnanian Enterprises Inc",
+        "ticker": "",
+        "shares": "28858.00000000",
+        "usd": "3208143.86000000"
+      },
+      {
+        "cusip": "45245E109",
+        "isin": "CA45245E1097",
+        "issuer": "IMAX Corp",
+        "ticker": "",
+        "shares": "172913.00000000",
+        "usd": "9475632.40000000"
+      },
+      {
+        "cusip": "461147100",
+        "isin": "US4611471008",
+        "issuer": "inTEST Corp",
+        "ticker": "",
+        "shares": "313295.00000000",
+        "usd": "3706279.85000000"
+      },
+      {
+        "cusip": "46134L105",
+        "isin": "US46134L1052",
+        "issuer": "Investar Holding Corp",
+        "ticker": "",
+        "shares": "110540.00000000",
+        "usd": "3192395.20000000"
+      },
+      {
+        "cusip": "46620W201",
+        "isin": "US46620W2017",
+        "issuer": "J Jill Inc",
+        "ticker": "",
+        "shares": "254081.00000000",
+        "usd": "6191953.97000000"
+      },
+      {
+        "cusip": "47103N106",
+        "isin": "US47103N1063",
+        "issuer": "Janus International Group Inc",
+        "ticker": "",
+        "shares": "726728.00000000",
+        "usd": "2972317.52000000"
+      },
+      {
+        "cusip": "488445206",
+        "isin": "US4884452065",
+        "issuer": "Zevra Therapeutics Inc",
+        "ticker": "",
+        "shares": "269828.00000000",
+        "usd": "2960013.16000000"
+      },
+      {
+        "cusip": "493732101",
+        "isin": "US4937321010",
+        "issuer": "Kforce Inc",
+        "ticker": "",
+        "shares": "132670.00000000",
+        "usd": "6959868.20000000"
+      },
+      {
+        "cusip": "500600101",
+        "isin": "US5006001011",
+        "issuer": "Kopin Corp",
+        "ticker": "",
+        "shares": "1419382.00000000",
+        "usd": "6529157.20000000"
+      },
+      {
+        "cusip": "50077N102",
+        "isin": "CA50077N1024",
+        "issuer": "Kraken Robotics Inc",
+        "ticker": "",
+        "shares": "646834.00000000",
+        "usd": "1977112.67000000"
+      },
+      {
+        "cusip": "50127T109",
+        "isin": "US50127T1097",
+        "issuer": "Kura Oncology Inc",
+        "ticker": "",
+        "shares": "259237.00000000",
+        "usd": "2776428.27000000"
+      },
+      {
+        "cusip": "50187T106",
+        "isin": "US50187T1060",
+        "issuer": "LGI Homes Inc",
+        "ticker": "",
+        "shares": "89671.00000000",
+        "usd": "4182255.44000000"
+      },
+      {
+        "cusip": "502160104",
+        "isin": "US5021601043",
+        "issuer": "LSB Industries Inc",
+        "ticker": "",
+        "shares": "175601.00000000",
+        "usd": "1715621.77000000"
+      },
+      {
+        "cusip": "50216C108",
+        "isin": "US50216C1080",
+        "issuer": "LSI Industries Inc",
+        "ticker": "",
+        "shares": "339530.00000000",
+        "usd": "7045247.50000000"
+      },
+      {
+        "cusip": "511795106",
+        "isin": "US5117951062",
+        "issuer": "Lakeland Industries Inc",
+        "ticker": "",
+        "shares": "284075.00000000",
+        "usd": "2806661.00000000"
+      },
+      {
+        "cusip": "52472M101",
+        "isin": "US52472M1018",
+        "issuer": "Legacy Housing Corp",
+        "ticker": "",
+        "shares": "215258.00000000",
+        "usd": "6171446.86000000"
+      },
+      {
+        "cusip": "52474R207",
+        "isin": "US52474R2076",
+        "issuer": "Legacy Education Inc",
+        "ticker": "",
+        "shares": "579034.00000000",
+        "usd": "5599258.78000000"
+      },
+      {
+        "cusip": "532257805",
+        "isin": "US5322578056",
+        "issuer": "LightPath Technologies Inc",
+        "ticker": "",
+        "shares": "607814.00000000",
+        "usd": "6266562.34000000"
+      },
+      {
+        "cusip": "53263P105",
+        "isin": "US53263P1057",
+        "issuer": "Limbach Holdings Inc",
+        "ticker": "",
+        "shares": "87179.00000000",
+        "usd": "4265668.47000000"
+      },
+      {
+        "cusip": "533535100",
+        "isin": "US5335351004",
+        "issuer": "Lincoln Educational Services Corp",
+        "ticker": "",
+        "shares": "250231.00000000",
+        "usd": "5472551.97000000"
+      },
+      {
+        "cusip": "535219109",
+        "isin": "US5352191093",
+        "issuer": "Lindblad Expeditions Holdings Inc",
+        "ticker": "",
+        "shares": "343614.00000000",
+        "usd": "10799788.02000000"
+      },
+      {
+        "cusip": "535555106",
+        "isin": "US5355551061",
+        "issuer": "Lindsay Corp",
+        "ticker": "",
+        "shares": "50135.00000000",
+        "usd": "5612111.90000000"
+      },
+      {
+        "cusip": "53635B107",
+        "isin": "US53635B1070",
+        "issuer": "Liquidity Services Inc",
+        "ticker": "",
+        "shares": "193636.00000000",
+        "usd": "8293429.88000000"
+      },
+      {
+        "cusip": "55380K109",
+        "isin": "US55380K1097",
+        "issuer": "M-Tron Industries Inc",
+        "ticker": "",
+        "shares": "71131.00000000",
+        "usd": "5566712.06000000"
+      },
+      {
+        "cusip": "55955D100",
+        "isin": "US55955D1000",
+        "issuer": "Magnite Inc",
+        "ticker": "",
+        "shares": "195005.00000000",
+        "usd": "4925826.30000000"
+      },
+      {
+        "cusip": "560909103",
+        "isin": "CA5609091031",
+        "issuer": "Major Drilling Group International Inc",
+        "ticker": "",
+        "shares": "739818.00000000",
+        "usd": "8717807.58000000"
+      },
+      {
+        "cusip": "56600D107",
+        "isin": "US56600D1072",
+        "issuer": "Maravai LifeSciences Holdings Inc",
+        "ticker": "",
+        "shares": "1082779.00000000",
+        "usd": "8294087.14000000"
+      },
+      {
+        "cusip": "566324109",
+        "isin": "US5663241090",
+        "issuer": "Marcus & Millichap Inc",
+        "ticker": "",
+        "shares": "126259.00000000",
+        "usd": "3592068.55000000"
+      },
+      {
+        "cusip": "573075108",
+        "isin": "US5730751089",
+        "issuer": "Marten Transport Ltd",
+        "ticker": "",
+        "shares": "352350.00000000",
+        "usd": "4552362.00000000"
+      },
+      {
+        "cusip": "57637H103",
+        "isin": "US57637H1032",
+        "issuer": "MasterCraft Boat Holdings Inc",
+        "ticker": "",
+        "shares": "265927.00000000",
+        "usd": "5265354.60000000"
+      },
+      {
+        "cusip": "59064R109",
+        "isin": "US59064R1095",
+        "issuer": "Mesa Laboratories Inc",
+        "ticker": "",
+        "shares": "26507.00000000",
+        "usd": "3444319.58000000"
+      },
+      {
+        "cusip": "60649T107",
+        "isin": "US60649T1079",
+        "issuer": "Mistras Group Inc",
+        "ticker": "",
+        "shares": "260703.00000000",
+        "usd": "5490405.18000000"
+      },
+      {
+        "cusip": "615111101",
+        "isin": "US6151111019",
+        "issuer": "Onterris Inc",
+        "ticker": "",
+        "shares": "75577.00000000",
+        "usd": "1011220.26000000"
+      },
+      {
+        "cusip": "63886Q109",
+        "isin": "US63886Q1094",
+        "issuer": "Natural Gas Services Group Inc",
+        "ticker": "",
+        "shares": "147939.00000000",
+        "usd": "4790264.82000000"
+      },
+      {
+        "cusip": "64111Q104",
+        "isin": "US64111Q1040",
+        "issuer": "NETGEAR Inc",
+        "ticker": "",
+        "shares": "148982.00000000",
+        "usd": "3308890.22000000"
+      },
+      {
+        "cusip": "651718504",
+        "isin": "US6517185046",
+        "issuer": "NPK International Inc",
+        "ticker": "",
+        "shares": "624842.00000000",
+        "usd": "7135695.64000000"
+      },
+      {
+        "cusip": "65487K100",
+        "isin": "US65487K1007",
+        "issuer": "nLight Inc",
+        "ticker": "",
+        "shares": "117827.00000000",
+        "usd": "4588772.52000000"
+      },
+      {
+        "cusip": "66405S100",
+        "isin": "US66405S1006",
+        "issuer": "Northeast Bank",
+        "ticker": "",
+        "shares": "47023.00000000",
+        "usd": "5814864.18000000"
+      },
+      {
+        "cusip": "667746101",
+        "isin": "US6677461013",
+        "issuer": "NWPX Infrastructure Inc",
+        "ticker": "",
+        "shares": "72767.00000000",
+        "usd": "7497184.01000000"
+      },
+      {
+        "cusip": "67106F108",
+        "isin": "US67106F1084",
+        "issuer": "OTC Markets Group Inc",
+        "ticker": "",
+        "shares": "63527.00000000",
+        "usd": "3430458.00000000"
+      },
+      {
+        "cusip": "68280L101",
+        "isin": "US68280L1017",
+        "issuer": "OneWater Marine Inc",
+        "ticker": "",
+        "shares": "347382.00000000",
+        "usd": "3310550.46000000"
+      },
+      {
+        "cusip": "683344105",
+        "isin": "US6833441057",
+        "issuer": "Onto Innovation Inc",
+        "ticker": "",
+        "shares": "25766.00000000",
+        "usd": "7931290.12000000"
+      },
+      {
+        "cusip": "683797104",
+        "isin": "US6837971042",
+        "issuer": "Oppenheimer Holdings Inc",
+        "ticker": "",
+        "shares": "68337.00000000",
+        "usd": "8061032.52000000"
+      },
+      {
+        "cusip": "68622P109",
+        "isin": "US68622P1093",
+        "issuer": "ORIC Pharmaceuticals Inc",
+        "ticker": "",
+        "shares": "228442.00000000",
+        "usd": "3077113.74000000"
+      },
+      {
+        "cusip": "690370101",
+        "isin": "US6903701018",
+        "issuer": "Neighborhood Intelligence Inc",
+        "ticker": "",
+        "shares": "325520.00000000",
+        "usd": "957028.80000000"
+      },
+      {
+        "cusip": "69553P100",
+        "isin": "US69553P1003",
+        "issuer": "PagerDuty Inc",
+        "ticker": "",
+        "shares": "412933.00000000",
+        "usd": "6235288.30000000"
+      },
+      {
+        "cusip": "698884103",
+        "isin": "US6988841036",
+        "issuer": "PAR Technology Corp",
+        "ticker": "",
+        "shares": "292615.00000000",
+        "usd": "4026382.40000000"
+      },
+      {
+        "cusip": "70014A104",
+        "isin": "US70014A1043",
+        "issuer": "Park Aerospace Corp",
+        "ticker": "",
+        "shares": "289845.00000000",
+        "usd": "8605498.05000000"
+      },
+      {
+        "cusip": "702925108",
+        "isin": "CA7029251088",
+        "issuer": "Pason Systems Inc",
+        "ticker": "",
+        "shares": "529018.00000000",
+        "usd": "5148367.56000000"
+      },
+      {
+        "cusip": "706915105",
+        "isin": "US7069151055",
+        "issuer": "Penguin Solutions Inc",
+        "ticker": "",
+        "shares": "128162.00000000",
+        "usd": "7009179.78000000"
+      },
+      {
+        "cusip": "71367G102",
+        "isin": "US71367G1022",
+        "issuer": "Perella Weinberg Partners",
+        "ticker": "",
+        "shares": "421675.00000000",
+        "usd": "6877519.25000000"
+      },
+      {
+        "cusip": "714167103",
+        "isin": "US7141671039",
+        "issuer": "Perma-Pipe International Holdings Inc",
+        "ticker": "",
+        "shares": "149946.00000000",
+        "usd": "4612338.96000000"
+      },
+      {
+        "cusip": "73931J109",
+        "isin": "US73931J1097",
+        "issuer": "Powerfleet Inc NJ",
+        "ticker": "",
+        "shares": "1700769.00000000",
+        "usd": "4830183.96000000"
+      },
+      {
+        "cusip": "740444104",
+        "isin": "US7404441047",
+        "issuer": "Preformed Line Products Co",
+        "ticker": "",
+        "shares": "15837.00000000",
+        "usd": "6448826.40000000"
+      },
+      {
+        "cusip": "74319B502",
+        "isin": "CA74319B5027",
+        "issuer": "Profound Medical Corp",
+        "ticker": "",
+        "shares": "750399.00000000",
+        "usd": "4397517.94000000"
+      },
+      {
+        "cusip": "747619104",
+        "isin": "US7476191041",
+        "issuer": "Quanex Building Products Corp",
+        "ticker": "",
+        "shares": "270797.00000000",
+        "usd": "5109939.39000000"
+      },
+      {
+        "cusip": "74874Q100",
+        "isin": "US74874Q1004",
+        "issuer": "QuinStreet Inc",
+        "ticker": "",
+        "shares": "357624.00000000",
+        "usd": "5367936.24000000"
+      },
+      {
+        "cusip": "75025X100",
+        "isin": "US75025X1000",
+        "issuer": "Radiant Logistics Inc",
+        "ticker": "",
+        "shares": "642703.00000000",
+        "usd": "5585089.07000000"
+      },
+      {
+        "cusip": "75134P600",
+        "isin": "US75134P6007",
+        "issuer": "Ramaco Resources Inc",
+        "ticker": "",
+        "shares": "333283.00000000",
+        "usd": "2756250.41000000"
+      },
+      {
+        "cusip": "75282U104",
+        "isin": "US75282U1043",
+        "issuer": "Ranger Energy Services Inc",
+        "ticker": "",
+        "shares": "292356.00000000",
+        "usd": "4440887.64000000"
+      },
+      {
+        "cusip": "762544104",
+        "isin": "US7625441040",
+        "issuer": "Ribbon Communications Inc",
+        "ticker": "",
+        "shares": "1163939.00000000",
+        "usd": "2048532.64000000"
+      },
+      {
+        "cusip": "763165107",
+        "isin": "US7631651079",
+        "issuer": "Richardson Electronics Ltd/United States",
+        "ticker": "",
+        "shares": "544332.00000000",
+        "usd": "9651006.36000000"
+      },
+      {
+        "cusip": "76665T102",
+        "isin": "US76665T1025",
+        "issuer": "Riley Exploration Permian Inc",
+        "ticker": "",
+        "shares": "105786.00000000",
+        "usd": "4232497.86000000"
+      },
+      {
+        "cusip": "776105108",
+        "isin": "US7761051082",
+        "issuer": "Real REMAX Group Inc",
+        "ticker": "",
+        "shares": "61723.00000000",
+        "usd": "1009788.28000000"
+      },
+      {
+        "cusip": "780287108",
+        "isin": "US7802871084",
+        "issuer": "Royal Gold Inc",
+        "ticker": "",
+        "shares": "15718.00000000",
+        "usd": "3709448.00000000"
+      },
+      {
+        "cusip": "80007P869",
+        "isin": "US80007P8692",
+        "issuer": "SandRidge Energy Inc",
+        "ticker": "",
+        "shares": "248142.00000000",
+        "usd": "3347435.58000000"
+      },
+      {
+        "cusip": "81617J301",
+        "isin": "US81617J3014",
+        "issuer": "Select Water Solutions Inc",
+        "ticker": "",
+        "shares": "325957.00000000",
+        "usd": "6450689.03000000"
+      },
+      {
+        "cusip": "81663L200",
+        "isin": "US81663L2007",
+        "issuer": "GeneDx Holdings Corp",
+        "ticker": "",
+        "shares": "29177.00000000",
+        "usd": "2109497.10000000"
+      },
+      {
+        "cusip": "852066208",
+        "isin": "CA8520662088",
+        "issuer": "Sprott Inc",
+        "ticker": "",
+        "shares": "75018.00000000",
+        "usd": "8949025.65000000"
+      },
+      {
+        "cusip": "86183P102",
+        "isin": "US86183P1021",
+        "issuer": "Stoneridge Inc",
+        "ticker": "",
+        "shares": "526821.00000000",
+        "usd": "3503359.65000000"
+      },
+      {
+        "cusip": "86723E104",
+        "isin": "US86723E1047",
+        "issuer": "Suncrete Inc",
+        "ticker": "",
+        "shares": "253177.00000000",
+        "usd": "3258387.99000000"
+      },
+      {
+        "cusip": "87615L107",
+        "isin": "US87615L1070",
+        "issuer": "Target Hospitality Corp",
+        "ticker": "",
+        "shares": "317070.00000000",
+        "usd": "6252620.40000000"
+      },
+      {
+        "cusip": "88339P101",
+        "isin": "US88339P1012",
+        "issuer": "RealReal Inc/The",
+        "ticker": "",
+        "shares": "573669.00000000",
+        "usd": "5071233.96000000"
+      },
+      {
+        "cusip": "88830M102",
+        "isin": "US88830M1027",
+        "issuer": "Titan International Inc",
+        "ticker": "",
+        "shares": "437673.00000000",
+        "usd": "2967422.94000000"
+      },
+      {
+        "cusip": "88830R101",
+        "isin": "US88830R1014",
+        "issuer": "Titan Machinery Inc",
+        "ticker": "",
+        "shares": "357301.00000000",
+        "usd": "8246507.08000000"
+      },
+      {
+        "cusip": "893529107",
+        "isin": "US8935291075",
+        "issuer": "Transcat Inc",
+        "ticker": "",
+        "shares": "66043.00000000",
+        "usd": "5839522.06000000"
+      },
+      {
+        "cusip": "89679E300",
+        "isin": "US89679E3009",
+        "issuer": "Triumph Financial Inc",
+        "ticker": "",
+        "shares": "6922.00000000",
+        "usd": "415250.78000000"
+      },
+      {
+        "cusip": "89785X101",
+        "isin": "US89785X1019",
+        "issuer": "TrueBlue Inc",
+        "ticker": "",
+        "shares": "715063.00000000",
+        "usd": "6578579.60000000"
+      },
+      {
+        "cusip": "90385V107",
+        "isin": "US90385V1070",
+        "issuer": "Ultra Clean Holdings Inc",
+        "ticker": "",
+        "shares": "96895.00000000",
+        "usd": "7854308.70000000"
+      },
+      {
+        "cusip": "913290102",
+        "isin": "US9132901029",
+        "issuer": "Unity Bancorp Inc",
+        "ticker": "",
+        "shares": "42688.00000000",
+        "usd": "2314543.36000000"
+      },
+      {
+        "cusip": "913915104",
+        "isin": "US9139151040",
+        "issuer": "Universal Technical Institute Inc",
+        "ticker": "",
+        "shares": "201357.00000000",
+        "usd": "3759335.19000000"
+      },
+      {
+        "cusip": "92335C106",
+        "isin": "US92335C1062",
+        "issuer": "Vera Bradley Inc",
+        "ticker": "",
+        "shares": "1056971.00000000",
+        "usd": "4883206.02000000"
+      },
+      {
+        "cusip": "92557A101",
+        "isin": "US92557A1016",
+        "issuer": "Viant Technology Inc",
+        "ticker": "",
+        "shares": "286813.00000000",
+        "usd": "3530668.03000000"
+      },
+      {
+        "cusip": "928031103",
+        "isin": "US9280311039",
+        "issuer": "Virginia National Bankshares Corp",
+        "ticker": "",
+        "shares": "31748.00000000",
+        "usd": "1513109.68000000"
+      },
+      {
+        "cusip": "92835K103",
+        "isin": "US92835K1034",
+        "issuer": "Vishay Precision Group Inc",
+        "ticker": "",
+        "shares": "63351.00000000",
+        "usd": "4608151.74000000"
+      },
+      {
+        "cusip": "929566107",
+        "isin": "US9295661071",
+        "issuer": "Wabash National Corp",
+        "ticker": "",
+        "shares": "374774.00000000",
+        "usd": "4620963.42000000"
+      },
+      {
+        "cusip": "946760105",
+        "isin": "US9467601053",
+        "issuer": "Climb Global Solutions Inc",
+        "ticker": "",
+        "shares": "238521.00000000",
+        "usd": "7662487.13000000"
+      },
+      {
+        "cusip": "958892101",
+        "isin": "US9588921018",
+        "issuer": "Western New England Bancorp Inc",
+        "ticker": "",
+        "shares": "366440.00000000",
+        "usd": "5016563.60000000"
+      },
+      {
+        "cusip": "960908507",
+        "isin": "CA9609085076",
+        "issuer": "Westport Fuel Systems Inc",
+        "ticker": "",
+        "shares": "777450.00000000",
+        "usd": "1523802.00000000"
+      }
+    ]
+  },
+  {
+    "cik": 1722388,
+    "series": "S000106363",
+    "manager": "VistaShares Space Supercycle ETF",
+    "observed": "2026-09-30",
+    "filed": "2026-11-25",
+    "accession": "0002000324-26-006508",
+    "source": "https://www.sec.gov/Archives/edgar/data/1722388/000200032426006508/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "33833X101",
+        "isin": "CA33833X1015",
+        "issuer": "5N Plus Inc",
+        "ticker": "VNP",
+        "shares": "4199",
+        "usd": "89673.31"
+      },
+      {
+        "cusip": "020398707",
+        "isin": "CA0203987072",
+        "issuer": "Almonty Industries Inc",
+        "ticker": "ALM",
+        "shares": "4121",
+        "usd": "54232.36"
+      },
+      {
+        "cusip": "031100100",
+        "isin": "US0311001004",
+        "issuer": "AMETEK Inc",
+        "ticker": "AME",
+        "shares": "481",
+        "usd": "119158.13"
+      },
+      {
+        "cusip": "00217D100",
+        "isin": "US00217D1000",
+        "issuer": "AST SpaceMobile Inc",
+        "ticker": "ASTS",
+        "shares": "1508",
+        "usd": "88760.88"
+      },
+      {
+        "cusip": "09263B207",
+        "isin": "US09263B2079",
+        "issuer": "BlackSky Technology Inc",
+        "ticker": "BKSY",
+        "shares": "624",
+        "usd": "13297.44"
+      },
+      {
+        "cusip": "05605H100",
+        "isin": "US05605H1005",
+        "issuer": "BWX Technologies Inc",
+        "ticker": "BWXT",
+        "shares": "260",
+        "usd": "35620"
+      },
+      {
+        "cusip": "231561101",
+        "isin": "US2315611010",
+        "issuer": "Curtiss-Wright Corp",
+        "ticker": "CW",
+        "shares": "91",
+        "usd": "49487.62"
+      },
+      {
+        "cusip": "264147109",
+        "isin": "US2641471097",
+        "issuer": "Ducommun Inc",
+        "ticker": "DCO",
+        "shares": "377",
+        "usd": "64670.58"
+      },
+      {
+        "cusip": "278768106",
+        "isin": "US2787681061",
+        "issuer": "EchoStar Corp",
+        "ticker": "ECHO",
+        "shares": "338",
+        "usd": "30220.58"
+      },
+      {
+        "cusip": "296315104",
+        "isin": "US2963151046",
+        "issuer": "ESCO Technologies Inc",
+        "ticker": "ESE",
+        "shares": "234",
+        "usd": "62035.74"
+      },
+      {
+        "cusip": "31816X106",
+        "isin": "US31816X1063",
+        "issuer": "Firefly Aerospace Inc",
+        "ticker": "FLY",
+        "shares": "2886",
+        "usd": "66810.9"
+      },
+      {
+        "cusip": "358010106",
+        "isin": "US3580101067",
+        "issuer": "Frequency Electronics Inc",
+        "ticker": "FEIM",
+        "shares": "1235",
+        "usd": "104394.55"
+      },
+      {
+        "cusip": "422806109",
+        "isin": "US4228061093",
+        "issuer": "HEICO Corp",
+        "ticker": "HEI",
+        "shares": "286",
+        "usd": "86709.48"
+      },
+      {
+        "cusip": "428291108",
+        "isin": "US4282911084",
+        "issuer": "Hexcel Corp",
+        "ticker": "HXL",
+        "shares": "312",
+        "usd": "26183.04"
+      },
+      {
+        "cusip": "46125A100",
+        "isin": "US46125A1007",
+        "issuer": "Intuitive Machines Inc",
+        "ticker": "LUNR",
+        "shares": "2132",
+        "usd": "30359.68"
+      },
+      {
+        "cusip": "485924104",
+        "isin": "US4859241048",
+        "issuer": "Karman Holdings Inc",
+        "ticker": "KRMN",
+        "shares": "1599",
+        "usd": "51839.58"
+      },
+      {
+        "cusip": "49338L103",
+        "isin": "US49338L1035",
+        "issuer": "Keysight Technologies Inc",
+        "ticker": "KEYS",
+        "shares": "143",
+        "usd": "52057.72"
+      },
+      {
+        "cusip": "50077B207",
+        "isin": "US50077B2079",
+        "issuer": "Kratos Defense & Security Solu",
+        "ticker": "KTOS",
+        "shares": "1287",
+        "usd": "54942.03"
+      },
+      {
+        "cusip": "502431109",
+        "isin": "US5024311095",
+        "issuer": "L3Harris Technologies Inc",
+        "ticker": "LHX",
+        "shares": "221",
+        "usd": "52328.38"
+      },
+      {
+        "cusip": "52661A108",
+        "isin": "US52661A1088",
+        "issuer": "Leonardo DRS Inc",
+        "ticker": "DRS",
+        "shares": "546",
+        "usd": "19999.98"
+      },
+      {
+        "cusip": "539830109",
+        "isin": "US5398301094",
+        "issuer": "Lockheed Martin Corp",
+        "ticker": "LMT",
+        "shares": "26",
+        "usd": "13240.5"
+      },
+      {
+        "cusip": "55405Y100",
+        "isin": "US55405Y1001",
+        "issuer": "MACOM Technology Solutions Hol",
+        "ticker": "MTSI",
+        "shares": "455",
+        "usd": "129593.1"
+      },
+      {
+        "cusip": "55293N109",
+        "isin": "CA55293N1096",
+        "issuer": "MDA Space Ltd",
+        "ticker": "MDA",
+        "shares": "3887",
+        "usd": "115398.52"
+      },
+      {
+        "cusip": "589378108",
+        "isin": "US5893781089",
+        "issuer": "Mercury Systems Inc",
+        "ticker": "MRCY",
+        "shares": "377",
+        "usd": "31291"
+      },
+      {
+        "cusip": "615394202",
+        "isin": "US6153942023",
+        "issuer": "Moog Inc",
+        "ticker": "MOG/A",
+        "shares": "286",
+        "usd": "109100.42"
+      },
+      {
+        "cusip": "64046G106",
+        "isin": "CA64046G1063",
+        "issuer": "Neo Performance Materials Inc",
+        "ticker": "NEO",
+        "shares": "2067",
+        "usd": "46049.8"
+      },
+      {
+        "cusip": "666807102",
+        "isin": "US6668071029",
+        "issuer": "Northrop Grumman Corp",
+        "ticker": "NOC",
+        "shares": "26",
+        "usd": "12570.48"
+      },
+      {
+        "cusip": "70202L102",
+        "isin": "US70202L1026",
+        "issuer": "Parsons Corp",
+        "ticker": "PSN",
+        "shares": "299",
+        "usd": "12250.03"
+      },
+      {
+        "cusip": "75776W103",
+        "isin": "US75776W1036",
+        "issuer": "Redwire Corp",
+        "ticker": "RDW",
+        "shares": "3276",
+        "usd": "34201.44"
+      },
+      {
+        "cusip": "773121108",
+        "isin": "US7731211089",
+        "issuer": "Rocket Lab Corp",
+        "ticker": "RKLB",
+        "shares": "1820",
+        "usd": "126817.6"
+      },
+      {
+        "cusip": "75513E101",
+        "isin": "US75513E1010",
+        "issuer": "RTX Corp",
+        "ticker": "RTX",
+        "shares": "156",
+        "usd": "28961.4"
+      },
+      {
+        "cusip": "84615Q103",
+        "isin": "US84615Q1031",
+        "issuer": "SPACEX",
+        "ticker": "SPCX",
+        "shares": "559",
+        "usd": "84330.74"
+      },
+      {
+        "cusip": "848560306",
+        "isin": "US8485603067",
+        "issuer": "Spire Global Inc",
+        "ticker": "SPIR",
+        "shares": "871",
+        "usd": "9737.78"
+      },
+      {
+        "cusip": "879360105",
+        "isin": "US8793601050",
+        "issuer": "Teledyne Technologies Inc",
+        "ticker": "TDY",
+        "shares": "156",
+        "usd": "94662.36"
+      },
+      {
+        "cusip": "879512309",
+        "isin": "CA8795123097",
+        "issuer": "Telesat Corp",
+        "ticker": "TSAT",
+        "shares": "403",
+        "usd": "18617.9"
+      },
+      {
+        "cusip": "92552V100",
+        "isin": "US92552V1008",
+        "issuer": "Viasat Inc",
+        "ticker": "VSAT",
+        "shares": "455",
+        "usd": "32022.9"
+      },
+      {
+        "cusip": "92835K103",
+        "isin": "US92835K1034",
+        "issuer": "Vishay Precision Group Inc",
+        "ticker": "VPG",
+        "shares": "286",
+        "usd": "20803.64"
+      },
+      {
+        "cusip": "92892B103",
+        "isin": "US92892B1035",
+        "issuer": "Voyager Technologies Inc",
+        "ticker": "VOYG",
+        "shares": "793",
+        "usd": "23988.25"
+      },
+      {
+        "cusip": "987084100",
+        "isin": "US9870841007",
+        "issuer": "York Space Systems Inc",
+        "ticker": "YSS",
+        "shares": "3692",
+        "usd": "31935.8"
+      }
+    ]
+  },
+  {
+    "cik": 930667,
+    "series": "S000004265",
+    "manager": "iShares MSCI Canada ETF",
+    "observed": "2026-08-31",
+    "filed": "2026-10-23",
+    "accession": "0001004726-26-010088",
+    "source": "https://www.sec.gov/Archives/edgar/data/930667/000100472626010088/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "00208D408",
+        "isin": "CA00208D4084",
+        "issuer": "ARC RESOURCES LTD.",
+        "ticker": "",
+        "shares": "1217187.00000000",
+        "usd": "29280287.59000000"
+      },
+      {
+        "cusip": "008474108",
+        "isin": "CA0084741085",
+        "issuer": "AGNICO EAGLE MINES LIMITED",
+        "ticker": "",
+        "shares": "1095045.00000000",
+        "usd": "222201021.21000000"
+      },
+      {
+        "cusip": "011532108",
+        "isin": "CA0115321089",
+        "issuer": "ALAMOS GOLD INC.",
+        "ticker": "",
+        "shares": "903461.00000000",
+        "usd": "33102023.58000000"
+      },
+      {
+        "cusip": "01626P148",
+        "isin": "CA01626P1484",
+        "issuer": "ALIMENTATION COUCHE-TARD INC.",
+        "ticker": "",
+        "shares": "1481863.00000000",
+        "usd": "89246440.79000000"
+      },
+      {
+        "cusip": "021361100",
+        "isin": "CA0213611001",
+        "issuer": "AltaGas Ltd.",
+        "ticker": "",
+        "shares": "669633.00000000",
+        "usd": "25950422.76000000"
+      },
+      {
+        "cusip": "04764T104",
+        "isin": "CA04764T1049",
+        "issuer": "ATKINSREALIS GROUP INC.",
+        "ticker": "",
+        "shares": "352558.00000000",
+        "usd": "21367922.36000000"
+      },
+      {
+        "cusip": "05534B760",
+        "isin": "CA05534B7604",
+        "issuer": "BCE INC.",
+        "ticker": "",
+        "shares": "669134.00000000",
+        "usd": "15777841.28000000"
+      },
+      {
+        "cusip": "063671101",
+        "isin": "CA0636711016",
+        "issuer": "BANK OF MONTREAL",
+        "ticker": "",
+        "shares": "1482206.00000000",
+        "usd": "252647170.13000000"
+      },
+      {
+        "cusip": "064149107",
+        "isin": "CA0641491075",
+        "issuer": "THE BANK OF NOVA SCOTIA",
+        "ticker": "",
+        "shares": "2653845.00000000",
+        "usd": "242933233.63000000"
+      },
+      {
+        "cusip": "06849F108",
+        "isin": "CA06849F1080",
+        "issuer": "BARRICK MINING CORPORATION",
+        "ticker": "",
+        "shares": "3606535.00000000",
+        "usd": "161753465.57000000"
+      },
+      {
+        "cusip": "097751861",
+        "isin": "CA0977518616",
+        "issuer": "BOMBARDIER INC.",
+        "ticker": "",
+        "shares": "180092.00000000",
+        "usd": "38961568.08000000"
+      },
+      {
+        "cusip": "11271J107",
+        "isin": "CA11271J1075",
+        "issuer": "Brookfield Corporation",
+        "ticker": "",
+        "shares": "4299124.00000000",
+        "usd": "177058333.94000000"
+      },
+      {
+        "cusip": "11285B108",
+        "isin": "CA11285B1085",
+        "issuer": "BRHC HOLDINGS LTD.",
+        "ticker": "",
+        "shares": "297322.00000000",
+        "usd": "9572140.15000000"
+      },
+      {
+        "cusip": "113004105",
+        "isin": "CA1130041058",
+        "issuer": "BROOKFIELD ASSET MANAGEMENT LTD.",
+        "ticker": "",
+        "shares": "705272.00000000",
+        "usd": "36313149.77000000"
+      },
+      {
+        "cusip": "124765108",
+        "isin": "CA1247651088",
+        "issuer": "CAE INC.",
+        "ticker": "",
+        "shares": "623666.00000000",
+        "usd": "15088221.78000000"
+      },
+      {
+        "cusip": "124900309",
+        "isin": "CA1249003098",
+        "issuer": "CCL INDUSTRIES INC.",
+        "ticker": "",
+        "shares": "312009.00000000",
+        "usd": "20936424.11000000"
+      },
+      {
+        "cusip": "12532H104",
+        "isin": "CA12532H1047",
+        "issuer": "CGI INC.",
+        "ticker": "",
+        "shares": "404851.00000000",
+        "usd": "30484685.85000000"
+      },
+      {
+        "cusip": "13321L108",
+        "isin": "CA13321L1085",
+        "issuer": "CAMECO CORPORATION",
+        "ticker": "",
+        "shares": "938278.00000000",
+        "usd": "92626138.00000000"
+      },
+      {
+        "cusip": "136069101",
+        "isin": "CA1360691010",
+        "issuer": "CANADIAN IMPERIAL BANK OF COMMERCE",
+        "ticker": "",
+        "shares": "1976682.00000000",
+        "usd": "224360074.62000000"
+      },
+      {
+        "cusip": "136375102",
+        "isin": "CA1363751027",
+        "issuer": "Canadian National Railway Company",
+        "ticker": "",
+        "shares": "1113915.00000000",
+        "usd": "139083654.35000000"
+      },
+      {
+        "cusip": "136385101",
+        "isin": "CA1363851017",
+        "issuer": "CANADIAN NATURAL RESOURCES LIMITED",
+        "ticker": "",
+        "shares": "4490366.00000000",
+        "usd": "225141984.44000000"
+      },
+      {
+        "cusip": "13646K108",
+        "isin": "CA13646K1084",
+        "issuer": "Canadian Pacific Kansas City Limited",
+        "ticker": "",
+        "shares": "1920741.00000000",
+        "usd": "177931337.34000000"
+      },
+      {
+        "cusip": "136681202",
+        "isin": "CA1366812024",
+        "issuer": "CANADIAN TIRE CORPORATION, LIMITED",
+        "ticker": "",
+        "shares": "103245.00000000",
+        "usd": "13991468.60000000"
+      },
+      {
+        "cusip": "136717832",
+        "isin": "CA1367178326",
+        "issuer": "CANADIAN UTILITIES LIMITED",
+        "ticker": "",
+        "shares": "276573.00000000",
+        "usd": "10356895.05000000"
+      },
+      {
+        "cusip": "15101Q207",
+        "isin": "CA15101Q2071",
+        "issuer": "CELESTICA INC.",
+        "ticker": "",
+        "shares": "261409.00000000",
+        "usd": "78433073.75000000"
+      },
+      {
+        "cusip": "15135U109",
+        "isin": "CA15135U1093",
+        "issuer": "Cenovus Energy Incorporation .",
+        "ticker": "",
+        "shares": "2840100.00000000",
+        "usd": "91230745.70000000"
+      },
+      {
+        "cusip": "21037X100",
+        "isin": "CA21037X1006",
+        "issuer": "Constellation Software Inc.",
+        "ticker": "",
+        "shares": "43297.00000000",
+        "usd": "98053436.16000000"
+      },
+      {
+        "cusip": "249906108",
+        "isin": "CA2499061083",
+        "issuer": "The Descartes Systems Group Inc.",
+        "ticker": "",
+        "shares": "184515.00000000",
+        "usd": "14848268.66000000"
+      },
+      {
+        "cusip": "25675T107",
+        "isin": "CA25675T1075",
+        "issuer": "DOLLARAMA INC.",
+        "ticker": "",
+        "shares": "586901.00000000",
+        "usd": "74135977.54000000"
+      },
+      {
+        "cusip": "286181201",
+        "isin": "CA2861812014",
+        "issuer": "Element Fleet Management Corp.",
+        "ticker": "",
+        "shares": "857314.00000000",
+        "usd": "16299450.85000000"
+      },
+      {
+        "cusip": "290876101",
+        "isin": "CA2908761018",
+        "issuer": "EMERA INCORPORATED",
+        "ticker": "",
+        "shares": "651805.00000000",
+        "usd": "32690187.63000000"
+      },
+      {
+        "cusip": "291843407",
+        "isin": "CA2918434077",
+        "issuer": "EMPIRE COMPANY LIMITED",
+        "ticker": "",
+        "shares": "246724.00000000",
+        "usd": "8521720.03000000"
+      },
+      {
+        "cusip": "29250N105",
+        "isin": "CA29250N1050",
+        "issuer": "Enbridge Inc.",
+        "ticker": "",
+        "shares": "4696837.00000000",
+        "usd": "237968104.29000000"
+      },
+      {
+        "cusip": "29446Y502",
+        "isin": "CA29446Y5020",
+        "issuer": "Equinox Gold Corp.",
+        "ticker": "",
+        "shares": "2318089.00000000",
+        "usd": "29938881.71000000"
+      },
+      {
+        "cusip": "303901102",
+        "isin": "CA3039011026",
+        "issuer": "FAIRFAX FINANCIAL HOLDINGS LIMITED",
+        "ticker": "",
+        "shares": "40689.00000000",
+        "usd": "66344545.52000000"
+      },
+      {
+        "cusip": "335934105",
+        "isin": "CA3359341052",
+        "issuer": "FIRST QUANTUM MINERALS LTD.",
+        "ticker": "",
+        "shares": "1481462.00000000",
+        "usd": "49276956.74000000"
+      },
+      {
+        "cusip": "33767E202",
+        "isin": "CA33767E2024",
+        "issuer": "FIRSTSERVICE CORPORATION",
+        "ticker": "",
+        "shares": "88517.00000000",
+        "usd": "12318102.23000000"
+      },
+      {
+        "cusip": "349553107",
+        "isin": "CA3495531079",
+        "issuer": "Fortis Inc.",
+        "ticker": "",
+        "shares": "1093342.00000000",
+        "usd": "60419974.59000000"
+      },
+      {
+        "cusip": "351858105",
+        "isin": "CA3518581051",
+        "issuer": "Franco-Nevada Corporation",
+        "ticker": "",
+        "shares": "414922.00000000",
+        "usd": "109149977.98000000"
+      },
+      {
+        "cusip": "36168Q104",
+        "isin": "CA36168Q1046",
+        "issuer": "GFL ENVIRONMENTAL INC.",
+        "ticker": "",
+        "shares": "525978.00000000",
+        "usd": "22223941.47000000"
+      },
+      {
+        "cusip": "375916103",
+        "isin": "CA3759161035",
+        "issuer": "GILDAN ACTIVEWEAR INC.",
+        "ticker": "",
+        "shares": "378429.00000000",
+        "usd": "19738542.09000000"
+      },
+      {
+        "cusip": "39138C106",
+        "isin": "CA39138C1068",
+        "issuer": "GREAT-WEST LIFECO INC.",
+        "ticker": "",
+        "shares": "535619.00000000",
+        "usd": "34437756.84000000"
+      },
+      {
+        "cusip": "448811208",
+        "isin": "CA4488112083",
+        "issuer": "HYDRO ONE LIMITED",
+        "ticker": "",
+        "shares": "709609.00000000",
+        "usd": "27320420.10000000"
+      },
+      {
+        "cusip": "449586106",
+        "isin": "CA4495861060",
+        "issuer": "IGM FINANCIAL INC.",
+        "ticker": "",
+        "shares": "175909.00000000",
+        "usd": "10952189.91000000"
+      },
+      {
+        "cusip": "45075E104",
+        "isin": "CA45075E1043",
+        "issuer": "iA Financial Corporation Inc.",
+        "ticker": "",
+        "shares": "193922.00000000",
+        "usd": "27673359.90000000"
+      },
+      {
+        "cusip": "453038408",
+        "isin": "CA4530384086",
+        "issuer": "IMPERIAL OIL LIMITED",
+        "ticker": "",
+        "shares": "312201.00000000",
+        "usd": "41029106.49000000"
+      },
+      {
+        "cusip": "45823T106",
+        "isin": "CA45823T1066",
+        "issuer": "Intact Financial Corporation",
+        "ticker": "",
+        "shares": "382026.00000000",
+        "usd": "73946473.55000000"
+      },
+      {
+        "cusip": "46579R104",
+        "isin": "CA46579R1047",
+        "issuer": "IVANHOE MINES LTD.",
+        "ticker": "",
+        "shares": "1687072.00000000",
+        "usd": "14741110.37000000"
+      },
+      {
+        "cusip": "493271100",
+        "isin": "CA4932711001",
+        "issuer": "KEYERA CORP.",
+        "ticker": "",
+        "shares": "607012.00000000",
+        "usd": "26326701.05000000"
+      },
+      {
+        "cusip": "496902404",
+        "isin": "CA4969024047",
+        "issuer": "KINROSS GOLD CORPORATION",
+        "ticker": "",
+        "shares": "2576875.00000000",
+        "usd": "78908023.38000000"
+      },
+      {
+        "cusip": "539481101",
+        "isin": "CA5394811015",
+        "issuer": "LOBLAW COMPANIES LIMITED",
+        "ticker": "",
+        "shares": "1192477.00000000",
+        "usd": "52174901.89000000"
+      },
+      {
+        "cusip": "550371108",
+        "isin": "CA5503711080",
+        "issuer": "Lundin Gold Inc.",
+        "ticker": "",
+        "shares": "208627.00000000",
+        "usd": "14858812.49000000"
+      },
+      {
+        "cusip": "550372106",
+        "isin": "CA5503721063",
+        "issuer": "Lundin Mining Corporation",
+        "ticker": "",
+        "shares": "1471009.00000000",
+        "usd": "39387527.68000000"
+      },
+      {
+        "cusip": "559222401",
+        "isin": "CA5592224011",
+        "issuer": "MAGNA INTERNATIONAL INC.",
+        "ticker": "",
+        "shares": "560895.00000000",
+        "usd": "36827767.96000000"
+      },
+      {
+        "cusip": "56501R106",
+        "isin": "CA56501R1064",
+        "issuer": "MANULIFE FINANCIAL CORPORATION",
+        "ticker": "",
+        "shares": "3609539.00000000",
+        "usd": "153111438.23000000"
+      },
+      {
+        "cusip": "59162N109",
+        "isin": "CA59162N1096",
+        "issuer": "METRO INC.",
+        "ticker": "",
+        "shares": "409090.00000000",
+        "usd": "25980808.69000000"
+      },
+      {
+        "cusip": "633067103",
+        "isin": "CA6330671034",
+        "issuer": "NATIONAL BANK OF CANADA",
+        "ticker": "",
+        "shares": "833604.00000000",
+        "usd": "127914111.39000000"
+      },
+      {
+        "cusip": "67077M108",
+        "isin": "CA67077M1086",
+        "issuer": "Nutrien Ltd.",
+        "ticker": "",
+        "shares": "1035349.00000000",
+        "usd": "78094725.25000000"
+      },
+      {
+        "cusip": "697900108",
+        "isin": "CA6979001089",
+        "issuer": "Pan American Silver Corp.",
+        "ticker": "",
+        "shares": "907662.00000000",
+        "usd": "47133326.70000000"
+      },
+      {
+        "cusip": "706327103",
+        "isin": "CA7063271034",
+        "issuer": "PEMBINA PIPELINE CORPORATION",
+        "ticker": "",
+        "shares": "1250584.00000000",
+        "usd": "60961401.96000000"
+      },
+      {
+        "cusip": "739239101",
+        "isin": "CA7392391016",
+        "issuer": "POWER CORPORATION OF CANADA",
+        "ticker": "",
+        "shares": "1150831.00000000",
+        "usd": "76259835.52000000"
+      },
+      {
+        "cusip": "74935Q107",
+        "isin": "CA74935Q1072",
+        "issuer": "RB GLOBAL, INC.",
+        "ticker": "",
+        "shares": "400844.00000000",
+        "usd": "33925467.15000000"
+      },
+      {
+        "cusip": "76131D103",
+        "isin": "CA76131D1033",
+        "issuer": "Restaurant Brands International Inc.",
+        "ticker": "",
+        "shares": "690954.00000000",
+        "usd": "53857470.05000000"
+      },
+      {
+        "cusip": "775109200",
+        "isin": "CA7751092007",
+        "issuer": "ROGERS COMMUNICATIONS INC.",
+        "ticker": "",
+        "shares": "784612.00000000",
+        "usd": "28945641.30000000"
+      },
+      {
+        "cusip": "780087102",
+        "isin": "CA7800871021",
+        "issuer": "ROYAL BANK OF CANADA",
+        "ticker": "",
+        "shares": "3008824.00000000",
+        "usd": "615246380.89000000"
+      },
+      {
+        "cusip": "802912105",
+        "isin": "CA8029121057",
+        "issuer": "SAPUTO INC.",
+        "ticker": "",
+        "shares": "523767.00000000",
+        "usd": "15365897.92000000"
+      },
+      {
+        "cusip": "82509L107",
+        "isin": "CA82509L1076",
+        "issuer": "SHOPIFY INC.",
+        "ticker": "",
+        "shares": "2639309.00000000",
+        "usd": "388997907.16000000"
+      },
+      {
+        "cusip": "85472N109",
+        "isin": "CA85472N1096",
+        "issuer": "Stantec Inc.",
+        "ticker": "",
+        "shares": "245379.00000000",
+        "usd": "17890651.14000000"
+      },
+      {
+        "cusip": "866796105",
+        "isin": "CA8667961053",
+        "issuer": "SUN LIFE FINANCIAL INC",
+        "ticker": "",
+        "shares": "1192161.00000000",
+        "usd": "93630163.32000000"
+      },
+      {
+        "cusip": "867224107",
+        "isin": "CA8672241079",
+        "issuer": "Suncor Energy Inc.",
+        "ticker": "",
+        "shares": "2555042.00000000",
+        "usd": "170950643.72000000"
+      },
+      {
+        "cusip": "87241L109",
+        "isin": "CA87241L1094",
+        "issuer": "TFI International Inc.",
+        "ticker": "",
+        "shares": "167875.00000000",
+        "usd": "22556140.19000000"
+      },
+      {
+        "cusip": "87262K105",
+        "isin": "CA87262K1057",
+        "issuer": "TMX Group Limited",
+        "ticker": "",
+        "shares": "597140.00000000",
+        "usd": "23278959.70000000"
+      },
+      {
+        "cusip": "87807B107",
+        "isin": "CA87807B1076",
+        "issuer": "TC Energy Corporation",
+        "ticker": "",
+        "shares": "2241432.00000000",
+        "usd": "140345228.15000000"
+      },
+      {
+        "cusip": "878742204",
+        "isin": "CA8787422044",
+        "issuer": "Teck Resources Limited",
+        "ticker": "",
+        "shares": "986801.00000000",
+        "usd": "67291433.68000000"
+      },
+      {
+        "cusip": "87971M103",
+        "isin": "CA87971M1032",
+        "issuer": "TELUS CORPORATION",
+        "ticker": "",
+        "shares": "1108119.00000000",
+        "usd": "10721797.89000000"
+      },
+      {
+        "cusip": "884903881",
+        "isin": "CA8849038812",
+        "issuer": "THOMSON REUTERS CORPORATION",
+        "ticker": "",
+        "shares": "281263.00000000",
+        "usd": "30152643.70000000"
+      },
+      {
+        "cusip": "891102105",
+        "isin": "CA8911021050",
+        "issuer": "TOROMONT INDUSTRIES LTD.",
+        "ticker": "",
+        "shares": "175357.00000000",
+        "usd": "25337849.72000000"
+      },
+      {
+        "cusip": "891160509",
+        "isin": "CA8911605092",
+        "issuer": "THE TORONTO-DOMINION BANK",
+        "ticker": "",
+        "shares": "3565231.00000000",
+        "usd": "431315907.33000000"
+      },
+      {
+        "cusip": "89156V106",
+        "isin": "CA89156V1067",
+        "issuer": "TOURMALINE OIL CORP.",
+        "ticker": "",
+        "shares": "790890.00000000",
+        "usd": "36030733.14000000"
+      },
+      {
+        "cusip": "92938W202",
+        "isin": "CA92938W2022",
+        "issuer": "WSP GLOBAL INC.",
+        "ticker": "",
+        "shares": "289990.00000000",
+        "usd": "39388590.86000000"
+      },
+      {
+        "cusip": "961148509",
+        "isin": "CA9611485090",
+        "issuer": "GEORGE WESTON LIMITED",
+        "ticker": "",
+        "shares": "325223.00000000",
+        "usd": "22818055.86000000"
+      },
+      {
+        "cusip": "962879102",
+        "isin": "CA9628791027",
+        "issuer": "Wheaton Precious Metals Corp.",
+        "ticker": "",
+        "shares": "977452.00000000",
+        "usd": "147321294.62000000"
+      },
+      {
+        "cusip": "96467A200",
+        "isin": "CA96467A2002",
+        "issuer": "WHITECAP RESOURCES INC.",
+        "ticker": "",
+        "shares": "2611467.00000000",
+        "usd": "33841009.65000000"
+      }
+    ]
+  },
+  {
+    "cik": 1655589,
+    "series": "S000059509",
+    "manager": "Franklin FTSE Canada ETF",
+    "observed": "2026-09-30",
+    "filed": "2026-11-25",
+    "accession": "0000940400-26-047353",
+    "source": "https://www.sec.gov/Archives/edgar/data/1655589/000094040026047353/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "87241L109",
+        "isin": "CA87241L1094",
+        "issuer": "TFI INTERNATIONAL INC",
+        "ticker": "TFII",
+        "shares": "20540.00000000",
+        "usd": "2468995.53000000"
+      },
+      {
+        "cusip": "76131D103",
+        "isin": "CA76131D1033",
+        "issuer": "RESTAURANT BRANDS INTERNATIONAL INC",
+        "ticker": "QSR",
+        "shares": "91324.00000000",
+        "usd": "6514091.55000000"
+      },
+      {
+        "cusip": "94106B101",
+        "isin": "CA94106B1013",
+        "issuer": "WASTE CONNECTIONS INC",
+        "ticker": "WCN",
+        "shares": "67308.00000000",
+        "usd": "10386220.56000000"
+      },
+      {
+        "cusip": "12532H104",
+        "isin": "CA12532H1047",
+        "issuer": "CGI INC",
+        "ticker": "GIB/A",
+        "shares": "48664.00000000",
+        "usd": "3316247.23000000"
+      },
+      {
+        "cusip": "249906108",
+        "isin": "CA2499061083",
+        "issuer": "DESCARTES SYSTEMS GROUP INC (THE)",
+        "ticker": "DSG",
+        "shares": "23068.00000000",
+        "usd": "1870461.81000000"
+      },
+      {
+        "cusip": "780087102",
+        "isin": "CA7800871021",
+        "issuer": "ROYAL BANK OF CANADA",
+        "ticker": "RY",
+        "shares": "373512.00000000",
+        "usd": "73647437.42000000"
+      },
+      {
+        "cusip": "45823T106",
+        "isin": "CA45823T1066",
+        "issuer": "INTACT FINANCIAL CORP",
+        "ticker": "IFC",
+        "shares": "47084.00000000",
+        "usd": "8152935.77000000"
+      },
+      {
+        "cusip": "89156V106",
+        "isin": "CA89156V1067",
+        "issuer": "TOURMALINE OIL CORP",
+        "ticker": "TOU",
+        "shares": "98592.00000000",
+        "usd": "4229091.60000000"
+      },
+      {
+        "cusip": "539481101",
+        "isin": "CA5394811015",
+        "issuer": "LOBLAW COMPANIES LTD",
+        "ticker": "L",
+        "shares": "145992.00000000",
+        "usd": "6395986.90000000"
+      },
+      {
+        "cusip": "39138C106",
+        "isin": "CA39138C1068",
+        "issuer": "GREAT-WEST LIFECO INC",
+        "ticker": "GWO",
+        "shares": "65096.00000000",
+        "usd": "4120568.78000000"
+      },
+      {
+        "cusip": "493271100",
+        "isin": "CA4932711001",
+        "issuer": "KEYERA CORP",
+        "ticker": "KEY",
+        "shares": "78052.00000000",
+        "usd": "2823011.23000000"
+      },
+      {
+        "cusip": "136375102",
+        "isin": "CA1363751027",
+        "issuer": "CANADIAN NATIONAL RAILWAY COMPANY",
+        "ticker": "CNR",
+        "shares": "143464.00000000",
+        "usd": "17117662.69000000"
+      },
+      {
+        "cusip": "56501R106",
+        "isin": "CA56501R1064",
+        "issuer": "MANULIFE FINANCIAL CORP",
+        "ticker": "MFC",
+        "shares": "446508.00000000",
+        "usd": "19071135.85000000"
+      },
+      {
+        "cusip": "748193208",
+        "isin": "CA7481932084",
+        "issuer": "QUEBECOR INC",
+        "ticker": "QBR/B",
+        "shares": "13272.00000000",
+        "usd": "569768.20000000"
+      },
+      {
+        "cusip": "351858105",
+        "isin": "CA3518581051",
+        "issuer": "FRANCO-NEVADA CORP",
+        "ticker": "FNV",
+        "shares": "51192.00000000",
+        "usd": "12216129.32000000"
+      },
+      {
+        "cusip": "136385101",
+        "isin": "CA1363851017",
+        "issuer": "CANADIAN NATURAL RESOURCES LTD",
+        "ticker": "CNQ",
+        "shares": "545100.00000000",
+        "usd": "25697160.06000000"
+      },
+      {
+        "cusip": "113004105",
+        "isin": "CA1130041058",
+        "issuer": "BROOKFIELD ASSET MANAGEMENT LTD",
+        "ticker": "BAM",
+        "shares": "98592.00000000",
+        "usd": "4410338.38000000"
+      },
+      {
+        "cusip": "06849F108",
+        "isin": "CA06849F1080",
+        "issuer": "BARRICK MINING CORP",
+        "ticker": "ABX",
+        "shares": "445244.00000000",
+        "usd": "18148455.91000000"
+      },
+      {
+        "cusip": "550428106",
+        "isin": "CA5504281067",
+        "issuer": "LUNR ROYALTIES CORP",
+        "ticker": "LUNR",
+        "shares": "15168.00000000",
+        "usd": "205765.58000000"
+      },
+      {
+        "cusip": "29250N105",
+        "isin": "CA29250N1050",
+        "issuer": "ENBRIDGE INC",
+        "ticker": "ENB",
+        "shares": "593132.00000000",
+        "usd": "27635627.26000000"
+      },
+      {
+        "cusip": "01626P148",
+        "isin": "CA01626P1484",
+        "issuer": "ALIMENTATION COUCHE-TARD INC",
+        "ticker": "ATD",
+        "shares": "198448.00000000",
+        "usd": "10831298.13000000"
+      },
+      {
+        "cusip": "21037X100",
+        "isin": "CA21037X1006",
+        "issuer": "CONSTELLATION SOFTWARE INC",
+        "ticker": "CSU",
+        "shares": "5268.00000000",
+        "usd": "10740931.60000000"
+      },
+      {
+        "cusip": "697900108",
+        "isin": "CA6979001089",
+        "issuer": "PAN AMERICAN SILVER CORP",
+        "ticker": "PAAS",
+        "shares": "110284.00000000",
+        "usd": "5028903.79000000"
+      },
+      {
+        "cusip": "706327103",
+        "isin": "CA7063271034",
+        "issuer": "PEMBINA PIPELINE CORP",
+        "ticker": "PPL",
+        "shares": "155472.00000000",
+        "usd": "6956954.51000000"
+      },
+      {
+        "cusip": "802912105",
+        "isin": "CA8029121057",
+        "issuer": "SAPUTO INC",
+        "ticker": "SAP",
+        "shares": "62568.00000000",
+        "usd": "1763229.92000000"
+      },
+      {
+        "cusip": "92938W202",
+        "isin": "CA92938W2022",
+        "issuer": "WSP GLOBAL INC",
+        "ticker": "WSP",
+        "shares": "36024.00000000",
+        "usd": "4421075.37000000"
+      },
+      {
+        "cusip": "064149107",
+        "isin": "CA0641491075",
+        "issuer": "BANK OF NOVA SCOTIA (THE)",
+        "ticker": "BNS",
+        "shares": "329272.00000000",
+        "usd": "30013093.52000000"
+      },
+      {
+        "cusip": "496902404",
+        "isin": "CA4969024047",
+        "issuer": "KINROSS GOLD CORP",
+        "ticker": "K",
+        "shares": "319476.00000000",
+        "usd": "7718279.13000000"
+      },
+      {
+        "cusip": "335934105",
+        "isin": "CA3359341052",
+        "issuer": "FIRST QUANTUM MINERALS LTD",
+        "ticker": "FM",
+        "shares": "181700.00000000",
+        "usd": "4892686.04000000"
+      },
+      {
+        "cusip": "87262K105",
+        "isin": "CA87262K1057",
+        "issuer": "TMX GROUP LTD",
+        "ticker": "X",
+        "shares": "73312.00000000",
+        "usd": "2698046.84000000"
+      },
+      {
+        "cusip": "063671101",
+        "isin": "CA0636711016",
+        "issuer": "BANK OF MONTREAL",
+        "ticker": "BMO",
+        "shares": "188652.00000000",
+        "usd": "31620719.45000000"
+      },
+      {
+        "cusip": "15101Q207",
+        "isin": "CA15101Q2071",
+        "issuer": "CELESTICA INC",
+        "ticker": "CLS",
+        "shares": "33180.00000000",
+        "usd": "12034542.00000000"
+      },
+      {
+        "cusip": "303901102",
+        "isin": "CA3039011026",
+        "issuer": "FAIRFAX FINANCIAL HOLDINGS LTD",
+        "ticker": "FFH",
+        "shares": "5575.00000000",
+        "usd": "8713688.68000000"
+      },
+      {
+        "cusip": "011532108",
+        "isin": "CA0115321089",
+        "issuer": "ALAMOS GOLD INC",
+        "ticker": "AGI",
+        "shares": "111864.00000000",
+        "usd": "3629916.87000000"
+      },
+      {
+        "cusip": "450913108",
+        "isin": "CA4509131088",
+        "issuer": "IAMGOLD CORP",
+        "ticker": "IMG",
+        "shares": "154840.00000000",
+        "usd": "2860681.95000000"
+      },
+      {
+        "cusip": "739239101",
+        "isin": "CA7392391016",
+        "issuer": "POWER CORP OF CANADA",
+        "ticker": "POW",
+        "shares": "141252.00000000",
+        "usd": "8957152.71000000"
+      },
+      {
+        "cusip": "443628102",
+        "isin": "CA4436281022",
+        "issuer": "HUDBAY MINERALS INC",
+        "ticker": "HBM",
+        "shares": "113128.00000000",
+        "usd": "3031089.36000000"
+      },
+      {
+        "cusip": "11271J107",
+        "isin": "CA11271J1075",
+        "issuer": "BROOKFIELD CORP",
+        "ticker": "BN",
+        "shares": "558688.00000000",
+        "usd": "20431118.83000000"
+      },
+      {
+        "cusip": "85472N109",
+        "isin": "CA85472N1096",
+        "issuer": "STANTEC INC",
+        "ticker": "STN",
+        "shares": "30336.00000000",
+        "usd": "2049963.61000000"
+      },
+      {
+        "cusip": "448811208",
+        "isin": "CA4488112083",
+        "issuer": "HYDRO ONE LTD",
+        "ticker": "H",
+        "shares": "84688.00000000",
+        "usd": "3024848.37000000"
+      },
+      {
+        "cusip": "867224107",
+        "isin": "CA8672241079",
+        "issuer": "SUNCOR ENERGY INC",
+        "ticker": "SU",
+        "shares": "317264.00000000",
+        "usd": "21564343.02000000"
+      },
+      {
+        "cusip": "33767E202",
+        "isin": "CA33767E2024",
+        "issuer": "FIRSTSERVICE CORP",
+        "ticker": "FSV",
+        "shares": "11060.00000000",
+        "usd": "1419434.83000000"
+      },
+      {
+        "cusip": "375916103",
+        "isin": "CA3759161035",
+        "issuer": "GILDAN ACTIVEWEAR INC",
+        "ticker": "GIL",
+        "shares": "48980.00000000",
+        "usd": "2091676.28000000"
+      },
+      {
+        "cusip": "96467A200",
+        "isin": "CA96467A2002",
+        "issuer": "WHITECAP RESOURCES INC",
+        "ticker": "WCP",
+        "shares": "322320.00000000",
+        "usd": "3993385.31000000"
+      },
+      {
+        "cusip": "878742204",
+        "isin": "CA8787422044",
+        "issuer": "TECK RESOURCES LTD",
+        "ticker": "TECK/B",
+        "shares": "125136.00000000",
+        "usd": "8258667.51000000"
+      },
+      {
+        "cusip": "136069101",
+        "isin": "CA1360691010",
+        "issuer": "CANADIAN IMPERIAL BANK OF COMMERCE",
+        "ticker": "CM",
+        "shares": "245532.00000000",
+        "usd": "27104934.22000000"
+      },
+      {
+        "cusip": "866796105",
+        "isin": "CA8667961053",
+        "issuer": "SUN LIFE FINANCIAL INC",
+        "ticker": "SLF",
+        "shares": "147888.00000000",
+        "usd": "11553961.58000000"
+      },
+      {
+        "cusip": "13646K108",
+        "isin": "CA13646K1084",
+        "issuer": "CANADIAN PACIFIC KANSAS CITY LTD",
+        "ticker": "CP",
+        "shares": "237000.00000000",
+        "usd": "20232012.68000000"
+      },
+      {
+        "cusip": "349553107",
+        "isin": "CA3495531079",
+        "issuer": "FORTIS INC",
+        "ticker": "FTS",
+        "shares": "135880.00000000",
+        "usd": "7194294.49000000"
+      },
+      {
+        "cusip": "32076V103",
+        "isin": "CA32076V1031",
+        "issuer": "FIRST MAJESTIC SILVER CORP",
+        "ticker": "AG",
+        "shares": "129560.00000000",
+        "usd": "2297813.56000000"
+      },
+      {
+        "cusip": "884903881",
+        "isin": "CA8849038812",
+        "issuer": "THOMSON REUTERS CORP",
+        "ticker": "TRI",
+        "shares": "35392.00000000",
+        "usd": "3452075.48000000"
+      },
+      {
+        "cusip": "46579R104",
+        "isin": "CA46579R1047",
+        "issuer": "IVANHOE MINES LTD",
+        "ticker": "IVN",
+        "shares": "211720.00000000",
+        "usd": "1743269.45000000"
+      },
+      {
+        "cusip": "45075E104",
+        "isin": "CA45075E1043",
+        "issuer": "IA FINANCIAL CORP INC",
+        "ticker": "IAG",
+        "shares": "23700.00000000",
+        "usd": "3388361.33000000"
+      },
+      {
+        "cusip": "15135U109",
+        "isin": "CA15135U1093",
+        "issuer": "CENOVUS ENERGY INC",
+        "ticker": "CVE",
+        "shares": "356132.00000000",
+        "usd": "11097221.12000000"
+      },
+      {
+        "cusip": "124765108",
+        "isin": "CA1247651088",
+        "issuer": "CAE INC",
+        "ticker": "CAE",
+        "shares": "85952.00000000",
+        "usd": "2072292.28000000"
+      },
+      {
+        "cusip": "021361100",
+        "isin": "CA0213611001",
+        "issuer": "ALTAGAS LTD",
+        "ticker": "ALA",
+        "shares": "82476.00000000",
+        "usd": "3035883.61000000"
+      },
+      {
+        "cusip": "59162N109",
+        "isin": "CA59162N1096",
+        "issuer": "METRO INC",
+        "ticker": "MRU",
+        "shares": "50876.00000000",
+        "usd": "3223311.29000000"
+      },
+      {
+        "cusip": "891160509",
+        "isin": "CA8911605092",
+        "issuer": "TORONTO DOMINION BANK (THE)",
+        "ticker": "TD",
+        "shares": "439556.00000000",
+        "usd": "51805533.00000000"
+      },
+      {
+        "cusip": "453038408",
+        "isin": "CA4530384086",
+        "issuer": "IMPERIAL OIL LTD",
+        "ticker": "IMO",
+        "shares": "38868.00000000",
+        "usd": "4790913.89000000"
+      },
+      {
+        "cusip": "097751879",
+        "isin": "CA0977518798",
+        "issuer": "BOMBARDIER INC",
+        "ticker": "BBD/A",
+        "shares": "632.00000000",
+        "usd": "140813.92000000"
+      },
+      {
+        "cusip": "008474108",
+        "isin": "CA0084741085",
+        "issuer": "AGNICO EAGLE MINES LTD",
+        "ticker": "AEM",
+        "shares": "135880.00000000",
+        "usd": "24941241.77000000"
+      },
+      {
+        "cusip": "21037X134",
+        "isin": "CA21037X1345",
+        "issuer": "CONSTELLATION SOFTWARE INC",
+        "ticker": "2299955D",
+        "shares": "3981.00000000",
+        "usd": "0.00000000"
+      },
+      {
+        "cusip": "550372106",
+        "isin": "CA5503721063",
+        "issuer": "LUNDIN MINING CORP",
+        "ticker": "LUN",
+        "shares": "180752.00000000",
+        "usd": "4319714.99000000"
+      },
+      {
+        "cusip": "05534B760",
+        "isin": "CA05534B7604",
+        "issuer": "BELL CANADA ENTERPRISES INC",
+        "ticker": "BCE",
+        "shares": "83108.00000000",
+        "usd": "1695818.81000000"
+      },
+      {
+        "cusip": "559222401",
+        "isin": "CA5592224011",
+        "issuer": "MAGNA INTERNATIONAL INC",
+        "ticker": "MG",
+        "shares": "67308.00000000",
+        "usd": "4298040.70000000"
+      },
+      {
+        "cusip": "67077M108",
+        "isin": "CA67077M1086",
+        "issuer": "NUTRIEN LTD",
+        "ticker": "NTR",
+        "shares": "128612.00000000",
+        "usd": "9053342.69000000"
+      },
+      {
+        "cusip": "961148509",
+        "isin": "CA9611485090",
+        "issuer": "GEORGE WESTON LTD",
+        "ticker": "WN",
+        "shares": "40764.00000000",
+        "usd": "2905951.36000000"
+      },
+      {
+        "cusip": "82509L107",
+        "isin": "CA82509L1076",
+        "issuer": "SHOPIFY INC",
+        "ticker": "SHOP",
+        "shares": "327060.00000000",
+        "usd": "48588480.51000000"
+      },
+      {
+        "cusip": "290876101",
+        "isin": "CA2908761018",
+        "issuer": "EMERA INC",
+        "ticker": "EMA",
+        "shares": "81528.00000000",
+        "usd": "3905993.70000000"
+      },
+      {
+        "cusip": "891102105",
+        "isin": "CA8911021050",
+        "issuer": "TOROMONT INDUSTRIES LTD",
+        "ticker": "TIH",
+        "shares": "21804.00000000",
+        "usd": "3485875.63000000"
+      },
+      {
+        "cusip": "25675T107",
+        "isin": "CA25675T1075",
+        "issuer": "DOLLARAMA INC",
+        "ticker": "DOL",
+        "shares": "70468.00000000",
+        "usd": "9132672.65000000"
+      },
+      {
+        "cusip": "683715106",
+        "isin": "CA6837151068",
+        "issuer": "OPEN TEXT CORP",
+        "ticker": "OTEX",
+        "shares": "65412.00000000",
+        "usd": "1470186.24000000"
+      },
+      {
+        "cusip": "04045U102",
+        "isin": "CA04045U1021",
+        "issuer": "ARITZIA INC",
+        "ticker": "ATZ",
+        "shares": "25596.00000000",
+        "usd": "2161259.71000000"
+      },
+      {
+        "cusip": "550371108",
+        "isin": "CA5503711080",
+        "issuer": "LUNDIN GOLD INC",
+        "ticker": "LUG",
+        "shares": "26544.00000000",
+        "usd": "1631060.79000000"
+      },
+      {
+        "cusip": "36168Q104",
+        "isin": "CA36168Q1046",
+        "issuer": "GFL ENVIRONMENTAL INC",
+        "ticker": "GFL",
+        "shares": "92904.00000000",
+        "usd": "3890876.45000000"
+      },
+      {
+        "cusip": "136681202",
+        "isin": "CA1366812024",
+        "issuer": "CANADIAN TIRE CORP LTD",
+        "ticker": "CTC/A",
+        "shares": "12956.00000000",
+        "usd": "1760957.44000000"
+      },
+      {
+        "cusip": "449586106",
+        "isin": "CA4495861060",
+        "issuer": "IGM FINANCIAL INC",
+        "ticker": "IGM",
+        "shares": "20540.00000000",
+        "usd": "1203682.34000000"
+      },
+      {
+        "cusip": "13321L108",
+        "isin": "CA13321L1085",
+        "issuer": "CAMECO CORP",
+        "ticker": "CCO",
+        "shares": "115972.00000000",
+        "usd": "10078271.08000000"
+      },
+      {
+        "cusip": "04764T104",
+        "isin": "CA04764T1049",
+        "issuer": "ATKINSREALIS GROUP INC",
+        "ticker": "ATRL",
+        "shares": "42976.00000000",
+        "usd": "2621997.62000000"
+      },
+      {
+        "cusip": "29446Y502",
+        "isin": "CA29446Y5020",
+        "issuer": "EQUINOX GOLD CORP",
+        "ticker": "EQX",
+        "shares": "283452.00000000",
+        "usd": "3154457.90000000"
+      },
+      {
+        "cusip": "318071404",
+        "isin": "CA3180714048",
+        "issuer": "FINNING INTERNATIONAL INC",
+        "ticker": "FTT",
+        "shares": "34760.00000000",
+        "usd": "2669646.35000000"
+      },
+      {
+        "cusip": "962879102",
+        "isin": "CA9628791027",
+        "issuer": "WHEATON PRECIOUS METALS CORP",
+        "ticker": "WPM",
+        "shares": "121344.00000000",
+        "usd": "16243301.43000000"
+      },
+      {
+        "cusip": "286181201",
+        "isin": "CA2861812014",
+        "issuer": "ELEMENT FLEET MANAGEMENT CORP",
+        "ticker": "EFN",
+        "shares": "105860.00000000",
+        "usd": "1688838.88000000"
+      },
+      {
+        "cusip": "633067103",
+        "isin": "CA6330671034",
+        "issuer": "NATIONAL BANK OF CANADA",
+        "ticker": "NA",
+        "shares": "103016.00000000",
+        "usd": "14737509.96000000"
+      },
+      {
+        "cusip": "74935Q107",
+        "isin": "CA74935Q1072",
+        "issuer": "RB GLOBAL INC",
+        "ticker": "RBA",
+        "shares": "49612.00000000",
+        "usd": "4050379.94000000"
+      },
+      {
+        "cusip": "097751861",
+        "isin": "CA0977518616",
+        "issuer": "BOMBARDIER INC",
+        "ticker": "BBD/B",
+        "shares": "23068.00000000",
+        "usd": "5114036.27000000"
+      },
+      {
+        "cusip": "87971M103",
+        "isin": "CA87971M1032",
+        "issuer": "TELUS CORP",
+        "ticker": "T",
+        "shares": "139040.00000000",
+        "usd": "1170296.18000000"
+      },
+      {
+        "cusip": "87807B107",
+        "isin": "CA87807B1076",
+        "issuer": "TC ENERGY CORP",
+        "ticker": "TRP",
+        "shares": "278080.00000000",
+        "usd": "16137356.01000000"
+      }
+    ]
+  },
+  {
+    "cik": 1485894,
+    "series": "S000061992",
+    "manager": "JPMorgan BetaBuilders Canada ETF",
+    "observed": "2026-07-31",
+    "filed": "2026-09-28",
+    "accession": "0002071691-26-023545",
+    "source": "https://www.sec.gov/Archives/edgar/data/1485894/000207169126023545/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "008474108",
+        "isin": "CA0084741085",
+        "issuer": "Agnico Eagle Mines Ltd.",
+        "ticker": "",
+        "shares": "1810612.00000000",
+        "usd": "262863897.16000000"
+      },
+      {
+        "cusip": "063671101",
+        "isin": "CA0636711016",
+        "issuer": "Bank of Montreal",
+        "ticker": "",
+        "shares": "2508730.00000000",
+        "usd": "450026987.98000000"
+      },
+      {
+        "cusip": "064149107",
+        "isin": "CA0641491075",
+        "issuer": "Bank of Nova Scotia (The)",
+        "ticker": "",
+        "shares": "4379449.00000000",
+        "usd": "384164385.30000000"
+      },
+      {
+        "cusip": "633067103",
+        "isin": "CA6330671034",
+        "issuer": "National Bank of Canada",
+        "ticker": "",
+        "shares": "1375069.00000000",
+        "usd": "222418158.68000000"
+      },
+      {
+        "cusip": "802912105",
+        "isin": "CA8029121057",
+        "issuer": "Saputo, Inc.",
+        "ticker": "",
+        "shares": "845070.00000000",
+        "usd": "23769383.39000000"
+      },
+      {
+        "cusip": "124900309",
+        "isin": "CA1249003098",
+        "issuer": "CCL Industries, Inc.",
+        "ticker": "",
+        "shares": "509607.00000000",
+        "usd": "33789614.19000000"
+      },
+      {
+        "cusip": "124765108",
+        "isin": "CA1247651088",
+        "issuer": "CAE, Inc.",
+        "ticker": "",
+        "shares": "1142955.00000000",
+        "usd": "29481936.58000000"
+      },
+      {
+        "cusip": "13321L108",
+        "isin": "CA13321L1085",
+        "issuer": "Cameco Corp.",
+        "ticker": "",
+        "shares": "1481178.00000000",
+        "usd": "127826025.92000000"
+      },
+      {
+        "cusip": "775109200",
+        "isin": "CA7751092007",
+        "issuer": "Rogers Communications, Inc.",
+        "ticker": "",
+        "shares": "1352725.00000000",
+        "usd": "45796860.22000000"
+      },
+      {
+        "cusip": "136069101",
+        "isin": "CA1360691010",
+        "issuer": "Canadian Imperial Bank of Commerce",
+        "ticker": "",
+        "shares": "3291746.00000000",
+        "usd": "389885869.27000000"
+      },
+      {
+        "cusip": "136385101",
+        "isin": "CA1363851017",
+        "issuer": "Canadian Natural Resources Ltd.",
+        "ticker": "",
+        "shares": "7265252.00000000",
+        "usd": "346095180.34000000"
+      },
+      {
+        "cusip": "136681202",
+        "isin": "CA1366812024",
+        "issuer": "Canadian Tire Corp. Ltd.",
+        "ticker": "",
+        "shares": "172122.00000000",
+        "usd": "25121204.98000000"
+      },
+      {
+        "cusip": "136375102",
+        "isin": "CA1363751027",
+        "issuer": "Canadian National Railway Co.",
+        "ticker": "",
+        "shares": "1958823.00000000",
+        "usd": "249071013.13000000"
+      },
+      {
+        "cusip": "375916103",
+        "isin": "CA3759161035",
+        "issuer": "Gildan Activewear, Inc.",
+        "ticker": "",
+        "shares": "645691.00000000",
+        "usd": "35742498.56000000"
+      },
+      {
+        "cusip": "349553107",
+        "isin": "CA3495531079",
+        "issuer": "Fortis, Inc.",
+        "ticker": "",
+        "shares": "1808669.00000000",
+        "usd": "102958081.25000000"
+      },
+      {
+        "cusip": "335934105",
+        "isin": "CA3359341052",
+        "issuer": "First Quantum Minerals Ltd.",
+        "ticker": "",
+        "shares": "2413281.00000000",
+        "usd": "66897385.36000000"
+      },
+      {
+        "cusip": "87971M103",
+        "isin": "CA87971M1032",
+        "issuer": "TELUS Corp.",
+        "ticker": "",
+        "shares": "1847021.00000000",
+        "usd": "17628948.16000000"
+      },
+      {
+        "cusip": "39138C106",
+        "isin": "CA39138C1068",
+        "issuer": "Great-West Lifeco, Inc.",
+        "ticker": "",
+        "shares": "936926.00000000",
+        "usd": "62116419.33000000"
+      },
+      {
+        "cusip": "453038408",
+        "isin": "CA4530384086",
+        "issuer": "Imperial Oil Ltd.",
+        "ticker": "",
+        "shares": "522261.00000000",
+        "usd": "67711193.60000000"
+      },
+      {
+        "cusip": "29250N105",
+        "isin": "CA29250N1050",
+        "issuer": "Enbridge, Inc.",
+        "ticker": "",
+        "shares": "7737103.00000000",
+        "usd": "421005255.08000000"
+      },
+      {
+        "cusip": "449586106",
+        "isin": "CA4495861060",
+        "issuer": "IGM Financial, Inc.",
+        "ticker": "",
+        "shares": "270865.00000000",
+        "usd": "16841026.79000000"
+      },
+      {
+        "cusip": "56501R106",
+        "isin": "CA56501R1064",
+        "issuer": "Manulife Financial Corp.",
+        "ticker": "",
+        "shares": "5979865.00000000",
+        "usd": "265582191.32000000"
+      },
+      {
+        "cusip": "539481101",
+        "isin": "CA5394811015",
+        "issuer": "Loblaw Cos. Ltd.",
+        "ticker": "",
+        "shares": "1968093.00000000",
+        "usd": "92392338.93000000"
+      },
+      {
+        "cusip": "559222401",
+        "isin": "CA5592224011",
+        "issuer": "Magna International, Inc.",
+        "ticker": "",
+        "shares": "905184.00000000",
+        "usd": "62078246.43000000"
+      },
+      {
+        "cusip": "866796105",
+        "isin": "CA8667961053",
+        "issuer": "Sun Life Financial, Inc.",
+        "ticker": "",
+        "shares": "1967608.00000000",
+        "usd": "163250338.11000000"
+      },
+      {
+        "cusip": "303901102",
+        "isin": "CA3039011026",
+        "issuer": "Fairfax Financial Holdings Ltd.",
+        "ticker": "",
+        "shares": "65264.00000000",
+        "usd": "109292118.16000000"
+      },
+      {
+        "cusip": "59162N109",
+        "isin": "CA59162N1096",
+        "issuer": "Metro, Inc.",
+        "ticker": "",
+        "shares": "749329.00000000",
+        "usd": "49807380.40000000"
+      },
+      {
+        "cusip": "290876101",
+        "isin": "CA2908761018",
+        "issuer": "Emera, Inc.",
+        "ticker": "",
+        "shares": "1086284.00000000",
+        "usd": "58047247.88000000"
+      },
+      {
+        "cusip": "697900108",
+        "isin": "CA6979001089",
+        "issuer": "Pan American Silver Corp.",
+        "ticker": "",
+        "shares": "1442321.00000000",
+        "usd": "62102575.57000000"
+      },
+      {
+        "cusip": "739239101",
+        "isin": "CA7392391016",
+        "issuer": "Power Corp. of Canada",
+        "ticker": "",
+        "shares": "1884498.00000000",
+        "usd": "128783328.03000000"
+      },
+      {
+        "cusip": "748193208",
+        "isin": "CA7481932084",
+        "issuer": "Quebecor, Inc.",
+        "ticker": "",
+        "shares": "535027.00000000",
+        "usd": "24758142.09000000"
+      },
+      {
+        "cusip": "780087102",
+        "isin": "CA7800871021",
+        "issuer": "Royal Bank of Canada",
+        "ticker": "",
+        "shares": "4974197.00000000",
+        "usd": "1041109349.62000000"
+      },
+      {
+        "cusip": "85472N109",
+        "isin": "CA85472N1096",
+        "issuer": "Stantec, Inc.",
+        "ticker": "",
+        "shares": "389826.00000000",
+        "usd": "27510422.78000000"
+      },
+      {
+        "cusip": "550372106",
+        "isin": "CA5503721063",
+        "issuer": "Lundin Mining Corp.",
+        "ticker": "",
+        "shares": "2404261.00000000",
+        "usd": "59529835.08000000"
+      },
+      {
+        "cusip": "878742204",
+        "isin": "CA8787422044",
+        "issuer": "Teck Resources Ltd.",
+        "ticker": "",
+        "shares": "1636544.00000000",
+        "usd": "98483326.92000000"
+      },
+      {
+        "cusip": "891160509",
+        "isin": "CA8911605092",
+        "issuer": "Toronto-Dominion Bank (The)",
+        "ticker": "",
+        "shares": "5956681.00000000",
+        "usd": "714028373.39000000"
+      },
+      {
+        "cusip": "961148509",
+        "isin": "CA9611485090",
+        "issuer": "George Weston Ltd.",
+        "ticker": "",
+        "shares": "549172.00000000",
+        "usd": "41043442.91000000"
+      },
+      {
+        "cusip": "496902404",
+        "isin": "CA4969024047",
+        "issuer": "Kinross Gold Corp.",
+        "ticker": "",
+        "shares": "4249615.00000000",
+        "usd": "97975929.52000000"
+      },
+      {
+        "cusip": "45823T106",
+        "isin": "CA45823T1066",
+        "issuer": "Intact Financial Corp.",
+        "ticker": "",
+        "shares": "632848.00000000",
+        "usd": "124258238.76000000"
+      },
+      {
+        "cusip": "21037X100",
+        "isin": "CA21037X1006",
+        "issuer": "Constellation Software, Inc.",
+        "ticker": "",
+        "shares": "73782.00000000",
+        "usd": "158053007.23000000"
+      },
+      {
+        "cusip": "05534B760",
+        "isin": "CA05534B7604",
+        "issuer": "BCE, Inc.",
+        "ticker": "",
+        "shares": "1103152.00000000",
+        "usd": "23930415.04000000"
+      },
+      {
+        "cusip": "351858105",
+        "isin": "CA3518581051",
+        "issuer": "Franco-Nevada Corp.",
+        "ticker": "",
+        "shares": "679083.00000000",
+        "usd": "144473170.40000000"
+      },
+      {
+        "cusip": "867224107",
+        "isin": "CA8672241079",
+        "issuer": "Suncor Energy, Inc.",
+        "ticker": "",
+        "shares": "4194557.00000000",
+        "usd": "281681774.78000000"
+      },
+      {
+        "cusip": "89156V106",
+        "isin": "CA89156V1067",
+        "issuer": "Tourmaline Oil Corp.",
+        "ticker": "",
+        "shares": "1302799.00000000",
+        "usd": "57535603.73000000"
+      },
+      {
+        "cusip": "493271100",
+        "isin": "CA4932711001",
+        "issuer": "Keyera Corp.",
+        "ticker": "",
+        "shares": "813239.00000000",
+        "usd": "34551852.79000000"
+      },
+      {
+        "cusip": "021361100",
+        "isin": "CA0213611001",
+        "issuer": "AltaGas Ltd.",
+        "ticker": "",
+        "shares": "1102968.00000000",
+        "usd": "43887402.39000000"
+      },
+      {
+        "cusip": "706327103",
+        "isin": "CA7063271034",
+        "issuer": "Pembina Pipeline Corp.",
+        "ticker": "",
+        "shares": "2056509.00000000",
+        "usd": "100547937.98000000"
+      },
+      {
+        "cusip": "25675T107",
+        "isin": "CA25675T1075",
+        "issuer": "Dollarama, Inc.",
+        "ticker": "",
+        "shares": "968998.00000000",
+        "usd": "132003815.00000000"
+      },
+      {
+        "cusip": "15135U109",
+        "isin": "CA15135U1093",
+        "issuer": "Cenovus Energy, Inc.",
+        "ticker": "",
+        "shares": "4763784.00000000",
+        "usd": "143642436.55000000"
+      },
+      {
+        "cusip": "00208D408",
+        "isin": "CA00208D4084",
+        "issuer": "ARC Resources Ltd.",
+        "ticker": "",
+        "shares": "2006898.00000000",
+        "usd": "48001776.18000000"
+      },
+      {
+        "cusip": "87262K105",
+        "isin": "CA87262K1057",
+        "issuer": "TMX Group Ltd.",
+        "ticker": "",
+        "shares": "975256.00000000",
+        "usd": "35647264.29000000"
+      },
+      {
+        "cusip": "46579R104",
+        "isin": "CA46579R1047",
+        "issuer": "Ivanhoe Mines Ltd.",
+        "ticker": "",
+        "shares": "2778772.00000000",
+        "usd": "19960933.08000000"
+      },
+      {
+        "cusip": "67077M108",
+        "isin": "CA67077M1086",
+        "issuer": "Nutrien Ltd.",
+        "ticker": "",
+        "shares": "1707877.00000000",
+        "usd": "117882925.08000000"
+      },
+      {
+        "cusip": "87241L109",
+        "isin": "CA87241L1094",
+        "issuer": "TFI International, Inc.",
+        "ticker": "",
+        "shares": "274149.00000000",
+        "usd": "37037542.61000000"
+      },
+      {
+        "cusip": "962879102",
+        "isin": "CA9628791027",
+        "issuer": "Wheaton Precious Metals Corp.",
+        "ticker": "",
+        "shares": "1609244.00000000",
+        "usd": "175038360.11000000"
+      },
+      {
+        "cusip": "92938W202",
+        "isin": "CA92938W2022",
+        "issuer": "WSP Global, Inc.",
+        "ticker": "",
+        "shares": "476985.00000000",
+        "usd": "58275294.04000000"
+      },
+      {
+        "cusip": "12532H104",
+        "isin": "CA12532H1047",
+        "issuer": "CGI, Inc.",
+        "ticker": "",
+        "shares": "658257.00000000",
+        "usd": "48181867.37000000"
+      },
+      {
+        "cusip": "45075E104",
+        "isin": "CA45075E1043",
+        "issuer": "iA Financial Corp., Inc.",
+        "ticker": "",
+        "shares": "319826.00000000",
+        "usd": "47287751.91000000"
+      },
+      {
+        "cusip": "87807B107",
+        "isin": "CA87807B1076",
+        "issuer": "TC Energy Corp.",
+        "ticker": "",
+        "shares": "3680213.00000000",
+        "usd": "247824023.40000000"
+      },
+      {
+        "cusip": "36168Q104",
+        "isin": "CA36168Q1046",
+        "issuer": "GFL Environmental, Inc.",
+        "ticker": "",
+        "shares": "927793.00000000",
+        "usd": "38313611.85000000"
+      },
+      {
+        "cusip": "01626P148",
+        "isin": "CA01626P1484",
+        "issuer": "Alimentation Couche-Tard, Inc.",
+        "ticker": "",
+        "shares": "2446814.00000000",
+        "usd": "158850477.68000000"
+      },
+      {
+        "cusip": "13646K108",
+        "isin": "CA13646K1084",
+        "issuer": "Canadian Pacific Kansas City Ltd.",
+        "ticker": "",
+        "shares": "3153645.00000000",
+        "usd": "280124032.81000000"
+      },
+      {
+        "cusip": "74935Q107",
+        "isin": "CA74935Q1072",
+        "issuer": "RB Global, Inc.",
+        "ticker": "",
+        "shares": "633972.00000000",
+        "usd": "69536351.76000000"
+      },
+      {
+        "cusip": "097751879",
+        "isin": "CA0977518798",
+        "issuer": "Bombardier, Inc.",
+        "ticker": "",
+        "shares": "5721.00000000",
+        "usd": "1400774.72000000"
+      },
+      {
+        "cusip": "097751861",
+        "isin": "CA0977518616",
+        "issuer": "Bombardier, Inc.",
+        "ticker": "",
+        "shares": "307191.00000000",
+        "usd": "74009835.82000000"
+      },
+      {
+        "cusip": "06849F108",
+        "isin": "CA06849F1080",
+        "issuer": "Barrick Mining Corp.",
+        "ticker": "",
+        "shares": "5933791.00000000",
+        "usd": "217779039.80000000"
+      },
+      {
+        "cusip": "113004105",
+        "isin": "CA1130041058",
+        "issuer": "Brookfield Asset Management Ltd.",
+        "ticker": "",
+        "shares": "1392154.00000000",
+        "usd": "67340987.08000000"
+      },
+      {
+        "cusip": "11271J107",
+        "isin": "CA11271J1075",
+        "issuer": "Brookfield Corp.",
+        "ticker": "",
+        "shares": "6514357.00000000",
+        "usd": "276866562.09000000"
+      },
+      {
+        "cusip": "15101Q207",
+        "isin": "CA15101Q2071",
+        "issuer": "Celestica, Inc.",
+        "ticker": "",
+        "shares": "406452.00000000",
+        "usd": "134494339.08000000"
+      },
+      {
+        "cusip": "76131D103",
+        "isin": "CA76131D1033",
+        "issuer": "Restaurant Brands International, Inc.",
+        "ticker": "",
+        "shares": "1150328.00000000",
+        "usd": "85077581.08000000"
+      },
+      {
+        "cusip": "550371108",
+        "isin": "CA5503711080",
+        "issuer": "Lundin Gold, Inc.",
+        "ticker": "",
+        "shares": "351481.00000000",
+        "usd": "19679526.12000000"
+      },
+      {
+        "cusip": "884903881",
+        "isin": "CA8849038812",
+        "issuer": "Thomson Reuters Corp.",
+        "ticker": "",
+        "shares": "460541.00000000",
+        "usd": "45178584.24000000"
+      },
+      {
+        "cusip": "82509L107",
+        "isin": "CA82509L1076",
+        "issuer": "Shopify, Inc.",
+        "ticker": "",
+        "shares": "4337338.00000000",
+        "usd": "507974571.35000000"
+      },
+      {
+        "cusip": "94106B101",
+        "isin": "CA94106B1013",
+        "issuer": "Waste Connections, Inc.",
+        "ticker": "",
+        "shares": "901712.00000000",
+        "usd": "151056137.30000000"
+      },
+      {
+        "cusip": "448811208",
+        "isin": "CA4488112083",
+        "issuer": "Hydro One Ltd.",
+        "ticker": "",
+        "shares": "1125825.00000000",
+        "usd": "46901009.38000000"
+      },
+      {
+        "cusip": "011532108",
+        "isin": "CA0115321089",
+        "issuer": "Alamos Gold, Inc.",
+        "ticker": "",
+        "shares": "1489771.00000000",
+        "usd": "41403486.94000000"
+      }
+    ]
+  },
+  {
+    "cik": 811030,
+    "series": "S000098509",
+    "manager": "Pabrai Wagons ETF",
+    "observed": "2026-09-30",
+    "filed": "2026-11-24",
+    "accession": "0001193125-26-474257",
+    "source": "https://www.sec.gov/Archives/edgar/data/811030/000119312526474257/primary_doc.xml",
+    "rows": [
+      {
+        "cusip": "55027C106",
+        "isin": "CA55027C1068",
+        "issuer": "Lumine Group Inc",
+        "ticker": "LMN",
+        "shares": "746611.000000000000",
+        "usd": "10702220.000000000000"
+      },
+      {
+        "cusip": "48581R205",
+        "isin": "US48581R2058",
+        "issuer": "Kaspi.KZ JSC",
+        "ticker": "KSPI",
+        "shares": "135178.000000000000",
+        "usd": "12714842.680000000000"
+      },
+      {
+        "cusip": "020764106",
+        "isin": "US0207641061",
+        "issuer": "Alpha Metallurgical Resources",
+        "ticker": "AMR",
+        "shares": "61541.000000000000",
+        "usd": "10352427.020000000000"
+      },
+      {
+        "cusip": "93627C101",
+        "isin": "US93627C1018",
+        "issuer": "Warrior Met Coal Inc",
+        "ticker": "HCC",
+        "shares": "254389.000000000000",
+        "usd": "22404039.230000000000"
+      },
+      {
+        "cusip": "21037X100",
+        "isin": "CA21037X1006",
+        "issuer": "Constellation Software Inc/Can",
+        "ticker": "CSU",
+        "shares": "5735.000000000000",
+        "usd": "11665162.880000000000"
+      },
+      {
+        "cusip": "89072T102",
+        "isin": "CA89072T1021",
+        "issuer": "Topicus.com Inc",
+        "ticker": "TOI",
+        "shares": "171736.000000000000",
+        "usd": "10423747.100000000000"
+      }
+    ]
+  }
+]

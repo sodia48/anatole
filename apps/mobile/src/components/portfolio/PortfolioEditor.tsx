@@ -1,3 +1,4 @@
+import { Alert } from "react-native";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Button, Card, Field } from "@/src/components/ui";
@@ -22,9 +23,13 @@ export function PortfolioEditor({ positions, onSave }: { positions: PortfolioPos
   const add = async () => {
     const next: PortfolioPositionInput = { symbol: normalizedSymbol, market, quantity: Number(quantity), average_cost: Number(cost) };
     if (!next.symbol || !Number.isFinite(next.quantity) || next.quantity <= 0 || !Number.isFinite(next.average_cost) || next.average_cost < 0) return;
+    if (positions.length >= 100 && !positions.some((item) => !item.account && (item.market ?? "CA") === market && item.symbol === next.symbol)) {
+      Alert.alert("100 positions maximum");
+      return;
+    }
     setSaving(true);
     try {
-      await onSave([...positions.filter((item) => normalizeTicker(item.symbol) !== normalizeTicker(next.symbol)), next]);
+      await onSave([...positions.filter((item) => item.account || (item.market ?? "CA") !== market || normalizeTicker(item.symbol) !== normalizeTicker(next.symbol)), next]);
       setSymbol(""); setQuantity(""); setCost("");
     } finally { setSaving(false); }
   };

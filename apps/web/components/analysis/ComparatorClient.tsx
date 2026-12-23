@@ -1,6 +1,9 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowRight,
   BarChart3,
@@ -38,6 +41,8 @@ import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
 
 import "./analysis.css";
 
+const ResearchCompare = dynamic(()=>import("./ResearchCompare"),{ssr:false});
+
 const RANGE_OPTIONS: Array<{
   value: ComparisonRange;
   label: string;
@@ -67,7 +72,7 @@ function cleanSymbol(value: string): string {
     .trim()
     .toUpperCase()
     .replace(/\.TO$/i, "")
-    .replace(/[^A-Z0-9.^-]/g, "")
+    .replace(/[^A-Z0-9.:^-]/g, "")
     .slice(0, 15);
 }
 
@@ -443,6 +448,7 @@ function InstrumentProfile({
 export function ComparatorClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const words = usePageCopy("ComparatorClient", language);
   const [symbols, setSymbols] = useState<string[]>(DEFAULT_SYMBOLS);
   const [range, setRange] = useState<ComparisonRange>("1y");
   const [query, setQuery] = useState("");
@@ -451,6 +457,9 @@ export function ComparatorClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestVersion = useRef(0);
+  const pending = useRef<AbortController|null>(null);
+  const [restored,restore] = useState(false);
+  const [expanded,expand] = useState(false);
 
   useEffect(() => {
     const applySyncedSymbols = () => {
@@ -476,6 +485,9 @@ export function ComparatorClient() {
           .split(",")
           .map(cleanSymbol)
           .filter(Boolean);
+        const requestedPeriod = params.get("period");
+        const match = RANGE_OPTIONS.find(r => r.value === requestedPeriod);
+        if (match) setRange(match.value);
         const uniqueFromUrl = [...new Set(fromUrl)].slice(0, 5);
 
         if (uniqueFromUrl.length >= 2) {
@@ -496,18 +508,19 @@ export function ComparatorClient() {
         }
       } catch {
         // Les valeurs par défaut restent actives.
-      }
+      } finally {restore(true)}
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
+    if (!restored) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(symbols));
     } catch {
       // La comparaison fonctionne sans stockage local.
     }
-  }, [symbols]);
+  }, [symbols,restored]);
 
   useEffect(() => {
     const clean = query.trim();
@@ -541,13 +554,15 @@ export function ComparatorClient() {
     selectedRange = range,
   ): Promise<void> {
     if (selectedSymbols.length < 2) {
-      setError(pick(language, "Sélectionne au moins deux titres.", "Select at least two securities."));
+      setError(words.select_at_least);
       return;
     }
 
     const version = requestVersion.current + 1;
+    pending.current?.abort();
     requestVersion.current = version;
     const controller = new AbortController();
+    pending.current = controller;
     setLoading(true);
     setError(null);
 
@@ -568,7 +583,7 @@ export function ComparatorClient() {
         setError(
           reason instanceof Error
             ? reason.message
-            : pick(language, "Le comparateur est temporairement indisponible.", "The comparator is temporarily unavailable."),
+            : words.the_comparator_is,
         );
       }
     } finally {
@@ -579,14 +594,15 @@ export function ComparatorClient() {
   }
 
   useEffect(() => {
+    if (!restored) return;
     const timeout = window.setTimeout(() => {
       void loadComparison(symbols, range);
     }, 180);
 
-    return () => window.clearTimeout(timeout);
+    return () => {window.clearTimeout(timeout);pending.current?.abort();requestVersion.current++};
     // loadComparison est volontairement déclenché uniquement par la sélection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symbols, range]);
+  }, [symbols, range,restored]);
 
   function addSymbol(rawValue: string): void {
     const symbol = cleanSymbol(rawValue);
@@ -603,7 +619,7 @@ export function ComparatorClient() {
 
   function removeSymbol(symbol: string): void {
     if (symbols.length <= 2) {
-      setError(pick(language, "Le Comparateur doit conserver au moins deux titres.", "The Comparator must keep at least two securities."));
+      setError(words.the_comparator_must);
       return;
     }
     setSymbols((current) => current.filter((item) => item !== symbol));
@@ -625,28 +641,28 @@ export function ComparatorClient() {
     <div className={"anatole-analysis_page__"}>
       <header className={`panel ${"anatole-analysis_hero__"}`}>
         <div className={"anatole-analysis_heroCopy__"}>
-          <span className="eyebrow">{pick(language, "ANALYSE PROFESSIONNELLE", "PROFESSIONAL ANALYSIS")} · V0.6</span>
-          <h1>{pick(language, "Comparateur", "Comparator")}</h1>
+          <span className="eyebrow">{words.professional_analysis} · V0.6</span>
+          <h1>{words.comparator}</h1>
           <p>
-            {pick(language, "Mets jusqu’à cinq actions ou ETF sur la même base et compare rendement, risque, momentum, valorisation et corrélations sans multiplier les écrans.", "Place up to five stocks or ETFs on the same basis and compare return, risk, momentum, valuation, and correlations in one screen.")}
+            {words.place_up_to}
           </p>
         </div>
         <div className={"anatole-analysis_heroScore__"}>
           <GitCompareArrows size={24} color="#27d5ae" />
           <strong>{snapshot?.instruments.length ?? symbols.length}</strong>
-          <span>{pick(language, "titres analysés", "securities analyzed")}</span>
-          <small>{snapshot?.range_label ?? pick(language, "Préparation des données", "Preparing data")}</small>
+          <span>{words.securities_analyzed}</span>
+          <small>{snapshot?.range_label ?? words.preparing_data}</small>
         </div>
       </header>
 
       <section className={`panel ${"anatole-analysis_controlPanel__"}`}>
         <div className={"anatole-analysis_controlTop__"}>
           <div className={"anatole-analysis_controlTitle__"}>
-            <span className="eyebrow">{pick(language, "UNIVERS DE COMPARAISON", "COMPARISON UNIVERSE")}</span>
-            <h2>{pick(language, "Construis ton groupe", "Build your group")}</h2>
-            <p>{pick(language, "Deux titres minimum, cinq maximum. Actions et ETF canadiens acceptés.", "Minimum two, maximum five securities. Canadian stocks and ETFs are supported.")}</p>
+            <span className="eyebrow">{words.comparison_universe}</span>
+            <h2>{words.build_your_group}</h2>
+            <p>{words.minimum_two_maximum}</p>
           </div>
-          <div className={"anatole-analysis_rangeRow__"} aria-label={pick(language, "Période de comparaison", "Comparison period")}>
+          <div className={"anatole-analysis_rangeRow__"} aria-label={words.comparison_period}>
             {RANGE_OPTIONS.map((option) => (
               <button
                 type="button"
@@ -669,8 +685,8 @@ export function ComparatorClient() {
               <Search size={18} />
               <input
                 value={query}
-                placeholder={pick(language, "Ajouter un ticker — ex. ENB, XIU, MDA", "Add a ticker — e.g. ENB, XIU, MDA")}
-                aria-label={pick(language, "Ajouter un titre à la comparaison", "Add a security to the comparison")}
+                placeholder={words.add_a_ticker}
+                aria-label={words.add_a_security}
                 spellCheck={false}
                 autoComplete="off"
                 disabled={symbols.length >= 5}
@@ -710,7 +726,7 @@ export function ComparatorClient() {
             onClick={() => void loadComparison()}
           >
             {loading ? <RefreshCw size={17} className={"anatole-analysis_spinIcon__"} /> : <Sparkles size={17} />}
-            {loading ? pick(language, "Analyse…", "Analyzing…") : pick(language, "Actualiser", "Refresh")}
+            {loading ? words.analyzing : words.refresh}
           </button>
         </div>
 
@@ -736,12 +752,16 @@ export function ComparatorClient() {
         {error ? <div className={"anatole-analysis_errorNotice__"}>{language === "fr" ? error : "The comparison could not be updated."}</div> : null}
       </section>
 
+      <details className="pro-panel" onToggle={event=>expand(event.currentTarget.open)}>
+        <summary>{language==="fr"?"Comparer avec un indice, un taux ou une matière première":"Compare with an index, rate or commodity"}</summary>
+        {expanded&&<ResearchCompare symbols={symbols} range={range} fr={language==="fr"}/>}
+      </details>
       {loading && !snapshot ? (
         <section className={`panel ${"anatole-analysis_loadingPanel__"}`}>
           <div className={"anatole-analysis_loadingCopy__"}>
             <span className={"anatole-analysis_spinner__"} />
-            <strong>{pick(language, "Construction de la comparaison", "Building comparison")}</strong>
-            <span>{pick(language, "Historique, risque, momentum et valorisation sont calculés ensemble.", "History, risk, momentum, and valuation are calculated together.")}</span>
+            <strong>{words.building_comparison}</strong>
+            <span>{words.history_risk_momentum}</span>
           </div>
         </section>
       ) : null}
@@ -750,22 +770,22 @@ export function ComparatorClient() {
         <>
           <section className={"anatole-analysis_kpiGrid__"}>
             <article className={`panel ${"anatole-analysis_kpiCard__"}`}>
-              <span>{pick(language, "Meilleure performance", "Best performance")}</span>
+              <span>{words.best_performance}</span>
               <strong>{bestPerformance?.symbol ?? "—"}</strong>
               <small>{formatPercent(bestPerformance?.total_return_percent ?? null, 2, language)}</small>
             </article>
             <article className={`panel ${"anatole-analysis_kpiCard__"}`}>
-              <span>{pick(language, "Meilleur Sharpe", "Best Sharpe")}</span>
+              <span>{words.best_sharpe}</span>
               <strong>{bestSharpe?.symbol ?? "—"}</strong>
               <small>{formatNumber(bestSharpe?.sharpe_ratio ?? null, 2, language)}</small>
             </article>
             <article className={`panel ${"anatole-analysis_kpiCard__"}`}>
-              <span>{pick(language, "Volatilité la plus basse", "Lowest volatility")}</span>
+              <span>{words.lowest_volatility}</span>
               <strong>{lowestRisk?.symbol ?? "—"}</strong>
               <small>{formatPercent(lowestRisk?.volatility_percent ?? null, 2, language)}</small>
             </article>
             <article className={`panel ${"anatole-analysis_kpiCard__"}`}>
-              <span>{pick(language, "Référence bêta", "Beta benchmark")}</span>
+              <span>{words.beta_benchmark}</span>
               <strong>TSX</strong>
               <small>{snapshot.benchmark_name}</small>
             </article>
@@ -775,12 +795,12 @@ export function ComparatorClient() {
             <div className={"anatole-analysis_sectionHeading__"}>
               <div>
                 <span className="eyebrow">BASE 100</span>
-                <h2>{pick(language, "Performance normalisée", "Normalized performance")}</h2>
-                <p>{pick(language, "Chaque série débute à 100 pour rendre les trajectoires comparables.", "Each series begins at 100 to make paths comparable.")}</p>
+                <h2>{words.normalized_performance}</h2>
+                <p>{words.each_series_begins}</p>
               </div>
               <span className={"anatole-analysis_sectionHeadingMeta__"}>
-                {pick(language, "Période", "Period")}: {snapshot.range_label}<br />
-                {pick(language, "Données différées selon la source", "Data delayed depending on source")}
+                {words.period}: {snapshot.range_label}<br />
+                {words.data_delayed_depending}
               </span>
             </div>
             <PerformanceChart series={snapshot.series} language={language} />
@@ -789,36 +809,36 @@ export function ComparatorClient() {
           <section className={`panel ${"anatole-analysis_sectionPanel__"}`}>
             <div className={"anatole-analysis_sectionHeading__"}>
               <div>
-                <span className="eyebrow">{pick(language, "CLASSEMENT ANATOLE", "ANATOLE RANKING")}</span>
-                <h2>{pick(language, "Rendement, risque et valorisation", "Return, risk, and valuation")}</h2>
-                <p>{pick(language, "Le rang résume plusieurs dimensions; les métriques restent visibles séparément.", "The rank summarizes several dimensions; each metric remains visible separately.")}</p>
+                <span className="eyebrow">{words.anatole_ranking}</span>
+                <h2>{words.return_risk_and}</h2>
+                <p>{words.the_rank_summarizes}</p>
               </div>
               <Trophy size={21} color="#f2b84b" />
             </div>
-            <div className={"anatole-analysis_tableWrap__"} tabIndex={0} role="region" aria-label={pick(language, "Rendement, risque et valorisation", "Return, risk, and valuation")}>
+            <div className={"anatole-analysis_tableWrap__"} tabIndex={0} role="region" aria-label={words.return_risk_and}>
               <table className={"anatole-analysis_compareTable__"} data-mobile-cards="compare">
                 <thead>
                   <tr>
-                    <th>{pick(language, "Titre", "Security")}</th>
-                    <th>{pick(language, "Type", "Type")}</th>
-                    <th>{pick(language, "Prix", "Price")}</th>
-                    <th>{pick(language, "Période", "Period")}</th>
-                    <th>{pick(language, "Annualisé", "Annualized")}</th>
-                    <th>{pick(language, "Volatilité", "Volatility")}</th>
+                    <th>{words.security}</th>
+                    <th>{words.type}</th>
+                    <th>{words.price}</th>
+                    <th>{words.period}</th>
+                    <th>{words.annualized}</th>
+                    <th>{words.volatility}</th>
                     <th>Sharpe</th>
-                    <th>{pick(language, "Bêta", "Beta")}</th>
+                    <th>{words.beta}</th>
                     <th>Drawdown</th>
                     <th>Momentum 20j</th>
                     <th>RSI</th>
-                    <th>{pick(language, "P/E prév.", "Fwd P/E")}</th>
-                    <th>{pick(language, "Dividende", "Dividend")}</th>
+                    <th>{words.fwd_p_e}</th>
+                    <th>{words.dividend}</th>
                     <th>Score</th>
                   </tr>
                 </thead>
                 <tbody>
                   {snapshot.instruments.map((instrument) => (
                     <tr key={instrument.symbol}>
-                      <td data-label={pick(language, "Titre", "Security")}>
+                      <td data-label={words.security}>
                         <div className={"anatole-analysis_instrumentCell__"}>
                           <span className={"anatole-analysis_rankBadge__"}>{instrument.rank}</span>
                           <span>
@@ -827,18 +847,18 @@ export function ComparatorClient() {
                           </span>
                         </div>
                       </td>
-                      <td data-label={pick(language, "Type", "Type")}><span className={"anatole-analysis_typePill__"}>{language === "en" ? ({ Action: "Stock", ETF: "ETF", Indice: "Index" } as Record<string, string>)[instrument.instrument_type] ?? instrument.instrument_type : instrument.instrument_type}</span></td>
-                      <td data-label={pick(language, "Prix", "Price")}>{formatCurrency(instrument.price, instrument.currency, language)}</td>
-                      <td data-label={pick(language, "Période", "Period")} className={valueClass(instrument.total_return_percent)}>{formatPercent(instrument.total_return_percent, 2, language)}</td>
-                      <td data-label={pick(language, "Annualisé", "Annualized")} className={valueClass(instrument.annualized_return_percent)}>{formatPercent(instrument.annualized_return_percent, 2, language)}</td>
-                      <td data-label={pick(language, "Volatilité", "Volatility")}>{formatPercent(instrument.volatility_percent, 2, language)}</td>
+                      <td data-label={words.type}><span className={"anatole-analysis_typePill__"}>{language === "en" ? ({ Action: "Stock", ETF: "ETF", Indice: "Index" } as Record<string, string>)[instrument.instrument_type] ?? instrument.instrument_type : instrument.instrument_type}</span></td>
+                      <td data-label={words.price}>{formatCurrency(instrument.price, instrument.currency, language)}</td>
+                      <td data-label={words.period} className={valueClass(instrument.total_return_percent)}>{formatPercent(instrument.total_return_percent, 2, language)}</td>
+                      <td data-label={words.annualized} className={valueClass(instrument.annualized_return_percent)}>{formatPercent(instrument.annualized_return_percent, 2, language)}</td>
+                      <td data-label={words.volatility}>{formatPercent(instrument.volatility_percent, 2, language)}</td>
                       <td data-label="Sharpe">{formatNumber(instrument.sharpe_ratio, 2, language)}</td>
-                      <td data-label={pick(language, "Bêta", "Beta")}>{formatNumber(instrument.beta, 2, language)}</td>
+                      <td data-label={words.beta}>{formatNumber(instrument.beta, 2, language)}</td>
                       <td data-label="Drawdown" className="negative">{formatPercent(instrument.max_drawdown_percent, 2, language)}</td>
                       <td data-label="Momentum 20d" className={valueClass(instrument.momentum_20d)}>{formatPercent(instrument.momentum_20d, 2, language)}</td>
                       <td data-label="RSI">{formatNumber(instrument.rsi_14, 1, language)}</td>
-                      <td data-label={pick(language, "P/E prévu", "Forward P/E")}>{instrument.forward_pe === null ? "—" : `${formatNumber(instrument.forward_pe, 1, language)}×`}</td>
-                      <td data-label={pick(language, "Dividende", "Dividend")}>{formatPercent(instrument.dividend_yield_percent, 2, language)}</td>
+                      <td data-label={words.forward_p_e}>{instrument.forward_pe === null ? "—" : `${formatNumber(instrument.forward_pe, 1, language)}×`}</td>
+                      <td data-label={words.dividend}>{formatPercent(instrument.dividend_yield_percent, 2, language)}</td>
                       <td data-label="Score"><span className={"anatole-analysis_scorePill__"}>{instrument.score ?? "—"}</span></td>
                     </tr>
                   ))}
@@ -852,8 +872,8 @@ export function ComparatorClient() {
               <div className={"anatole-analysis_sectionHeading__"}>
                 <div>
                   <span className="eyebrow">DIVERSIFICATION</span>
-                  <h2>{pick(language, "Matrice de corrélation", "Correlation matrix")}</h2>
-                  <p>{pick(language, "+1 évolue ensemble, 0 indique peu de lien, −1 évolue en sens opposé.", "+1 moves together, 0 indicates little relationship, and −1 moves in opposite directions.")}</p>
+                  <h2>{words.correlation_matrix}</h2>
+                  <p>{words.v1_moves_together}</p>
                 </div>
                 <ShieldCheck size={20} color="#27d5ae" />
               </div>
@@ -862,8 +882,8 @@ export function ComparatorClient() {
             <article className={`panel ${"anatole-analysis_sectionPanel__"}`}>
               <div className={"anatole-analysis_sectionHeading__"}>
                 <div>
-                  <span className="eyebrow">{pick(language, "REPÈRES", "GUIDANCE")}</span>
-                  <h2>{pick(language, "Lecture du risque", "Risk interpretation")}</h2>
+                  <span className="eyebrow">{words.guidance}</span>
+                  <h2>{words.risk_interpretation}</h2>
                 </div>
               </div>
               <div className={"anatole-analysis_notice__"}>
@@ -875,8 +895,8 @@ export function ComparatorClient() {
           <section>
             <div className={"anatole-analysis_sectionHeading__"}>
               <div>
-                <span className="eyebrow">{pick(language, "LECTURE TITRE PAR TITRE", "SECURITY-BY-SECURITY REVIEW")}</span>
-                <h2>{pick(language, "Forces et points de vigilance", "Strengths and watch points")}</h2>
+                <span className="eyebrow">{words.security_by_security}</span>
+                <h2>{words.strengths_and_watch}</h2>
               </div>
             </div>
             <div className={"anatole-analysis_profileGrid__"}>
@@ -887,7 +907,7 @@ export function ComparatorClient() {
           </section>
 
           <footer className={`panel ${"anatole-analysis_methodology__"}`}>
-            {language === "fr" ? snapshot.methodology : "The composite score uses performance, risk-adjusted return, volatility, momentum, RSI, trend, and available valuation data. It is an analysis tool, not a recommendation."} {pick(language, "Capitalisations", "Market capitalizations")}: {snapshot.instruments.map((item) => `${item.symbol} ${formatCompactCurrency(item.market_cap, item.currency, language)}`).join(" · ")}.
+            {language === "fr" ? snapshot.methodology : "The composite score uses performance, risk-adjusted return, volatility, momentum, RSI, trend, and available valuation data. It is an analysis tool, not a recommendation."} {words.market_capitalizations}: {snapshot.instruments.map((item) => `${item.symbol} ${formatCompactCurrency(item.market_cap, item.currency, language)}`).join(" · ")}.
           </footer>
         </>
       ) : null}

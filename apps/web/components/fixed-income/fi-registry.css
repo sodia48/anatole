@@ -1,0 +1,234 @@
+/* The register, responsible issues, maturities and auctions share one display. */
+.eco-lab:is([data-economic=registry],[data-economic=sustainable],[data-economic=wall],[data-economic=auctions]) {
+  --br-hint:color-mix(in srgb,var(--text) 20%,var(--muted));
+  --br-stripe:color-mix(in srgb,var(--surface-raised) 54%,var(--panel));
+  --br-hover:color-mix(in srgb,var(--accent-text) 7%,var(--panel));
+  --br-active:color-mix(in srgb,var(--accent-text) 13%,var(--panel));
+  --br-edge:color-mix(in srgb,var(--text) 16%,var(--border));
+  font-variant-numeric:tabular-nums lining-nums;
+  padding-bottom:calc(100px + env(safe-area-inset-bottom));
+}
+.eco-lab :is(.br-controls,.br-result,.br-sources) {overflow-wrap:anywhere}
+.eco-lab :is(.br-controls,.br-result,.br-sources) :is(.muted,small,.legend),
+.eco-lab[data-economic=registry] .lab-content>:is(.muted,.stats) small {
+  font-size:13px;color:var(--br-hint);line-height:1.45
+}
+.eco-lab :is(.br-controls,.br-result,.br-sources) :is(input,select,button,summary) {
+  min-height:44px;font-variant-numeric:tabular-nums
+}
+.eco-lab :is(.br-controls,.br-result) :is(input,select,button:not(.primary)) {border-color:var(--br-edge)}
+.eco-lab :is(.br-controls,.br-result) :is(input,select):hover {border-color:var(--accent-text)}
+.eco-lab :is(.br-controls,.br-result) button:disabled {opacity:.58;cursor:default}
+.eco-lab :is(.br-controls,.br-result) button:not(:disabled,.primary):hover {background:var(--br-hover);border-color:var(--accent-text)}
+.eco-lab :is(.br-controls,.br-result,.br-sources) :focus-visible {outline:3px solid var(--accent-text);outline-offset:2px}
+.eco-lab :is(.br-controls,.br-result,.br-sources) summary {margin:0;padding-block:10px}
+.eco-lab :is(.br-controls,.br-result,.br-sources) details {padding:0}
+.eco-lab :is(.br-title,.br-line,.br-pager) {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.eco-lab :is(.br-title,.br-pane,.br-plans) h3 {margin:0;font-size:clamp(18px,1.5vw,22px);letter-spacing:-.015em}
+.eco-lab .br-title .controls {align-items:end}
+.eco-lab .br-title [role=status] {font-size:clamp(19px,2vw,25px)}
+.eco-lab .br-title button {font-size:14px;font-weight:650}
+.eco-lab .br-title [data-export] {background:var(--br-hover);color:var(--accent-text)}
+.eco-lab .br-title [name=order] {min-width:min(100%,235px)}
+.eco-lab .br-err:empty {display:none}
+.eco-lab .br-pager {padding-top:16px;border-top:1px solid var(--border)}
+.eco-lab .br-pager span {font-weight:700}
+.eco-lab .br-sources {font-size:14px}
+.eco-lab .br-sources ul {list-style:none;margin:10px 0;padding:0;font-size:13px}
+.eco-lab .br-sources li {border-top:1px solid var(--border);padding:10px 0}
+.eco-lab :is(.br-result,.br-sources) a {text-underline-offset:3px}
+.eco-lab .br-result .stats,.eco-lab[data-economic=registry] .lab-content>.stats {gap:12px}
+.eco-lab .br-result .stat,.eco-lab[data-economic=registry] .lab-content>.stats .stat {
+  background:var(--panel);border:1px solid var(--border);grid-template-rows:auto 1fr auto;text-align:right;gap:6px
+}
+.eco-lab .br-result .stat strong,.eco-lab[data-economic=registry] .lab-content>.stats strong {
+  align-self:end;letter-spacing:-.02em;font-size:clamp(21px,1.85vw,30px)
+}
+.eco-lab .br-result>.stats .stat:nth-child(-n+3) strong {color:var(--accent-text)}
+.eco-lab .br-result>.stats .stat:nth-child(2) small:last-child {font-weight:700;color:var(--text)}
+.eco-lab .br-result .stat small:empty,.eco-lab[data-economic=registry] .lab-content>.stats small:empty {display:none}
+
+/* Primary filters occupy a separate row. Keep each lower/upper bound pair together. */
+.eco-lab .br-controls:has([name=query]):has([name=scope]) {grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:end}
+.eco-lab .br-controls>:is(.br-title,details,.controls:not(:has([name=scope]))) {grid-column:1/-1}
+.eco-lab .br-controls>.controls:not(:has([name=scope]:only-child)) {align-items:end}
+.eco-lab .br-controls>.controls:not(:has([name=scope])),.eco-lab[data-economic=auctions] .br-controls>.controls,
+.eco-lab .br-controls details .controls {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.eco-lab .br-controls>.controls:has([name=years]) {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));
+  padding:14px;background:var(--br-stripe);border-radius:12px;border:1px solid var(--border)
+}
+.eco-lab .br-controls :is(input,select),.eco-lab .br-title select,.eco-lab .br-plans select {
+  font-size:15px;font-weight:500;background:var(--input-bg);padding:9px 10px
+}
+.eco-lab .br-controls input[type=number] {text-align:right}
+.eco-lab .br-controls [type=search] {background:var(--br-stripe);border-color:var(--br-edge)}
+.eco-lab .br-controls [type=search]::placeholder {color:var(--br-hint);opacity:1}
+.eco-lab .br-controls label {line-height:1.4;gap:6px}
+.eco-lab .br-controls details[open] summary {margin-bottom:6px}
+.eco-lab .br-controls details .controls {grid-template-columns:repeat(4,minmax(0,1fr))}
+.eco-lab .br-controls label:has([name=coupon_min]) {grid-column:1}
+.eco-lab .br-controls details .muted {margin-top:12px}
+.eco-lab .br-controls>.controls:has([name=years]) label:has(input) {color:var(--accent-text)}
+
+/* Summary labels travel with their values when the list becomes a deck of cards. */
+.eco-lab .br-result:has(>.br-security) {row-gap:0}
+.eco-lab .br-result:has(>.br-security)>:is(.br-title,.muted,.br-auction) {margin-bottom:14px}
+.eco-lab .br-result details.br-security {padding:0;container:security / inline-size}
+.eco-lab .br-security>summary {
+  display:grid;align-items:center;grid-template-columns:minmax(0,1.6fr) minmax(0,1.12fr) minmax(0,.83fr) minmax(0,1fr) minmax(0,1.17fr) minmax(0,1.15fr) 32px;
+  gap:12px;margin:0;padding:14px 12px;font-size:15px;line-height:1.4;
+  color:var(--text);font-weight:650;list-style:none;scroll-margin:90px
+}
+.eco-lab[data-economic=auctions] .br-security>summary {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.36fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.08fr) minmax(0,1fr) 32px
+}
+.eco-lab .br-security>summary::-webkit-details-marker {display:none}
+.eco-lab .br-security>summary::after {
+  display:grid;place-items:center;content:"+";width:30px;height:30px;border:1px solid var(--br-edge);
+  font-size:20px;line-height:1;background:var(--panel);color:var(--accent-text);border-radius:9px
+}
+.eco-lab .br-security:nth-of-type(even)>summary {background:var(--br-stripe)}
+.eco-lab .br-result .br-security>summary:is(:hover,:focus-visible) {background:var(--br-hover)}
+.eco-lab .br-result .br-security[open]>summary {background:var(--br-active);box-shadow:inset 4px 0 var(--accent-text)}
+.eco-lab .br-security[open]>summary::after {content:"−";border-color:var(--accent-text)}
+.eco-lab .br-security>summary>span {display:grid;min-width:0;gap:4px;justify-items:start}
+.eco-lab .br-security>summary>span:nth-child(n+3) {text-align:right;justify-items:end}
+.eco-lab .br-security>summary b {font-size:16px;line-height:1.3;font-weight:750}
+.eco-lab .br-security>summary small {font-weight:500}
+.eco-lab .br-security>summary>span:is(:nth-child(3),:nth-child(5)) {font-weight:750}
+.eco-lab .br-chip {
+  color:var(--accent-text);background:var(--br-hover);border:1px solid var(--border);
+  border-radius:6px;padding:4px 8px;font-size:13px;text-align:left;line-height:1.3
+}
+.eco-lab .br-result .br-flag {border-inline-start:3px solid var(--warning);padding:3px 6px;background:var(--warning-surface);color:var(--text)}
+.eco-lab .br-pane {background:var(--br-stripe);display:grid;align-content:start;gap:12px;padding:clamp(12px,1.5vw,20px);font-size:14px;border-radius:12px}
+.eco-lab .br-security .br-pane {border-radius:0 0 10px 10px;margin-bottom:12px}
+.eco-lab .br-pane h4 {margin:0;font-size:15px;font-weight:700;color:var(--accent-text)}
+.eco-lab .br-pane .legend {align-items:center;gap:6px 10px}
+.eco-lab .br-pane .legend a {display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+.eco-lab .br-details {margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:1px;border:1px solid var(--border);background:var(--border);border-radius:9px;overflow:hidden}
+.eco-lab .br-details>div {display:grid;align-content:space-between;gap:6px;padding:12px;background:var(--panel);text-align:right}
+.eco-lab .br-details dt {font-size:13px;line-height:1.4;color:var(--br-hint)}
+.eco-lab .br-details dd {margin:0;font-size:15px;line-height:1.35;font-weight:700}
+.eco-lab .br-security .br-pane h4:first-of-type+.br-details>div {text-align:left}
+.eco-lab .br-security .br-pane h4:nth-of-type(3)+.br-details dd {font-size:18px}
+
+/* Federal reopening history is the only horizontally scrolling data table. */
+.eco-lab .br-pane .scroll {margin-top:12px;max-height:min(60vh,500px);border:1px solid var(--br-edge);border-radius:8px}
+.eco-lab .br-pane .scroll table {font-size:14px;font-variant-numeric:tabular-nums}
+.eco-lab .br-pane .scroll :is(th,td) {background:var(--panel);padding:12px;text-align:right}
+.eco-lab .br-pane .scroll th {position:sticky;top:0;background:var(--surface-raised);z-index:2;color:var(--text);font-size:13px}
+.eco-lab .br-pane .scroll tr>:first-child {position:sticky;left:0;text-align:left;z-index:1;min-width:108px;box-shadow:1px 0 var(--br-edge)}
+.eco-lab .br-pane .scroll tr>th:first-child {z-index:3}
+.eco-lab .br-pane .scroll tbody tr:nth-child(even) td {background:var(--br-stripe)}
+.eco-lab .br-pane .scroll tbody tr:is(:hover,:focus-within) td {background:var(--br-active)}
+
+/* Share a single zero and peak across every maturity, including fiscal schedules. */
+.eco-lab .br-viz .grid {margin:16px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:20px;align-items:start}
+.eco-lab .br-viz .grid>div {container:wall / inline-size}
+.eco-lab .br-bars,.eco-lab .br-plans {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px 12px
+}
+.eco-lab .br-bars {margin:14px 0;max-height:min(72vh,680px);overflow-y:auto;padding:5px}
+.eco-lab .br-bars button,.eco-lab .br-fiscal {
+  display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;
+  min-height:48px;line-height:1.4;text-align:right;font-size:15px;padding:8px
+}
+.eco-lab .br-result .br-bars button:not(.primary) {border-color:transparent;background:transparent;color:var(--text)}
+.eco-lab .br-result .br-bars button:not(.primary):nth-child(even) {background:var(--br-stripe)}
+.eco-lab .br-result .br-bars button:not(.primary):is(:hover,:focus-visible) {background:var(--br-hover)}
+.eco-lab .br-result .br-bars button[aria-pressed=true]:not(.primary) {background:var(--br-active);border-color:var(--accent-text);font-weight:750;box-shadow:inset 3px 0 var(--accent-text)}
+.eco-lab .br-meter {height:23px;background:var(--surface-raised);border-radius:4px;display:flex;overflow:hidden}
+.eco-lab .br-meter i {display:block;flex:none;height:100%}
+.eco-lab .br-viz .legend {gap:8px 14px;align-items:center;padding-block:10px}
+.eco-lab .br-viz .swatch {width:13px;height:13px;margin-right:6px;box-shadow:inset 0 0 0 1px #0002}
+.eco-lab .br-split {margin:12px 0;font-size:14px}
+.eco-lab .br-line {padding:10px 0;border-bottom:1px solid var(--border)}
+.eco-lab .br-line>:last-child {margin-left:auto;text-align:right}
+.eco-lab .br-scenario {border:1px solid var(--border)}
+.eco-lab .br-scenario h3 {font-size:19px;padding-bottom:12px;border-bottom:1px solid var(--br-edge)}
+.eco-lab .br-scenario .br-details {grid-template-columns:1fr}
+.eco-lab .br-scenario .br-details>div {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;padding:10px 12px}
+.eco-lab .br-scenario dt {text-align:left;flex:1 1 140px}
+.eco-lab .br-scenario dd {margin-left:auto}
+.eco-lab .br-scenario .br-details:first-of-type dd:first-of-type {font-size:16px}
+.eco-lab .br-scenario h4:nth-of-type(2) {color:var(--positive-text)}
+.eco-lab .br-scenario .br-details:nth-of-type(3)>div:nth-child(-n+2) {background:var(--br-hover)}
+.eco-lab .br-scenario .br-details:nth-of-type(3)>div:nth-child(-n+2) dd {font-size:18px}
+.eco-lab .br-viz:is(.big,:fullscreen) {padding:clamp(12px,2vw,28px);background:var(--panel);overflow:auto}
+.eco-lab .br-viz.big {position:fixed;inset:0;z-index:9999}
+.eco-lab .br-plans {margin-top:12px;row-gap:8px;background:var(--br-stripe)}
+.eco-lab .br-plans>:not(.br-fiscal) {grid-column:1/-1}
+.eco-lab .br-plans .controls {max-width:420px}
+.eco-lab .br-plans [data-plan] {justify-self:start}
+.eco-lab .br-fiscal meter {width:100%;height:28px;accent-color:var(--accent-text)}
+.eco-lab .br-fiscal meter::-webkit-meter-bar {background:var(--panel);border:1px solid var(--border)}
+.eco-lab .br-fiscal meter::-webkit-meter-optimum-value {background:var(--accent-text)}
+.eco-lab .br-fiscal meter::-moz-meter-bar {background:var(--accent-text)}
+
+/* Toronto auction calendar */
+.eco-lab .br-clock {font-size:clamp(26px,2.4vw,34px);line-height:1.2;color:var(--accent-text)}
+.eco-lab .br-cal {max-width:560px;width:100%;justify-self:center}
+.eco-lab .br-cal .br-title {font-size:17px}
+.eco-lab .br-title [data-month] {min-width:44px}
+.eco-lab .br-week {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:4px;margin:12px 0;align-items:center;font-size:14px}
+.eco-lab .br-week button {display:grid;justify-items:center;padding:3px;font-weight:700;color:var(--text);background:var(--br-hover);line-height:1.3}
+.eco-lab .br-week button[aria-pressed=true] {outline:2px solid var(--accent-text);outline-offset:-2px;background:var(--br-active)}
+.eco-lab .br-week button small {font-size:12px;font-weight:650;color:var(--accent-text)}
+.eco-lab .br-week span {display:grid;align-items:center;min-height:44px;color:var(--br-hint)}
+.eco-lab .br-auction+.br-title {border-top:1px solid var(--border);padding-top:18px}
+
+@container security (max-width: 905px) {
+  .eco-lab[data-economic] .br-security>summary {grid-template-columns:repeat(3,minmax(0,1fr));position:relative;padding-right:48px}
+  .eco-lab .br-security>summary::after {position:absolute;top:12px;right:8px}
+}
+@container security (max-width: 610px) {
+  .eco-lab[data-economic] .br-security>summary {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 10px;gap:12px 8px}
+  .eco-lab .br-security>summary>span:first-child {grid-column:1/-1;padding-right:38px}
+  .eco-lab .br-security>summary>span:nth-child(2) {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .eco-lab .br-security>summary>span:nth-child(n+3) {align-self:end;font-size:14px}
+  .eco-lab .br-security>summary>span:nth-child(n+5) {border-top:1px solid var(--border);padding-top:8px;align-self:stretch;align-content:start}
+  .eco-lab .br-pane .br-details>div {display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;justify-content:space-between}
+  .eco-lab .br-pane dt {text-align:left}
+  .eco-lab .br-pane dd {margin-left:auto;text-align:right}
+}
+@container wall (max-width: 410px) {
+  .eco-lab .br-bars {grid-template-columns:auto minmax(0,1fr)}
+  .eco-lab .br-bars button {row-gap:6px}
+  .eco-lab .br-meter {grid-column:1/-1;grid-row:2;height:20px}
+}
+@media (max-width:900px) {
+  .eco-lab .br-controls>.controls:not(:has([name=scope])),.eco-lab[data-economic=auctions] .br-controls>.controls,
+  .eco-lab .br-controls details .controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eco-lab .br-result .stats,.eco-lab[data-economic=registry] .lab-content>.stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eco-lab .br-title .controls {width:100%}
+  .eco-lab .br-controls .br-title .controls {width:auto}
+  .eco-lab .br-controls :is(input,select),.eco-lab .br-title select,.eco-lab .br-plans select {font-size:16px}
+}
+@media (max-width:680px) {
+  .eco-lab .br-controls:has([name=query]):has([name=scope]) {grid-template-columns:minmax(0,1fr)}
+  .eco-lab .br-result:has(>.br-security) {row-gap:10px}
+  .eco-lab .br-result details.br-security {border:1px solid var(--border);border-radius:10px}
+  .eco-lab .br-security>summary {border-radius:9px}
+  .eco-lab .br-result .stat strong {font-size:19px}
+  .eco-lab .br-plans {grid-template-columns:auto minmax(0,1fr)}
+  .eco-lab .br-fiscal meter {grid-column:1/-1;grid-row:2;height:22px}
+  .eco-lab .br-viz .grid {gap:12px}
+  .eco-lab .br-controls>.controls:has([name=years]) {grid-template-columns:minmax(0,1fr);padding:10px}
+  .eco-lab .br-result .br-title .controls>label {flex-basis:220px}
+  .eco-lab .br-title .controls>button:not([data-clear]) {flex:auto}
+  .eco-lab .br-pager {display:flex;gap:6px}
+  .eco-lab .br-pager button {font-size:13px;padding:7px}
+}
+@media (max-width:530px) {
+  .eco-lab .br-controls>.controls:not(:has([name=scope])),.eco-lab[data-economic=auctions] .br-controls>.controls {grid-template-columns:minmax(0,1fr);gap:10px}
+  .eco-lab .br-controls details label:has(select) {grid-column:1/-1}
+  .eco-lab .br-controls :is(label,select,input) {max-width:100%;min-width:0}
+  .eco-lab .br-week {gap:2px}
+  .eco-lab .br-week>small {font-size:12px;letter-spacing:-.03em}
+  .eco-lab .br-pane {padding:10px}
+  .eco-lab .br-result .stats,.eco-lab[data-economic=registry] .lab-content>.stats {gap:7px}
+  .eco-lab .br-result>.stats .stat:first-child {grid-column:1/-1}
+  .eco-lab .br-result>.stats .stat:last-child {grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+}

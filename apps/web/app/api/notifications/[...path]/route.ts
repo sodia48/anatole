@@ -13,6 +13,8 @@ const API_URL = (
 
 const COOKIE_NAME = "anatole_session";
 const ROOTS = new Set([
+  "macro",
+  "private-markets",
   "preferences",
   "feed",
   "refresh",
@@ -46,6 +48,11 @@ function validSegments(segments: string[]): boolean {
     return segments.length === 3 && segments[2] === "read";
   }
   if (segments[0] === "option-reminders" && segments.length === 2) return true;
+  if (segments[0] === "macro" && segments.length > 1) {
+    return segments.length === 2
+      ? ["rules", "preferences", "read-all", "push"].includes(segments[1])
+      : segments[1] === "rules";
+  }
   return segments.length === 1;
 }
 
@@ -77,7 +84,18 @@ async function proxy(
   });
   const requestId = request.headers.get("X-Request-ID");
   if (requestId) headers.set("X-Request-ID", requestId);
-  if (segments[0] === "option-reminders" && request.method === "DELETE") {
+  const ownerScoped = segments[0] === "macro" || segments[0] === "private-markets";
+  if (ownerScoped || (segments[0] === "option-reminders" && request.method === "DELETE")) {
+    // Next's internal listener can have a different port behind a TLS proxy.
+    // Compare to the browser-facing Host, never to an arbitrary forwarded host.
+    const host = request.headers.get("host");
+    const origin = request.headers.get("origin");
+    const local = host && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+    const trusted = host && (origin === "https://" + host || (local && origin === "http://" + host));
+    if (ownerScoped && (request.headers.get("Sec-Fetch-Site") === "cross-site" ||
+        (!trusted && (origin !== null || request.method !== "GET")))) {
+      return NextResponse.json({ detail: "Origin" }, { status: 403, headers: noStoreHeaders() });
+    }
     const account = request.headers.get("X-Anatole-Account");
     if (account) headers.set("X-Anatole-Account", account);
   }
@@ -151,4 +169,5 @@ async function proxy(
 export const GET = proxy;
 export const POST = proxy;
 export const PUT = proxy;
+export const PATCH = proxy;
 export const DELETE = proxy;

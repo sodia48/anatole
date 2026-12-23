@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, time
 from typing import Literal
 
+from app.services.portfolio_sectors import EXCLUDED
 from app.schemas.assistant_context import (
     AnatoleEvidenceBundle, PortfolioConcentrationMap, PortfolioLookThroughHolding,
     PortfolioLookThroughOverlap, PortfolioLookThroughSummary, PortfolioMacroExposure,
@@ -16,7 +17,7 @@ PortfolioConversationFocus = Literal[
     "overview", "diversification", "risk_contribution", "attribution", "correlation",
     "stress", "macro", "watchtower", "news", "lookthrough",
 ]
-_UNKNOWN = {"autres", "other", "unknown", "n/a", "non classé", "non classe", "indisponible"}
+_UNKNOWN = EXCLUDED
 _FACTORS = ("tsx", "wti", "cad_usd", "canada_10y")
 
 

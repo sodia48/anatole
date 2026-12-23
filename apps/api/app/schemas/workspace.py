@@ -9,7 +9,22 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 PortfolioMarket = Literal["CA", "US", "INTL"]
 
 
+class StatementLine(BaseModel):
+    """Optional statement metadata, never used as a current quote."""
+    broker: str = Field(default="", max_length=32)
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    fx: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    fx_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    sector: str = Field(default="", max_length=60)
+    kind: Literal["stock", "fund", "cash", "bond"] = "stock"
+    cost_known: bool = True
+
+
 class PortfolioPositionInput(BaseModel):
+    account: str = Field(default="", max_length=48)
+    statement: StatementLine | None = None
     symbol: str
     quantity: float = Field(gt=0, le=1_000_000_000)
     average_cost: float = Field(ge=0, le=10_000_000)
@@ -25,7 +40,7 @@ class PortfolioPositionInput(BaseModel):
 
 
 class PortfolioAnalyzeRequest(BaseModel):
-    positions: list[PortfolioPositionInput] = Field(min_length=1, max_length=30)
+    positions: list[PortfolioPositionInput] = Field(min_length=1, max_length=100)
     base_currency: Literal["CAD", "USD"] = "CAD"
     benchmark: str = "^GSPTSE"
 
@@ -35,16 +50,32 @@ class PortfolioAnalyzeRequest(BaseModel):
         cls,
         values: list[PortfolioPositionInput],
     ) -> list[PortfolioPositionInput]:
-        seen: set[str] = set()
-        output: list[PortfolioPositionInput] = []
+        seen = set()
+        grouped: dict[tuple[str, str], PortfolioPositionInput] = {}
         for item in values:
-            if item.symbol in seen:
+            # Cash and fixed income in a statement have no equity quote identity.
+            if item.statement and item.statement.kind not in {"stock", "fund"}:
+                continue
+            key = item.market, item.symbol
+            if (item.account, key) in seen:
                 raise ValueError(
                     f"Le symbole {item.symbol} apparaît plusieurs fois."
                 )
-            seen.add(item.symbol)
-            output.append(item)
-        return output
+            seen.add((item.account, key))
+            previous = grouped.get(key)
+            if previous:
+                qty = previous.quantity + item.quantity
+                cost = (previous.quantity * previous.average_cost + item.quantity * item.average_cost) / qty
+                statements = [s for s in (previous.statement, item.statement) if s]
+                statement = None
+                if statements:
+                    known = all(s.cost_known and s.currency == statements[0].currency for s in statements)
+                    statement = statements[0].model_copy(update={"cost_known": known})
+                item = previous.model_copy(update={
+                    "quantity": qty, "average_cost": cost, "statement": statement,
+                })
+            grouped[key] = item
+        return list(grouped.values())
 
     @field_validator("benchmark")
     @classmethod
@@ -62,12 +93,12 @@ class PortfolioPositionSnapshot(BaseModel):
     native_currency: str | None = None
     native_price: float | None = None
     quantity: float
-    average_cost: float
+    average_cost: float | None
     price: float
     fx_rate: float
-    cost_basis: float
+    cost_basis: float | None
     market_value: float
-    unrealized_pnl: float
+    unrealized_pnl: float | None
     unrealized_pnl_percent: float | None = None
     day_pnl: float
     day_change_percent: float
@@ -121,7 +152,7 @@ class PortfolioPerformanceWeight(BaseModel):
 
 
 class PortfolioPerformanceRequest(BaseModel):
-    positions: list[PortfolioPerformanceWeight] = Field(min_length=1, max_length=30)
+    positions: list[PortfolioPerformanceWeight] = Field(min_length=1, max_length=100)
     benchmark: str = "^GSPTSE"
     range: PortfolioPerformanceRange = "1y"
 
@@ -132,7 +163,7 @@ class PortfolioPerformanceRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_weights(self) -> "PortfolioPerformanceRequest":
-        symbols = [item.symbol for item in self.positions]
+        symbols = [(item.market, item.symbol) for item in self.positions]
         if len(symbols) != len(set(symbols)):
             raise ValueError("Les poids de performance doivent être uniques par symbole.")
         if sum(item.weight_percent for item in self.positions) <= 0:
@@ -312,8 +343,8 @@ class PortfolioSnapshot(BaseModel):
     benchmark: str
     benchmark_name: str
     total_market_value: float
-    total_cost_basis: float
-    total_unrealized_pnl: float
+    total_cost_basis: float | None
+    total_unrealized_pnl: float | None
     total_unrealized_pnl_percent: float | None = None
     total_day_pnl: float
     total_day_change_percent: float
@@ -347,6 +378,9 @@ AlertMetric = Literal[
     "momentum_20d",
     "relative_volume",
     "score",
+    "ma_cross",
+    "high_52w",
+    "low_52w",
 ]
 AlertOperator = Literal["above", "below"]
 AlertKind = Literal["threshold", "event"]
@@ -375,6 +409,12 @@ class DrawingAlertPoint(BaseModel):
     price: float
 
 
+class AlertCondition(BaseModel):
+    metric: AlertMetric
+    operator: AlertOperator
+    threshold: float = Field(allow_inf_nan=False)
+
+
 class AlertRule(BaseModel):
     id: str
     symbol: str
@@ -387,6 +427,8 @@ class AlertRule(BaseModel):
     cooldown_minutes: int = Field(default=1_440, ge=5, le=43_200)
     label: str | None = None
     alert_type: AlertType = "price_level"
+    conditions: list[AlertCondition] = Field(default_factory=list, max_length=3)
+    match: Literal["all", "any"] = "all"
     indicator_id: str | None = Field(default=None, max_length=40)
     indicator_output: str = Field(default="value", max_length=40)
     indicator_inputs: dict[str, float | int | str] = Field(default_factory=dict)
@@ -431,6 +473,10 @@ class AlertRule(BaseModel):
 
     @model_validator(mode="after")
     def validate_rule_contract(self) -> "AlertRule":
+        if (self.conditions or self.metric in {"ma_cross", "high_52w", "low_52w"}) and (
+            self.kind != "threshold" or self.alert_type != "price_level"
+        ):
+            raise ValueError("Les conditions combinées exigent des indicateurs de marché.")
         if self.kind == "event":
             if self.event_type is None:
                 raise ValueError("Une alerte événementielle exige event_type.")
@@ -546,7 +592,7 @@ class AdvisorStressTest(BaseModel):
 
 class AdvisorPlanRequest(BaseModel):
     profile: AdvisorProfile
-    portfolio_positions: list[PortfolioPositionInput] = Field(default_factory=list, max_length=30)
+    portfolio_positions: list[PortfolioPositionInput] = Field(default_factory=list, max_length=100)
 
     def to_portfolio_request(self) -> PortfolioAnalyzeRequest:
         return PortfolioAnalyzeRequest(
@@ -603,7 +649,7 @@ class AssistantRequest(BaseModel):
     context_symbol: str | None = None
     portfolio_positions: list[PortfolioPositionInput] = Field(
         default_factory=list,
-        max_length=30,
+        max_length=100,
     )
     advisor_profile: AdvisorProfile | None = None
     advisor_context: AdvisorAssistantContext | None = None

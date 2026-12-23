@@ -60,6 +60,7 @@ class FinancialSource(BaseModel):
     filed_at: datetime | None = None
     form: str | None = None
     confidence: Literal["official", "secondary"] = "official"
+    revised: bool = False
 
 
 class SectorMetric(BaseModel):
@@ -69,6 +70,7 @@ class SectorMetric(BaseModel):
     unit: str
     source: FinancialSource
     period_end: datetime | None = None
+    period_type: Literal["annual", "quarterly"] | None = None
 
 
 class OfficialCoverage(BaseModel):
@@ -130,6 +132,8 @@ class FinancialPeriod(BaseModel):
     period_end: datetime
     period_type: Literal["annual", "quarterly"]
     currency: str | None = None
+    native_currency: str | None = None
+    fx_rate_to_cad: float | None = None
 
     total_revenue: float | None = None
     cost_of_revenue: float | None = None

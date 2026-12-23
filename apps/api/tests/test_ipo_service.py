@@ -1,4 +1,12 @@
+import asyncio
+from datetime import UTC, datetime
+
+import httpx
+
+from app.schemas.ipo_insiders import IpoSnapshot
 from app.services.ipo import (
+    IpoService,
+    apply_price,
     classify_instrument,
     deduplicate_ipo_items,
     extract_sec_primary_document_url,
@@ -6,6 +14,7 @@ from app.services.ipo import (
     parse_sec_offer_price,
     parse_tmx_issue_price,
     parse_tmx_listings,
+    summarize_ipo,
 )
 
 TMX_HTML = """
@@ -116,3 +125,92 @@ def test_classification_and_deduplication() -> None:
     assert classify_instrument("Microsoft CDR (CAD Hedged)") == "cdr"
     items = parse_tmx_listings(TMX_HTML)
     assert len(deduplicate_ipo_items(items + items)) == len(items)
+
+
+def test_ipo_offset_preserves_full_count_and_filters(monkeypatch):
+    from app.api.routes.ipo_insiders import ipo_directory, ipo_service
+
+    rows = parse_tmx_listings(TMX_HTML)
+    generated = datetime.now(UTC)
+
+    async def snapshot(**kwargs):
+        return IpoSnapshot(items=rows, summary=summarize_ipo(rows), sources=[],
+                           generated_at=generated)
+
+    monkeypatch.setattr(ipo_service, "snapshot", snapshot)
+    first = asyncio.run(ipo_directory("all", "all", limit=1, offset=0, refresh=True))
+    result = asyncio.run(ipo_directory("all", "all", limit=1, offset=1, refresh=False))
+    empty = asyncio.run(ipo_directory("all", "all", limit=1, offset=2, refresh=False))
+    assert first.generated_at == result.generated_at == empty.generated_at
+    assert first.items + result.items == rows
+    assert empty.total_available == 2 and not empty.items and empty.summary.total == 0
+    assert result.total_available == 2
+    assert result.items == rows[1:]
+    assert result.summary.total == 1
+    companies = asyncio.run(ipo_directory("canada", "company", limit=1, offset=0, refresh=False))
+    assert companies.total_available == companies.summary.companies == 1
+
+
+def test_tmx_detail_matches_symbol_for_type_and_price():
+    notice = """
+    <table>
+    <tr><th>Security</th><th>Symbol</th><th>Issue Price</th></tr>
+    <tr><td>Preferred Units</td><td>EX.PR.A</td><td>$25.00</td></tr>
+    <tr><td>ETF Series Units</td><td>EX</td><td>$15.00</td></tr>
+    <tr><td>Trading currency:</td><td>CDN$</td></tr>
+    </table>"""
+    item = parse_tmx_listings(TMX_HTML.replace("NICE", "EX"))[0]
+    fund = apply_price(item, parse_tmx_issue_price(notice, symbol=item.symbol))
+    assert (fund.instrument_type, fund.offer_price, fund.offer_currency) == ("etf", 15, "CAD")
+    assert not fund.focus_available
+    preferred = parse_tmx_issue_price(notice, symbol="EX.PR.A")
+    assert (preferred.instrument_type, preferred.price) == ("other", 25)
+    assert not parse_tmx_issue_price(notice, symbol="MISSING").published
+    vertical = """
+    <table><tr><td>Security:</td><td>Series 1 Preferred Units</td></tr>
+    <tr><td>Symbol:</td><td>EX.PR.A</td></tr></table>"""
+    no_price = parse_tmx_issue_price(vertical, symbol="EX.PR.A")
+    assert not no_price.published
+    assert no_price.instrument_type == "other"
+
+
+def test_deduplication_keeps_distinct_filings_and_listing_dates():
+    original = parse_sec_atom(SEC_ATOM, "S-1")[0]
+    amendment = SEC_ATOM.replace("S-1MEF", "S-1/A")
+    second = parse_sec_atom(amendment.replace("example-index", "2-index"), "S-1")[0]
+    third = parse_sec_atom(amendment.replace("example-index", "3-index"), "S-1")[0]
+    assert original.event_type.endswith("S-1MEF")
+    assert second.event_type.endswith("S-1/A")
+    assert original.event_date == datetime(2026, 7, 20, 20, 15, tzinfo=UTC)
+    assert len(deduplicate_ipo_items([original, second, third, second])) == 3
+    listing = parse_tmx_listings(TMX_HTML)[0]
+    relisting = parse_tmx_listings(TMX_HTML.replace("July 15", "July 17"))[0]
+    assert deduplicate_ipo_items([listing, relisting, listing]) == [relisting, listing]
+
+
+async def test_sec_denied_does_not_imply_zero_filings():
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(403))
+    ) as client:
+        rows, source = await IpoService().download_sec(client, "S-1")
+    assert rows == []
+    assert source.status == "unavailable"
+    assert source.detail == "HTTP 403"
+
+
+async def test_tmx_price_cache_keeps_securities_separate():
+    notice = """
+    <table><tr><th>Security</th><th>Symbol</th><th>Issue Price</th></tr>
+    <tr><td>Common shares</td><td>EX</td><td>$10.00</td></tr>
+    <tr><td>Preferred Units</td><td>EX.PR.A</td><td>$25.00</td></tr></table>"""
+    service = IpoService()
+    listing = parse_tmx_listings(TMX_HTML)[0]
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, text=notice))
+    ) as client:
+        for symbol, expected in (("EX", 10), ("EX.PR.A", 25), ("EX", 10)):
+            item = listing.model_copy(update={
+                "symbol": symbol,
+                "source_url": "https://www.tsx.com/example",
+            })
+            assert (await service.tmx_price(client, item)).price == expected

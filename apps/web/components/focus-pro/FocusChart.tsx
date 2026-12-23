@@ -11,8 +11,6 @@ import {
   LineStyle,
   createChart,
   createSeriesMarkers,
-  type AreaData,
-  type BarData,
   type CandlestickData,
   type HistogramData,
   type IChartApi,
@@ -27,6 +25,7 @@ import {
 } from "lightweight-charts";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -35,6 +34,7 @@ import {
 import type { Candle, Quote, Technicals } from "@/lib/types";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
 
+import { markerTimes, type ChartLink } from "./chart/linked";
 import { DrawingInteractionLayer } from "./drawings/DrawingInteractionLayer";
 import { DrawingPrimitive } from "./drawings/primitive";
 import { calculateIndicators, indicatorDefinition } from "./indicators/engine";
@@ -105,82 +105,10 @@ function priceSeriesFor(
   });
 }
 
-function setPriceData(
-  series: PriceSeries,
-  chartType: FocusChartType,
-  candles: Candle[],
-): void {
-  if (chartType === "line") {
-    (series as ISeriesApi<"Line">).setData(
-      candles.map((item): LineData<UTCTimestamp> => ({
-        time: timestamp(item.time),
-        value: item.close,
-      })),
-    );
-    return;
-  }
-  if (chartType === "area") {
-    (series as ISeriesApi<"Area">).setData(
-      candles.map((item): AreaData<UTCTimestamp> => ({
-        time: timestamp(item.time),
-        value: item.close,
-      })),
-    );
-    return;
-  }
-  if (chartType === "bars") {
-    (series as ISeriesApi<"Bar">).setData(
-      candles.map((item): BarData<UTCTimestamp> => ({
-        time: timestamp(item.time),
-        open: item.open,
-        high: item.high,
-        low: item.low,
-        close: item.close,
-      })),
-    );
-    return;
-  }
-  (series as ISeriesApi<"Candlestick">).setData(
-    candles.map((item): CandlestickData<UTCTimestamp> => ({
-      time: timestamp(item.time),
-      open: item.open,
-      high: item.high,
-      low: item.low,
-      close: item.close,
-    })),
-  );
-}
-
-function updatePrice(
-  series: PriceSeries,
-  chartType: FocusChartType,
-  candle: Candle,
-): void {
-  if (chartType === "line") {
-    (series as ISeriesApi<"Line">).update({
-      time: timestamp(candle.time), value: candle.close,
-    });
-  } else if (chartType === "area") {
-    (series as ISeriesApi<"Area">).update({
-      time: timestamp(candle.time), value: candle.close,
-    });
-  } else if (chartType === "bars") {
-    (series as ISeriesApi<"Bar">).update({
-      time: timestamp(candle.time),
-      open: candle.open,
-      high: candle.high,
-      low: candle.low,
-      close: candle.close,
-    });
-  } else {
-    (series as ISeriesApi<"Candlestick">).update({
-      time: timestamp(candle.time),
-      open: candle.open,
-      high: candle.high,
-      low: candle.low,
-      close: candle.close,
-    });
-  }
+function point(chartType:FocusChartType, c:Candle):LineData<UTCTimestamp>|CandlestickData<UTCTimestamp> {
+  const time=timestamp(c.time);
+  return chartType==="line" || chartType==="area" ? {time,value:c.close} :
+    {time,open:c.open,high:c.high,low:c.low,close:c.close};
 }
 
 function chartLabel(type: FocusChartType, language: AnatoleLanguage): string {
@@ -218,30 +146,33 @@ export function FocusChart({
   onUpdateDrawing,
   onSelectDrawing,
   onSelectMarker,
+  link,
   selectedDrawingId,
 }: {
   candles: Candle[];
-  quote: Quote;
-  technicals: Technicals;
+  quote: Pick<Quote,"symbol"|"source"|"currency"|"delayed"> & {price?:number};
+  technicals?: Technicals;
+  link?: ChartLink;
   chartType: FocusChartType;
   timeframe: string;
   indicators: FocusIndicatorConfig[];
-  drawings: FocusDrawing[];
-  comparisons: ComparisonSeries[];
+  drawings?: FocusDrawing[];
+  comparisons?: ComparisonSeries[];
   fundamentalMarkers: FundamentalMarker[];
-  activeDrawingTool: DrawingTool;
-  snapMode: SnapMode;
+  activeDrawingTool?: DrawingTool;
+  snapMode?: SnapMode;
   language: AnatoleLanguage;
   loading: boolean;
   refreshing: boolean;
   error: string | null;
-  onAddDrawing: (drawing: FocusDrawing) => void;
-  onUpdateDrawing: (id: string, update: Partial<FocusDrawing>) => void;
-  onSelectDrawing: (id: string | null) => void;
-  onSelectMarker: (marker: FundamentalMarker) => void;
-  selectedDrawingId: string | null;
+  onAddDrawing?: (drawing: FocusDrawing) => void;
+  onUpdateDrawing?: (id: string, update: Partial<FocusDrawing>) => void;
+  onSelectDrawing?: (id: string | null) => void;
+  onSelectMarker?: (marker: FundamentalMarker) => void;
+  selectedDrawingId?: string | null;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const disconnect = useRef<(() => void) | null>(null);
   const refs = useRef<ChartRefs | null>(null);
   const priceLines = useRef<IPriceLine[]>([]);
   const firstDataSet = useRef(true);
@@ -253,11 +184,11 @@ export function FocusChart({
   }>({ chart: null, series: null });
   const [viewportVersion, setViewportVersion] = useState(0);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     markerSelection.current = onSelectMarker;
   }, [onSelectMarker]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     markerItems.current = fundamentalMarkers;
   }, [fundamentalMarkers]);
 
@@ -270,15 +201,16 @@ export function FocusChart({
     [candles, indicators],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     firstDataSet.current = true;
+    const color = (name:string)=>getComputedStyle(container).getPropertyValue("--"+name).trim();
     const chart = createChart(container, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: "#06131e" },
-        textColor: "#8fa8bd",
+        background: { type: ColorType.Solid, color: color("panel") },
+        textColor: color("text"),
         panes: {
           separatorColor: "#15354b",
           separatorHoverColor: "#2d76ff",
@@ -293,31 +225,28 @@ export function FocusChart({
       rightPriceScale: { borderColor: "#24465f" },
       leftPriceScale: { visible: false, borderColor: "#24465f" },
       timeScale: {
+        lockVisibleTimeRangeOnResize: true,
         borderColor: "#24465f",
         timeVisible: timeframe.includes("m") || timeframe.includes("h"),
         secondsVisible: false,
       },
       localization: {
         locale: localeFor(language),
-        timeFormatter: (time: Time) => new Date(Number(time) * 1_000).toLocaleString(
-          localeFor(language),
-          {
-            timeZone: "America/Toronto",
-            month: "short",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          },
-        ),
+        timeFormatter: (time: Time) => new Date(Number(time) * 1000).toLocaleString(localeFor(language), {
+          timeZone: /[mh]/.test(timeframe) ? "America/Toronto" : "UTC",
+          year:"numeric",month:"short",day:"numeric",
+          ...(/[mh]/.test(timeframe)?{hour:"2-digit",minute:"2-digit"} as const:{}),
+        }),
       },
     });
     const price = priceSeriesFor(chart, chartType);
-    price.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.3 } });
+    price.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.10 } });
     const volume = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "volume" },
       priceLineVisible: false,
       lastValueVisible: false,
     }, 1);
+    chart.panes()[0].setStretchFactor(chart.panes()[1].getStretchFactor()*3);
     const primitive = new DrawingPrimitive();
     const primitiveSeries = price as unknown as ISeriesApi<SeriesType>;
     primitiveSeries.attachPrimitive(primitive);
@@ -338,15 +267,25 @@ export function FocusChart({
         ? parameter.hoveredObjectId
         : null;
       const marker = markerItems.current.find((item) => item.id === id);
-      if (marker) markerSelection.current(marker);
+      if (marker) markerSelection.current?.(marker);
     };
     chart.timeScale().subscribeVisibleTimeRangeChange(refreshProjection);
+    chart.timeScale().subscribeSizeChange(refreshProjection);
     chart.subscribeClick(selectMarker);
     const observer = new ResizeObserver(refreshProjection);
     observer.observe(container);
+    const theme = new MutationObserver(()=>chart.applyOptions({
+      layout:{background:{type:ColorType.Solid,color:color("panel")},textColor:color("text")},
+    }));
+    theme.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
     return () => {
+      theme.disconnect();
+      disconnect.current?.();
+      disconnect.current=null;
+      priceLines.current=[];
       observer.disconnect();
       chart.timeScale().unsubscribeVisibleTimeRangeChange(refreshProjection);
+      chart.timeScale().unsubscribeSizeChange(refreshProjection);
       chart.unsubscribeClick(selectMarker);
       markers.detach();
       chart.remove();
@@ -355,11 +294,11 @@ export function FocusChart({
     };
   }, [chartType, language, timeframe]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const current = refs.current;
-    if (!current || !displayCandles.length) return;
-    setPriceData(current.price, chartType, displayCandles);
-    const volumeData: HistogramData<UTCTimestamp>[] = candles.map((item) => ({
+    if (!current) return;
+    (current.price as ISeriesApi<SeriesType>).setData(displayCandles.map(c=>point(chartType,c)));
+    const volumeData: HistogramData<UTCTimestamp>[] = candles.filter(c=>Number.isFinite(c.volume)).map((item) => ({
       time: timestamp(item.time),
       value: item.volume,
       color: item.close >= item.open
@@ -396,7 +335,7 @@ export function FocusChart({
     for (const item of current.comparisons) current.chart.removeSeries(item);
     current.comparisons = [];
     const primaryTimes = new Set(candles.map((item) => item.time));
-    for (const comparison of comparisons.slice(0, 5)) {
+    for (const comparison of (comparisons??[]).slice(0, 5)) {
       const shared = comparison.candles.filter((item) => primaryTimes.has(item.time));
       const base = shared[0]?.close;
       if (!base) continue;
@@ -424,41 +363,36 @@ export function FocusChart({
     });
     for (const line of priceLines.current) current.price.removePriceLine(line);
     priceLines.current = [];
-    if (technicals.support !== null) {
-      priceLines.current.push(current.price.createPriceLine({
-        price: technicals.support,
-        color: "#16c79a",
-        lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
-        axisLabelVisible: true,
-        title: "Support",
-      }));
-    }
-    if (technicals.resistance !== null) {
-      priceLines.current.push(current.price.createPriceLine({
-        price: technicals.resistance,
-        color: "#ff9f43",
-        lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
-        axisLabelVisible: true,
-        title: pick(language, "Résistance", "Resistance"),
-      }));
-    }
-    if (firstDataSet.current) {
+    for(const [price,color,title] of [
+      [technicals?.support,"#16c79a","Support"],
+      [technicals?.resistance,"#ff9f43",pick(language,"Résistance","Resistance")],
+    ] as const)if(price!=null)priceLines.current.push(current.price.createPriceLine({
+      price,color,lineWidth:1,lineStyle:LineStyle.Dotted,axisLabelVisible:true,title,
+    }));
+    if (firstDataSet.current && displayCandles.length) {
       current.chart.timeScale().fitContent();
       firstDataSet.current = false;
     }
-  }, [candles, chartType, comparisons, displayCandles, indicatorResults, indicators, language, technicals]);
+  }, [candles, chartType, comparisons, displayCandles, indicatorResults, indicators, language, timeframe, technicals]);
 
   useEffect(() => {
-    refs.current?.primitive.setDrawings(drawings);
-  }, [drawings]);
+    disconnect.current?.();
+    const current=refs.current, host=containerRef.current;
+    disconnect.current=link && current && host && displayCandles.length
+      ? link.connect(current.chart,current.price as ISeriesApi<SeriesType>,host,displayCandles,!/[mh]/.test(timeframe))
+      : null;
+  }, [link,displayCandles,chartType,language,timeframe]);
 
   useEffect(() => {
+    refs.current?.primitive.setDrawings(drawings??[]);
+  }, [drawings,chartType,language,timeframe]);
+
+  useLayoutEffect(() => {
     const current = refs.current;
     if (!current) return;
-    current.markers.setMarkers(fundamentalMarkers.map((marker) => ({
-      time: timestamp(marker.time),
+    const at = markerTimes(candles,timeframe);
+    current.markers.setMarkers(fundamentalMarkers.filter(m=>at(m.time)).sort((a,b)=>a.time-b.time).map((marker) => ({
+      time: timestamp(at(marker.time)),
       position: marker.source === "PAPER"
         ? marker.title === "B" ? "belowBar" : "aboveBar"
         : marker.kind === "dividend" ? "belowBar" : "aboveBar",
@@ -469,12 +403,12 @@ export function FocusChart({
       text: marker.title,
       id: marker.id,
     })));
-  }, [fundamentalMarkers]);
+  }, [fundamentalMarkers,chartType,language,timeframe,candles]);
 
   useEffect(() => {
     const current = refs.current;
     const latestRaw = candles.at(-1);
-    if (!current || !latestRaw || !Number.isFinite(quote.price) || quote.price <= 0) return;
+    if (!current || !latestRaw || quote.price===undefined || !Number.isFinite(quote.price) || quote.price <= 0) return;
     const liveRaw: Candle = {
       ...latestRaw,
       high: Math.max(latestRaw.high, quote.price),
@@ -484,15 +418,15 @@ export function FocusChart({
     const live = chartType === "heikin_ashi"
       ? heikinAshi([...candles.slice(0, -1), liveRaw]).at(-1)
       : liveRaw;
-    if (live) updatePrice(current.price, chartType, live);
-  }, [candles, chartType, quote.price]);
+    if(live)(current.price as ISeriesApi<SeriesType>).update(point(chartType,live));
+  }, [candles, chartType, quote.price,timeframe,language]);
 
   return (
     <section className="fp-chartPanel" aria-label="Focus Pro chart">
       <header className="fp-chartHeader">
         <div>
           <span className="fp-eyebrow">FOCUS PRO · {pick(language, "POSTE PROFESSIONNEL", "PROFESSIONAL CHART")} · {chartLabel(chartType, language)}</span>
-          <h2>{quote.symbol} · {timeframe}</h2>
+          <h2>{quote.symbol} · {timeframe} · {quote.currency}</h2>
         </div>
         <div className="fp-chartStatus">
           <span>{displayCandles.length.toLocaleString(localeFor(language))} {pick(language, "observations", "observations")}</span>
@@ -502,26 +436,26 @@ export function FocusChart({
       </header>
       <div className="fp-chartStage">
         <div ref={containerRef} className="fp-chartCanvas" />
-        <DrawingInteractionLayer
+        {drawings && activeDrawingTool && snapMode && onAddDrawing && onUpdateDrawing && onSelectDrawing && <DrawingInteractionLayer
           key={activeDrawingTool}
           chart={interaction.chart}
           series={interaction.series}
           drawings={drawings}
           activeTool={activeDrawingTool}
           snapMode={snapMode}
-          candles={candles}
-          selectedId={selectedDrawingId}
+          candles={displayCandles}
+          selectedId={selectedDrawingId??null}
           viewportVersion={viewportVersion}
           onAdd={onAddDrawing}
           onUpdate={onUpdateDrawing}
           onSelect={onSelectDrawing}
-        />
+        />}
         {loading && !candles.length ? <div className="fp-chartOverlay">{pick(language, "Chargement du graphique…", "Loading chart…")}</div> : null}
         {error ? <div className="fp-chartError">{error}</div> : null}
       </div>
       <footer className="fp-chartFooter">
         <span>{pick(language, "Source", "Source")} {quote.source}{quote.delayed ? ` · ${pick(language, "différée", "delayed")}` : ""}</span>
-        <span>{pick(language, "Heure de marché", "Market time")} · America/Toronto</span>
+        <span>{pick(language, "Heure de marché", "Market time")} · {/[mh]/.test(timeframe)?"America/Toronto":"UTC"}</span>
       </footer>
     </section>
   );

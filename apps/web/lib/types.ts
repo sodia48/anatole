@@ -319,6 +319,7 @@ export type WatchlistSummary = {
 };
 
 export type WatchlistSnapshot = {
+  details?: Record<string, { sector: string | null; closes: [number,number][] }> | null;
   tickers: string[];
   items: Quote[];
   summary: WatchlistSummary;
@@ -580,6 +581,7 @@ export type InstitutionSummary = {
 };
 
 export type InstitutionHolding = {
+  amount_type?: "SH" | "PRN" | "UNKNOWN" | null;
   cusip: string;
   ticker: string | null;
   issuer: string;
@@ -808,6 +810,13 @@ export type {
 export type PortfolioMarket = "CA" | "US" | "INTL";
 
 export type PortfolioPositionInput = {
+  account?: string;
+  statement?: {
+    broker?: string; date?: string | null; price?: number | null; currency: string;
+    fx?: number | null; fx_date?: string | null; sector?: string;
+    kind: "stock" | "fund" | "cash" | "bond"; cost_known: boolean;
+  } | null;
+
   symbol: string;
   quantity: number;
   average_cost: number;
@@ -824,12 +833,12 @@ export type PortfolioPositionSnapshot = {
   native_currency?: string | null;
   native_price?: number | null;
   quantity: number;
-  average_cost: number;
+  average_cost: number | null;
   price: number;
   fx_rate: number;
-  cost_basis: number;
+  cost_basis: number | null;
   market_value: number;
-  unrealized_pnl: number;
+  unrealized_pnl: number | null;
   unrealized_pnl_percent: number | null;
   day_pnl: number;
   day_change_percent: number;
@@ -953,8 +962,8 @@ export type PortfolioSnapshot = {
   benchmark: string;
   benchmark_name: string;
   total_market_value: number;
-  total_cost_basis: number;
-  total_unrealized_pnl: number;
+  total_cost_basis: number | null;
+  total_unrealized_pnl: number | null;
   total_unrealized_pnl_percent: number | null;
   total_day_pnl: number;
   total_day_change_percent: number;
@@ -995,7 +1004,12 @@ export type AlertMetric =
   | "rsi_14"
   | "momentum_20d"
   | "relative_volume"
+  | "ma_cross"
+  | "high_52w"
+  | "low_52w"
   | "score";
+
+export type AlertCondition = { metric: AlertMetric; operator: "above" | "below"; threshold: number };
 
 export type AlertType =
   | "price_level"
@@ -1005,6 +1019,8 @@ export type AlertType =
   | "strategy_signal";
 
 export type AlertRule = {
+  conditions?: AlertCondition[];
+  match?: "all" | "any";
   id: string;
   symbol: string;
   metric?: AlertMetric | null;

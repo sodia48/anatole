@@ -1,0 +1,203 @@
+.eco-lab :is(.result,[data-rungs]){display:grid;gap:14px;flex-basis:100%}
+.eco-lab .controls [hidden]{display:none}
+.eco-lab .controls input[type=checkbox]{min-height:20px;width:20px;height:20px;flex:none}
+.eco-lab form>.primary{margin-top:12px}
+.eco-lab .big{position:fixed;inset:0;z-index:9999;overflow:auto;background:var(--panel);padding:18px}
+.el-en,html[data-language=en] .el-fr{display:none}
+html[data-language=en] .el-en{display:inline}
+.eco-access,.eco-lab nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.eco-access{margin:6px 0 12px}
+.eco-access a,.eco-lab nav a{display:inline-flex;align-items:center;min-height:38px;padding:8px 12px;text-decoration:none;color:var(--text);border:1px solid var(--border);border-radius:9px;font-size:13px;background:var(--panel);font-weight:600;line-height:1.3}
+.eco-access a:hover,.eco-lab nav a:is(:hover,[aria-current]){border-color:var(--positive-text);color:var(--positive-text);background:var(--positive-surface)}
+.eco-access a:first-child{color:var(--positive-text);background:var(--positive-surface)}
+.eco-lab{--rise:var(--positive-text);--drop:var(--negative-text,#d55d53);min-width:0;max-width:1580px;margin:auto;color:var(--text);font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums;padding-bottom:75px;overflow-wrap:anywhere}
+.eco-lab *{box-sizing:border-box}
+.eco-lab>header{margin:6px 0 18px;background:linear-gradient(106deg,var(--surface-raised),var(--panel));padding:clamp(13px,2vw,26px);border-radius:18px;border:1px solid var(--border)}
+.eco-lab .eco-trail{font-weight:700;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.eco-lab h1{font-size:clamp(24px,3vw,36px);margin:5px 0 15px;line-height:1.15;letter-spacing:-.03em}
+.eco-lab :is(h2,h3){font-size:18px;line-height:1.3;margin:4px 0 12px}
+.eco-lab h3{font-size:15px}
+.eco-lab .lab-content,.eco-lab .panel,.eco-lab .grid,.eco-lab .stats{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;align-content:start}
+.eco-lab .panel{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:clamp(12px,1.6vw,22px);box-shadow:none}
+.eco-lab .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.eco-lab .stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}
+.eco-lab .stat{display:grid;gap:5px;padding:13px;background:var(--surface-raised);border-radius:11px;align-content:start}
+.eco-lab .stat strong{font-size:clamp(17px,1.55vw,24px);line-height:1.2}
+.eco-lab .muted,.eco-lab small,.eco-lab .legend{color:var(--muted);font-size:12px}
+.eco-lab .controls,.eco-lab .legend{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;min-width:0}
+.eco-lab :is(label,legend){color:var(--text);font-size:13px;font-weight:600}
+.eco-lab label{display:grid;min-width:0;gap:5px;max-width:100%}
+.eco-lab .controls>label{flex:1 1 152px}
+.eco-lab :is(input,select,button,textarea){min-width:0;max-width:100%;padding:9px 12px;border-radius:9px;min-height:42px;color:var(--text);border:1px solid var(--border);background:var(--surface-raised);font:inherit}
+.eco-lab :is(input,select,textarea){width:100%;font-size:16px}
+.eco-lab :is(button,[type=range],summary,select){cursor:pointer}
+.eco-lab :is(button:hover,button[aria-pressed=true]){border-color:var(--accent-text);color:var(--accent-text)}
+.eco-lab input[type=checkbox]{width:18px;height:18px;min-height:0;vertical-align:middle;accent-color:var(--positive-text)}
+.eco-lab label:has(input[type=checkbox]){display:flex;align-items:center;gap:7px;min-height:42px}
+.eco-lab button.primary{background:#006952;border-color:#006952;color:white;font-weight:700}
+.eco-lab :focus-visible,.eco-access a:focus-visible{outline:3px solid var(--accent-text);outline-offset:2px}
+.eco-lab .scroll{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.eco-lab .scroll table[data-mobile-scroll]{min-width:0}
+.eco-lab table{border-collapse:separate;border-spacing:0;width:100%;text-align:right;font-size:13px}
+.eco-lab :is(td,th){white-space:nowrap;padding:10px;border-bottom:1px solid var(--border)}
+.eco-lab tr>:first-child{text-align:left;position:sticky;left:0;background:var(--panel);white-space:normal;min-width:92px;max-width:200px}
+.eco-lab th{color:var(--muted);font-weight:600}
+.eco-lab th button{background:none;border:0;padding:2px;min-height:28px}
+.eco-lab tr:hover td{background:var(--surface-raised)}
+.eco-lab :is(a,.up){color:var(--positive-text)}
+.eco-lab .down{color:var(--drop)}
+.eco-lab p{margin:0}
+.eco-lab .notice{font-size:13px;color:var(--text);background:var(--surface-raised);border-left:3px solid var(--accent-text);padding:12px 14px;border-radius:5px}
+.eco-lab .chart{display:block;width:100%;height:auto;max-height:65vh;overflow:visible}
+.eco-lab .viz{position:relative;min-width:0;touch-action:pan-y}
+.eco-lab .viz svg text{fill:var(--muted);font-size:12px}
+.eco-lab .viz output{display:block;font-weight:600;white-space:pre-line}
+.eco-lab :is(.viz,.canvas):fullscreen{padding:24px;background:var(--panel);overflow:auto}
+.eco-lab details{padding:10px 0;border-top:1px solid var(--border)}
+.eco-lab summary{color:var(--accent-text);font-weight:600;margin-bottom:7px}
+.eco-lab :is(fieldset,article,section,figure,div){min-width:0}
+.eco-lab .swatch{display:inline-block;vertical-align:middle;width:11px;height:11px;border-radius:3px;margin-right:5px}
+.eco-lab .meter{background:var(--surface-raised);border-radius:4px;margin:5px 0;overflow:hidden}
+.eco-lab .meter i{display:block;background:var(--positive-text);height:9px}
+.eco-lab .geo path{cursor:pointer;stroke:var(--panel);stroke-width:1.3}
+.eco-lab .geo path:is(:hover,:focus,[aria-pressed=true]){stroke:var(--text);stroke-width:4;outline:none}
+.eco-lab .geo text{pointer-events:none;fill:var(--text);font:bold 23px sans-serif;stroke:var(--panel);stroke-width:5;paint-order:stroke}
+.eco-lab .geo{width:100%;max-height:68vh}
+.eco-lab footer{margin-top:22px}
+@media(max-width:640px){.eco-lab .panel{gap:10px}.eco-lab .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.eco-lab .stat{padding:10px}.eco-lab .controls>label{flex-basis:120px}.eco-lab nav,.eco-access{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.eco-lab nav a,.eco-access a{padding:7px;min-height:43px;font-size:12px}.eco-lab tr>:first-child{max-width:110px}.eco-lab .grid{grid-template-columns:minmax(0,1fr)}.eco-lab .geo text{font-size:32px}.eco-lab .viz svg text{font-size:14px}}
+.eco-lab :focus-visible,.eco-access a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:740px){
+ .eco-lab :is([name=pair],[name=key]){font-size:16px}
+ .eco-lab .controls>label:has(:is([name=pair],[name=key])){flex-basis:100%}
+ .eco-lab .controls>label:has(input[type=checkbox]){flex-basis:145px}
+ .eco-lab header nav,.eco-access:has(>a:nth-child(6)){display:grid;grid-template-columns:none;grid-template-rows:repeat(2,auto);grid-auto-flow:column;grid-auto-columns:max-content;max-width:100%;overflow-x:auto;scroll-snap-type:x proximity;padding:4px;scrollbar-width:thin;overscroll-behavior-inline:contain}
+ .eco-lab header nav a,.eco-access a{scroll-snap-align:start}
+ .eco-lab header nav a{padding:6px 11px}
+}
+@media(prefers-reduced-motion:reduce){.eco-lab *{animation:none!important;transition:none!important}}
+@media(max-width:740px){
+ .eco-lab[data-economic=quality] :is(table,tbody,tr){display:block}
+ .eco-lab[data-economic=quality] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .eco-lab[data-economic=quality] tbody tr{padding:12px 0;border-top:1px solid var(--border)}
+ .eco-lab[data-economic=quality] table tr>td[data-column]{position:static;display:grid;grid-template-columns:1fr 1fr;align-items:baseline;gap:8px;max-width:none;padding:4px 0;border:0;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.4}
+ .eco-lab[data-economic=quality] table tr>td[data-column]:first-child{display:block;font-size:15px;font-weight:700}
+ .eco-lab[data-economic=quality] td[data-column]:not(:first-child)::before{content:attr(data-column);text-align:left;color:var(--muted)}
+}
+
+/* Canada 360 only. The raw data tables keep their own scroll context. */
+.eco-lab[data-canada] {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+
+  & h2 { font-size: 22px }
+  & h3 { font-size: 18px }
+  & :is(button,select,nav a,summary) { min-height:44px }
+  & :is(button,nav a) { font-size:14px }
+  & :is(.stat,.controls,.legend) { align-items:center }
+  & .stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px }
+  & .stat { align-content:start; gap:7px; padding:16px }
+  & .stat strong { font-size:clamp(24px,2vw,30px); letter-spacing:-.025em }
+  & :is(small,.muted,.legend) { font-size:13px; color:color-mix(in srgb,var(--text) 30%,var(--muted)) }
+  & .legend { gap:8px 18px; font-weight:600; padding-block:8px }
+  & .legend span { display:inline-flex;align-items:center;gap:5px }
+  & .swatch { width:14px;height:14px;flex-shrink:0 }
+  & .scroll { max-height:min(65vh,640px); overflow:auto; isolation:isolate; scroll-padding-top:60px }
+  & table { font-size:14px }
+  & :is(th,td) { text-align:right; height:48px; padding:10px 14px }
+  & th { position:sticky; top:0; z-index:2; background:var(--surface-raised); color:var(--text) }
+  & th:first-child { z-index:3; background:var(--surface-raised) }
+  & tr>:first-child { text-align:left; min-width:clamp(104px,29vw,190px); max-width:245px; white-space:normal; border-right:1px solid var(--border) }
+  & td { background:var(--panel) }
+  & tr:nth-child(even) td { background:color-mix(in srgb,var(--text) 4%,var(--panel)) }
+  & tr:is(:hover,:focus-within) td { background:color-mix(in srgb,var(--blue) 14%,var(--panel)) }
+  & tr:has([data-phase=estimate]) td { border-bottom:1px dashed var(--muted) }
+  & tr:has(:is([data-phase=budget],[data-phase=projection])) td { border-bottom:2px dotted var(--blue) }
+  & .viz svg text { font-size:13px;fill:var(--text) }
+  & .viz svg { max-height:none;touch-action:pan-y }
+  & .viz { display:grid;grid-template-columns:minmax(0,1fr);gap:8px }
+  & :is(.viz output,[data-geo-tip]) { display:block; background:var(--surface-raised); font-size:15px; padding:12px; border-radius:9px; border-left:3px solid var(--blue); color:var(--text); font-weight:600 }
+  & .viz input[type=range] {min-height:44px;padding-inline:0}
+  & .geography { grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); align-items:start }
+  & .geo { max-height:76vh }
+  & .geo path { stroke-width:1.8; vector-effect:non-scaling-stroke; touch-action:manipulation }
+  & .geo path:is(:hover,:focus,[aria-pressed=true]) { stroke-width:3.5;stroke:var(--text) }
+  & .geo text { font-size:26px;stroke-width:6px }
+  & .coastal { margin-block:10px }
+  & .coastal button { min-width:44px }
+  & .chart[aria-label=Radar] { max-width:460px;margin:auto }
+  @media(max-width:1050px) {
+    & .geography { grid-template-columns:minmax(0,1fr) }
+  }
+  @media(max-width:640px) {
+    & .panel {padding:10px}
+    & .geo text {font-size:36px}
+    & :is(td,th) { padding:8px }
+    & tr>:first-child { min-width:clamp(120px,38vw,160px); max-width:160px }
+    & td [data-metric] { text-align:left; padding:7px 3px; hyphens:auto; line-height:1.35 }
+    & td:has([data-metric]) { padding-inline:4px }
+    & .controls>label:has(select) {flex-basis:100%}
+    & :is(.viz,.canvas):fullscreen {padding:10px}
+    & .viz svg text {font-size:12px}
+  }
+}
+.eco-access:has([data-tool=province]) a {min-height:44px;font-size:14px}
+
+:root:has(.eco-access [data-tool=province],.eco-lab[data-canada]) {
+  --region-QC:#238acb;
+  --region-ON:#dc791d;
+  --region-BC:#a060cf;
+  --region-AB:#079882;
+  --region-SK:#c75077;
+  --region-MB:#977726;
+  --region-NB:#508cc7;
+  --region-NS:#ae6947;
+  --region-PE:#6a95aa;
+  --region-NL:#828636;
+  --region-NT:#b05b9e;
+  --region-NU:#568859;
+  --region-YT:#8774d4;
+  --region-CA:#327ba7;
+}
+
+/* The mobile shell makes body an overflow container, but the document
+   scrolls. Containing gestures on body traps vertical swipes on the chart. */
+@media (max-width:820px) {
+  html:has([data-bond-desk],.eco-lab:not([data-canada]),.eco-lab[data-economic=renewal]) {
+    overscroll-behavior-y: contain;
+    & body {overscroll-behavior-y: auto}
+  }
+}
+
+/* Reserve a rail for global actions on the rates desk. On phones they occupy
+   the available space in the fixed header, outside the plot's touch surface. */
+body:has([data-bond-desk],.eco-lab:not([data-canada]),.eco-lab[data-economic=renewal]) {
+  & :is(button[title="Anatole Assistant"],[data-feedback-trigger]) {
+    right:9px;
+    width:44px;
+    height:44px;
+    min-height:44px;
+    padding:0;
+    justify-content:center;
+  }
+  & :is(button[title="Anatole Assistant"],[data-feedback-trigger]) span {display:none}
+  @media (min-width:821px) {
+    & .app-main {padding-right:64px}
+  }
+  @media (max-width:820px) {
+    & .mobile-appbar-brand {margin-right:98px;justify-content:start}
+    & :is(button[title="Anatole Assistant"],[data-feedback-trigger]) {
+      z-index:901;
+      top:calc(var(--mobile-safe-top,0px) + (var(--mobile-topbar-height,74px) - 44px)/2);
+      bottom:auto;
+      right:68px;
+      border-radius:14px;
+      box-shadow:none;
+    }
+    & button[title="Anatole Assistant"] {right:118px}
+  }
+  @media (max-width:470px) {
+    & .mobile-appbar .mobile-appbar-brand > span:last-child {display:none}
+  }
+}

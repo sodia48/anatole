@@ -17,6 +17,8 @@ export type ScreenerRow = {
   volume: number; average_volume_20d: number | null; relative_volume: number | null; momentum_20d: number | null;
   rsi_14: number | null; sma_20: number | null; sma_50: number | null; trend: string | null;
   score: number | null; signal: string | null; source: string; delayed: boolean; quote_as_of: string | null;
+  closes?: number[]; market_cap?: number|null; cap_currency?: string|null; trailing_pe?: number|null;
+  roe?: number|null; earnings_growth?: number|null; revenue_growth?: number|null; ratios_at?: string|null; ratios_source?: string|null;
   prior_high_20d?: number | null; breakout_20d?: boolean | null; breakout_percent?: number | null;
 };
 export type ScreenerSnapshot = {
@@ -163,6 +165,7 @@ export type IpoItem = {
 };
 export type IpoSnapshot = {
   items: IpoItem[];
+  total_available?: number | null;
   summary: { total: number; canada: number; united_states: number; companies: number; newly_listed: number; regulatory_filings: number };
   sources: DiscoverySourceStatus[]; generated_at: string; refresh_after_seconds: number; message: string | null;
 };
@@ -184,7 +187,7 @@ export type InsiderTrade = {
 };
 export type InsiderSnapshot = {
   trades: InsiderTrade[];
-  summary: { transactions: number; companies: number; buys: number; sells: number; grants_and_exercises: number; buy_value: number; sell_value: number; net_value: number; buy_value_currency?: string | null; sell_value_currency?: string | null; net_value_currency?: string | null; buy_ratio_percent: number; unusual_transactions: number };
+  summary: { transactions: number; companies: number; buys: number; sells: number; grants_and_exercises: number; buy_value: number | null; sell_value: number | null; net_value: number | null; buy_value_currency?: string | null; sell_value_currency?: string | null; net_value_currency?: string | null; buy_ratio_percent: number; unusual_transactions: number };
   sources: DiscoverySourceStatus[]; market: "Canada" | "États-Unis"; requested_ticker: string | null;
   scanned_symbols: number; generated_at: string; refresh_after_seconds: number; message: string | null;
 };

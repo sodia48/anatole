@@ -1,6 +1,7 @@
+import { analysisLines } from "@anatole/shared/portfolio";
 import type { AssistantResponse, PortfolioPositionInput } from "./types";
 
-export type AssistantSurface = "stock" | "etf" | "portfolio" | "market" | "news" | "canada360" | "fixed_income" | "compare" | "options" | "other";
+export type AssistantSurface = "stock" | "etf" | "portfolio" | "market" | "news" | "canada360" | "fixed_income" | "private_markets" | "compare" | "options" | "other";
 export type AssistantContext = {
   surface: AssistantSurface;
   route: string;
@@ -14,7 +15,7 @@ export type AssistantContext = {
 export type AssistantAction = { label: string; href: string; kind: "navigate" };
 export type AssistantPortfolioPosition = {
   symbol: string; name: string; market_value: number; weight_percent: number;
-  unrealized_pnl: number; unrealized_pnl_percent: number | null;
+  unrealized_pnl: number | null; unrealized_pnl_percent: number | null;
   base_currency: string; freshness: string;
 };
 export type PortfolioCoverage = { symbols_expected: number; symbols_available: number; coverage_percent: number };
@@ -77,7 +78,7 @@ export type UnifiedAssistantRequest = {
 const SYMBOL = /^[A-Z^][A-Z0-9.^-]{0,14}$/;
 
 export function deriveAssistantContext(pathname: string, search: URLSearchParams, language: "fr" | "en"): AssistantContext {
-  const route = pathname.replace(/\/$/, "") || "/";
+  const route = pathname.startsWith("/marches-prives/") ? "/marches-prives" : pathname.replace(/\/$/, "") || "/";
   const focus = /^\/focus\/([A-Za-z0-9.^-]{1,15})$/.exec(route);
   const etf = /^\/etf\/([A-Za-z0-9.^-]{1,15})$/.exec(route);
   const institutionalSymbol = route === "/institutionnel/recherche" ? search.get("symbol") : null;
@@ -86,7 +87,10 @@ export function deriveAssistantContext(pathname: string, search: URLSearchParams
     ? (search.get("symbols") ?? "").split(",").map((value) => value.toUpperCase().replace(/\.TO$/, "")).filter((value) => SYMBOL.test(value)).slice(0, 5)
     : symbol && SYMBOL.test(symbol) ? [symbol] : [];
   const surface: AssistantSurface = focus || (institutionalSymbol && symbols.length) ? "stock" : etf ? "etf" : route === "/portefeuille" ? "portfolio"
-    : route === "/comparateur" ? "compare" : route === "/actualites" ? "news" : route === "/canada" ? "canada360" : route === "/taux-obligations" ? "fixed_income"
+    : route === "/comparateur" ? "compare" : route === "/actualites" ? "news"
+    : route === "/marches-prives" ? "private_markets"
+    : route === "/canada" || route === "/canada/observatoire" ? "canada360"
+    : route === "/taux-obligations" || route === "/taux-obligations/marches" ? "fixed_income"
     : route === "/terminal" || route === "/screener" ? "market" : route === "/options" ? "options" : "other";
   return { surface, route, symbol: symbols[0], symbols,
     instrument_type: focus || (institutionalSymbol && symbols.length) ? "stock" : etf ? "etf" : "unknown",
@@ -97,6 +101,7 @@ export function assistantContextLabel(context: AssistantContext): string {
   if (context.surface === "stock") return `Focus · ${context.symbol ?? "Titre"}`;
   if (context.route === "/etf" && context.metadata?.view?.startsWith("fund:")) return `${context.language === "en" ? "Fund" : "Fonds"} · ${context.metadata.view.slice(5)}`;
   if (context.surface === "etf") return `ETF · ${context.symbol ?? "Fonds"}`;
+  if (context.surface === "private_markets") return context.language === "en" ? "Private Markets" : "Marchés privés";
   if (context.surface === "portfolio") return "Mon portefeuille";
   if (context.surface === "compare") return `Comparateur${context.symbols.length ? ` · ${context.symbols.join(" / ")}` : ""}`;
   if (context.surface === "canada360") return "Canada 360";
@@ -111,12 +116,12 @@ export function readAssistantPortfolio(): PortfolioPositionInput[] {
   try {
     const raw = JSON.parse(window.localStorage.getItem("anatole:portfolio:v1") ?? "[]") as unknown;
     if (!Array.isArray(raw)) return [];
-    return raw.slice(0, 30).filter((row): row is PortfolioPositionInput => {
+    return analysisLines(raw.filter((row): row is PortfolioPositionInput => {
       if (!row || typeof row !== "object") return false;
       const item = row as Record<string, unknown>;
-      return typeof item.symbol === "string" && SYMBOL.test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
+      return typeof item.symbol === "string" && (item.statement ? /^[A-Z0-9][A-Z0-9.-]{0,23}$/ : SYMBOL).test(item.symbol.toUpperCase().replace(/\.TO$/, ""))
         && typeof item.quantity === "number" && item.quantity > 0 && item.quantity <= 1_000_000_000
         && typeof item.average_cost === "number" && item.average_cost >= 0 && item.average_cost <= 10_000_000;
-    });
+    }), true);
   } catch { return []; }
 }

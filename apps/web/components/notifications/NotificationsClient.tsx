@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "@/components/workspace/PageCopy";
+
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -107,6 +109,7 @@ export function NotificationsClient() {
   const account = useAccount();
   const { preferences: appPreferences } = usePreferences();
   const language = appPreferences.language;
+  const words = usePageCopy("NotificationsClient", language);
   const [feed, setFeed] = useState<NotificationFeed | null>(null);
   const [settings, setSettings] = useState<NotificationPreferencesEnvelope | null>(null);
   const [digest, setDigest] = useState<NotificationDigest | null>(null);
@@ -127,11 +130,11 @@ export function NotificationsClient() {
       setFeed(nextFeed);
       setSettings(nextSettings);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : pick(language, "Notifications indisponibles.", "Notifications unavailable."));
+      setError(reason instanceof Error ? reason.message : words.notifications_unavailable);
     } finally {
       setLoading(false);
     }
-  }, [account.user, language]);
+  }, [account.user, words]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -145,7 +148,7 @@ export function NotificationsClient() {
     try {
       await action();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : pick(language, "Opération impossible.", "Operation unavailable."));
+      setError(reason instanceof Error ? reason.message : words.operation_unavailable);
     } finally {
       setBusy(null);
     }
@@ -156,7 +159,7 @@ export function NotificationsClient() {
       <main className={styles.page} aria-busy="true">
         <section className={styles.stateCard}>
           <RefreshCw className={styles.spin} size={24} />
-          <h1>{pick(language, "Préparation des notifications", "Preparing notifications")}</h1>
+          <h1>{words.preparing_notifications}</h1>
         </section>
       </main>
     );
@@ -167,11 +170,11 @@ export function NotificationsClient() {
       <main className={styles.page}>
         <section className={styles.stateCard}>
           <ShieldCheck size={34} />
-          <span className={styles.eyebrow}>{pick(language, "ESPACE PRIVÉ", "PRIVATE AREA")}</span>
-          <h1>{pick(language, "Connecte-toi pour voir tes notifications", "Sign in to view your notifications")}</h1>
-          <p>{pick(language, "Le fil et les préférences sont liés à ton compte et ne sont jamais exposés sans session.", "Your feed and preferences are tied to your account and are never exposed without a session.")}</p>
+          <span className={styles.eyebrow}>{words.private_area}</span>
+          <h1>{words.sign_in_to_view}</h1>
+          <p>{words.your_feed_and_preferences}</p>
           <Link className={styles.primaryButton} href="/parametres?section=account">
-            {pick(language, "Ouvrir mon compte", "Open my account")}
+            {words.open_my_account}
           </Link>
         </section>
       </main>
@@ -184,14 +187,15 @@ export function NotificationsClient() {
     <main className={styles.page}>
       <header className={styles.hero}>
         <div>
-          <span className={styles.eyebrow}>{pick(language, "CENTRE DE NOTIFICATIONS", "NOTIFICATION CENTER")}</span>
-          <h1>{pick(language, "Tes signaux Anatole", "Your Anatole signals")}</h1>
-          <p>{pick(language, "Alertes, calendrier et résumés réunis dans un fil lié à ton compte.", "Alerts, calendar events, and digests in one account-linked feed.")}</p>
+          <span className={styles.eyebrow}>{words.notification_center}</span>
+          <h1>{words.your_anatole_signals}</h1>
+          <a href="/canada/observatoire?view=alerts">{words.macro_alerts_and_history} →</a>
+          <p>{words.alerts_calendar_events_and}</p>
         </div>
         <div className={styles.unread} aria-label={pick(language, `${feed?.unread_count ?? 0} non lues`, `${feed?.unread_count ?? 0} unread`)}>
           <Bell size={26} />
           <strong>{feed?.unread_count ?? 0}</strong>
-          <span>{pick(language, "non lues", "unread")}</span>
+          <span>{words.unread}</span>
         </div>
       </header>
 
@@ -202,7 +206,7 @@ export function NotificationsClient() {
           disabled={Boolean(busy)}
         >
           <RefreshCw className={busy === "refresh" ? styles.spin : ""} size={17} />
-          {pick(language, "Actualiser les signaux", "Refresh signals")}
+          {words.refresh_signals}
         </button>
         <button
           type="button"
@@ -220,7 +224,7 @@ export function NotificationsClient() {
           disabled={Boolean(busy) || !feed?.unread_count}
         >
           <CheckCheck size={17} />
-          {pick(language, "Tout marquer comme lu", "Mark all as read")}
+          {words.mark_all_as_read}
         </button>
       </div>
 
@@ -230,11 +234,11 @@ export function NotificationsClient() {
       <div className={styles.grid}>
         <section className={styles.panel} aria-busy={loading}>
           <div className={styles.panelHeading}>
-            <div><span>{pick(language, "FIL", "FEED")}</span><h2>{pick(language, "Activité récente", "Recent activity")}</h2></div>
+            <div><span>{words.feed}</span><h2>{words.recent_activity}</h2></div>
             {feed?.generated_at ? <small>{formatDate(feed.generated_at, language)}</small> : null}
           </div>
           {loading && !feed ? (
-            <div className={styles.empty}><RefreshCw className={styles.spin} size={22} />{pick(language, "Chargement du fil…", "Loading feed…")}</div>
+            <div className={styles.empty}><RefreshCw className={styles.spin} size={22} />{words.loading_feed}</div>
           ) : feed?.items.length ? (
             <ul className={styles.feed}>
               {feed.items.map((item) => {
@@ -245,12 +249,12 @@ export function NotificationsClient() {
                     <div>
                       <div className={styles.itemTitle}>
                         <strong>{notificationCopy(item.title, language)}</strong>
-                        {!item.read_at ? <em>{pick(language, "Nouveau", "New")}</em> : null}
+                        {!item.read_at ? <em>{words.new}</em> : null}
                       </div>
                       <p>{notificationCopy(item.message, language)}</p>
                       <small><Clock3 size={13} /> {formatDate(item.created_at, language)}</small>
                       <div className={styles.itemActions}>
-                        {route ? <Link href={route}>{pick(language, "Ouvrir", "Open")}</Link> : null}
+                        {route ? <Link href={route}>{words.open}</Link> : null}
                         {!item.read_at ? (
                           <button
                             type="button"
@@ -266,7 +270,7 @@ export function NotificationsClient() {
                             })}
                             disabled={Boolean(busy)}
                           >
-                            {pick(language, "Marquer comme lu", "Mark as read")}
+                            {words.mark_as_read}
                           </button>
                         ) : null}
                       </div>
@@ -276,14 +280,14 @@ export function NotificationsClient() {
               })}
             </ul>
           ) : (
-            <div className={styles.empty}><Bell size={24} />{pick(language, "Aucune notification pour le moment.", "No notifications yet.")}</div>
+            <div className={styles.empty}><Bell size={24} />{words.no_notifications_yet}</div>
           )}
         </section>
 
         <aside className={styles.side}>
           <section className={styles.panel}>
             <div className={styles.panelHeading}>
-              <div><span>{pick(language, "PRÉFÉRENCES", "PREFERENCES")}</span><h2>{pick(language, "Résumé et canaux", "Digest and channels")}</h2></div>
+              <div><span>{words.preferences}</span><h2>{words.digest_and_channels}</h2></div>
               <Mail size={20} />
             </div>
             {notificationPreferences ? (
@@ -294,27 +298,27 @@ export function NotificationsClient() {
                   void run("save", async () => {
                     const saved = await saveNotificationPreferences(notificationPreferences);
                     setSettings(saved);
-                    setMessage(pick(language, "Préférences enregistrées.", "Preferences saved."));
+                    setMessage(words.preferences_saved);
                   });
                 }}
               >
-                <label className={styles.check}><input type="checkbox" checked={notificationPreferences.in_app_enabled} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, in_app_enabled: event.target.checked } } : current)} /> {pick(language, "Notifications dans Anatole", "In-app notifications")}</label>
-                <label className={styles.check}><input type="checkbox" checked={notificationPreferences.email_enabled} disabled={!settings.email_delivery_available} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, email_enabled: event.target.checked } } : current)} /> {pick(language, "Résumé par courriel", "Email digest")}</label>
-                {!settings.email_delivery_available ? <small>{pick(language, "L’envoi courriel n’est pas configuré sur ce serveur.", "Email delivery is not configured on this server.")}</small> : null}
-                <label><span>{pick(language, "Fréquence", "Frequency")}</span><select value={notificationPreferences.digest_frequency} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, digest_frequency: event.target.value as typeof notificationPreferences.digest_frequency } } : current)}><option value="off">{pick(language, "Désactivé", "Off")}</option><option value="daily">{pick(language, "Chaque jour", "Daily")}</option><option value="weekdays">{pick(language, "Jours ouvrables", "Weekdays")}</option><option value="weekly">{pick(language, "Chaque semaine", "Weekly")}</option></select></label>
-                <label><span>{pick(language, "Heure", "Time")}</span><input type="time" value={notificationPreferences.digest_time} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, digest_time: event.target.value } } : current)} /></label>
-                <label><span>{pick(language, "Fuseau horaire", "Time zone")}</span><select value={notificationPreferences.timezone} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, timezone: event.target.value } } : current)}><option value="America/Toronto">Toronto</option><option value="America/Winnipeg">Winnipeg</option><option value="America/Edmonton">Edmonton</option><option value="America/Vancouver">Vancouver</option><option value="America/Halifax">Halifax</option><option value="America/St_Johns">St. John’s</option></select></label>
-                <fieldset><legend>{pick(language, "Inclure dans le résumé", "Include in digest")}</legend>{(["include_watchlist", "include_portfolio", "include_alerts", "include_calendar"] as const).map((key) => <label className={styles.check} key={key}><input type="checkbox" checked={notificationPreferences[key]} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, [key]: event.target.checked } } : current)} />{{ include_watchlist: pick(language, "Watchlist", "Watchlist"), include_portfolio: pick(language, "Portefeuille", "Portfolio"), include_alerts: pick(language, "Alertes", "Alerts"), include_calendar: pick(language, "Calendrier", "Calendar") }[key]}</label>)}</fieldset>
-                <button className={styles.primaryButton} type="submit" disabled={Boolean(busy)}>{busy === "save" ? <RefreshCw className={styles.spin} size={16} /> : <ShieldCheck size={16} />}{pick(language, "Enregistrer", "Save")}</button>
+                <label className={styles.check}><input type="checkbox" checked={notificationPreferences.in_app_enabled} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, in_app_enabled: event.target.checked } } : current)} /> {words.in_app_notifications}</label>
+                <label className={styles.check}><input type="checkbox" checked={notificationPreferences.email_enabled} disabled={!settings.email_delivery_available} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, email_enabled: event.target.checked } } : current)} /> {words.email_digest}</label>
+                {!settings.email_delivery_available ? <small>{words.email_delivery_is_not}</small> : null}
+                <label><span>{words.frequency}</span><select value={notificationPreferences.digest_frequency} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, digest_frequency: event.target.value as typeof notificationPreferences.digest_frequency } } : current)}><option value="off">{words.off}</option><option value="daily">{words.daily}</option><option value="weekdays">{words.weekdays}</option><option value="weekly">{words.weekly}</option></select></label>
+                <label><span>{words.time}</span><input type="time" value={notificationPreferences.digest_time} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, digest_time: event.target.value } } : current)} /></label>
+                <label><span>{words.time_zone}</span><select value={notificationPreferences.timezone} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, timezone: event.target.value } } : current)}><option value="America/Toronto">Toronto</option><option value="America/Winnipeg">Winnipeg</option><option value="America/Edmonton">Edmonton</option><option value="America/Vancouver">Vancouver</option><option value="America/Halifax">Halifax</option><option value="America/St_Johns">St. John’s</option></select></label>
+                <fieldset><legend>{words.include_in_digest}</legend>{(["include_watchlist", "include_portfolio", "include_alerts", "include_calendar"] as const).map((key) => <label className={styles.check} key={key}><input type="checkbox" checked={notificationPreferences[key]} onChange={(event) => setSettings((current) => current ? { ...current, preferences: { ...current.preferences, [key]: event.target.checked } } : current)} />{{ include_watchlist: words.watchlist, include_portfolio: words.portfolio, include_alerts: words.alerts, include_calendar: words.calendar }[key]}</label>)}</fieldset>
+                <button className={styles.primaryButton} type="submit" disabled={Boolean(busy)}>{busy === "save" ? <RefreshCw className={styles.spin} size={16} /> : <ShieldCheck size={16} />}{words.save}</button>
               </form>
-            ) : <div className={styles.empty}>{pick(language, "Préférences indisponibles.", "Preferences unavailable.")}</div>}
+            ) : <div className={styles.empty}>{words.preferences_unavailable}</div>}
           </section>
 
           <section className={styles.panel}>
-            <div className={styles.panelHeading}><div><span>{pick(language, "APERÇU", "PREVIEW")}</span><h2>{pick(language, "Prochain résumé", "Next digest")}</h2></div><Send size={20} /></div>
+            <div className={styles.panelHeading}><div><span>{words.preview}</span><h2>{words.next_digest}</h2></div><Send size={20} /></div>
             <div className={styles.digestActions}>
-              <button type="button" onClick={() => void run("preview", async () => setDigest(await previewNotificationDigest()))} disabled={Boolean(busy)}>{pick(language, "Prévisualiser", "Preview")}</button>
-              {settings?.email_delivery_available ? <button type="button" onClick={() => void run("send", async () => { setDigest(await sendTestNotificationDigest()); setMessage(pick(language, "Résumé de test envoyé.", "Test digest sent.")); })} disabled={Boolean(busy)}>{pick(language, "Envoyer un test", "Send a test")}</button> : null}
+              <button type="button" onClick={() => void run("preview", async () => setDigest(await previewNotificationDigest()))} disabled={Boolean(busy)}>{words.preview_1}</button>
+              {settings?.email_delivery_available ? <button type="button" onClick={() => void run("send", async () => { setDigest(await sendTestNotificationDigest()); setMessage(words.test_digest_sent); })} disabled={Boolean(busy)}>{words.send_a_test}</button> : null}
             </div>
             {digest ? (
               <article className={styles.digest}>

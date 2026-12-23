@@ -141,7 +141,9 @@ def row_value(row: pd.Series, *names: str) -> Any:
     for name in names:
         column = lookup.get(name.lower())
         if column is not None:
-            return row[column]
+            cell = row[column]
+            if pd.api.types.is_scalar(cell) and not pd.isna(cell):
+                return cell
     return None
 
 
@@ -182,6 +184,9 @@ def classify_transaction(
         transaction_type, label = code_mapping[code]
         return transaction_type, label, code_source
     value = f"{transaction} {text}".lower()
+    # Gifts are transfers, not open-market purchases or sales.
+    if re.search(r"\bgift\b", value):
+        return "other", "Don", "provider_code"
     # Disposition descriptions can contain words such as "purchase plan".
     # The economic action must win over the name of the plan.
     if any(token in value for token in ("sale", "sell", "disposition", "disposed")):
@@ -337,6 +342,13 @@ def parse_yahoo_insider_frame(
                 "Latest Transaction",
             )
         )
+        # Yahoo also returns the issuer's cancellations/buybacks and blank
+        # position rows. "repurchase" must never count as a director purchase.
+        if (trade_date is None or role.casefold() == "issuer"
+                or re.search(r"\b(?:repurchase|redemption|retraction)\b", f"{transaction} {text}", re.I)
+                or insider.casefold() in {"", "n/d", "nan", "none"}
+                or not (transaction or text)):
+            continue
         ownership = str(
             row_value(row, "Ownership", "Ownership Type")
             or ""
@@ -358,7 +370,7 @@ def parse_yahoo_insider_frame(
             InsiderTrade(
                 id=trade_id(
                     "yahoo", clean_ticker, insider,
-                    trade_date, transaction, shares, value,
+                    trade_date, transaction, text, ownership, shares, price, value, currency,
                 ),
                 ticker=clean_ticker,
                 company=company or clean_ticker,
@@ -719,6 +731,12 @@ def validate_trade_price(
     matched = exact or plausible
     if len(matched) == 1:
         match = matched[0]
+        if not exact and not trade.price_currency:
+            return trade.model_copy(update={
+                "price_validation": "plausible",
+                "price_validation_detail": "Prix proche de la fourchette, devise à confirmer.",
+                "market_price_ranges": ranges,
+            })
         currency = trade.price_currency or match.currency
         return trade.model_copy(update={
             "price_currency": currency,
@@ -726,7 +744,7 @@ def validate_trade_price(
             "currency_source": (
                 trade.currency_source
                 if trade.price_currency
-                else "verified"
+                else "inferred" if trade.source_name.startswith("Yahoo") else "verified"
             ),
             "price_validation": "verified" if exact else "plausible",
             "price_validation_detail": (
@@ -783,7 +801,7 @@ def deduplicate_trades(
     trades: list[InsiderTrade],
 ) -> list[InsiderTrade]:
     output: list[InsiderTrade] = []
-    seen: set[tuple[str, str, str, str, str, int]] = set()
+    seen: set[tuple[object, ...]] = set()
     seen_ids: set[str] = set()
     for trade in sorted(
         trades,
@@ -801,6 +819,10 @@ def deduplicate_trades(
             trade.transaction_type,
             round(trade.shares or 0),
         )
+        # Equal-sized fills at different prices can occur on the same day.
+        if trade.market == "Canada":
+            key = (*key, trade.shares, trade.price, trade.value, trade.value_currency,
+                   trade.transaction_label, trade.ownership)
         if trade.id in seen_ids or key in seen:
             continue
         seen_ids.add(trade.id)
@@ -813,9 +835,9 @@ def summarize_trades(
     trades: list[InsiderTrade],
 ) -> InsiderSummary:
     def value_currency(items: list[InsiderTrade]) -> str | None:
-        valued = [item for item in items if item.value is not None]
+        valued = [item for item in items if item.value is not None and item.currency_source != "inferred"]
         currencies = {item.value_currency for item in valued}
-        if not valued or None in currencies or len(currencies) != 1:
+        if not valued or len(valued) != len(items) or None in currencies or len(currencies) != 1:
             return None
         return next(iter(currencies))
 
@@ -841,6 +863,9 @@ def summarize_trades(
         if buy_currency is not None and buy_currency == sell_currency
         else None
     )
+    # The Canadian fallback often omits currency. Never publish the sum of
+    # mismatched currencies as a usable amount, including to non-web clients.
+    canadian = any(t.market == "Canada" for t in trades)
     return InsiderSummary(
         transactions=len(trades),
         companies=len({trade.ticker for trade in trades if trade.ticker}),
@@ -850,9 +875,9 @@ def summarize_trades(
             trade.transaction_type in {"grant", "exercise", "tax"}
             for trade in trades
         ),
-        buy_value=buy_value,
-        sell_value=sell_value,
-        net_value=buy_value - sell_value,
+        buy_value=None if canadian and buys and not buy_currency else buy_value,
+        sell_value=None if canadian and sells and not sell_currency else sell_value,
+        net_value=None if canadian and not net_currency else buy_value - sell_value,
         buy_value_currency=buy_currency,
         sell_value_currency=sell_currency,
         net_value_currency=net_currency,
@@ -927,8 +952,9 @@ def fetch_yahoo_sync(
         if callable(frame):
             frame = frame()
 
-    if not isinstance(frame, pd.DataFrame):
-        return []
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        # yfinance may return an empty frame for an unavailable module.
+        raise ValueError("Aucun historique Yahoo Finance exploitable.")
     return parse_yahoo_insider_frame(
         frame,
         ticker=ticker,
@@ -1926,7 +1952,7 @@ def parse_marketbeat_insider_html(
 
 
 class MarketBeatInsiderService(InsiderService):
-    # Canadian insiders from MarketBeat public pages, verified against SEDI.
+    # One provider per security. SEDI is only a manual verification link.
 
     def __init__(self) -> None:
         super().__init__()
@@ -1937,6 +1963,7 @@ class MarketBeatInsiderService(InsiderService):
             tuple[str, int], float
         ] = {}
         self._marketbeat_semaphore = asyncio.Semaphore(4)
+        self._marketbeat_resume_at = 0.0
 
     @staticmethod
     def marketbeat_headers() -> dict[str, str]:
@@ -1988,6 +2015,8 @@ class MarketBeatInsiderService(InsiderService):
         source_url = marketbeat_tse_url(clean_ticker)
         try:
             async with self._marketbeat_semaphore:
+                if monotonic() < self._marketbeat_resume_at:
+                    raise RuntimeError("Collecte MarketBeat suspendue après refus ou limitation.")
                 async with httpx.AsyncClient(
                     timeout=httpx.Timeout(
                         MARKETBEAT_TIMEOUT_SECONDS,
@@ -1999,6 +2028,8 @@ class MarketBeatInsiderService(InsiderService):
                         source_url,
                         headers=self.marketbeat_headers(),
                     )
+                    if response.status_code in {401, 403, 429}:
+                        self._marketbeat_resume_at = monotonic() + MARKETBEAT_FAILED_RETRY_SECONDS
 
             if response.status_code in {401, 403}:
                 raise PermissionError(
@@ -2023,6 +2054,8 @@ class MarketBeatInsiderService(InsiderService):
                 company=company,
                 source_url=str(response.url),
             )
+            if not trades:
+                raise ValueError("Aucune ligne MarketBeat exploitable.")
             cutoff = date.today() - timedelta(days=days)
             trades = [
                 trade
@@ -2077,7 +2110,7 @@ class MarketBeatInsiderService(InsiderService):
         cache_key = ("Canada", clean_ticker, days, scan_limit)
         cached = self._snapshot_cache.get(cache_key)
         if not force_refresh and cached:
-            ttl = CACHE_SECONDS if cached[1].trades else EMPTY_CACHE_SECONDS
+            ttl = cached[1].refresh_after_seconds if cached[1].trades else EMPTY_CACHE_SECONDS
             if monotonic() - cached[0] < ttl:
                 return cached[1].model_copy(
                     update={"trades": cached[1].trades[:result_limit]}
@@ -2097,113 +2130,86 @@ class MarketBeatInsiderService(InsiderService):
         else:
             selected = directory[: max(1, min(scan_limit, 40))]
 
-        async def load(
-            symbol: str,
-            company: str,
-        ) -> ProviderTickerResult:
-            clean_symbol = display_ticker(symbol)
-            return await self.marketbeat_ticker(
-                clean_symbol,
-                company,
-                days=days,
-                force_refresh=force_refresh,
-            )
+        today = date.today()
+        cutoff = today - timedelta(days=days - 1)  # include today
 
-        results = await asyncio.gather(
-            *[load(symbol, company) for symbol, company in selected]
-        )
-        trades = [
-            trade
-            for result in results
-            for trade in result.trades
-        ]
+        def in_window(result: ProviderTickerResult) -> list[InsiderTrade]:
+            return [t for t in result.trades if t.trade_date and cutoff <= t.trade_date <= today]
 
+        async def load(symbol: str, company: str):
+            symbol = display_ticker(symbol)
+            try:
+                # Bound the whole primary pass, including time spent queued.
+                primary = await asyncio.wait_for(
+                    self.marketbeat_ticker(symbol, company, days=days, force_refresh=force_refresh),
+                    timeout=MARKETBEAT_TIMEOUT_SECONDS,
+                )
+            except TimeoutError:
+                primary = ProviderTickerResult(trades=[], succeeded=False, detail="Délai dépassé.")
+            if primary.succeeded:
+                return primary, None, in_window(primary)
+            # Do not combine overlapping providers, and do not send automated
+            # requests to SEDI. Yahoo's cache spans all requested windows.
+            async with self._canada_semaphore:
+                secondary = await self.yahoo_ticker(
+                    symbol, company, days=days, force_refresh=force_refresh,
+                )
+            rows = in_window(secondary)
+            if not secondary.succeeded and not rows:
+                rows = in_window(primary)
+            return primary, secondary, rows
+
+        results = await asyncio.gather(*(load(symbol, company) for symbol, company in selected))
+        trades = deduplicate_trades([t for _, _, rows in results for t in rows])
         if trades:
             try:
                 trades = await validate_canadian_trade_prices(trades)
             except Exception:
-                # Enrichment must never hide a public transaction.
+                # Price enrichment is independent from the filing itself.
                 pass
 
-        cutoff = date.today() - timedelta(days=days)
-        filtered = [
-            trade
-            for trade in trades
-            if trade.trade_date is None or trade.trade_date >= cutoff
-        ]
-        deduplicated = deduplicate_trades(filtered)
-
-        successful = sum(result.succeeded for result in results)
-        stale = sum(result.stale for result in results)
-        count = sum(len(result.trades) for result in results)
         scanned = len(selected)
-
-        if scanned and successful == scanned:
-            marketbeat_status = "available"
-        elif successful or stale:
-            marketbeat_status = "partial"
-        else:
-            marketbeat_status = "unavailable"
-
-        errors = sorted(
-            {
-                result.detail
-                for result in results
-                if not result.succeeded and result.detail
-            }
-        )
-        marketbeat_detail = (
-            f"{successful}/{scanned} titres ont répondu via les pages publiques MarketBeat."
-        )
-        if stale:
-            marketbeat_detail += (
-                f" {stale} résultat(s) antérieur(s) conservé(s)."
-            )
-        if errors:
-            marketbeat_detail += " " + " ".join(errors[:3])
-
-        sources = [
-            InsiderSourceStatus(
-                source="MarketBeat public",
-                status=marketbeat_status,
-                count=count,
-                detail=marketbeat_detail,
-                url=MARKETBEAT_RADAR_URL,
-            ),
-            InsiderSourceStatus(
-                source="SEDI — registre officiel",
-                status="available",
-                count=0,
-                detail=(
-                    "Registre officiel canadien de vérification. "
-                    "Anatole ne collecte pas automatiquement les pages SEDI; "
-                    "chaque transaction MarketBeat conserve un lien de vérification SEDI."
-                ),
-                url=SEDI_URL,
-            ),
-        ]
-
-        automated_succeeded = successful > 0
+        covered = sum(a.succeeded or (b is not None and b.succeeded) for a, b, _ in results)
+        stale = sum(bool(rows) and not a.succeeded and b is not None and not b.succeeded
+                    for a, b, rows in results)
+        sources = []
+        for name, url, attempts in (
+            ("MarketBeat public", MARKETBEAT_RADAR_URL, [a for a, _, _ in results]),
+            ("Yahoo Finance", "https://finance.yahoo.com/", [b for _, b, _ in results if b is not None]),
+        ):
+            if not attempts:
+                continue
+            successes = sum(r.succeeded for r in attempts)
+            count = sum(t.source_name.startswith(name) for t in trades)
+            status = ("available" if successes == len(attempts)
+                      else "partial" if successes or count else "unavailable")
+            detail = f"{successes}/{len(attempts)} titres avec historique exploitable."
+            if name == "MarketBeat public" and monotonic() < self._marketbeat_resume_at:
+                detail += " Accès refusé ou limité. Collecte temporairement suspendue."
+            if count and any(r.stale for r in attempts):
+                detail += " Des résultats antérieurs peuvent être inclus."
+            sources.append(InsiderSourceStatus(
+                source=name, status=status, count=count, detail=detail, url=url,
+            ))
+        sources.append(InsiderSourceStatus(
+            source="SEDI — registre officiel", status="available", count=0,
+            detail="Vérification manuelle uniquement. Aucune collecte automatisée dans SEDI.",
+            url=SEDI_URL,
+        ))
+        message = None
+        if not covered and not trades:
+            message = "Les sources automatisées sont indisponibles. Vérifiez les déclarations dans SEDI."
+        elif covered < scanned:
+            message = f"Couverture partielle. {covered}/{scanned} titres actualisés."
+            if stale:
+                message += f" Résultats antérieurs pour {stale} titre(s)."
+        elif not trades:
+            message = "Aucune opération d’initié observée sur la période dans les historiques disponibles."
         full_snapshot = InsiderSnapshot(
-            trades=deduplicated,
-            summary=summarize_trades(deduplicated),
-            sources=sources,
-            market="Canada",
-            requested_ticker=clean_ticker or None,
-            scanned_symbols=scanned,
-            generated_at=datetime.now(UTC),
-            message=(
-                None
-                if deduplicated
-                else (
-                    "Aucune transaction MarketBeat observée pour les critères sélectionnés."
-                    if automated_succeeded
-                    else (
-                        "MarketBeat public est temporairement indisponible. "
-                        "SEDI reste disponible pour la vérification officielle."
-                    )
-                )
-            ),
+            trades=trades, summary=summarize_trades(trades), sources=sources,
+            market="Canada", requested_ticker=clean_ticker or None,
+            scanned_symbols=scanned, generated_at=datetime.now(UTC), message=message,
+            refresh_after_seconds=CACHE_SECONDS if covered == scanned else MARKETBEAT_FAILED_RETRY_SECONDS,
         )
         self._snapshot_cache[cache_key] = (monotonic(), full_snapshot)
         return full_snapshot.model_copy(

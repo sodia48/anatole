@@ -1,20 +1,56 @@
+import asyncio
+import math
 import re
 import time
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
 
-from app.schemas.watchlist import WatchlistSnapshot, WatchlistSummary
+from app.schemas.watchlist import WatchlistDetail, WatchlistSnapshot, WatchlistSummary
 from app.services.market_data import market_data_service
+from app.services.tsx60 import TSX60
+from app.services.tsx_composite_universe import tsx_composite_universe_service
 
 
 _ALLOWED_TICKER = re.compile(r"^[A-Z0-9.-]{1,15}$")
+
+
+def _key(value: str) -> str:
+    return value.upper().removesuffix(".TO").replace("-", ".")
 
 
 class WatchlistService:
     def __init__(self) -> None:
         self._cache: dict[tuple[str, ...], tuple[float, WatchlistSnapshot]] = {}
         self.cache_seconds = 10
+
+    async def with_details(self, snapshot: WatchlistSnapshot) -> WatchlistSnapshot:
+        """Opt-in only. A regular quote refresh never needs to reload the chart series."""
+        symbols = [item.ticker for item in snapshot.items]
+        sectors = {_key(item.symbol): item.sector for item in TSX60}
+
+        async def composite():
+            if all(_key(ticker) in sectors for ticker in symbols):
+                return []
+            return await asyncio.wait_for(tsx_composite_universe_service.get_constituents(), timeout=4)
+
+        history, constituents = await asyncio.gather(
+            market_data_service.get_history_many_strict(
+                symbols, range_="1mo", interval="1d", concurrency=4, exact_symbols=True
+            ),
+            composite(), return_exceptions=True,
+        )
+        if isinstance(constituents, list):
+            for item in constituents:
+                sectors.setdefault(_key(item.ticker), item.sector)
+        details = {}
+        for symbol in symbols:
+            candles = history.get(symbol, []) if isinstance(history, dict) else []
+            details[symbol] = WatchlistDetail(
+                sector=sectors.get(_key(symbol)),
+                closes=[(c.time, c.close) for c in candles[-21:] if math.isfinite(c.close) and c.close > 0],
+            )
+        return snapshot.model_copy(update={"details": details})
 
     def _clean_tickers(self, tickers: list[str]) -> list[str]:
         cleaned: list[str] = []

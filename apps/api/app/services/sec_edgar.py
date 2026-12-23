@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
+import re
+import unicodedata
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from time import monotonic
@@ -50,6 +54,18 @@ SEC_TICKER_ALIASES = {
     "T": "TU",
     "CCO": "CCJ",
 }
+
+
+def _issuer_key(name: str) -> str:
+    """Compare complete issuer names, allowing legal suffixes and SEC jurisdiction tags."""
+    name = re.sub(r"\s*/[A-Z]{2,3}/?$", "", name.strip().upper())
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    words = re.findall(r"[A-Z0-9]+", plain.replace("&", " AND "))
+    if words and words[0] == "THE":
+        words.pop(0)
+    while words and words[-1] in {"INC", "INCORPORATED", "LTD", "LIMITED", "CORP", "CORPORATION", "CO", "COMPANY"}:
+        words.pop()
+    return " ".join(words)
 
 
 DURATION_CONCEPTS: dict[str, tuple[str, ...]] = {
@@ -200,11 +216,12 @@ class SECEdgarFinancialsProvider:
             float,
             dict[str, tuple[str, str]],
         ] | None = None
-        self._facts_cache: dict[
-            str,
-            tuple[float, dict[str, Any]],
-        ] = {}
-        self._locks: dict[str, asyncio.Lock] = {}
+        # Full Company Facts responses can occupy tens of MiB once decoded.
+        # Keep only the periods used by the application, never the raw filing tree.
+        self._results: dict[str, tuple[float, SECEdgarResult | None]] = {}
+        self.max_results = 32
+        self._facts_slot = asyncio.Lock()
+        self._ticker_slot = asyncio.Lock()
 
     @property
     def headers(self) -> dict[str, str]:
@@ -219,15 +236,10 @@ class SECEdgarFinancialsProvider:
             "Host": "data.sec.gov",
         }
 
-    def _lock_for(self, key: str) -> asyncio.Lock:
-        lock = self._locks.get(key)
-        if lock is None:
-            lock = asyncio.Lock()
-            self._locks[key] = lock
-        return lock
-
     @staticmethod
     def normalize_ticker(ticker: str) -> str:
+        if ticker.strip().upper().startswith("US:"):
+            return ticker.strip().upper()[3:].replace(".", "-")
         value = (
             ticker.strip()
             .upper()
@@ -247,6 +259,12 @@ class SECEdgarFinancialsProvider:
         ):
             return self._ticker_cache[1]
 
+        async with self._ticker_slot:
+            if self._ticker_cache is not None and monotonic() - self._ticker_cache[0] < self.ticker_cache_ttl:
+                return self._ticker_cache[1]
+            return await self._download_tickers()
+
+    async def _download_tickers(self) -> dict[str, tuple[str, str]]:
         headers = dict(self.headers)
         headers["Host"] = "www.sec.gov"
 
@@ -285,46 +303,41 @@ class SECEdgarFinancialsProvider:
     async def resolve_cik(
         self,
         ticker: str,
+        issuer_name: str | None = None,
     ) -> tuple[str, str] | None:
+        # EDGAR's symbol table is US-centric. In particular, Nasdaq:NA
+        # is not National Bank of Canada (NA.TO). Even a configured TSX
+        # alias only identifies a candidate, not an issuer.
+        listing = ticker.strip().upper()
+        if listing.startswith("INTL:") or listing.endswith((".V", ".CN", ".NE")):
+            return None
+        domestic = not listing.startswith("US:")
+        expected = _issuer_key(issuer_name or "")
+        if domestic and (not expected or expected == _issuer_key(listing.removesuffix(".TO"))):
+            return None
         mapping = await self._ticker_map()
-        return mapping.get(self.normalize_ticker(ticker))
+        candidate = mapping.get(self.normalize_ticker(listing))
+        if candidate is None or (domestic and expected != _issuer_key(candidate[1])):
+            return None
+        return candidate
 
     async def _company_facts(
         self,
         cik: str,
     ) -> dict[str, Any]:
-        cached = self._facts_cache.get(cik)
-        now = monotonic()
-
-        if (
-            cached is not None
-            and now - cached[0] < self.facts_cache_ttl
-        ):
-            return cached[1]
-
-        async with self._lock_for(cik):
-            cached = self._facts_cache.get(cik)
-            now = monotonic()
-
-            if (
-                cached is not None
-                and now - cached[0] < self.facts_cache_ttl
-            ):
-                return cached[1]
-
-            async with await asyncio.to_thread(httpx.AsyncClient,
-                headers=self.headers,
-                timeout=25.0,
-                follow_redirects=True,
-            ) as client:
-                response = await client.get(
-                    SEC_FACTS_URL.format(cik=cik)
-                )
+        async with await asyncio.to_thread(httpx.AsyncClient,
+            headers=self.headers,
+            timeout=25.0,
+            follow_redirects=True,
+        ) as client:
+            async with client.stream("GET", SEC_FACTS_URL.format(cik=cik)) as response:
                 response.raise_for_status()
-                payload = await asyncio.to_thread(response.json)
-
-            self._facts_cache[cik] = (monotonic(), payload)
-            return payload
+                data = bytearray()
+                async for chunk in response.aiter_bytes(128 * 1024):
+                    if len(data) + len(chunk) > 32 * 1024 * 1024:
+                        raise ValueError("Oversized SEC filing")
+                    data.extend(chunk)
+        return await asyncio.to_thread(json.loads, data)
 
     @staticmethod
     def _date(value: Any) -> date | None:
@@ -457,7 +470,28 @@ class SECEdgarFinancialsProvider:
         )
 
         rows: dict[date, dict[str, Any]] = {}
-        filed_dates: dict[date, date] = {}
+        filed_dates: dict[tuple[date, str], date] = {}
+
+        def record(row, field, fact, end, value):
+            # Different line items may come from different amendments.
+            filed = self._date(fact.get("filed"))
+            if field in row and (not filed or filed <= filed_dates.get((end, field), date.min)):
+                return
+            if field in {"capital_expenditure", "dividends_paid", "share_repurchases"}:
+                value = -abs(value)
+            accession = str(fact.get("accn") or "")
+            src = FinancialSource(
+                source_type="sec_edgar_xbrl", source_name="SEC EDGAR CompanyFacts XBRL",
+                source_url=self._source_url(cik, accession) if accession else None,
+                filed_at=self._datetime(filed) if filed else None,
+                form=str(fact.get("form") or "") or None, confidence="official",
+                revised=field in row and row[field] != value,
+            )
+            row.setdefault("field_sources", {})[field] = src
+            if "source" not in row or field == "total_revenue":
+                row["source"] = src
+            filed_dates[end, field] = filed or date.min
+            row[field] = value
 
         def accept_unit(field: str, unit: str) -> bool:
             lowered = unit.lower()
@@ -489,7 +523,6 @@ class SECEdgarFinancialsProvider:
                     continue
 
                 end = self._date(fact.get("end"))
-                filed = self._date(fact.get("filed"))
                 value = self._number(fact.get("val"))
 
                 if end is None or value is None:
@@ -504,50 +537,7 @@ class SECEdgarFinancialsProvider:
                     },
                 )
 
-                # La version la plus récemment déposée remplace une
-                # valeur antérieure du même exercice.
-                if (
-                    field not in row
-                    or filed is not None
-                    and filed > filed_dates.get(
-                        end,
-                        date.min,
-                    )
-                ):
-                    if field in {
-                        "capital_expenditure",
-                        "dividends_paid",
-                        "share_repurchases",
-                    }:
-                        value = -abs(value)
-
-                    row[field] = value
-                    filed_dates[end] = filed or date.min
-                    accession = str(fact.get("accn") or "")
-                    row["source"] = FinancialSource(
-                        source_type="sec_edgar_xbrl",
-                        source_name=(
-                            "SEC EDGAR CompanyFacts XBRL"
-                        ),
-                        source_url=(
-                            self._source_url(
-                                cik,
-                                accession,
-                            )
-                            if accession
-                            else None
-                        ),
-                        filed_at=(
-                            self._datetime(filed)
-                            if filed is not None
-                            else None
-                        ),
-                        form=str(
-                            fact.get("form") or ""
-                        )
-                        or None,
-                        confidence="official",
-                    )
+                record(row, field, fact, end, value)
 
         # Remplissage du bilan sur les mêmes dates de clôture.
         for field, tags in INSTANT_CONCEPTS.items():
@@ -579,7 +569,7 @@ class SECEdgarFinancialsProvider:
                 ):
                     continue
 
-                rows[end][field] = value
+                record(rows[end], field, fact, end, value)
 
         output: list[FinancialPeriod] = []
 
@@ -611,6 +601,14 @@ class SECEdgarFinancialsProvider:
                     + (long_debt or 0)
                 )
 
+            sources = row["field_sources"]
+            sources["total_debt"] = sources.pop("_total_debt_direct", None)
+            components = [sources.pop(key) for key in ("_short_term_debt", "_long_term_debt") if key in sources]
+            calculated = row["calculated_fields"] = []
+            if total_debt is not None and direct_debt is None:
+                calculated.append("total_debt")
+                if components and all(part == components[0] for part in components):
+                    sources["total_debt"] = components[0]
             row["total_debt"] = total_debt
             cash = row.get("total_cash")
             row["net_debt"] = (
@@ -620,6 +618,9 @@ class SECEdgarFinancialsProvider:
                 else None
             )
 
+            if row["net_debt"] is not None:
+                calculated.append("net_debt")
+                sources["net_debt"] = sources["total_debt"] if sources["total_debt"] == sources.get("total_cash") else None
             revenue = row.get("total_revenue")
             operating_cash_flow = row.get(
                 "operating_cash_flow"
@@ -630,46 +631,49 @@ class SECEdgarFinancialsProvider:
                 and operating_cash_flow is not None
                 and capex is not None
             ):
+                calculated.append("free_cash_flow")
+                ocf = sources.get("operating_cash_flow")
+                sources["free_cash_flow"] = ocf if ocf == sources.get("capital_expenditure") else None
                 row["free_cash_flow"] = (
                     operating_cash_flow + capex
                 )
 
             output.append(FinancialPeriod(**row))
 
-        limit = 5 if period_type == "annual" else 12
+        limit = 10 if period_type == "annual" else 12
         return output[:limit]
 
     async def get_financials(
         self,
         ticker: str,
+        issuer_name: str | None = None,
     ) -> SECEdgarResult | None:
-        resolved = await self.resolve_cik(ticker)
+        resolved = await self.resolve_cik(ticker, issuer_name)
         if resolved is None:
             return None
 
         cik, entity_name = resolved
-        payload = await self._company_facts(cik)
-
-        annual = await asyncio.to_thread(self._periods,
-            payload,
-            cik,
-            "annual",
-        )
-        quarterly = await asyncio.to_thread(self._periods,
-            payload,
-            cik,
-            "quarterly",
-        )
-
-        if not annual and not quarterly:
-            return None
-
-        return SECEdgarResult(
-            cik=cik,
-            entity_name=entity_name,
-            annual=annual,
-            quarterly=quarterly,
-        )
+        cached = self._results.get(cik)
+        if cached is not None and monotonic() - cached[0] < self.facts_cache_ttl:
+            return deepcopy(cached[1])
+        async with self._facts_slot:
+            # Recheck after waiting. Concurrent page loads share one extraction.
+            cached = self._results.get(cik)
+            if cached is not None and monotonic() - cached[0] < self.facts_cache_ttl:
+                return deepcopy(cached[1])
+            payload = await self._company_facts(cik)
+            reported = payload.get("cik")
+            if reported is not None and str(reported).zfill(10) != cik.zfill(10):
+                raise ValueError("SEC filing CIK mismatch")
+            annual = await asyncio.to_thread(self._periods, payload, cik, "annual")
+            quarterly = await asyncio.to_thread(self._periods, payload, cik, "quarterly")
+            del payload
+            result = SECEdgarResult(cik, entity_name, annual, quarterly) if annual or quarterly else None
+            self._results.pop(cik, None)
+            while len(self._results) >= self.max_results:
+                self._results.pop(next(iter(self._results)))
+            self._results[cik] = (monotonic(), result)
+            return deepcopy(result)
 
 
 sec_edgar_financials_provider = (

@@ -63,6 +63,9 @@ export function WebPerformanceWarmup() {
 
   useEffect(() => {
     if (!backgroundWarmupAllowed()) return;
+    // The observatory already requests its own charts. Do not issue unrelated
+    // snapshots or prefetch a private portfolio while reading public data.
+    if (pathname === "/canada/observatoire" || pathname === "/taux-obligations/marches") return;
 
     const sessionKey = `anatole:warmup:v3iz:${language}`;
     try {

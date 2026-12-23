@@ -120,6 +120,8 @@ def test_cron_reports_partial_sec_when_zip_cannot_repair_it(monkeypatch, failed,
     monkeypatch.setenv("ACCOUNT_DATABASE_URL", "sqlite:///:memory:")
     monkeypatch.setattr(sync, "create_engine", lambda *a, **kw: engine)
     monkeypatch.setattr(sync, "InstitutionStore", lambda _: Store())
+    from unittest.mock import AsyncMock
+    monkeypatch.setattr(sync, "refresh", AsyncMock())
     monkeypatch.setattr(sync, "collect_recent_13f", collect)
     monkeypatch.setattr(sync, "discover_dataset_urls", discover)
     monkeypatch.setattr(sync, "dataset_signature", lambda *a: "same")
@@ -354,6 +356,8 @@ def test_zip_publication_does_not_hide_failed_historical_sec_check(tmp_path, mon
     monkeypatch.setenv("ACCOUNT_DATABASE_URL", "sqlite:///:memory:")
     monkeypatch.setattr(sync, "create_engine", lambda *a, **kw: store.engine)
     monkeypatch.setattr(sync, "InstitutionStore", lambda _: store)
+    from unittest.mock import AsyncMock
+    monkeypatch.setattr(sync, "refresh", AsyncMock())
     monkeypatch.setattr(sync, "collect_recent_13f", collect)
     monkeypatch.setattr(sync, "discover_dataset_urls", lambda _: ["https://www.sec.gov/current.zip", "https://www.sec.gov/previous.zip"])
     monkeypatch.setattr(sync, "dataset_signature", lambda *a: "new")

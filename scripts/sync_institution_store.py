@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "apps" / "api"))
 
 from app.schemas.institutions import InstitutionDetail, InstitutionsSnapshot  # noqa: E402
 from app.services.institution_store import InstitutionStore, snapshot_from_payload  # noqa: E402
+from app.services.institution_funds import refresh  # noqa: E402
 from app.services.institution_collector import collect_recent_13f  # noqa: E402
 
 
@@ -187,7 +188,13 @@ def main() -> int:
                              error_category=type(exc).__name__)
             raise
     finally:
-        engine.dispose()
+        try:
+            if args.if_new and args.current_zip is None and args.current_url is None:
+                print("N-PORT", json.dumps(asyncio.run(refresh(store))), flush=True)
+        except Exception as exc:
+            print(f"N-PORT refresh failed: {type(exc).__name__}", file=sys.stderr)
+        finally:
+            engine.dispose()
 
 
 if __name__ == "__main__":

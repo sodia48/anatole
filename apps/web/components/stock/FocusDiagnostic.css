@@ -43,6 +43,52 @@ details.fd-dimension:not([open]) > :not(summary) { display: none; }
 .fd-measure { display: grid; gap: 6px; padding: 11px; border: 1px solid var(--border); border-radius: 9px; scroll-margin-top: 90px; }
 .fd-value { font-size: 18px; font-weight: 750; }
 .fd-charts { display: grid; gap: 14px; }
+.fd-panel, .fd-panel *, .fd-dialog { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.fd-panel .fd-findingCard[data-kind="strength"] .fd-findingHead {color:var(--positive-text)}
+.fd-panel .fd-findingCard[data-kind="vulnerability"] .fd-findingHead {color:var(--negative-text)}
+.fd-panel .fd-findingGrid,.fd-panel .fd-cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr))}
+.fd-panel :is(a,summary), .fd-dialog a {color:var(--accent-text);text-underline-offset:3px}
+.fd-panel .fd-proof,.ff-financialTable .fd-proof {
+  min-height:36px;max-width:100%;padding:2px 0;border:0;border-radius:3px;background:none;cursor:pointer;
+  font:inherit;color:inherit;text-decoration:underline dotted var(--accent-text);text-underline-offset:5px
+}
+.fd-panel .fd-proof:is(:hover,:focus-visible),.ff-financialTable .fd-proof:is(:hover,:focus-visible) {color:var(--accent-text);text-decoration-style:solid}
+.fd-averages {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--text-secondary)}
+.fd-averages span {padding:5px 9px;background:var(--surface-raised);border-radius:6px;color:var(--text)}
+.fd-panel .fd-research {background:var(--panel-2);padding:clamp(12px,2vw,20px);border-radius:14px;border:1px solid var(--border)}
+.fd-research>header {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fd-research>header h3 {font-size:20px;margin:0}
+.fd-research>div {display:grid;grid-template-columns:8rem minmax(0,1fr) auto;align-items:center;gap:8px 14px;border-top:1px solid var(--border);padding:10px 0}
+.fd-research>div small {display:block;color:var(--text-secondary);font-size:13px}
+.fd-research>div>small {font-weight:650}
+.fd-research>div[data-kind=strength]>small {color:var(--positive-text)}
+.fd-research>div[data-kind=vulnerability]>small {color:var(--negative-text)}
+.fd-research>div>.fd-proof {font-size:17px;font-weight:700}
+.fd-research details {margin-top:12px;font-size:14px}
+.fd-research summary {cursor:pointer;font-weight:600}
+.fd-research>header button,.fd-dialog button {
+  min-height:44px;min-width:44px;border-radius:8px;background:var(--surface-raised);border:1px solid var(--border);
+  color:var(--accent-text);font-weight:650;padding:8px 12px;cursor:pointer
+}
+.fd-dialog {
+  position:fixed;inset:0;margin:auto;width:min(calc(100vw - 24px),540px);max-width:100%;max-height:80dvh;
+  background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:18px;
+  white-space:normal;overflow:auto;font-size:15px;line-height:1.55;text-align:left;font-weight:400;overflow-wrap:anywhere;
+  padding:0 clamp(16px,2vw,24px) 20px;box-shadow:0 16px 70px #0004;box-sizing:border-box
+}
+.fd-dialog::backdrop {background:rgba(4,14,25,.65)}
+.fd-dialog form {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0;background:var(--panel);position:sticky;top:0;font-size:18px}
+.fd-dialog>b {font-size:24px;line-height:1.25}
+.fd-dialog .fd-equation {margin-block:14px;font-size:16px;padding:14px;background:var(--surface-raised);border-left:3px solid var(--accent-text);border-radius:8px}
+.fd-dialog section {border-top:1px solid var(--border);padding:12px 0}
+.fd-dialog section div {font-size:13px;color:var(--text-secondary)}
+.fd-dialog section a {display:inline-block;padding-block:6px}
+.fd-panel .fd-tableWrap :is(td,th):not(:first-child) {text-align:right}
+@media(max-width:580px) {
+  .fd-research>div {grid-template-columns:minmax(0,1fr) auto}
+  .fd-research>div>small {grid-column:1/-1}
+  .fd-research>div>.fd-proof {max-width:110px;min-height:44px}
+}
 .fd-tableWrap { overflow-x: auto; }
 .fd-tableWrap table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
 .fd-tableWrap caption { text-align: left; font-weight: 700; margin-bottom: 6px; }

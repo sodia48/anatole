@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from time import monotonic
 
 from app.core.resilience import AsyncStaleCache
-from app.data.etf_catalog import ETF_CATALOG
 from app.schemas.stocks import Candle, Quote
 from app.schemas.workspace import (
     PortfolioAllocation,
@@ -23,7 +22,7 @@ from app.schemas.workspace import (
 from app.services.market_data import market_data_service
 from app.services.bank_of_canada import bank_of_canada_valet_service
 from app.services.currency_conversion import currency_conversion_service
-from app.services.portfolio_symbols import portfolio_provider_ticker
+from app.services.portfolio_symbols import distinguish_listings, portfolio_provider_ticker
 from app.services.portfolio_intelligence import (
     build_correlation_matrix,
     build_horizon_results,
@@ -34,7 +33,7 @@ from app.services.portfolio_intelligence_v12 import (
     build_attribution, build_correlation_clusters, build_factor_sensitivities,
     build_risk_contributions,
 )
-from app.services.tsx60 import TSX60
+from app.services.portfolio_sectors import direct_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -42,25 +41,9 @@ logger = logging.getLogger(__name__)
 TRADING_DAYS = 252
 RISK_FREE_RATE_PERCENT = 3.0
 
-_TSX_METADATA = {
-    item.symbol: (item.name, item.sector)
-    for item in TSX60
-}
-_ETF_METADATA = {
-    item["ticker"]: (item["name"], item["category"])
-    for item in ETF_CATALOG
-}
-
 
 def _key(value: str) -> str:
     return value.strip().upper().removesuffix(".TO").replace("-", ".")
-
-
-def _metadata(symbol: str, quote: Quote) -> tuple[str, str]:
-    data = _TSX_METADATA.get(symbol) or _ETF_METADATA.get(symbol)
-    if data:
-        return data
-    return quote.name or symbol, "Autres"
 
 
 def _returns(candles: list[Candle]) -> dict[int, float]:
@@ -402,6 +385,7 @@ class PortfolioService:
         fast: bool = False,
     ) -> PortfolioSnapshot:
         started_at = monotonic()
+        request = request.model_copy(update={"positions": distinguish_listings(request.positions)})
         symbols = [item.symbol for item in request.positions]
         provider_symbols = {
             item.symbol: portfolio_provider_ticker(item.symbol, item.market)
@@ -470,8 +454,13 @@ class PortfolioService:
         quote_by_symbol = {_key(item.symbol): item for item in quotes}
         quote_by_symbol.update({_key(item.ticker): item for item in quotes})
 
+        exact = {item.ticker.upper(): item for item in quotes}
+        ambiguous = {key.split(":", 1)[1] for key in symbols if ":" in key}
         position_quotes = {
-            item.symbol: quote_by_symbol.get(_key(history_tickers[item.symbol]))
+            item.symbol: exact.get(history_tickers[item.symbol].upper()) or (
+                None if item.symbol.split(":")[-1] in ambiguous
+                else quote_by_symbol.get(_key(history_tickers[item.symbol]))
+            )
             for item in request.positions
         }
 
@@ -531,15 +520,24 @@ class PortfolioService:
             average_volume = _average_volume(candles)
             relative_volume = quote.volume / average_volume if average_volume else None
             momentum = _momentum(candles)
-            name, sector = _metadata(item.symbol, quote)
+            name, sector = direct_metadata(item.symbol, item.market, quote.name)
             market_fx_rate = fx_rates.get(quote.currency)
             cost_currency = quote.native_currency or quote.currency
-            cost_fx_rate = fx_rates.get(cost_currency)
+            cost_fx_rate = (
+                quote.fx_rate_to_cad if quote.currency == request.base_currency == "CAD"
+                and cost_currency != "CAD" and quote.fx_rate_to_cad
+                else fx_rates.get(cost_currency)
+            )
             if market_fx_rate is None or cost_fx_rate is None:
                 continue
-            cost_basis = item.quantity * item.average_cost * cost_fx_rate
+            known = not item.statement or (
+                item.statement.cost_known and item.statement.currency == cost_currency
+            )
+            if not known:
+                notes.append(f"{item.symbol} · Coût inconnu ou devise différente. Gain latent non calculé.")
+            cost_basis = item.quantity * item.average_cost * cost_fx_rate if known else None
             market_value = item.quantity * quote.price * market_fx_rate
-            pnl = market_value - cost_basis
+            pnl = market_value - cost_basis if cost_basis is not None else None
             raw_positions.append(
                 {
                     "input": item,
@@ -561,10 +559,8 @@ class PortfolioService:
             float(item["market_value"])
             for item in raw_positions
         )
-        total_cost_basis = sum(
-            float(item["cost_basis"])
-            for item in raw_positions
-        )
+        complete_costs = bool(raw_positions) and all(row["cost_basis"] is not None for row in raw_positions)
+        total_cost_basis = sum(float(row["cost_basis"]) for row in raw_positions) if complete_costs else None
         positions: list[PortfolioPositionSnapshot] = []
 
         for raw in raw_positions:
@@ -574,8 +570,8 @@ class PortfolioService:
             assert hasattr(item, "symbol")
             assert isinstance(quote, Quote)
             market_value = float(raw["market_value"])
-            cost_basis = float(raw["cost_basis"])
-            pnl = float(raw["pnl"])
+            cost_basis = float(raw["cost_basis"]) if raw["cost_basis"] is not None else None
+            pnl = float(raw["pnl"]) if raw["pnl"] is not None else None
             weight = (
                 market_value / total_market_value * 100
                 if total_market_value
@@ -600,15 +596,15 @@ class PortfolioService:
                     native_price=round(
                         quote.price / quote.fx_rate_to_cad,
                         4,
-                    ) if quote.fx_rate_to_cad else round(quote.price, 4),
+                    ) if quote.fx_rate_to_cad and quote.currency == "CAD" else round(quote.price, 4),
                     quantity=item.quantity,
-                    average_cost=item.average_cost,
+                    average_cost=item.average_cost if cost_basis is not None else None,
                     price=round(quote.price, 4),
                     fx_rate=round(float(raw["cost_fx_rate"]), 6),
-                    cost_basis=round(cost_basis, 2),
+                    cost_basis=round(cost_basis, 2) if cost_basis is not None else None,
                     market_value=round(market_value, 2),
-                    unrealized_pnl=round(pnl, 2),
-                    unrealized_pnl_percent=(round(value, 2) if (value := _pnl_percent(pnl, cost_basis)) is not None else None),
+                    unrealized_pnl=round(pnl, 2) if pnl is not None else None,
+                    unrealized_pnl_percent=(round(value, 2) if pnl is not None and (value := _pnl_percent(pnl, cost_basis)) is not None else None),
                     day_pnl=round(
                         item.quantity * quote.change * float(raw["fx_rate"]),
                         2,
@@ -626,7 +622,7 @@ class PortfolioService:
             )
 
         positions.sort(key=lambda item: item.market_value, reverse=True)
-        total_pnl = sum(item.unrealized_pnl for item in positions)
+        total_pnl = sum(item.unrealized_pnl for item in positions) if complete_costs else None
         total_day_pnl = sum(item.day_pnl for item in positions)
 
         weights = {
@@ -739,9 +735,9 @@ class PortfolioService:
             benchmark=request.benchmark,
             benchmark_name="S&P/TSX Composite",
             total_market_value=round(total_market_value, 2),
-            total_cost_basis=round(total_cost_basis, 2),
-            total_unrealized_pnl=round(total_pnl, 2),
-            total_unrealized_pnl_percent=(round(value, 2) if (value := _pnl_percent(total_pnl, total_cost_basis)) is not None else None),
+            total_cost_basis=round(total_cost_basis, 2) if complete_costs else None,
+            total_unrealized_pnl=round(total_pnl, 2) if complete_costs else None,
+            total_unrealized_pnl_percent=(round(value, 2) if complete_costs and (value := _pnl_percent(total_pnl, total_cost_basis)) is not None else None),
             total_day_pnl=round(total_day_pnl, 2),
             total_day_change_percent=round(
                 total_day_pnl / max(total_market_value - total_day_pnl, 1) * 100,

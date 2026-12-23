@@ -463,6 +463,12 @@ class AsyncStaleCache(Generic[K, T]):
                         value=remote.value,
                         age_seconds=remote_age,
                     )
+                    # Public series loaders compare the incoming batch with
+                    # the last verified one even on a process's first request.
+                    if getattr(self._remote_backend, "warm_before_load", False):
+                        current_age = self._age(key, monotonic())
+                        if current_age is None or current_age > remote_age:
+                            self.store(key, remote.value, age_seconds=remote_age)
 
         try:
             value = await loader()

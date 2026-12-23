@@ -10,25 +10,19 @@ import type {
 } from "./types";
 import "./FocusPro.css";
 
-type DrawingToolDefinition = {
-  id: DrawingTool;
-  label: readonly [string, string];
-  icon: string;
-};
-
-const TOOLS: readonly DrawingToolDefinition[] = [
-  { id: "cursor", label: ["Curseur", "Cursor"], icon: "MousePointer2" },
-  { id: "trendline", label: ["Tendance", "Trend line"], icon: "TrendingUp" },
-  { id: "horizontal_line", label: ["Horizontale", "Horizontal line"], icon: "Minus" },
-  { id: "vertical_line", label: ["Verticale", "Vertical line"], icon: "Columns3" },
-  { id: "ray", label: ["Rayon", "Ray"], icon: "MoveRight" },
-  { id: "rectangle", label: ["Rectangle", "Rectangle"], icon: "Square" },
-  { id: "parallel_channel", label: ["Canal parallèle", "Parallel channel"], icon: "Columns3" },
-  { id: "fib_retracement", label: ["Retracement Fibonacci", "Fibonacci retracement"], icon: "Percent" },
-  { id: "fib_extension", label: ["Extension Fibonacci", "Fibonacci extension"], icon: "TrendingUp" },
-  { id: "price_range", label: ["Plage de prix", "Price range"], icon: "Ruler" },
-  { id: "date_range", label: ["Plage de dates", "Date range"], icon: "CalendarDays" },
-  { id: "text", label: ["Texte", "Text"], icon: "Type" },
+const TOOLS: readonly [DrawingTool, string, string, string][] = [
+  ["cursor", "Curseur", "Cursor", "MousePointer2"],
+  ["trendline", "Tendance", "Trend line", "TrendingUp"],
+  ["horizontal_line", "Horizontale", "Horizontal line", "Minus"],
+  ["vertical_line", "Verticale", "Vertical line", "Columns3"],
+  ["ray", "Rayon", "Ray", "MoveRight"],
+  ["rectangle", "Rectangle", "Rectangle", "Square"],
+  ["parallel_channel", "Canal parallèle", "Parallel channel", "Columns3"],
+  ["fib_retracement", "Retracement Fibonacci", "Fibonacci retracement", "Percent"],
+  ["fib_extension", "Extension Fibonacci", "Fibonacci extension", "TrendingUp"],
+  ["price_range", "Plage de prix", "Price range", "Ruler"],
+  ["date_range", "Plage de dates", "Date range", "CalendarDays"],
+  ["text", "Texte", "Text", "Type"],
 ] as const;
 
 export function FocusDrawingToolbar({
@@ -70,18 +64,19 @@ export function FocusDrawingToolbar({
 }) {
   return (
     <aside className="fp-drawingToolbar" aria-label={pick(language, "Outils de dessin", "Drawing tools")}>
-      {TOOLS.map((tool) => {
+      {TOOLS.map(([id, fr, en, icon]) => {
+        const label = pick(language, fr, en);
         return (
           <button
-            key={tool.id}
+            key={id}
             type="button"
-            className={`fp-iconButton ${activeTool === tool.id ? "fp-buttonActive" : ""}`}
-            aria-label={pick(language, tool.label[0], tool.label[1])}
-            aria-pressed={activeTool === tool.id}
-            title={pick(language, tool.label[0], tool.label[1])}
-            onClick={() => onTool(tool.id)}
+            className={`fp-iconButton ${activeTool === id ? "fp-buttonActive" : ""}`}
+            aria-label={label}
+            aria-pressed={activeTool === id}
+            title={label}
+            onClick={() => onTool(id)}
           >
-            <FocusGlyph name={tool.icon} size={15} />
+            <FocusGlyph name={icon} size={15} />
           </button>
         );
       })}
@@ -98,18 +93,24 @@ export function FocusDrawingToolbar({
         <option value="ohlc">O</option>
         <option value="high_low">H/L</option>
       </select>
-      <button className="fp-iconButton" type="button" onClick={onUndo} disabled={!canUndo} aria-label={pick(language, "Annuler", "Undo")}><FocusGlyph name="Undo2" /></button>
-      <button className="fp-iconButton" type="button" onClick={onRedo} disabled={!canRedo} aria-label={pick(language, "Rétablir", "Redo")}><FocusGlyph name="Redo2" /></button>
-      <button className="fp-iconButton" type="button" onClick={onDuplicate} disabled={!selected} aria-label={pick(language, "Dupliquer", "Duplicate")}><FocusGlyph name="Copy" /></button>
-      <button className={`fp-iconButton ${selected?.locked ? "fp-buttonActive" : ""}`} type="button" onClick={onToggleLock} disabled={!selected} aria-label={pick(language, "Verrouiller", "Lock")}><FocusGlyph name="Lock" /></button>
-      <button className={`fp-iconButton ${selected?.hidden ? "fp-buttonActive" : ""}`} type="button" onClick={onToggleHidden} disabled={!selected} aria-label={pick(language, "Masquer", "Hide")}><FocusGlyph name="EyeOff" /></button>
-      <button className="fp-iconButton" type="button" onClick={onDelete} disabled={!selected} aria-label={pick(language, "Supprimer", "Delete")}><FocusGlyph name="Trash2" /></button>
+      {([
+        ["Undo2", "Annuler", "Undo", onUndo, !canUndo],
+        ["Redo2", "Rétablir", "Redo", onRedo, !canRedo],
+        ["Copy", "Dupliquer", "Duplicate", onDuplicate, !selected],
+        ["Lock", "Verrouiller", "Lock", onToggleLock, !selected, selected?.locked],
+        ["EyeOff", "Masquer", "Hide", onToggleHidden, !selected, selected?.hidden],
+        ["Trash2", "Supprimer", "Delete", onDelete, !selected],
+      ] as const).map(([icon, fr, en, run, disabled, active]) => (
+        <button key={icon} type="button" className={active ? "fp-iconButton fp-buttonActive" : "fp-iconButton"}
+          onClick={run} disabled={disabled} aria-label={pick(language, fr, en)} aria-pressed={active}>
+          <FocusGlyph name={icon} />
+        </button>
+      ))}
       <span className="fp-drawingCount">{drawingsCount}/50</span>
       {selected?.tool.startsWith("fib_") ? (
         <input
           key={selected.id}
           className="fp-input"
-          style={{ width: 38, padding: 3, fontSize: 8 }}
           defaultValue={selected.fib_levels.join(",")}
           title={pick(language, "Niveaux Fibonacci séparés par des virgules", "Comma-separated Fibonacci levels")}
           aria-label={pick(language, "Niveaux Fibonacci", "Fibonacci levels")}
@@ -126,8 +127,9 @@ export function FocusDrawingToolbar({
         <input
           key={selected.id}
           className="fp-input"
-          style={{ width: 38, padding: 3, fontSize: 8 }}
+          maxLength={200}
           defaultValue={selected.text ?? ""}
+          onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
           aria-label={pick(language, "Texte du dessin", "Drawing text")}
           onBlur={(event) => onText(event.target.value.slice(0, 200))}
         />

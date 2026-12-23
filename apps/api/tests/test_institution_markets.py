@@ -52,6 +52,7 @@ def test_current_edgar_skips_zip_and_keeps_alert_exit_code(tmp_path, monkeypatch
     monkeypatch.setattr(sync, "create_engine", lambda *a, **kw: store.engine)
     monkeypatch.setattr(sync, "InstitutionStore", lambda _: store)
     monkeypatch.setattr(sync, "collect_recent_13f", collect)
+    monkeypatch.setattr(sync, "refresh", collect)
     monkeypatch.setattr(sync, "discover_dataset_urls", lambda _: pytest.fail("Redundant ZIP scan"))
     assert sync.main() == failures
 

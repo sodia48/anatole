@@ -127,6 +127,8 @@ jobs:
         run: pnpm test:e2e
       - name: Validate dated Funds data on desktop, iPhone and Android
         run: pnpm exec playwright test --config tests/e2e/funds-verified.config.ts --workers=2 --reporter=list
+      - name: Verify fixed-income SSR, exports and sensitivity on all three devices
+        run: pnpm exec playwright test --config tests/e2e/fixed-income.config.ts --workers=2 --reporter=list
       - uses: actions/upload-artifact@v4
         if: always()
         with:

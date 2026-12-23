@@ -433,3 +433,28 @@ test("le tableau de qualité distingue visiteur, utilisateur et administrateur",
     password, confirmation: "SUPPRIMER",
   } })).status()).toBe(204);
 });
+
+test("5N Plus · fonds séparés et précision au clavier", async ({ page }) => {
+  await page.route("**/discovery/institutions/markets?**", route => {
+    const q = new URL(route.request().url()).searchParams.get("q");
+    return route.fulfill({json:{
+      period:"2026-09-30", periods:["2026-09-30"], disclosures:[], more:false, results:[],
+      funds:q === "5N+" ? [{
+        manager:"Tema Space Innovators ETF", series:"S000102192", issuer:"5N Plus Inc", cusip:"33833X101",
+        shares:"1744151.000000000000", usd:"32090515.890000000000", observed:"2026-08-31",
+        filed:"2026-10-30", source:"https://www.sec.gov/Archives/edgar/data/1944285/000119312526441388/primary_doc.xml",
+      }] : [],
+    }});
+  });
+  await page.goto("/institutions");
+  await page.getByRole("button",{name:"Titres",exact:true}).click();
+  await page.getByLabel("Ticker ou CUSIP").fill("5N+");
+  const card = page.locator("article").filter({hasText:"Tema Space Innovators ETF"});
+  await expect(card).toContainText("32,09 M$ US");
+  await expect(card).toContainText("1,74 M");
+  const value = card.locator("b [data-full]");
+  await value.focus();
+  await expect(value).toHaveAttribute("data-full", /32\s090\s515,89/);
+  await expect(card.getByRole("link")).toContainText("2026-10-30");
+  await expect(card).toContainText("2026-08-31");
+});

@@ -50,6 +50,22 @@
 }
 
 .ff-financialTableWrap { max-width: 100%; overflow-x: auto; }
+.ff-columns {margin:12px 0;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.ff-columns summary {cursor:pointer;font-size:14px;color:var(--accent-text);padding:12px 16px;min-height:44px;font-weight:650}
+.ff-columns>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));padding:0 14px 12px;font-size:14px}
+.ff-columns label {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.ff-columns input {width:18px;height:18px;accent-color:var(--accent-text)}
+.ff-financialTableWrap[data-mode=table] {max-height:70vh;overflow:auto}
+.ff-financialTableWrap[data-mode=table] table.ff-financialTable {font-size:14px;border-collapse:separate;border-spacing:0;min-width:100%;font-variant-numeric:tabular-nums}
+.ff-financialTableWrap[data-mode=table] .ff-financialTable th {background:var(--panel);position:sticky;left:0;z-index:1;border-bottom:1px solid var(--border)}
+.ff-financialTableWrap[data-mode=table] .ff-financialTable thead th {top:0;left:auto;z-index:2;background:var(--surface-raised)}
+.ff-financialTableWrap[data-mode=table] .ff-financialTable thead th:first-child {z-index:3;left:0}
+.ff-financialTableWrap[data-mode=table] .ff-financialTable tbody th {max-width:180px;white-space:normal;overflow-wrap:anywhere;min-width:110px}
+.ff-financialTableWrap[data-mode=table] .ff-financialTable td {border-bottom:1px solid var(--border)}
+.ff-financialTableWrap .ff-financialTable th button {color:var(--accent-text);background:none;border:0;padding:6px;min-height:42px;cursor:pointer;font:inherit}
+.ff-financialTableWrap .ff-financialTable th button[aria-pressed=true] {text-decoration:underline;text-underline-offset:5px}
+.ff-financialTableWrap .ff-financialTable th button:disabled {opacity:.7;cursor:default}
+.ff-financialTableWrap[data-mode=table] .ff-financialTable tbody tr:is(:hover,:focus-within) td {background:var(--surface-raised)}
 .ff-financialTable { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 11px; text-align: right; color: var(--text); }
 .ff-financialTable[data-view="income"] { min-width: 1320px; }
 .ff-financialTable[data-view="balance"] { min-width: 1180px; }

@@ -11,6 +11,15 @@ import type { TerminalRadarPreset } from "@anatole/shared";
 
 export const WORKSPACE_SYNC_EVENT = "anatole-workspace-sync-applied";
 
+export type CockpitLayout = {name: string; template: number; widgets: string[]; half: string[]};
+export type WatchAnnotation = {note: string; label: string; color: string};
+export type CockpitPreferences = {
+  active: number;
+  layouts: Record<string, CockpitLayout>;
+  notes: Record<string, WatchAnnotation>;
+  updated: number;
+};
+
 export type SyncedPreferences = {
   theme: "dark" | "blue";
   density: "comfortable" | "compact";
@@ -28,6 +37,7 @@ export type SyncedWorkspaceData = {
   advisor_profile: AdvisorProfile | null;
   advisor_workspace: Record<string, unknown>;
   cockpit_universe: "tsx60" | "composite" | "tsxv";
+  pro_cockpit?: CockpitPreferences | null;
   comparator_symbols: string[];
   focus_layouts: FocusLayout[];
   focus_scripts: FocusScript[];
@@ -47,11 +57,35 @@ const KEYS = {
   advisor_profile: "anatole:advisor-profile:v1",
   advisor_workspace: "anatole:advisor-workspace:v4",
   cockpit_universe: "anatole-cockpit-universe",
+  pro_cockpit: "anatole:cockpit:v1",
   comparator_symbols: "anatole:comparison-symbols:v1",
   focus_layouts: "anatole:focus-layouts:v1",
   focus_scripts: "anatole:focus-scripts:v1",
   terminal_presets: "anatole:terminal-presets:v1",
 } as const;
+
+// Anonymous annotations must never be merged into a signed-in workspace.
+export const cockpitKey = (owner?: string) => KEYS.pro_cockpit + (owner ? ":account:" + owner : ":guest");
+
+export function parseCockpit(raw: string | null): CockpitPreferences {
+  const data = parseJson<CockpitPreferences | null>(raw, null);
+  return data?.layouts && data.notes && Number.isInteger(data.active)
+    ? data : {active: 0, layouts: {}, notes: {}, updated: 0};
+}
+
+// Save against the current owner's latest copy, even if a quote refresh or
+// a second tab updated another security since the editor was opened.
+export function saveLocalCockpit(key: string, patch: Partial<CockpitPreferences>) {
+  const store = window.localStorage;
+  const current = parseCockpit(store.getItem(key));
+  const data = {
+    ...current, ...patch,
+    notes: {...current.notes, ...patch.notes},
+    updated: Math.max(Date.now(), (current.updated || 0) + 1),
+  };
+  store.setItem(key, JSON.stringify(data));
+  window.dispatchEvent(new Event("anatole:layout"));
+}
 
 const DEFAULT_PREFERENCES: SyncedPreferences = {
   theme: "dark",
@@ -92,11 +126,12 @@ function portfolio(value: unknown): PortfolioPositionInput[] {
     const market = item.market === "US" || item.market === "INTL" ? item.market : "CA";
     const quantity = Number(item.quantity);
     const averageCost = Number(item.average_cost);
-    if (!symbol || seen.has(symbol) || quantity <= 0 || averageCost < 0) continue;
-    seen.add(symbol);
-    output.push({ symbol, quantity, average_cost: averageCost, market });
+    const key = portfolioIdentity({ ...item, market, symbol, quantity, average_cost: averageCost });
+    if (!symbol || seen.has(key) || !Number.isFinite(quantity) || !Number.isFinite(averageCost) || quantity <= 0 || averageCost < 0) continue;
+    seen.add(key);
+    output.push({ ...item, symbol, quantity, average_cost: averageCost, market });
   }
-  return output.slice(0, 30);
+  return checkedPortfolio(output);
 }
 
 function alerts(value: unknown): AlertRule[] {
@@ -255,6 +290,7 @@ export function emptyWorkspace(): SyncedWorkspaceData {
     advisor_profile: null,
     advisor_workspace: {},
     cockpit_universe: "tsx60",
+    pro_cockpit: null,
     comparator_symbols: [],
     focus_layouts: [],
     focus_scripts: [],
@@ -262,7 +298,7 @@ export function emptyWorkspace(): SyncedWorkspaceData {
   };
 }
 
-export function readLocalWorkspace(): LocalWorkspaceSnapshot {
+export function readLocalWorkspace(owner?: string): LocalWorkspaceSnapshot {
   if (typeof window === "undefined") {
     const data = emptyWorkspace();
     return {
@@ -274,9 +310,11 @@ export function readLocalWorkspace(): LocalWorkspaceSnapshot {
   }
 
   const raw = Object.fromEntries(
-    Object.entries(KEYS).map(([key, storageKey]) => [key, window.localStorage.getItem(storageKey)]),
+    Object.entries(KEYS).map(([key, storageKey]) => [key, window.localStorage.getItem(key === "pro_cockpit" ? cockpitKey(owner) : storageKey)]),
   ) as Record<keyof typeof KEYS, string | null>;
 
+  const activeOwner = window.localStorage.getItem("anatole:portfolio:owner");
+  if (activeOwner && activeOwner !== owner) raw.portfolio = null;
   const universe = raw.cockpit_universe === "composite" || raw.cockpit_universe === "tsxv"
     ? raw.cockpit_universe
     : "tsx60";
@@ -289,6 +327,7 @@ export function readLocalWorkspace(): LocalWorkspaceSnapshot {
       advisor_profile: parseJson<AdvisorProfile | null>(raw.advisor_profile, null),
       advisor_workspace: parseJson<Record<string, unknown>>(raw.advisor_workspace, {}),
       cockpit_universe: universe,
+      pro_cockpit: parseJson<CockpitPreferences | null>(raw.pro_cockpit, null),
       comparator_symbols: symbols(parseJson(raw.comparator_symbols, []), 5),
       focus_layouts: focusLayouts(parseJson(raw.focus_layouts, [])),
       focus_scripts: focusScripts(parseJson(raw.focus_scripts, [])),
@@ -300,8 +339,13 @@ export function readLocalWorkspace(): LocalWorkspaceSnapshot {
   };
 }
 
+function checkedPortfolio(items: PortfolioPositionInput[]) {
+  if (items.length > 100) throw new RangeError("Portefeuille · 100 positions maximum");
+  return items;
+}
+
 function portfolioIdentity(item: PortfolioPositionInput): string {
-  return `${item.market ?? "CA"}:${item.symbol}`;
+  return `${item.account ?? ""}:${item.market ?? "CA"}:${item.symbol}`;
 }
 
 function mergeBySymbol(
@@ -311,7 +355,7 @@ function mergeBySymbol(
   const values = new Map<string, PortfolioPositionInput>();
   for (const item of remote) values.set(portfolioIdentity(item), item);
   for (const item of local) values.set(portfolioIdentity(item), item);
-  return [...values.values()].slice(0, 30);
+  return checkedPortfolio([...values.values()]);
 }
 
 function mergeAlerts(remote: AlertRule[], local: AlertRule[]): AlertRule[] {
@@ -343,6 +387,8 @@ export function mergeWorkspace(
     cockpit_universe: local.present.cockpit_universe
       ? local.data.cockpit_universe
       : remote.cockpit_universe,
+    pro_cockpit: (local.data.pro_cockpit?.updated ?? 0) > (remote.pro_cockpit?.updated ?? 0)
+      ? local.data.pro_cockpit : remote.pro_cockpit ?? null,
     comparator_symbols: symbols(
       [...remote.comparator_symbols, ...local.data.comparator_symbols],
       5,
@@ -370,8 +416,11 @@ function mergeById<T extends { id: string }>(
   return [...values.values()].slice(0, max);
 }
 
-export function writeLocalWorkspace(data: SyncedWorkspaceData): void {
+export function writeLocalWorkspace(data: SyncedWorkspaceData, owner?: string): void {
   if (typeof window === "undefined") return;
+  const active = window.localStorage.getItem("anatole:portfolio:owner");
+  if (owner && active !== null && active !== owner) return;
+  checkedPortfolio(data.portfolio);
   window.localStorage.setItem(KEYS.watchlist, JSON.stringify(data.watchlist));
   window.localStorage.setItem(KEYS.portfolio, JSON.stringify(data.portfolio));
   window.localStorage.setItem(KEYS.alerts, JSON.stringify(data.alerts));
@@ -390,6 +439,12 @@ export function writeLocalWorkspace(data: SyncedWorkspaceData): void {
   }
   window.localStorage.setItem(KEYS.advisor_workspace, JSON.stringify(data.advisor_workspace ?? {}));
   window.localStorage.setItem(KEYS.cockpit_universe, data.cockpit_universe);
+  if (data.pro_cockpit) {
+    const key = cockpitKey(owner);
+    if (data.pro_cockpit.updated >= parseCockpit(window.localStorage.getItem(key)).updated) {
+      window.localStorage.setItem(key, JSON.stringify(data.pro_cockpit));
+    }
+  }
   window.localStorage.setItem(KEYS.comparator_symbols, JSON.stringify(data.comparator_symbols));
   window.localStorage.setItem(KEYS.focus_layouts, JSON.stringify((data.focus_layouts ?? []).slice(0, 10)));
   window.localStorage.setItem(KEYS.focus_scripts, JSON.stringify((data.focus_scripts ?? []).slice(0, 10)));
@@ -400,4 +455,21 @@ export function writeLocalWorkspace(data: SyncedWorkspaceData): void {
 
 export function workspaceFingerprint(data: SyncedWorkspaceData): string {
   return JSON.stringify(data);
+}
+
+// The legacy active key is also consumed by Focus and the economic simulator.
+// Park unsent edits under their owner before switching the active workspace.
+export function switchPortfolio(owner = "") {
+  const storage = window.localStorage;
+  const marker = "anatole:portfolio:owner";
+  const previous = storage.getItem(marker) ?? "";
+  if (previous === owner) return;
+  const key = KEYS.portfolio;
+  const saved = storage.getItem(key);
+  if (previous && saved) storage.setItem(key + ":" + previous, saved);
+  const next = owner ? storage.getItem(key + ":" + owner) : null;
+  if (previous || next) storage.setItem(key, next || "[]");
+  storage.setItem(marker, owner);
+  for (const name of ["snapshot:v2", "history:v1", "snapshot:v3", "history:v2"]) storage.removeItem("anatole:portfolio:" + name);
+  window.dispatchEvent(new CustomEvent(WORKSPACE_SYNC_EVENT));
 }

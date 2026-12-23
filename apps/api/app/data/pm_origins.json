@@ -1,0 +1,1084 @@
+{
+  "AIMCo": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.aimco.ca/contact"
+  },
+  "AQC Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://aqccapital.ca/nous-joindre/"
+  },
+  "ATCO Ltd.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.atco.com/content/dam/atco-website/en-ca/web/assets/investors/atco-2025-ye-aif.pdf#page=3"
+  },
+  "Accel": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/accel/"
+  },
+  "Advent Life Sciences": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "PE",
+    "url": "https://adventls.com/advent-life-sciences-appoints-gail-jermyn-as-investor-relations-partner/"
+  },
+  "Agilent Technologies": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.agilent.com/about/companyinfo/agilent-fact-sheet.pdf#page=1"
+  },
+  "Air France-KLM": {
+    "checked": "2026-12-21",
+    "country": "FR",
+    "type": "Industry",
+    "url": "https://www.airfranceklm.com/sites/default/files/2026-06/articles-of-incorporation-060326.pdf#page=1"
+  },
+  "Airbus": {
+    "checked": "2026-12-21",
+    "country": "FR",
+    "domicile": "NL",
+    "type": "Industry",
+    "url": "https://www.airbus.com/en/airbus-contact-us"
+  },
+  "Albemarle Corporation": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/915913/000091591324000016/alb-20231231.htm"
+  },
+  "Alberta Enterprise Corporation": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Public",
+    "url": "https://www.alberta-enterprise.ca/"
+  },
+  "Alberta Teachers’ Retirement Fund Board": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.atrf.com/contact/"
+  },
+  "Autodesk": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/769397/000076939720000013/adsk-0131202010xk.htm"
+  },
+  "B2Gold": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1429937/000110465926026310/tm266740d1_ex99-1.htm"
+  },
+  "BDC": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital IT Venture Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Cleantech Practice": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Climate Tech Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Deep Tech Venture Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Growth & Transition Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Growth Equity Partners Fund II": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Seed Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – StrongNorth Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Thrive Venture Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – VCCI": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Capital – Women in Technology Venture Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Industrial Innovation Venture Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Industrial, Clean, and Energy Technology Venture Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "BDC",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC Thrive Lab": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "BDC",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BDC – Cleantech Practice": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "BDC",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/business-centres/quebec"
+  },
+  "BMO Financial Group": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.sec.gov/Archives/edgar/data/927971/000119312525308014/d50246dex991.pdf#page=140"
+  },
+  "Bain Capital Ventures": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/bain-capital/"
+  },
+  "Banque Nationale du Canada": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.nbc.ca/content/dam/bnc/a-propos-de-nous/relations-investisseurs/fonds-propres-et-dette/2026/na-callable-rate-notes-us63305mq206.pdf#page=38"
+  },
+  "Banque Royale du Canada": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.sec.gov/Archives/edgar/data/1000275/000119312526485878/d103274dex1.htm"
+  },
+  "Barclays Bank": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "Bank",
+    "url": "https://www.sec.gov/Archives/edgar/data/312070/000031207026000006/bbplc-20251231.htm"
+  },
+  "Bessemer Venture Partners": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/bessemer-venture-partners/"
+  },
+  "BlackRock": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/2012383/000119312526071966/blk-20251231.htm"
+  },
+  "Blue Earth Capital": {
+    "checked": "2026-12-21",
+    "country": "CH",
+    "type": "PE",
+    "url": "https://blueearth.capital/contact/"
+  },
+  "British Columbia Investment Management Corporation": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.bci.ca/about/about-bci/"
+  },
+  "CIBC": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "CIBC",
+    "type": "Bank",
+    "url": "https://www.cibc.com/content/dam/cibc-public-assets/about-cibc/investor-relations/pdfs/quarterly-results/2026/2026-annual-info-form-en.pdf#page=5"
+  },
+  "CIBC Innovation Banking": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "CIBC",
+    "manager": "CIBC",
+    "type": "Bank",
+    "url": "https://www.cibc.com/content/dam/cibc-public-assets/about-cibc/investor-relations/pdfs/quarterly-results/2026/2026-annual-info-form-en.pdf#page=5"
+  },
+  "CNP Assurances": {
+    "checked": "2026-12-21",
+    "country": "FR",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1616926/000144554614005122/s487.txt"
+  },
+  "CPP Investments": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "CPP Investments",
+    "type": "Pension",
+    "url": "https://www.cppinvestments.com/wp-content/uploads/attachments/NewsRelease_Inkia_Feb12_2026_EN.pdf#page=2"
+  },
+  "CTI Life Sciences": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "CTI Life Sciences",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/bdc-capital/venture-capital/portfolio/cti-life-sciences"
+  },
+  "CTI Life Sciences Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "CTI Life Sciences",
+    "type": "VC",
+    "url": "https://www.newswire.ca/news-releases/cti-life-sciences-fund-successfully-raises-100-million-as-a-first-tranche-of-its-third-venture-capital-fund-842605160.html"
+  },
+  "Canada Life": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.canadalife.com/content/dam/canadalife/documents/corporate/annual-reports/cl-q3-2026-financials-en.pdf#page=8"
+  },
+  "Canadian Business Growth Fund": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://cbgf.com/news-insights/george-rossolatos-podcast-interview-on-viewsfromthemarket-hosted-by-mario-nigro-of-stikeman-elliott-llp/"
+  },
+  "Capital One": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.capitalone.com/about/corporate-information/corporate-offices/?v=1785888000071"
+  },
+  "Capital régional et coopératif Desjardins": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Desjardins",
+    "type": "PE",
+    "url": "https://www.desjardins.com/content/dam/pdf/en/about-us/investor-relations/financial-reports/2026/mcd-quarterly-report-q3-2026.pdf#page=61"
+  },
+  "CapitalG": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/capitalg/"
+  },
+  "Charles River Laboratories": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1100682/000110068225000011/crl-20241228.htm"
+  },
+  "Citi Ventures": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.weforum.org/organizations/citi-ventures/"
+  },
+  "Cycle Capital Management": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://impulse-foundation.com/solutions/ecosystem/cycle-capital-management"
+  },
+  "DCVC": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/dcvc/"
+  },
+  "Delta Air Lines": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://news.delta.com/corporate-stats-and-facts"
+  },
+  "Desjardins": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.desjardins.com/content/dam/pdf/en/about-us/investor-relations/financial-reports/2026/mcd-quarterly-report-q3-2026.pdf#page=61"
+  },
+  "Desjardins Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.privateequityinternational.com/institution-profiles/desjardins-capital.html"
+  },
+  "Desjardins Entreprises": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Desjardins",
+    "type": "Bank",
+    "url": "https://www.desjardins.com/fr/nous-joindre/secteurs-affaires.html"
+  },
+  "Desjardins Global Asset Management Inc.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.desjardins.com/content/dam/pdf/en/business/investment/global-asset-management/regulatory-disclosures.pdf#page=3"
+  },
+  "Desjardins assurances générales inc.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.desjardins.com/fr/conditions-utilisation-notes-legales/desjardins-assurances.html"
+  },
+  "Dragoneer Investment Group": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://media.permira.com/media/n20hxoqu/clearwater-analytics-press-release_final-svc.pdf#page=3"
+  },
+  "Espace CDPQ": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "La Caisse",
+    "type": "VC",
+    "url": "https://www.lacaisse.com/fr/actualites/perspectives/espace-cdpq-communaute-quebecoise-capital-risque-animee-caisse"
+  },
+  "Eurazeo Brands": {
+    "checked": "2026-12-21",
+    "country": "FR",
+    "manager": "Eurazeo",
+    "type": "PE",
+    "url": "https://www.eurazeo.com/fr/condition-d-utilisation-du-site"
+  },
+  "Export Development Canada": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.edc.ca/content/dam/edc/en/corporate/corporate-reports/quarterly-reports/quarterly-report-q3-2026.pdf#page=3"
+  },
+  "F-Prime Capital": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/f-prime-capital-partners/"
+  },
+  "Filiales de CPPIB Credit Investments Inc.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "CPP Investments",
+    "manager": "CPP Investments",
+    "type": "Pension",
+    "url": "https://www.cppinvestments.com/wp-content/uploads/attachments/NewsRelease_Inkia_Feb12_2026_EN.pdf#page=2"
+  },
+  "Fondaction": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.fondaction.com/en/contact-us/"
+  },
+  "Fonds Capital ressources naturelles et énergie – mandat IQ": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Investissement Québec",
+    "type": "Public",
+    "url": "https://www.investquebec.com/sites/default/files/2026-06/investissement-quebec-rapport-annuel-2025-2026.pdf#page=33"
+  },
+  "Fonds Impulsion": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Investissement Québec",
+    "type": "Public",
+    "url": "https://www.investquebec.com/fr/financement/programmes-gouvernementaux/le-fonds-impulsion"
+  },
+  "Fonds LCC": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fondaction",
+    "type": "PE",
+    "url": "https://www.fondaction.com/finance-durable/climat-biodiversite/"
+  },
+  "Fonds de solidarité FTQ": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds du développement économique": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Investissement Québec",
+    "type": "Public",
+    "url": "https://www.investquebec.com/sites/default/files/2026-06/investissement-quebec-rapport-annuel-2025-2026.pdf#page=33"
+  },
+  "Fonds gérés par Blackstone Credit & Insurance": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "manager": "Blackstone",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/1393818/000119312526082531/d48618d10k1.pdf#page=1"
+  },
+  "Fonds gérés par KKR": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "family": "KKR",
+    "manager": "KKR",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/1404912/000114036126034930/ef20081331_8k.htm"
+  },
+  "Fonds régionaux de solidarité FTQ": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Abitibi-Témiscamingue": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Bas-Saint-Laurent": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Chaudière-Appalaches": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Lanaudière": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Lanaudière-Laval-Laurentides": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Laurentides": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Montréal": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Montérégie": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ Outaouais": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fonds régionaux de solidarité FTQ-Québec": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Fonds de solidarité FTQ",
+    "type": "PE",
+    "url": "https://www.fondsftq.com/nous-joindre?sujet=conseils&tab=particuliers"
+  },
+  "Fédération des caisses Desjardins du Québec": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Desjardins",
+    "type": "PE",
+    "url": "https://www.desjardins.com/content/dam/pdf/en/about-us/investor-relations/financial-reports/2026/mcd-quarterly-report-q3-2026.pdf#page=61"
+  },
+  "GIC": {
+    "checked": "2026-12-21",
+    "country": "SG",
+    "type": "Sovereign",
+    "url": "https://www.gic.com.sg/contact-us/"
+  },
+  "Generac": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1474735/000110465926051520/tm264770d2_ars.pdf#page=6"
+  },
+  "Generation Investment Management LLP": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "PE",
+    "url": "https://www.generationim.com/terms-of-use/"
+  },
+  "Georgian": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://georgian.io/contact"
+  },
+  "Golden Ventures": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.pehub.com/institution-profiles/golden-ventures.html"
+  },
+  "Gouvernement du Québec – mandat Investissement Québec": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "manager": "Investissement Québec",
+    "type": "PE",
+    "url": "https://international.investquebec.com/sites/default/files/2026-02/investissement-quebec-rapport-annuel-2024-2025.pdf#page=96"
+  },
+  "H&M Group": {
+    "checked": "2026-12-21",
+    "country": "SE",
+    "type": "Industry",
+    "url": "https://hmgroup.com/news/h-m-hennes-mauritz-ab-full-year-report-2025/"
+  },
+  "HOOPP": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://hoopp.com/contact-us"
+  },
+  "Hanwha Asset Management": {
+    "checked": "2026-12-21",
+    "country": "KR",
+    "type": "Industry",
+    "url": "https://www.hanwhafund.co.kr/en"
+  },
+  "Hg": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "PE",
+    "url": "https://assets.ctfassets.net/vjxh3n2vfv4b/3yOjEVEOQQjZ4GnFWJy7Bc/9e23932059fa6b6922b36d2122ef2fcd/RI_Report_2025-26.pdf#page=49"
+  },
+  "IGM Financial": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/898581/000089858108000010/patch.txt"
+  },
+  "InBC": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Public",
+    "url": "https://www.canada.ca/en/natural-resources-canada/news/2023/06/british-columbia-regional-energy-and-resource-table-collaboration-framework-aligns-with-provinces-climate-goals.html"
+  },
+  "Inovia Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.inovia.vc/about"
+  },
+  "Intel Capital": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://www.pehub.com/institution-profiles/intel-capital.html"
+  },
+  "Invest Nova Scotia": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Public",
+    "url": "https://investnovascotia.ca/contact"
+  },
+  "Investissement Québec": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://international.investquebec.com/sites/default/files/2026-02/investissement-quebec-rapport-annuel-2024-2025.pdf#page=96"
+  },
+  "Investment Management Corporation of Ontario": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.imcoinvest.com/"
+  },
+  "Ivanhoé Cambridge": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.newswire.ca/news-releases/ivanhoe-cambridge-announces-the-appointment-of-its-new-president-and-ceo-538243731.html"
+  },
+  "JPMorgan Chase": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Bank",
+    "url": "https://www.sec.gov/Archives/edgar/data/19617/000119312526490309/d147342d424b2.htm"
+  },
+  "KKR": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "family": "KKR",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/1404912/000114036126034930/ef20081331_8k.htm"
+  },
+  "Khosla Ventures": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://www.nj.gov/treasury/doinvest/pdf/AlternativeInvestments/PrivateEquity/Khosla.pdf#page=4"
+  },
+  "Korean Air": {
+    "checked": "2026-12-21",
+    "country": "KR",
+    "type": "Industry",
+    "url": "https://www.koreanair.com/contents/footer/about-us/who-we-are/overview/introduce-corporation"
+  },
+  "La Caisse": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.lacaisse.com/en/contact-us"
+  },
+  "McRock Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.privateequityinternational.com/institution-profiles/mcrock-capital.html"
+  },
+  "Microsoft Ventures": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "manager": "Microsoft",
+    "manager_url": "https://m12.vc/news/introducing-m12-microsofts-venture-fund/",
+    "type": "VC",
+    "url": "https://www.sec.gov/Archives/edgar/data/789019/000156459017014900/msft-10k_20170630.htm"
+  },
+  "Mitsubishi Corporation": {
+    "checked": "2026-12-21",
+    "country": "JP",
+    "type": "Industry",
+    "url": "https://www.mitsubishicorp.com/jp/en/about/profile/"
+  },
+  "NVIDIA": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "family": "NVIDIA",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000098/finalforfiling-2025xannual.pdf#page=106"
+  },
+  "NVentures": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "family": "NVIDIA",
+    "manager": "NVIDIA",
+    "manager_url": "https://www.nventures.ai/",
+    "type": "VC",
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581025000098/finalforfiling-2025xannual.pdf#page=106"
+  },
+  "Nasdaq": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/ixviewer/ix.html?doc=%2FArchives%2Fedgar%2Fdata%2F1120193%2F000162828026007703%2Fndaq-20251231.htm"
+  },
+  "Newmont Corporation": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "former_name": "Newmont Goldcorp Corporation",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1680056/000110465921039303/tm219746d1_ex99-1.htm"
+  },
+  "Northleaf Capital Partners": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.northleafcapital.com/investing-canada"
+  },
+  "Novacap": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.newswire.ca/news-releases/novacap-becomes-an-aga-benefit-solutions-shareholder-887022990.html"
+  },
+  "Novo Nordisk": {
+    "checked": "2026-12-21",
+    "country": "DK",
+    "type": "Industry",
+    "url": "https://www.novonordisk.com/data-privacy-and-user-rights/privacy-notice-novo-nordisk-headquarters.html"
+  },
+  "OMERS": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "OMERS",
+    "type": "Pension",
+    "url": "https://www.omers.com/contact-us"
+  },
+  "OMERS Growth Equity": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "OMERS",
+    "manager": "OMERS",
+    "type": "PE",
+    "url": "https://www.omers.com/news/omers-growth-equity-leads-cusd158-million-funding-for-touchbistro"
+  },
+  "OMERS Ventures": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "OMERS",
+    "manager": "OMERS",
+    "type": "VC",
+    "url": "https://www.omers.com/contact-us"
+  },
+  "OPTrust": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.optrust.com/contact"
+  },
+  "Ontario Teachers’ Pension Plan": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "Ontario Teachers’ Pension Plan",
+    "type": "Pension",
+    "url": "https://www.otpp.com/en-ca/investments/our-advantage/our-global-presence/americas/"
+  },
+  "Oracle": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1341439/000119312526277521/orcl-20260531.htm"
+  },
+  "OrbiMed": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://www.sec.gov/Archives/edgar/data/2087033/000208703326000002/xslFormDX01/primary_doc.xml"
+  },
+  "Osram": {
+    "checked": "2026-12-21",
+    "country": "DE",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/2101698/000121390026097862/ea030415201ex2-1.htm"
+  },
+  "PSP Investments": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://www.investpsp.com/media/filer_public/02-we-are-psp/03-governance/accessibility/2025-PSP-Accessibility-Plan.pdf#page=3"
+  },
+  "Porsche Automobil Holding SE": {
+    "checked": "2026-12-21",
+    "country": "DE",
+    "type": "Industry",
+    "url": "https://www.porsche-se.com/fileadmin/downloads/investorrelations/mandatorypublications/annualreport-25/PSE-GB_Englisch_2025_.pdf#page=204"
+  },
+  "Power Corporation of Canada": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/38777/000119312526348998/xslSCHEDULE_13G_X02/primary_doc.xml"
+  },
+  "Radical Ventures": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.newswire.ca/news-releases/radical-ventures-announces-the-largest-venture-capital-fund-in-canadian-history-831314550.html"
+  },
+  "Real Ventures": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://betakit.com/janet-bannister-named-managing-partner-of-real-ventures/"
+  },
+  "Recruit Holdings": {
+    "checked": "2026-12-21",
+    "country": "JP",
+    "type": "Industry",
+    "url": "https://recruit-holdings.com/en/about/profile/"
+  },
+  "Rio Tinto Canada Inc.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/887028/000156459018007060/R54.htm"
+  },
+  "Round13 Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.privateequityinternational.com/institution-profiles/round13-capital.html"
+  },
+  "Régime de rentes du Mouvement Desjardins": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Pension",
+    "url": "https://rrmd.desjardins.com/fr/accueil.html"
+  },
+  "SK ecoplant": {
+    "checked": "2026-12-21",
+    "country": "KR",
+    "type": "Industry",
+    "url": "https://sustainability.skecoplant.com/2025/en/overview/newvisionbizmodel"
+  },
+  "Sagard Private Equity Canada": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://www.sagard.com/private-equity-canada/"
+  },
+  "Salesforce Ventures": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://www.pehub.com/institution-profiles/salesforce-ventures.html"
+  },
+  "Schroders Capital": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "PE",
+    "url": "https://www.schroderscapital.com/en/global/professional/about-us/our-global-presence/"
+  },
+  "SentinelOne": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1583708/000158370825000051/s-20250131.htm"
+  },
+  "Silicon Valley Bank": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Bank",
+    "url": "https://www.federalreserve.gov/publications/2023-April-SVB-Evolution-of-Silicon-Valley-Bank.htm?trk=public_post_comment-text"
+  },
+  "SoftBank Vision Fund 2": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "manager": "SB Global Advisers Ltd",
+    "type": "VC",
+    "url": "https://www.sec.gov/Archives/edgar/data/1837240/000149315226026479/xslF345X06/ownership.xml"
+  },
+  "StandUp Ventures": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.privateequityinternational.com/institution-profiles/standup-ventures.html"
+  },
+  "Sun Life": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.sec.gov/Archives/edgar/data/1097362/000119312526296299/d122008df10.htm"
+  },
+  "TCV": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://nvca.org/nvca-members/tcv/"
+  },
+  "TD Bank Group": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Bank",
+    "url": "https://www.td.com/content/dam/tdcom/canada/about-td/pdf/annual-information-form/en/2025-aif-en.pdf#page=4"
+  },
+  "TPG": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/1880661/000188066126000023/tpg-20251231x10kwrapfinal.pdf#page=2"
+  },
+  "Teachers’ Venture Growth": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "family": "Ontario Teachers’ Pension Plan",
+    "manager": "Ontario Teachers’ Pension Plan",
+    "type": "VC",
+    "url": "https://www.otpp.com/en-ca/investments/our-advantage/our-global-presence/americas/"
+  },
+  "Temasek": {
+    "checked": "2026-12-21",
+    "country": "SG",
+    "type": "Sovereign",
+    "url": "https://www.temasek.com.sg/en/about-us/"
+  },
+  "Teralys Capital": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.newswire.ca/news-releases/cdpq-continues-to-support-quebec-start-ups-828539645.html"
+  },
+  "Turenne Capital": {
+    "checked": "2026-12-21",
+    "country": "FR",
+    "type": "PE",
+    "url": "https://www.turennecapital.com/mentions-legales/"
+  },
+  "Uber": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Industry",
+    "url": "https://investor.uber.com/faq-resources/default.aspx"
+  },
+  "Uncork Capital": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://uncorkcapital.com/privacy-policy"
+  },
+  "Version One Ventures": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.bdc.ca/en/bdc-capital/venture-capital/portfolio/version-one-ventures"
+  },
+  "Vista Equity Partners": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://www.nj.gov/treasury/doinvest/pdf/AlternativeInvestments/PrivateEquity/VistaEquityPartnersVIII.pdf#page=4"
+  },
+  "Volkswagen Group": {
+    "checked": "2026-12-21",
+    "country": "DE",
+    "type": "Industry",
+    "url": "https://www.volkswagen-group.com/en/volkswagen-group-sites-17481"
+  },
+  "Whitecap Venture Partners": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "VC",
+    "url": "https://www.newswire.ca/news-releases/clearwater-clinical-secures-6mm-in-series-a-funding-led-by-whitecap-venture-partners-610491635.html"
+  },
+  "iA Financial Group": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Industry",
+    "url": "https://www.newswire.ca/news-releases/ia-financial-group-announces-the-appointment-of-caroline-drouin-as-head-of-investor-relations-855275714.html"
+  },
+  "Onex Corporation": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "PE",
+    "url": "https://westjet.mediaroom.com/news-releases?item=122668"
+  },
+  "Essity": {
+    "checked": "2026-12-21",
+    "country": "SE",
+    "type": "Industry",
+    "url": "https://www.essity.com/careers/jobs/JOB_POSTING-3-106005"
+  },
+  "Canada Growth Fund Inc.": {
+    "checked": "2026-12-21",
+    "country": "CA",
+    "type": "Public",
+    "url": "https://www.cgf-fcc.ca/en/news/canada-growth-fund-invests-us-25-million-in-cyclic-materials-to-strengthen-canadas-rare-earth-supply-chain/"
+  },
+  "T. Rowe Price Associates, Inc.": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "Manager",
+    "url": "https://www.sec.gov/Archives/edgar/data/1557860/000162828025009110/glob-20241231.htm"
+  },
+  "Summit Partners": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://nvca.org/nvca-members/"
+  },
+  "Thoma Bravo": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://search.sunbiz.org/Inquiry/corporationsearch/SearchResultDetail?aggregateId=forlp-b21000000072-cee8d696-4595-4463-9a8a-2e9406fcd814&directionType=Initial&inquirytype=EntityName&listNameOrder=THOM+2993160&searchNameOrder=THOMABRAVO+B210000000720&searchTerm=THOM+"
+  },
+  "General Atlantic": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "PE",
+    "url": "https://www.sec.gov/Archives/edgar/data/1856314/000095014224000376/eh240447575_13ga2-clear.htm"
+  },
+  "Voyager Capital": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://betakit.com/voyager-capital-sets-sights-on-western-canada-following-130-million-cad-fund-close/"
+  },
+  "Cibus Capital": {
+    "checked": "2026-12-21",
+    "country": "GB",
+    "type": "PE",
+    "url": "https://find-and-update.company-information.service.gov.uk/company/OC320407"
+  },
+  "Seraph Group": {
+    "checked": "2026-12-21",
+    "country": "US",
+    "type": "VC",
+    "url": "https://www.seraphgroup.net/contact-us/"
+  }
+}

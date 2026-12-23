@@ -7,7 +7,7 @@ import re
 from datetime import UTC, datetime
 
 
-from app.services.debt_profile_parsing import Document, dated, fiscal, number, official_html
+from app.services.debt_profile_parsing import Document, StalePage, dated, fiscal, number, official_html
 from app.schemas.fixed_income import DebtFieldSource, FixedIncomeDataQuality, GovernmentBondIssue, ProvincialDebtProfile
 
 
@@ -153,6 +153,10 @@ def parse_new_brunswick_issues(html: str) -> list[GovernmentBondIssue]:
             identifiers = re.fullmatch(r"([A-Z0-9]{12}) / ([A-Z0-9]{9})", row[5])
             if not security or not amount or not identifiers:
                 continue
+            # Canadian and US ISINs embed the CUSIP. Conflicting identifiers can match
+            # an unrelated series, so do not publish that row or guess which ID is right.
+            if identifiers[1].startswith(("CA", "US")) and identifiers[1][2:11] != identifiers[2]:
+                continue
             settled, maturity = dated(row[0]), dated(security[2])
             value, coupon = number(amount[1]), number(security[1])
             if not settled or not maturity or settled >= maturity or settled > datetime.now(UTC):
@@ -177,7 +181,9 @@ def parse_newfoundland_issue(html: str) -> list[GovernmentBondIssue]:
         return []
     issued, maturity = dated(match[2]), dated(match[5])
     coupon, published_yield, amount = number(match[3]), number(match[4]), number(match[6])
-    if not issued or not maturity or maturity <= issued or coupon is None or published_yield is None or amount is None:
+    if not issued or not maturity or maturity <= issued or issued > datetime.now(UTC):
+        return []
+    if coupon is None or published_yield is None or amount is None:
         return []
     if not (0 <= coupon <= 25 and 0 <= published_yield <= 25 and 0 < amount <= 100_000):
         return []
@@ -247,15 +253,16 @@ async def provincial_profile(code: str) -> ProvincialDebtProfile | None:
         sources["debt_outstanding"] = DebtFieldSource(official_url=debt_url,
             observed_at=debt["observed_at"], description=debt["description"])
         observed = observed or debt["observed_at"]
+    stale = isinstance(html, StalePage) or isinstance(debt_html, StalePage)
     return ProvincialDebtProfile(code=code, name=name, issuer=issuer,
         investor_relations_url=investor_url, borrowing_program_url=url if code in PARSER_CODES else None,
         debt_management_url=investor_url, parser_support=code in PARSER_CODES,
-        last_verified=datetime.now(UTC).date() if html is not None else None,
+        last_verified=datetime.now(UTC).date() if html is not None and not stale else None,
         coverage=coverage, borrowing_program_amount=plan["borrowing_program_amount"] if plan else None,
         fiscal_year=plan["fiscal_year"] if plan else None, recent_issues=recent_issues,
         debt_outstanding=debt["debt_outstanding"] if debt else None,
         last_updated=observed, source_urls=list(dict.fromkeys([url, investor_url])), field_sources=sources,
         quality=FixedIncomeDataQuality(scope="province_profiles", status=coverage, source=url,
-            observed_at=observed, freshness="delayed" if observed else "unavailable",
+            observed_at=observed, freshness="stale" if stale and observed else "delayed" if observed else "unavailable",
             coverage=plan["description"] if plan else "Official issue" if recent_issues else
             "Official source only" if html is not None else "Official source temporarily inaccessible"))

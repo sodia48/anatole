@@ -1,5 +1,7 @@
 "use client";
 
+import { sameListing } from "@/lib/research";
+
 import { useEffect, useState } from "react";
 import { FocusGlyph } from "@/components/focus-pro/FocusGlyph";
 import { selectOverviewMeasures, type FundamentalDiagnostic, type FundamentalMeasure, type FundamentalObservation } from "@anatole/shared/fundamental-intelligence";
@@ -8,6 +10,7 @@ import { getFundamentalDiagnostic } from "@/lib/api";
 import { pick } from "@/lib/i18n";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { FocusSeriesChart } from "./FocusSeriesChart";
+import { MeasureValue, ResearchBrief } from "./FundamentalEvidence";
 import { FocusViewMode, useFocusMode } from "./FocusViewMode";
 import "./FocusDiagnostic.css";
 
@@ -33,15 +36,18 @@ function sourceLink(observation: FundamentalObservation, language: Language) {
 
 function MeasureDetails({ measure, language }: { measure: FundamentalMeasure; language: Language }) {
   const latest = measure.observations[0];
+  const means = Object.entries((measure as FundamentalMeasure & {averages?: Record<string,number>}).averages??{});
   return <div id={`fundamental-metric-${measure.key}`} className="fd-measure">
     <strong>{language === "fr" ? measure.label_fr : measure.label_en}</strong>
-    <span className="fd-value">{valueText(latest, language)}</span>
+    <span className="fd-value"><MeasureValue measure={measure} point={latest} language={language}>{valueText(latest, language)}</MeasureValue></span>
+    {latest && means.length>0 && <div className="fd-averages">{tr(language,"Moyennes","Averages")} · {means.map(([years,value])=>
+      <span key={years}>{years} {tr(language,"ans","years")} · {valueText({...latest,value},language)}</span>)}</div>}
     <span className="fd-muted">{latest ? sourceLink(latest, language)
       : language === "fr" ? measure.reason_fr : measure.reason_en}</span>
     <details><summary>{tr(language, "Méthode et historique", "Method and history")}</summary>
       <p>{language === "fr" ? measure.method_fr : measure.method_en}</p>
       {measure.observations.map(item => <p key={item.period_end}>
-        {item.period_end.slice(0, 10)} · {valueText(item, language)} · {item.currency ?? ""} · {tr(language,
+        {item.period_end.slice(0, 10)} · <MeasureValue measure={measure} point={item} language={language}>{valueText(item, language)}</MeasureValue> · {item.currency ?? ""} · {tr(language,
           item.nature === "published" ? "publié" : "calculé", item.nature === "published" ? "published" : "calculated")} · {sourceLink(item, language)}
       </p>)}
     </details>
@@ -83,13 +89,14 @@ export function FocusDiagnostic({ ticker, focusSection }: { ticker: string; focu
     let polls = 0;
     const load = () => { void getFundamentalDiagnostic(ticker, controller.signal).then(value => {
       if (controller.signal.aborted) return;
-      setData(value); setError(false);
+      setData(old=>old?.ticker===value.ticker && old.status!=="unavailable" && value.status==="unavailable" ?
+        {...old,stale:true}:value); setError(false);
       if (value.refresh_in_progress && polls++ < 10) timer = setTimeout(load, 3_000);
     }).catch(() => { if (!controller.signal.aborted) setError(true); }); };
     load();
     return () => { controller.abort(); clearTimeout(timer); };
   }, [ticker, retry]);
-  const current = data?.ticker.replace(/\.TO$/i, "").toUpperCase() === ticker.replace(/\.TO$/i, "").toUpperCase() ? data : null;
+  const current = data && sameListing(ticker, data.ticker) ? data : null;
   useEffect(() => {
     if (current && focusSection === "sector") document.getElementById("diagnostic-sector")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [current, focusSection]);
@@ -118,7 +125,7 @@ export function FocusDiagnostic({ ticker, focusSection }: { ticker: string; focu
     {essentials.length ? <div className="fd-overviewGrid" aria-label={tr(language, "Indicateurs essentiels", "Key measures")}>
       {essentials.map(measure => <article key={measure.key} className="fd-overviewCard">
         <strong>{language === "fr" ? measure.label_fr : measure.label_en}</strong>
-        <span className="fd-value">{valueText(measure.observations[0], language)}</span>
+        <span className="fd-value"><MeasureValue measure={measure} point={measure.observations[0]} language={language}>{valueText(measure.observations[0], language)}</MeasureValue></span>
         <span className="fd-muted">{measure.observations[0]?.period_end.slice(0, 10)}</span>
         <a href={`#fundamental-metric-${measure.key}`} onClick={() => setDetailsOpen(true)}>{tr(language, "Voir la source et la méthode", "View source and method")}</a>
       </article>)}
@@ -140,6 +147,7 @@ export function FocusDiagnostic({ ticker, focusSection }: { ticker: string; focu
       series={[{ id: chartMeasure.key, label: language === "fr" ? chartMeasure.label_fr : chartMeasure.label_en, values: chartPoints.map(point => point.value) }]}
       unit={chartMeasure.unit === "ratio" ? "number" : chartMeasure.unit} currency={chartPoints[0]?.currency ?? ""} language={language}
       source={chartPoints[chartPoints.length - 1]?.source_name ?? ""} /> : null}
+    <ResearchBrief report={current} language={language} />
     {current.findings.length ? <div className="fd-findings">
       <h3>{tr(language, "Constats fondés sur les données", "Data-backed findings")}</h3>
       <div className="fd-findingGrid">{current.findings.slice(0, 4).map((finding, index) => {
@@ -162,13 +170,17 @@ export function FocusDiagnostic({ ticker, focusSection }: { ticker: string; focu
       <h3><FocusGlyph name="Landmark" size={20} />{tr(language, "Indicateurs propres au secteur", "Sector-specific metrics")}</h3>
       <p className="fd-muted">{tr(language, "Valeurs publiées dans des sources officielles.",
         "Values published by official sources.")}</p>
-      {availableSector.length ? <div className="fd-cards">{availableSector.map(item => <div className="fd-measure" key={item.key}>
+      {availableSector.length ? <div className="fd-cards">{availableSector.map(item => {
+        const extra=item as typeof item & {history?:{period_end:string;value:number;source:{source_url:string}}[];change?:number|null};
+        return <div className="fd-measure" key={item.key}>
         <strong>{language === "fr" ? item.label_fr : item.label_en}</strong>
         <span className="fd-value">{formatFinancialNumber(item.value, { language, unit: item.unit === "percent" || item.unit === "ratio" ? item.unit : "plain" })} {item.unit === "percent" || item.unit === "ratio" ? "" : item.unit}</span>
+        {item.period_end && <small>{item.period_end.slice(0,10)}{extra.change!=null && " · Δ "+extra.change.toLocaleString(language+"-CA",{maximumSignificantDigits:6})+" "+(item.unit==="%"?"pp":item.unit)}</small>}
+        {extra.history?.map(h=><a key={h.period_end} href={h.source.source_url} target="_blank" rel="noopener noreferrer">{h.period_end.slice(0,10)} · {h.value.toLocaleString(language+"-CA")} {item.unit} ↗</a>)}
         {item.source_url?.startsWith("https://") ? <a href={item.source_url} target="_blank" rel="noopener noreferrer">
           {item.source_name} · {item.filed_at?.slice(0, 10) ?? tr(language, "date N/D", "date N/A")}</a>
           : <span className="fd-muted">{tr(language, "Publication officielle non disponible", "Official publication unavailable")}</span>}
-      </div>)}</div> : null}
+      </div>})}</div> : null}
       {missingSector.length ? <details className="fd-missingSector"><summary>{tr(language, `${missingSector.length} indicateur${missingSector.length > 1 ? "s" : ""} sans publication vérifiable`, `${missingSector.length} metric${missingSector.length > 1 ? "s" : ""} without a verifiable publication`)}</summary>
         <p>{tr(language, "Aucune valeur vérifiable; aucune estimation ajoutée.", "No verified value; no estimated replacement.")}</p>
         <ul>{missingSector.map(item => <li key={item.key}>{language === "fr" ? item.label_fr : item.label_en}</li>)}</ul>
@@ -190,7 +202,7 @@ export function FocusDiagnostic({ ticker, focusSection }: { ticker: string; focu
         <thead><tr><th>{tr(language, "Indicateur", "Measure")}</th><th>{tr(language, "Dernière valeur", "Latest value")}</th><th>{tr(language, "Période", "Period")}</th></tr></thead>
         <tbody>{dimension.measure_keys.map(key => { const item = measures.get(key); const latest = item?.observations[0];
           return item ? <tr key={key}><th><a href={`#fundamental-metric-${key}`}>{language === "fr" ? item.label_fr : item.label_en}</a></th>
-            <td>{valueText(latest, language)}</td><td>{latest?.period_end.slice(0, 10) ?? "N/D"}</td></tr> : null; })}</tbody>
+            <td><MeasureValue measure={item} point={latest} language={language}>{valueText(latest, language)}</MeasureValue></td><td>{latest?.period_end.slice(0, 10) ?? "N/D"}</td></tr> : null; })}</tbody>
       </table></div> : null}
       {dimension.measure_keys.length > 0 ? <div className={mode === "cards" ? "fd-cards" : "fd-details"}>
         {dimension.measure_keys.map(key => { const item = measures.get(key);

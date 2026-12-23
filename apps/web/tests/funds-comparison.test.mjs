@@ -17,6 +17,12 @@ function load(file, overrides) {
 }
 
 const modules = {
+  "@/components/analysis/EconomicContext": { HeldBy: "aside" },
+  "@/components/EconomicLab": load("../../components/EconomicLab.tsx", {
+    "./eco.css": {}, "./LabPanel": load("../../components/LabPanel.tsx", {
+      "@/components/providers/AccountProvider": { useAccount: () => ({ user: null }) },
+    }),
+  }),
   "./research": load("research.ts", { "server-only": {} }),
   "./Tools": {
     Workspace: "main", Ask: () => null, Simulator: () => null, Threshold: () => null,

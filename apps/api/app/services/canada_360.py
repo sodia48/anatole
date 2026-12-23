@@ -262,9 +262,9 @@ class Canada360Service:
                 )
             )
 
-        if two_year and ten_year:
+        if two_year and ten_year and two_year[-1][0] == ten_year[-1][0]:
             two_timestamp, two_value = two_year[-1]
-            ten_timestamp, ten_value = ten_year[-1]
+            _, ten_value = ten_year[-1]
             output.append(
                 Canada360Metric(
                     key="curve_10y_2y",
@@ -275,10 +275,7 @@ class Canada360Service:
                     unit="percent",
                     source_name=source_name,
                     source_url=source_url,
-                    observed_at=datetime.fromtimestamp(
-                        min(two_timestamp, ten_timestamp),
-                        UTC,
-                    ),
+                    observed_at=datetime.fromtimestamp(two_timestamp, UTC),
                     freshness="fresh",
                     official=True,
                     derived=True,
