@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from funds_fixtures import approve
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -141,7 +142,8 @@ def test_approved_file_reaches_comparator_and_series_without_double_fees(tmp_pat
     records = []
     for i, code in enumerate(("RBF266", "RBF607")):
         ref = funds.store.base[code].model_dump(mode="json", exclude_none=True)
-        records.append(dict(ref, mer_pct=2-i, management_fee_pct=1-i*0.5, minimum=200, assets=42000,
+        records.append(dict(ref, mer_date="2024-12-31", management_fee_date="2024-12-31",
+                            risk_date="2024-12-31", nav=105+i, nav_date="2024-12-31", mer_pct=2-i, management_fee_pct=1-i*0.5, minimum=200, assets=42000,
                             assets_date="2024-12-31", risk="medium", distributions="monthly",
                             nav_history=[dict(date="2024-01-02", value=100), dict(date="2024-12-31", value=105+i)],
                             holdings_date="2024-12-31", holdings=[dict(name="Test", weight_pct=5)],
@@ -149,6 +151,7 @@ def test_approved_file_reaches_comparator_and_series_without_double_fees(tmp_pat
                             calendar_returns={"2022": 10, "2023": -10, "2024": 0}))
     feed = tmp_path / "authorized.json"
     feed.write_text(json.dumps(records))
+    approve(feed)
     monkeypatch.setattr(funds, "store", funds.SeriesStore(funds.DATA / "funds_directory.json", feed))
     client = TestClient(app)
     response = client.get(PATH + "/compare?selected=RBF266,RBF607&window=3y")
@@ -190,6 +193,7 @@ def test_reference_comparison_reads_only_disclosed_years_and_keeps_reported_retu
     ]
     feed = tmp_path / "approved.json"
     feed.write_text(json.dumps(records))
+    approve(feed)
     monkeypatch.setattr(funds, "store", funds.SeriesStore(funds.DATA / "funds_directory.json", feed))
     prices = AsyncMock(side_effect=AssertionError("No live ETF prices for an annual total-return comparison"))
     monkeypatch.setattr(funds.etf_history_service, "snapshot", prices)

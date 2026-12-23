@@ -41,7 +41,7 @@ jobs:
         # No application secret or external database URL. Large-volume results
         # are recorded separately; CI exercises the same paths with 100 managers.
         run: python scripts/validate_institutions_postgres.py --synthetic-only --positions 10
-      - name: Validate Funds ingestion in a separate synthetic database
+      - name: Validate Funds ingestion in an isolated schema on the synthetic database
         run: python scripts/validate_funds_postgres.py --synthetic-only
 
   web-build:

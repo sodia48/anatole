@@ -36,14 +36,15 @@ function Comparison({ codes, period }: { codes: string[]; period: FundWindow }) 
   const query = useQuery({
     queryKey: ["fund-comparison", codes, period],
     queryFn: ({ signal }) => fundsApi.compare(codes, period, signal),
-    staleTime: 120_000,
+    staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
+  const data = query.isError || query.isFetching || query.isPaused ? undefined : query.data;
   return <ScrollView>
-    <QueryState loading={query.isLoading} error={!query.data ? query.error : null} onRetry={() => void query.refetch()} />
-    {query.data && (query.data.stale || query.isError) && <Text style={ui.warning} accessibilityRole="alert">
-      {pick("Dernières données disponibles. Vérifiez les dates.", "Last available data. Check the dates.")}</Text>}
+    <QueryState loading={query.isFetching} error={!data ? query.error : null} onRetry={() => void query.refetch()} />
+    {data?.stale && <Text style={ui.warning} accessibilityRole="alert">
+      {pick("Source inaccessible. Chiffres masqués.", "Source unavailable. Figures hidden.")}</Text>}
     <ScrollView horizontal snapToInterval={cardWidth + spacing.md} decelerationRate="fast" contentContainerStyle={styles.cards}>
-      {query.data?.items.map(fund => <View key={fund.code} style={{ width: cardWidth }}>
+      {data?.items.map(fund => <View key={fund.code} style={{ width: cardWidth }}>
         <Card title={fund.code}>
         <Text style={ui.name}>{fund.name}</Text>
         <Text style={ui.note}>{fund.manager} · {fund.currency} · {fund.kind === "etf" ? pick("FNB", "ETF") : `${pick("Série", "Series")} ${fund.series}`}</Text>

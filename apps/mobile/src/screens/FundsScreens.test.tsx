@@ -268,3 +268,26 @@ it("limits the selection and rejects untrusted schemes or invalid identifiers", 
   await screen(<MutualFundScreen />);
   expect(mockRequest).not.toHaveBeenCalled();
 });
+
+it.each(["fr", "en"])("clears figures after a failed revalidation and a withdrawal in %s", async language => {
+  mockLanguage = language;
+  const fr = language === "fr";
+  mockRequest.mockResolvedValueOnce({ fund: { ...fund, nav: 123.9876, nav_date: "2025-02-14" }, metrics: {} });
+  const view = await screen(<MutualFundScreen />);
+  expect(await view.findByText(/123[.,]9876/)).toBeTruthy();
+  expect(mockRequest.mock.calls[0][1].cache).toBe("no-store");
+  mockRequest.mockRejectedValueOnce(new Error("offline"));
+  await client.invalidateQueries({ queryKey: ["fund-analysis", fund.code] });
+  await waitFor(() => expect(view.queryByText(/123[.,]9876/)).toBeNull());
+  mockRequest.mockResolvedValue({ fund: {
+    ...fund, mer_pct: 0,
+    coverage: { nav: { status: "unavailable" }, mer_pct: { status: "available", as_of: "2026-01-01" },
+      risk: { status: "not_supplied" }, returns: { status: "rights_pending" } },
+  }, metrics: {} });
+  await client.invalidateQueries({ queryKey: ["fund-analysis", fund.code] });
+  expect(await view.findByText(fr ? "Source inaccessible" : "Source unavailable")).toBeTruthy();
+  expect(view.getByText(fr ? "Non fourni" : "Not supplied")).toBeTruthy();
+  expect(view.getByText(fr ? "Diffusion en attente d’autorisation" : "Redistribution pending approval")).toBeTruthy();
+  expect(view.getByText("2026-01-01")).toBeTruthy();
+  expect(view.queryByText(/123[.,]9876/)).toBeNull();
+});

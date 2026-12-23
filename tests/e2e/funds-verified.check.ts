@@ -9,6 +9,8 @@ const sourceUrl = (code:string) => code==="TDB900"
 
 test.beforeEach(async ({ page, baseURL }) => {
   expect(baseURL).toBe("http://127.0.0.1:3481");
+  // Keep sendBeacon telemetry on the isolated side of the browser fixture.
+  await page.addInitScript(() => Object.defineProperty(navigator, "sendBeacon", {value: () => false}));
   // The pages are rendered by Next on the server. No external navigation or browser API calls.
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -88,3 +90,29 @@ test("Synthetic annual returns compound once and remain separate from NAV", asyn
   await expect(nav.locator("output strong")).toHaveText(["1 001,23 CAD"]);
   await noOverflow(page);
 });
+
+for (const lang of ["fr","en"]) {
+  test("Coverage by currency and rights without any default figures · " + lang, async ({page}) => {
+    const fr = lang === "fr";
+    await page.addInitScript(language => {
+      localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({ language }));
+    }, lang);
+    const base = "/etf?kind=mutual&lang="+lang;
+    const response = await page.goto(base, { waitUntil: "domcontentloaded" });
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    const summary = page.locator("summary:visible").filter({hasText:fr?"Couverture des données":"Data coverage"});
+    await expect(summary).toHaveCount(1);
+    await summary.click();
+    const panel = page.locator("details").filter({has:summary});
+    const usd = panel.locator("table").filter({hasText:"USD"});
+    await expect(usd).toContainText("USD · 3");
+    await expect(usd.locator("td").first()).toHaveCSS("font-size", "14px");
+    await expect(usd.locator("tbody tr").first()).toContainText("3 / 3");
+    await expect(panel.locator("table").filter({hasText:"CAD"})).toContainText("CAD · 119");
+    await noOverflow(page);
+    await page.goto(base+"&view=analysis&code=RBF587",{waitUntil:"domcontentloaded"});
+    await expect(page.getByText(fr?"Diffusion en attente d’autorisation":"Redistribution pending approval",{exact:false}).first()).toBeVisible();
+    await expect(page.getByRole("spinbutton",{name:fr?"RFG (%)":"MER (%)",exact:true})).toHaveValue("");
+    await noOverflow(page);
+  });
+}

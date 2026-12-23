@@ -47,15 +47,15 @@ function NavHistory({ code, initial }: { code: string; initial?: FundAnalysis["m
     queryKey: ["fund-analysis", code, period],
     queryFn: ({ signal }) => fundsApi.analysis(code, signal, period),
     enabled: period !== "1y",
-    staleTime: 120_000,
+    staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
-  const stats = period === "1y" ? initial : query.data?.metrics;
+  const stats = period === "1y" ? initial : query.isError || query.isFetching || query.isPaused ? undefined : query.data?.metrics;
   return <>
     <Card title={pick("Historique de la valeur liquidative", "Net asset value history")}>
       <PeriodPicker period={period} onChange={setPeriod} />
       <QueryState loading={query.isLoading} error={!stats ? query.error : null} onRetry={() => void query.refetch()} />
       {stats && (query.isError || query.data?.fund.stale) && <Text style={ui.warning} accessibilityRole="alert">
-        {pick("Dernières données disponibles", "Last available data")}</Text>}
+        {pick("Source inaccessible. Chiffres masqués.", "Source unavailable. Figures hidden.")}</Text>}
       {stats?.basis === "nav" && stats.start_date && stats.end_date ? <>
         <Text style={ui.note}>{stats.start_date} – {stats.end_date}</Text>
         <Fact label={pick("Variation cumulée", "Cumulative change")} value={pct(stats.return_pct)} />
@@ -79,14 +79,14 @@ export default function MutualFundScreen() {
   const query = useQuery({
     queryKey: ["fund-analysis", code], enabled: valid,
     queryFn: ({ signal }) => fundsApi.analysis(code, signal),
-    staleTime: 120_000,
+    staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
-  const data = query.data;
+  const data = query.isError || query.isFetching || query.isPaused ? undefined : query.data;
   const fund = data?.fund;
   const stats = data?.metrics;
   if (!valid || !fund || fund.kind !== "mutual" || fund.code !== code) {
     return <Screen>
-      <QueryState loading={valid && query.isLoading} empty={!query.error} error={query.error} onRetry={() => void query.refetch()} />
+      <QueryState loading={valid && query.isFetching} empty={!query.error} error={query.error} onRetry={() => void query.refetch()} />
     </Screen>;
   }
   const conditions = language === "fr" ? fund.conditions_fr : fund.conditions_en;
@@ -94,7 +94,7 @@ export default function MutualFundScreen() {
   return <Screen refreshing={query.isRefetching} onRefresh={() => void query.refetch()} testID="mutual-fund-screen">
     <ScreenHeader eyebrow={`${fund.manager} · ${code}`} title={fund.name}
       subtitle={`${pick("Série", "Series")} ${fund.series} · ${fund.currency} · ${label(fund.category)}`} />
-    {(query.isError || fund.stale) && <Text style={ui.warning} accessibilityRole="alert">{pick("Dernières données disponibles", "Last available data")}</Text>}
+    {fund.stale && <Text style={ui.warning} accessibilityRole="alert">{pick("Source inaccessible. Chiffres masqués.", "Source unavailable. Figures hidden.")}</Text>}
     {fund.document_only && <Text style={ui.note}>{pick("Les chiffres sont à vérifier dans le document officiel.",
       "Check the official document for figures.")}</Text>}
     {!!fund.siblings?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -123,8 +123,10 @@ export default function MutualFundScreen() {
       <Fact label="Distributions" value={label(fund.distributions)} />
       <Fact label={pick("Indice de référence", "Benchmark")} value={fund.benchmark ?? nd} />
     </Card>
+    {fund.coverage?.nav_history?.status==="historical" && <Text style={ui.note}>{pick("Dernière VL historique", "Latest historical NAV")} · {fund.coverage.nav_history.as_of}</Text>}
     {fund.document_only ? <AnalysisLink code={code} /> : <NavHistory key={code} code={code} initial={stats} />}
     <CalendarReturns fund={fund} />
+    {!fund.returns && <FundStamp fund={fund} field="returns" />}
     {!!fund.returns && <Card title={pick("Rendements publiés", "Published returns")}>
       <FundStamp fund={fund} field="returns" />
       <Text style={ui.note}>{pick("Nets, distributions réinvesties, annualisés au-delà d’un an.",

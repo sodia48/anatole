@@ -6,9 +6,9 @@ import json
 import logging
 import os
 import threading
-import time
+import hashlib
 import unicodedata
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -101,7 +101,7 @@ class Series(BaseModel):
         for field in ("mer_pct", "management_fee_pct", "risk"):
             dated = DATES[field]
             if getattr(self, field) is not None and getattr(self, dated) is None:
-                setattr(self, dated, self.as_of)  # Older files only recorded the document date.
+                raise ValueError("Missing field date")
             if getattr(self, dated) and (getattr(self, field) is None or getattr(self, dated) > self.as_of):
                 raise ValueError("Invalid field date")
         if any(day and day > self.as_of for day in (self.nav_date, self.returns_date, self.assets_date, self.holdings_date)):
@@ -148,7 +148,7 @@ class Series(BaseModel):
 
 
 def _read(path: Path) -> dict[str, Series]:
-    return parse_records(json.loads(path.read_text(encoding="utf-8-sig")))
+    return parse_records(decode(_read_bytes(path)))
 
 
 def parse_records(records) -> dict[str, Series]:
@@ -211,71 +211,149 @@ def merge_series(old: Series, item: Series) -> Series:
     return Series.model_validate({**values, **patch})
 
 
+IDENTITY = {"manager", "name", "series", "code", "currency", "category", "source_url", "as_of", "alias"}
+METADATA = {"field_sources", "assets_date", "holdings_date", *DATES.values()}
+OBSERVATIONS = set(Series.model_fields) - IDENTITY - METADATA
+MAX_BYTES = 24 * 1024 * 1024
+
+
+def permitted_series(identity, item, allowed):
+    """Only the identity is public by default. Never infer a revoked NAV from history."""
+    if (item.source_url != identity.source_url or
+            any(getattr(identity, k) != getattr(item, k) for k in IDENTITY - {"as_of", "alias"})):
+        raise ValueError("Series identity mismatch")
+    if not isinstance(allowed, (list, tuple)) or not set(allowed) <= OBSERVATIONS:
+        raise ValueError("Invalid permissions")
+    permitted = frozenset(allowed)
+    values = {k: getattr(item, k) for k in permitted if getattr(item, k) is not None}
+    # Composite references require independent permission for all components.
+    if not {"etf_calendar_returns", "etf_code"} <= values.keys():
+        values.pop("etf_calendar_returns", None)
+        values.pop("etf_code", None)
+    if not {"benchmark_currency", "benchmark"} <= values.keys():
+        values.pop("benchmark_calendar_returns", None)
+        values.pop("benchmark_currency", None)
+    for key, attr in {**DATES, "assets": "assets_date"}.items():
+        if key in values:
+            values[attr] = getattr(item, attr)
+    if values.keys() & {"holdings", "sectors", "geography"}:
+        values["holdings_date"] = item.holdings_date
+    sources = {k: v for k, v in (item.field_sources or {}).items() if k in values}
+    data = identity.model_dump(exclude_none=True)
+    if values:
+        data.update(values, as_of=item.as_of, field_sources=sources or None)
+    result = Series.model_validate(data)
+    result._permitted = permitted
+    return result
+
+
+class Grant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    agreement: str
+    currency: str
+    series: str
+    valid_until: date
+    allowed_fields: list[str]
+
+
+def _read_bytes(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("Oversized file")
+    return raw
+
+
+def _unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate key")
+    return obj
+
+
+def decode(raw):
+    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique)
+
+
 class SeriesStore:
-    """One publication source per process. Never substitute a file for a failed database."""
+    """Recheck grants on each read. No last-known-good private values in process memory."""
+
     def __init__(self, identities: Path, feed: Path | None = None, *, database: str | None = None):
         self.base = _read(identities)
+        if any(set(item.model_dump(exclude_none=True)) - IDENTITY for item in self.base.values()):
+            raise ValueError("Only public identities belong in the directory")
         self.database = database
         self.feed = None if database else feed
-        self.expires = {}
         self._lock = threading.Lock()
-        self._next = 0.0
-        self._version = None
-        self.rows = self.base
-        self.stale = False
+        self._dates = {}
         self.source_status = "pending" if database or feed else "not_configured"
 
-    def snapshot(self):
-        if self.database:
-            return self._database_snapshot()
-        if not self.feed:
-            return self.rows, self.stale
-        with self._lock:
-            if time.monotonic() >= self._next:
-                self._next = time.monotonic() + 300
-                try:
-                    version = self.feed.stat().st_mtime_ns
-                    if version != self._version:
-                        updated = self.rows.copy()
-                        for code, item in _read(self.feed).items():
-                            updated[code] = merge_series(self.rows[code], item)
-                        self.rows, self._version = updated, version
-                    self.stale = False
-                    self.source_status = "ok"
-                except (OSError, ValueError, TypeError, KeyError) as exc:
-                    self.source_status = ("missing" if isinstance(exc, FileNotFoundError)
-                                          else "unreadable" if isinstance(exc, OSError) else "invalid")
-                    log.warning("funds_refresh_failed source=file status=%s", self.source_status)
-                    self.stale = True
-        return self.rows, self.stale
+    def _file_snapshot(self, today):
+        # Full snapshot, not a delta. The operator controls this independent file.
+        raw = _read_bytes(self.feed)
+        items = parse_records(decode(raw))
+        path = self.feed.with_name(self.feed.name + ".permissions.json")
+        try:
+            permissions = _read_bytes(path)
+        except FileNotFoundError:
+            return self.base, "rights_pending"
+        manifest = decode(permissions)
+        if (not isinstance(manifest, dict) or set(manifest) != {"sha256", "grants"}
+                or manifest["sha256"] != hashlib.sha256(raw).hexdigest()
+                or not isinstance(manifest["grants"], dict)):
+            raise ValueError("Unverified file")
+        rows = self.base.copy()
+        dates = {}
+        for code, item in items.items():
+            identity = self.base[code]
+            grant = manifest["grants"].get(code)
+            if grant is None:
+                continue
+            grant = Grant.model_validate(grant)
+            if (not grant.agreement.strip() or grant.currency != identity.currency
+                    or grant.series != identity.series):
+                raise ValueError("Unverified series")
+            if grant.valid_until < today:
+                continue
+            for attr in ("as_of", *DATES.values(), "assets_date", "holdings_date"):
+                stamp = getattr(item, attr)
+                if stamp:
+                    if stamp < self._dates.get((code, attr), date.min):
+                        raise ValueError("Regressive publication")
+                    dates[code, attr] = stamp
+            rows[code] = permitted_series(identity, item, grant.allowed_fields)
+        if _read_bytes(path) != permissions or _read_bytes(self.feed) != raw:
+            raise ValueError("Publication changed during read")
+        self._dates = dates
+        return rows, "ok" if dates else "no_active_rows"
 
-    def _database_snapshot(self):
-        from app.services.fund_storage import load_publication
+    def snapshot(self):
+        if not self.database and not self.feed:
+            return self.base, False
         with self._lock:
             today = datetime.now(UTC).date()
-            if time.monotonic() >= self._next:
-                try:
+            try:
+                if self.database:
+                    from app.services.fund_storage import load_publication
                     rows = self.base.copy()
-                    expires = {}
+                    count = 0
                     for payload, deadline, allowed in load_publication(self.database):
+                        if deadline < today:
+                            continue
                         item = Series.model_validate(payload)
-                        rows[item.code] = merge_series(self.base[item.code], item)
-                        rows[item.code]._permitted = frozenset(allowed)
-                        expires[item.code] = deadline
-                    self.rows, self.expires, self.stale = rows, expires, False
-                    self.source_status = "ok" if expires else "no_active_rows"
-                except Exception as exc:
-                    log.warning("funds_refresh_failed source=postgres error=%s", type(exc).__name__)
-                    self.source_status = "unavailable"
-                    self.stale = True
-                self._next = time.monotonic() + (30 if self.stale else 300)
-            # Cached data must not outlive its publication rights, even during an outage.
-            expired = [k for k, until in self.expires.items() if until < today]
-            if expired:
-                self.rows = {**self.rows, **{k: self.base[k] for k in expired}}
-                for k in expired:
-                    del self.expires[k]
-            return self.rows, self.stale
+                        rows[item.code] = permitted_series(self.base[item.code], item, allowed)
+                        count += 1
+                    self.source_status = "ok" if count else "no_active_rows"
+                else:
+                    rows, self.source_status = self._file_snapshot(today)
+                if today != datetime.now(UTC).date():
+                    raise ValueError("UTC date changed")
+                return rows, False
+            except Exception as exc:
+                self.source_status = ("unavailable" if self.database else "missing" if isinstance(exc, FileNotFoundError)
+                                      else "unreadable" if isinstance(exc, OSError) else "invalid")
+                log.warning("funds_refresh_failed status=%s category=%s", self.source_status, type(exc).__name__)
+                return self.base, True
 
 
 def _key(value: str):
@@ -303,30 +381,49 @@ _REFERENCE_ONLY = {"Fidelity", "Mackenzie", "CI"}
 
 def coverage(row: Series, today: date, stale: bool):
     result = {}
-    for key, attr in DATES.items():
-        stamp = getattr(row, attr)
-        if stamp is None:
+    for key in (*DATES, "nav_history", "calendar_returns"):
+        value = getattr(row, key)
+        if stale:
+            result[key] = {"status": "unavailable"}
+        elif value is None or value == [] or value == {}:
             pending = key not in row._permitted if row._permitted is not None else row == store.base[row.code]
             result[key] = {"status": "rights_pending" if pending else "not_supplied"}
-            continue
-        expired = (today - stamp).days > FRESH_DAYS[key]
-        info = {"status": "stale" if stale or expired else "available", "as_of": stamp.isoformat()}
-        if row.manager not in _REFERENCE_ONLY:
-            info["source_url"] = (row.field_sources or {}).get(key, row.source_url)
-        result[key] = info
+        else:
+            if key in DATES:
+                stamp = getattr(row, DATES[key])
+                status = "stale" if (today - stamp).days > FRESH_DAYS[key] else "available"
+                info = {"status": status, "as_of": stamp.isoformat()}
+            else:
+                info = {"status": "historical", "as_of": (
+                    value[-1].date.isoformat() if key == "nav_history" else max(value))}
+            if row.manager not in _REFERENCE_ONLY:
+                info["source_url"] = (row.field_sources or {}).get(key, row.source_url)
+            result[key] = info
     return result
+
+
+def _counts(fields):
+    return {key: {state: sum(field[key]["status"] == state for field in fields)
+                  for state in ("available", "stale", "historical", "not_supplied", "rights_pending", "unavailable")}
+            for key in (*DATES, "nav_history", "calendar_returns")}
+
+
+def _summary(rows, stale, today):
+    grouped = {}
+    for row in rows.values():
+        grouped.setdefault(row.currency, []).append(coverage(row, today, stale))
+    counts = _counts([x for fields in grouped.values() for x in fields])
+    complete = bool(rows) and not stale and all(counts[k]["available"] == len(rows) for k in DATES)
+    published = any(v["available"] or v["stale"] or v["historical"] for v in counts.values())
+    return dict(series=len(rows), fields=counts, stale=stale, complete=complete,
+                by_currency={key: dict(series=len(fields), fields=_counts(fields)) for key, fields in grouped.items()},
+                dated=today.isoformat(), status="unavailable" if stale else "complete" if complete else
+                "partial" if published else "empty")
 
 
 def coverage_summary():
     rows, stale = store.snapshot()
-    today = datetime.now(UTC).date()
-    fields = [coverage(r, today, stale) for r in rows.values()]
-    counts = {k: {state: sum(field[k]["status"] == state for field in fields)
-                  for state in ("available", "stale", "not_supplied", "rights_pending")} for k in DATES}
-    complete = bool(rows) and not stale and all(v["available"] == len(rows) for v in counts.values())
-    return dict(series=len(rows), fields=counts, stale=stale, complete=complete, source_status=store.source_status,
-                dated=today.isoformat(), status="complete" if complete else
-                "partial" if any(v["available"] or v["stale"] for v in counts.values()) else "empty")
+    return {**_summary(rows, stale, datetime.now(UTC).date()), "source_status": store.source_status}
 
 
 def _public(row: Series, *, full=False, stale=False):
@@ -338,22 +435,14 @@ def _public(row: Series, *, full=False, stale=False):
     if row.manager in _REFERENCE_ONLY:
         fields.pop("source_url", None)
         fields["source_name"] = f"{row.manager} · {row.code}"
-    return dict(kind="mutual", document_only=row == store.base[row.code], **fields)
-
-
-# A validated feed publishes a new dict, so the projection never mutates a live snapshot.
-_projection = (None, None, None, [])
+    return dict(kind="mutual", document_only=not (fields.keys() & OBSERVATIONS), **fields)
 
 
 def directory(*, kind="all", q="", manager="", category="", currency="", max_mer=None,
               risk="", offset=0, limit=12, sort="name", selected=()):
-    global _projection
     rows, stale = store.snapshot()
-    cached_rows, cached_day, cached_stale, projection = _projection
     today = datetime.now(UTC).date()
-    if rows is not cached_rows or today != cached_day or cached_stale != stale:
-        projection = [_public(r, stale=stale) for r in rows.values()]
-        _projection = (rows, today, stale, projection)
+    projection = [_public(r, stale=stale) for r in rows.values()]
     items = [dict(item) for item in ETF.values()] + [dict(item) for item in projection]
     scope = [r for r in items if kind == "all" or r["kind"] == kind]
     needle = _key(q.strip())
@@ -368,6 +457,7 @@ def directory(*, kind="all", q="", manager="", category="", currency="", max_mer
                                 _key(r["name"] if sort != "code" else r["code"]), r.get("series", "")))
     index = {r["code"]: r for r in items}
     return dict(items=matched[offset:offset+limit], total=len(matched), etfs=len(ETF),
+                coverage=_summary(rows, stale, today) if kind != "etf" and not offset else None,
                 mutual_funds=len({(x.manager, x.name) for x in rows.values()}), series=len(rows),
                 categories=sorted({r["category"] for r in scope}),
                 managers=[dict(name=m, etfs=sum(r["kind"] == "etf" and r["manager"] == m for r in scope),
@@ -378,7 +468,7 @@ def directory(*, kind="all", q="", manager="", category="", currency="", max_mer
 
 def _nav_levels(row: Series, window: str):
     levels = {p.date: p.value for p in row.nav_history or []}
-    if row.nav_date:
+    if row.nav_date and (row._permitted is None or "nav_history" in row._permitted):
         levels[row.nav_date] = row.nav
     return clip(levels, window)
 
@@ -387,8 +477,7 @@ async def _data(code: str, window: str, snapshot):
     if code not in ETF:
         items, stale = snapshot
         row = items[code]
-        out = dict(_public(row, full=True, stale=stale), basis="nav", stale=stale or bool(
-            row.nav_date and datetime.now(UTC).date() - row.nav_date > timedelta(days=4)))
+        out = dict(_public(row, full=True, stale=stale), basis="nav", stale=stale)
         out["siblings"] = [dict(code=v.code, series=v.series, currency=v.currency, mer_pct=v.mer_pct)
                            for v in items.values() if v.name == row.name and v.manager == row.manager]
         out.pop("nav_history", None)
@@ -419,8 +508,11 @@ async def _data(code: str, window: str, snapshot):
 
 async def analyse(code, window="1y", other=None, rate=None):
     lookup = [code] + ([other] if other and other != code else [])
-    snapshot = await asyncio.to_thread(store.snapshot) if any(c not in ETF for c in lookup) else None
-    datasets = await asyncio.gather(*(_data(i, window, snapshot) for i in lookup))
+    # Resolve potentially slow external ETF calls before checking revocable rights.
+    tickers = [code for code in lookup if code in ETF]
+    external = dict(zip(tickers, await asyncio.gather(*(_data(i, window, None) for i in tickers))))
+    snapshot = await asyncio.to_thread(store.snapshot) if len(tickers) < len(lookup) else None
+    datasets = [external[i] if i in external else await _data(i, window, snapshot) for i in lookup]
     fund, points = datasets[0]
     benchmark, reference = datasets[1] if len(datasets) > 1 else ({}, None)
     result = metrics(points, currency=fund["currency"], basis=fund["basis"],
@@ -445,13 +537,38 @@ def explain_series(code: str, language: str, question: str):
     en = language == "en"
     if not item:
         return ("Funds" if en else "Fonds", "Unknown series." if en else "Série inconnue.", "")
-    unknown = "N/A" if en else "N/D"
-    fee = f"{item.mer_pct:g} %" if item.mer_pct is not None else unknown
-    nav = f"{item.nav:g} {item.currency} ({item.nav_date})" if item.nav else unknown
-    fees = (f"MER {fee}. Management fees are included in the MER. Published net returns already reflect fund expenses."
-            if en else f"RFG {fee}. Les frais de gestion font partie du RFG. Les rendements nets publiés intègrent déjà les frais du fonds.")
-    value = (f"NAV {nav}. A valuation per unit is different from an intraday exchange quote." if en else
-             f"VL {nav}. La valeur liquidative par part se distingue du cours de séance d’un ETF.")
+    report = coverage(item, datetime.now(UTC).date(), stale)
+
+    def display(key, label):
+        info = report[key]
+        status = info["status"]
+        if status in {"rights_pending", "not_supplied", "unavailable"}:
+            message = {"rights_pending": ("droits non établis", "rights not established"),
+                       "not_supplied": ("non fourni", "not supplied"),
+                       "unavailable": ("inaccessible", "unavailable")}[status][en]
+            return f"{label} — {message}"
+        value = getattr(item, key)
+        if key in ("nav", "mer_pct", "management_fee_pct"):
+            number = str(value) if en else str(value).replace(".", ",")
+            value = number + (" " + item.currency if key == "nav" else " %")
+        elif key == "risk":
+            value = value.replace("_", " ") if en else {
+                "low": "faible", "low_medium": "faible à moyen", "medium": "moyen",
+                "medium_high": "moyen à élevé", "high": "élevé"}[value]
+        else:
+            value = ", ".join(f"{k if en else k.replace('y', ' a')} {str(v) if en else str(v).replace('.', ',')} %"
+                              for k, v in value.items())
+        flag = (" · outdated" if en else " · périmé") if status == "stale" else ""
+        return f"{label} {value} ({info['as_of']}{flag})"
+
+    fee = display("mer_pct", "MER" if en else "RFG")
+    cost = display("management_fee_pct", "Management fee" if en else "Frais de gestion")
+    fees = f"{fee}. {cost}. " + (
+        "Management fees are included in the MER. Published net returns already reflect fund expenses."
+        if en else "Les frais de gestion font partie du RFG. Les rendements nets publiés intègrent déjà les frais du fonds.")
+    value = display("nav", "NAV" if en else "VL") + ". " + (
+        "A valuation per unit is different from an intraday exchange quote." if en else
+        "La valeur liquidative par part se distingue du cours de séance d’un ETF.")
     peers = ", ".join(f"{r.series} ({r.code}, {r.currency})" for r in items.values()
                       if (r.manager, r.name) == (item.manager, item.name))
     section = (f"Tracked series for this fund — {peers}. " if en else f"Séries suivies pour ce fonds — {peers}. ")
@@ -462,10 +579,10 @@ def explain_series(code: str, language: str, question: str):
         blocks = [fees, section, value]
     elif any(term in _key(question) for term in ("valeur", "liquid", "nav", "vl", "prix")):
         blocks = [value, section, fees]
-    if stale:
-        blocks.append("Last saved data. Update unavailable." if en else "Dernières données conservées. Mise à jour indisponible.")
-    title = f"{item.name} · {item.series} · {item.code}"
-    return title, "\n\n".join([title, *blocks, str(item.as_of)]), (
+    blocks.extend([display("risk", "Reported risk" if en else "Risque publié"),
+                   display("returns", "Historical returns" if en else "Rendements historiques")])
+    title = f"{item.name} · {item.series} · {item.code} · {item.currency}"
+    return title, "\n\n".join([title, *blocks]), (
         f"{item.manager} · {item.code} · {item.as_of}" if item.manager in _REFERENCE_ONLY else item.source_url)
 
 
@@ -483,6 +600,7 @@ async def comparison(codes: list[str], window: str):
         except Exception:
             return None
 
+    prices = await asyncio.gather(*(history(c) for c in codes if c in ETF))
     records, stale = await asyncio.to_thread(store.snapshot) if any(c not in ETF for c in codes) else ({}, False)
     funds = [dict(ETF[c]) if c in ETF else _public(records[c], stale=stale) for c in codes]
     etfs = [r for r in funds if r["kind"] == "etf"]
@@ -502,7 +620,6 @@ async def comparison(codes: list[str], window: str):
         item["published_return"] = (item.get("returns", {}).get(window)
                                     if coherent and item.get("returns_date") else None)
         item["published_cumulative"] = published_growth(item["published_return"], window)
-    prices = await asyncio.gather(*(history(r["code"]) for r in etfs))
     if etfs and all(prices) and len({h[0] for h in prices}) == 1:
         observed = {item["code"]: h[1] for item, h in zip(etfs, prices)}
         curves.append(curve(observed, prices[0][0], "price", etfs, window=window))

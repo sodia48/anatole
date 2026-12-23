@@ -50,6 +50,9 @@ if __name__ == "__main__":
         os.environ["ACCOUNT_DATABASE_URL"] = "sqlite:///:memory:"
         # Use the production importer and router, with no account or startup services.
         from app.api.routes.funds import router
+        sys.path.insert(0, str(API / "tests"))
+        from funds_fixtures import approve
+        approve(path)
 
         app = FastAPI()
         app.include_router(router, prefix="/api/v1/discovery/funds")

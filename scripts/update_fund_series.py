@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
-from app.services.funds import DATA, SeriesStore  # noqa: E402
+from app.services.funds import DATA, SeriesStore, _read, merge_series  # noqa: E402
 
 DIRECTORY = DATA / "funds_directory.json"
 
@@ -55,17 +55,16 @@ def update(source: Path, target: Path) -> int:
     if target.is_relative_to(DIRECTORY.parent) or target.is_relative_to(ROOT / "apps/web/public"):
         raise ValueError("Private files must stay outside public directories")
 
-    # Separate stores prevent the refresh interval or identical file timestamps
-    # from hiding the delta. Never merge onto a stale fallback.
-    previous = SeriesStore(DIRECTORY, target if target.exists() else None)
-    rows, stale = previous.snapshot()
-    if stale:
-        raise ValueError("Cannot load the previous snapshot")
-    delta = SeriesStore(DIRECTORY, source)
-    delta.rows = rows
-    merged, stale = delta.snapshot()
-    if stale:
-        raise ValueError("Delta rejected by the series store")
+    # Private staging only. The reader independently verifies the completed
+    # snapshot and its permissions. Do not auto-authorize the import here.
+    previous = SeriesStore(DIRECTORY)
+    merged = previous.base.copy()
+    try:
+        for path in ([target, source] if target.exists() else [source]):
+            for code, item in _read(path).items():
+                merged[code] = merge_series(merged[code], item)
+    except KeyError as exc:
+        raise ValueError("Unknown series") from exc
     records = [row.model_dump(mode="json", exclude_none=True)
                for code, row in merged.items() if row != previous.base[code]]
     if not records:

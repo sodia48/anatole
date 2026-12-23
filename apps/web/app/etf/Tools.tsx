@@ -17,6 +17,18 @@ export function Workspace({children, en}: {children: ReactNode; en: boolean}) {
   const router = useRouter();
   const [busy, start] = useTransition();
   useEffect(() => {
+    // A history restore can bypass both the CDN and the HTTP cache.
+    const restore = (event: PageTransitionEvent | PopStateEvent) => {
+      if (location.pathname === "/etf" && (!("persisted" in event) || event.persisted)) {
+        document.querySelector("main")?.setAttribute("hidden", "");
+        location.reload();
+      }
+    };
+    addEventListener("pageshow", restore);
+    addEventListener("popstate", restore);
+    return () => { removeEventListener("pageshow", restore); removeEventListener("popstate", restore); };
+  }, []);
+  useEffect(() => {
     if (hydrated && en !== (language === "en")) {
       const url = new URL(location.href);
       url.searchParams.set("lang", language);

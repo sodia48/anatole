@@ -41,7 +41,7 @@ def test_same_dated_source_in_every_view_and_expiry_during_outage(monkeypatch, c
     old = str(TODAY - timedelta(days=6))
     link = "https://www.rbcgam.com/en/ca/products/mutual-funds/RBF270/detail/"
     item = sample(data, nav=12.3456, nav_date=old, mer_pct=0, mer_date=old,
-                  risk="low", field_sources={"nav": link})
+                  risk="low", risk_date=old, field_sources={"nav": link})
     permitted = ["nav", "nav_history", "mer_pct", "risk", "management_fee_pct"]
     monkeypatch.setattr(fund_storage, "load_publication", lambda _: [(item, TODAY, permitted)])
     for route, key in [("?selected=RBF270", "selected"), ("/RBF270/analysis", "fund"),
@@ -62,17 +62,16 @@ def test_same_dated_source_in_every_view_and_expiry_during_outage(monkeypatch, c
     def outage(_):
         raise TimeoutError
     monkeypatch.setattr(fund_storage, "load_publication", outage)
-    data._next = 0
     saved = client.get(URL + "/RBF270/analysis").json()["fund"]
-    assert saved["nav"] == item["nav"] and saved["coverage"]["risk"]["status"] == "stale"
-    data.expires["RBF270"] = TODAY - timedelta(days=1)
+    assert "nav" not in saved and saved["coverage"]["risk"]["status"] == "unavailable"
+    monkeypatch.setattr(fund_storage, "load_publication", lambda _: [(item, TODAY - timedelta(days=1), permitted)])
     assert "nav" not in client.get(URL + "/RBF270/analysis").json()["fund"]
 
 
 def test_nav_delta_does_not_rejuvenate_expenses(catalogue):
     _, data = catalogue
     old = TODAY - timedelta(days=30)
-    start = funds.Series.model_validate(sample(data, mer_pct=1, as_of=str(old)))
+    start = funds.Series.model_validate(sample(data, mer_pct=1, mer_date=str(old), as_of=str(old)))
     delta = funds.Series.model_validate(sample(data, nav=10, nav_date=str(TODAY)))
     result = funds.merge_series(start, delta)
     assert result.mer_date == old and result.nav_date == TODAY
@@ -116,7 +115,6 @@ def test_blank_missing_and_rejected_sources_are_distinct(monkeypatch, tmp_path):
     monkeypatch.setattr(funds, "store", funds.SeriesStore(identities, feed))
     assert funds.coverage_summary()["source_status"] == "missing"
     feed.write_text("[]", encoding="utf8")
-    funds.store._next = 0
     assert funds.coverage_summary()["source_status"] == "invalid"
 
 

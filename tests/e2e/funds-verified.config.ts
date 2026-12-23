@@ -8,7 +8,7 @@ const root = resolve(__dirname, "../..");
 const python = resolve(root, ".venv/Scripts/python.exe");
 const api = "http://127.0.0.1:8481";
 const baseURL = "http://127.0.0.1:3481";
-const env = { MARKET_DATA_PROVIDER: "demo", ANATOLE_API_URL: api, NEXT_PUBLIC_API_URL: api };
+const env = { MARKET_DATA_PROVIDER: "demo", ANATOLE_API_URL: api, NEXT_PUBLIC_API_URL: api, NEXT_PUBLIC_API_BASE_URL: api };
 
 export default defineConfig({
   testMatch: "funds-verified.check.ts",

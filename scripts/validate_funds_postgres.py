@@ -24,10 +24,10 @@ def validate(port: int):
 
     # Explicit loopback and test-only credentials. No connections from application settings.
     prefix = f"postgresql://postgres:synthetic-local-only@127.0.0.1:{port}"
-    with psycopg.connect(prefix + "/institutions_synthetic", autocommit=True) as bootstrap:
-        bootstrap.execute("CREATE DATABASE funds_synthetic")
-    dsn = prefix + "/funds_synthetic"
+    dsn = prefix + "/institutions_synthetic"
     with psycopg.connect(dsn, autocommit=True) as db:
+        if db.execute("SELECT to_regnamespace('funds_data')").fetchone()[0] is not None:
+            raise RuntimeError("Expected a clean disposable schema")
         db.execute((ROOT / "scripts/funds_storage.sql").read_text(encoding="utf-8"))
         assert not fund_storage.load_publication(dsn)
         today = datetime.now(UTC).date()
@@ -68,6 +68,38 @@ def validate(port: int):
         rows, stale = restart()
         assert not stale and rows["RBF266"].nav is None and rows["RBF607"].nav is None
         assert db.execute("SELECT count(*) FROM funds_data.imports").fetchone()[0] == 2
+        reader = funds.SeriesStore(funds.DATA / "funds_directory.json", database=dsn)
+
+        def replace(scope, records):
+            return fund_storage.publish(dsn, json.dumps(dict(replace=scope, records=records)).encode())
+
+        db.execute("""UPDATE funds_data.permissions SET allowed_fields =
+                   ARRAY['nav','nav_history','mer_pct','risk'] WHERE code='RBF607'""")
+        assert reader.snapshot()[0]["RBF607"].nav is None  # renewal alone cannot revive a removed NAV
+        sample = dict(second, mer_pct=0, mer_date=str(yesterday), risk="low", risk_date=str(today))
+        assert submit(sample) == 1
+        assert reader.snapshot()[0]["RBF607"].nav == 15
+        db.execute("UPDATE funds_data.permissions SET allowed_fields=ARRAY['mer_pct','risk'] WHERE code='RBF607'")
+        public = fund_storage.load_publication(dsn)[0][0]
+        assert "nav" not in public and "nav_history" not in public and "nav_date" not in public
+        item = reader.snapshot()[0]["RBF607"]
+        assert item.mer_pct == 0 and item.nav is None and item.risk == "low"
+        risk = dict(funds.store.base["RBF607"].model_dump(mode="json", exclude_none=True),
+                    risk="high", risk_date=str(today), as_of=str(today))
+        assert replace(["RBF607"], [risk]) == 1
+        item = reader.snapshot()[0]["RBF607"]
+        assert item.mer_pct is None and item.risk == "high"
+        assert replace(["RBF607"], []) == 1
+        assert reader.snapshot()[0]["RBF607"].risk is None
+        db.execute("UPDATE funds_data.permissions SET valid_until=%s WHERE code='RBF607'", (yesterday,))
+        assert not fund_storage.load_publication(dsn)
+        # A dedicated reader may use the public projection and nothing else.
+        db.execute("CREATE ROLE synthetic_reader NOLOGIN")
+        db.execute("GRANT USAGE ON SCHEMA funds_data TO synthetic_reader")
+        db.execute("GRANT SELECT ON funds_data.active TO synthetic_reader")
+        db.execute("SET ROLE synthetic_reader")
+        assert not db.execute("SELECT * FROM funds_data.active").fetchall()
+        assert not db.execute("SELECT has_table_privilege('funds_data.series','select')").fetchone()[0]
     print("Synthetic Postgres OK: atomic imports, field permissions, history, reload, expiry, revocation, journal")
 
 

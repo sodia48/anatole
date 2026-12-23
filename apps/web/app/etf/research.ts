@@ -1,9 +1,9 @@
 import "server-only";
 
 export type Weight={name:string;weight_pct:number};
-export type Field = "nav"|"mer_pct"|"management_fee_pct"|"risk"|"returns";
+export type Field = "nav"|"mer_pct"|"management_fee_pct"|"risk"|"returns"|"nav_history"|"calendar_returns";
 type Coverage = {
-  status:"available"|"stale"|"not_supplied"|"rights_pending";
+  status:"available"|"stale"|"not_supplied"|"rights_pending"|"unavailable"|"historical";
   as_of?:string;
   source_url?:string;
 };
@@ -21,6 +21,8 @@ export type Fund={
   published_return?:number;price_change?:number;start?:string;end?:string;basis?:string;
 };
 export type Directory={
+  coverage?:{series:number;dated:string;by_currency:Record<string,{
+    series:number;fields:Record<Field,Record<Coverage["status"],number>>}>};
   items:Fund[];total:number;etfs:number;mutual_funds:number;series:number;categories:string[];
   managers:{name:string;series:number;etfs:number}[];selected:Fund[];stale:boolean;
 };

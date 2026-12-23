@@ -100,6 +100,9 @@ export function FundStamp({ fund, field }: { fund: Fund; field: FundField }) {
   useMobileTheme();
   const { pick } = useLocale();
   const info = fund.coverage?.[field];
+  if (info?.status === "unavailable") {
+    return <Text style={ui.warning}>{pick("Source inaccessible", "Source unavailable")}</Text>;
+  }
   if (info?.status === "rights_pending") {
     if (fund.document_only) return null;
     return <Text style={ui.note}>{pick("Diffusion en attente d’autorisation", "Redistribution pending approval")}</Text>;

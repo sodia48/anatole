@@ -29,9 +29,9 @@ export type ComparisonFund = Fund & {
   end?: string;
 };
 export type FundWeight = { name: string; weight_pct: number };
-export type FundField = "nav" | "mer_pct" | "management_fee_pct" | "risk" | "returns";
+export type FundField = "nav" | "mer_pct" | "management_fee_pct" | "risk" | "returns" | "nav_history" | "calendar_returns";
 type FundCoverage = {
-  status: "available" | "stale" | "not_supplied" | "rights_pending";
+  status: "available" | "stale" | "not_supplied" | "rights_pending" | "unavailable" | "historical";
   as_of?: string;
   source_url?: string;
 };
@@ -108,14 +108,14 @@ export const fundsApi = {
   },
   directory(filters: Filters, offset: number, signal?: AbortSignal) {
     const params = new URLSearchParams({ ...filters, offset: String(offset), limit: "40" });
-    return apiRequest<Directory>(`${endpoint}?${params}`, { signal });
+    return apiRequest<Directory>(`${endpoint}?${params}`, { signal, cache: "no-store" });
   },
   analysis(code: string, signal?: AbortSignal, window: FundWindow = "1y") {
     const suffix = window === "1y" ? "" : `?window=${window}`;
-    return apiRequest<FundAnalysis>(`${endpoint}/${encodeURIComponent(code)}/analysis${suffix}`, { signal, timeoutMs: 18_000 });
+    return apiRequest<FundAnalysis>(`${endpoint}/${encodeURIComponent(code)}/analysis${suffix}`, { signal, cache: "no-store", timeoutMs: 18_000 });
   },
   compare(codes: string[], window: FundWindow, signal?: AbortSignal) {
     const selected = encodeURIComponent(codes.join(","));
-    return apiRequest<{ items: ComparisonFund[]; stale: boolean }>(`${endpoint}/compare?selected=${selected}&window=${window}`, { signal, timeoutMs: 18_000 });
+    return apiRequest<{ items: ComparisonFund[]; stale: boolean }>(`${endpoint}/compare?selected=${selected}&window=${window}`, { signal, cache: "no-store", timeoutMs: 18_000 });
   },
 };

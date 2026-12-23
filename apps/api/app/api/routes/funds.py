@@ -8,9 +8,10 @@ from app.services.fund_performance import Window
 router = APIRouter()
 
 
-def _cache(response: Response, seconds: int):
-    response.headers["Cache-Control"] = ("private, no-store" if funds.store.database
-                                         else f"public, max-age={seconds}, stale-if-error=3600")
+def _cache(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["CDN-Cache-Control"] = "no-store"
+    response.headers["Vercel-CDN-Cache-Control"] = "no-store"
 
 
 def _known(code: str):
@@ -38,14 +39,14 @@ def directory(
         raise HTTPException(422, "Maximum five series")
     for code in codes:
         _known(code)
-    _cache(response, 60)
+    _cache(response)
     return funds.directory(kind=kind, q=q, manager=manager, category=category, currency=currency,
                            max_mer=max_mer, risk=risk, selected=codes, offset=offset, limit=limit, sort=sort)
 
 
 @router.get("/coverage")
 def coverage(response: Response):
-    response.headers["Cache-Control"] = "no-store"
+    _cache(response)
     return funds.coverage_summary()
 
 
@@ -68,7 +69,7 @@ async def analysis(
     if other:
         other = other.strip().upper()
         _known(other)
-    _cache(response, 120)
+    _cache(response)
     return await funds.analyse(code, window, other, rate)
 
 
@@ -79,5 +80,5 @@ async def compare(response: Response, selected: str = Query(max_length=90), wind
         raise HTTPException(422, "Choose between one and five series")
     for code in codes:
         _known(code)
-    _cache(response, 120)
+    _cache(response)
     return await funds.comparison(codes, window)

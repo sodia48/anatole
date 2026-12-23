@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Ask, Simulator, Threshold, HistoricalCapital } from "./Tools";
-import { load, local, pathFor, type Analysis, type Field, type Fund, type Query, type Weight, type Managed, type Curve } from "./research";
+import { load, local, pathFor, type Analysis, type Field, type Fund, type Query, type Weight, type Directory, type Managed, type Curve } from "./research";
 import s from "./funds.module.css";
 
 type Props={state:Query; en:boolean};
@@ -9,6 +9,7 @@ type Props={state:Query; en:boolean};
 const fieldNames:Record<Field,[string,string]>={
   nav:["VL","NAV"],mer_pct:["RFG","MER"],management_fee_pct:["Frais de gestion","Management fee"],
   risk:["Risque","Risk"],returns:["Rendements","Returns"],
+  nav_history:["Historique de VL","NAV history"],calendar_returns:["Rendements civils","Calendar returns"],
 };
 
 // Dates belong to individual observations. Never date a figure from the directory entry.
@@ -26,13 +27,38 @@ export function FieldDate({fund,field,en}:{fund:Fund;field:Field;en:boolean}){
   </small>;
 }
 
-function Gaps({fund,en}:{fund:Fund;en:boolean}){
+export function CoveragePanel({data,en}:{data:NonNullable<Directory["coverage"]>;en:boolean}){
+  const {t}=local(en);
+  const fields=Object.keys(fieldNames) as Field[];
+  return <details className={s.block}>
+    <summary>{t("Couverture des données","Data coverage")} · {data.series} {t("séries","series")} · {data.dated} UTC</summary>
+    <p>{t("Catalogue complet par devise. Les délais indicatifs de 4 jours pour la VL, 45 pour les rendements et 400 pour le risque et les frais ne garantissent pas la dernière édition.",
+      "Full directory by currency. The 4-day NAV, 45-day return and 400-day risk and fee windows do not guarantee the latest edition.")}</p>
+    <div className={s.coverage}>{Object.entries(data.by_currency).map(([unit,group])=>
+      <table data-mobile-scroll key={unit}><caption>{unit} · {group.series} {t("séries","series")}</caption>
+        <thead><tr><th scope="col">{t("Champ","Field")}</th><th scope="col">{t("État des séries","Series status")}</th></tr></thead>
+        <tbody>{fields.map(k=>{
+          const counts=group.fields[k];
+          return counts&&<tr key={k}><th scope="row">{fieldNames[k][en?1:0]}</th><td>
+            {(["available","stale","historical","not_supplied","rights_pending","unavailable"] as const).map(status=>
+              counts[status]>0&&<span key={status}><b>{counts[status]} / {group.series}</b>{" "}{{
+                available:t("Dans le délai","Within window"),stale:t("Périmé","Outdated"),
+                historical:t("Historique","Historical"),not_supplied:t("Non fourni","Not supplied"),
+                rights_pending:t("Droits non établis","Rights unconfirmed"),unavailable:t("Inaccessible","Unavailable"),
+              }[status]}</span>)}
+          </td></tr>;
+        })}</tbody>
+      </table>)}</div>
+  </details>;
+}
+
+export function Gaps({fund,en}:{fund:Fund;en:boolean}){
   if(!fund.coverage)return null;
   const fields=Object.keys(fieldNames) as Field[];
-  return <>{(["rights_pending","not_supplied"] as const).map(status=>{
+  return <>{(["rights_pending","not_supplied","unavailable"] as const).map(status=>{
     const missing=fields.filter(key=>fund.coverage?.[key]?.status===status);
     if(!missing.length)return null;
-    const reason=status==="rights_pending"?(en?"Redistribution pending approval":"Diffusion en attente d’autorisation")
+    const reason=status==="unavailable"?(en?"Source unavailable":"Source inaccessible"):status==="rights_pending"?(en?"Redistribution pending approval":"Diffusion en attente d’autorisation")
       :(en?"Not supplied":"Non fourni");
     return <small key={status} className={s.stamp}>{reason} · {missing.map(key=>fieldNames[key][en?1:0]).join(", ")}</small>;
   })}</>;
@@ -81,7 +107,10 @@ export async function Compare({state:p,en,selected,comparison=loadComparison(p)}
 }){
   const {t,pct,number,label,nd}=local(en);
   const result=await comparison;
-  const items=result?.items??selected;
+  const items=result?.items??selected.map((f):Fund=>f.kind==="etf"?f:{
+    kind:f.kind, code:f.code, series:f.series, name:f.name, manager:f.manager, currency:f.currency,
+    category:f.category, source_url:f.source_url, document_only:true,
+  });
   const mutual=items.some(r=>r.kind==="mutual");
   const anyETF=items.some(r=>r.kind==="etf");
   const dated=(r:Fund,k:Field,v:string)=><>{v}{v!==nd&&<FieldDate fund={r} field={k} en={en}/>}</>;
@@ -116,7 +145,7 @@ export async function Compare({state:p,en,selected,comparison=loadComparison(p)}
       <p>{t("Les rendements nets incluent les frais du fonds et le réinvestissement des distributions. Sur plusieurs années, ils sont annualisés. La variation du cours ETF est cumulative, hors distributions.","Net returns include fund expenses and reinvested distributions. Multi-year net returns are annualized. ETF price changes are cumulative and exclude distributions.")}</p>
       <p>{t("Une date ou une devise différente rend les rendements non comparables. N/D indique une base incompatible ou une donnée absente.","Returns require matching dates and currencies. N/A indicates incompatible or unavailable data.")}</p>
       {items.some(f=>f.document_only)&&<p className={s.notice}>{t("Fiches documentaires uniquement pour","Official documents only for")} {items.filter(f=>f.document_only).map(f=>f.code).join(", ")}. {t("Les chiffres sans autorisation de diffusion restent N/D. Consultez la source de chaque série.","Figures not cleared for redistribution are N/A. Check each series’ official source.")}</p>}
-      {result?.stale&&<p role="status">{t("Comparaison issue du dernier lot valide.","Comparing the last verified data.")}</p>}
+      {result?.stale&&<p role="status">{t("Données des fonds communs inaccessibles.","Mutual fund data unavailable.")}</p>}
       {result&&<Histories curves={result.curves} en={en}/>}
       {!result&&<p role="status">{t("Historique indisponible.","History unavailable.")}</p>}
       {!!nonComparable.length&&<details>
@@ -126,7 +155,7 @@ export async function Compare({state:p,en,selected,comparison=loadComparison(p)}
           <FieldDate fund={f} field="returns" en={en}/><Returns fund={f} en={en}/></div>)}
       </details>}
       <div className={s.table} tabIndex={0} role="region" aria-label={t("Tableau comparatif","Comparison table")}>
-      <table><thead><tr><th scope="col">{t("Indicateur","Metric")}</th>
+      <table data-mobile-scroll><thead><tr><th scope="col">{t("Indicateur","Metric")}</th>
         {items.map((r,i)=><th scope="col" key={r.code}>
           <Link prefetch={false} className={s.textLink} href={pathFor(p,{view:"analysis",code:r.code,other:items[i?0:1]?.code||""})}>{r.code} ↗</Link>
           <div>{r.name}</div>
@@ -188,13 +217,14 @@ export async function AnalysisView({state:p,en}:Props){
           {(selected.length<5||selected.includes(code))&&<Link className={s.primary} prefetch={false}
             href={pathFor(p,{view:"compare",selected:[...new Set([...selected,code])].join(",")})}>{t("Comparer","Compare")}</Link>}
         </div></div>
-      {stale&&<p className={s.notice}>{t("Données historiques conservées. Vérifiez les dates avant utilisation.","Historical observations retained. Check dates before use.")}</p>}
+      {stale&&!etf&&<p role="status">{t("Données de la série inaccessibles.","Series data unavailable.")}</p>}
+      {stale&&etf&&<p className={s.notice}>{t("Données historiques conservées. Vérifiez les dates avant utilisation.","Historical observations retained. Check dates before use.")}</p>}
       {fields([[etf?t("Dernière clôture","Last close"):t("Valeur liquidative","NAV"),number(value,f.currency),etf?undefined:"nav"],
         ...(etf?[[t("Valorisation","Valuation date"),show(last?.date)] as [string,string]]:[]),
         [t("RFG","MER"),pct(f.mer_pct),"mer_pct"],
         [t("Frais de gestion","Management fee"),pct(f.management_fee_pct),"management_fee_pct"],
         [t("Risque publié","Published risk"),label(f.risk),"risk"]])}
-      <p>{t("Les frais de gestion sont compris dans le RFG. N/D indique une donnée indisponible ou non autorisée à la diffusion.","Management fees are included in the MER. N/A indicates data unavailable or not cleared for distribution.")}</p>
+      <p>{t("Les frais de gestion sont compris dans le RFG. Les dates concernent chaque mesure.","Management fees are included in the MER. Dates apply to each measure.")}</p>
       <div><Source fund={f} en={en}/><Gaps fund={f} en={en}/></div>
       <details><summary>{t("Conditions, actif et distributions","Terms, assets and distributions")}</summary>
         {fields([[t("Minimum initial","Initial minimum"),number(f.minimum,f.currency)],[t("Actif du fonds","Fund assets"),number(f.assets,f.currency)],
@@ -249,15 +279,16 @@ export async function AnalysisView({state:p,en}:Props){
     </section>
     <section className={s.block}><h2>{t("Impact des frais","Fee impact")}</h2>
       <p>{t("Simulation locale à rendement brut constant. Le RFG est appliqué une fois par an au solde après croissance, hors fiscalité et versements. N’utilisez pas un rendement net publié.","Local scenario with constant gross growth. MER applied once a year after growth. No taxes or contributions. Do not enter a published net return.")}</p>
-      <Simulator key={f.code} locale={locale} currency={f.currency} fee={f.mer_pct} labels={{
+      <Simulator key={code+"-"+f.mer_pct+"-"+f.coverage?.mer_pct?.status} locale={locale} currency={f.currency}
+        fee={f.coverage?.mer_pct?.status==="available"?f.mer_pct:undefined} labels={{
         amount:t("Montant initial","Initial amount")+" · "+f.currency,growth:t("Rendement brut (%)","Gross return (%)"),fee,
         years:t("Années (1–60)","Years (1–60)"),gross:t("Sans frais","Without fees"),net:t("Après frais","After fees"),
         impact:t("Écart cumulé","Compounded difference"),invalid:t("Saisissez des hypothèses valides.","Enter valid assumptions.")}}/>
     </section>
     <section className={s.block}><h2>{t("Alertes locales","Local alerts")}</h2>
       <p>{t("Seuils conservés sur cet appareil et vérifiés à chaque ouverture de cette fiche. Aucune notification en arrière-plan.","Thresholds stay on this device and are checked when this page opens. No background notifications.")}</p>
-      {([["value",etf?t("Clôture","Close"):t("VL","NAV"),stale||f.coverage?.nav?.status==="stale"?undefined:value],
-        ["mer",fee,f.coverage?.mer_pct?.status==="stale"?undefined:f.mer_pct]] as const).map(([key,field,value])=>
+      {([["value",etf?t("Clôture","Close"):t("VL","NAV"),stale||(!etf&&f.coverage?.nav?.status!=="available")?undefined:value],
+        ["mer",fee,f.coverage?.mer_pct?.status==="available"?f.mer_pct:undefined]] as const).map(([key,field,value])=>
         <Threshold key={code+key} field={key} value={value} code={code} labels={[field+" ≥",t("Enregistrer","Save"),t("Retirer","Remove"),
           t("Stockage indisponible","Storage unavailable"),t("En attente d’une valeur","Awaiting data"),t("Seuil atteint","Threshold met"),t("Sous le seuil","Below threshold")]}/>)}
     </section>
