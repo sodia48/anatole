@@ -158,7 +158,8 @@ def _serve(view, request, key):
             and view in ("overview", "support", "map", "news", "deals", "radar", "network")
             and not (f.q or f.investor or f.city)
         ):
-            body = _aggregate(idx.INDEX.stat().st_mtime_ns, f.model_dump_json(), view, idx.today())
+            version = (idx.INDEX.stat().st_mtime_ns, idx.generation)
+            body = _aggregate(version, f.model_dump_json(), view, idx.today())
         else:
             with closing(idx.connect()) as db:
                 result = Markets(db, f).execute(view, key)
@@ -177,7 +178,8 @@ def _serve(view, request, key):
                     for src in result["sources"]:
                         if src["license"] not in ("SEC EDGAR", "Bank of Canada"):
                             continue
-                        if last["status"] == "ok":
+                        if (result["meta"]["index_state"] == "complete" and not last.get("feed")
+                                and last["status"] == "ok"):
                             src["updated_at"] = last["at"]
                         else:
                             src["status"] = "partial"
