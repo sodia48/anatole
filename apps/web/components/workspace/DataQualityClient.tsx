@@ -82,10 +82,10 @@ export function DataQualityClient({ embedded = false, copy }: { embedded?: boole
       } else {
         throw qualityResult.reason;
       }
-      if (reliabilityResult.status === "fulfilled") {
-        setReliability(reliabilityResult.value);
-      }
+      setReliability(reliabilityResult.status === "fulfilled" && !reliabilityResult.value.stale
+        ? reliabilityResult.value : null);
     } catch {
+      setReliability(null);
       setError(words.data_quality_is);
     } finally {
       setLoading(false);
@@ -172,17 +172,17 @@ export function DataQualityClient({ embedded = false, copy }: { embedded?: boole
                 <p>{words.real_measurements_since}</p>
               </div>
               <span className={`${"anatole-ws_statusPill__"} ${reliability?.status === "healthy" ? "anatole-ws_statusHealthy__" : reliability?.status === "critical" ? "anatole-ws_statusUnavailable__" : "anatole-ws_statusDegraded__"}`}>
-                {reliability?.status === "healthy" ? words.stable : reliability?.status === "critical" ? words.critical : words.monitor}
+                {!reliability ? words.unknown : reliability.status === "healthy" ? words.stable : reliability?.status === "critical" ? words.critical : words.monitor}
               </span>
             </div>
             <div className={"anatole-ws_qualityMetricGrid__"}>
               <article className={"anatole-ws_kpiCard__"}><span>{words.requests_received}</span><strong>{reliability?.total_requests ?? "—"}</strong><small>{words.since_current_startup}</small></article>
-              <article className={"anatole-ws_kpiCard__"}><span>HTTP 5xx</span><strong className={(reliability?.error_rate_5xx ?? 0) >= 1 ? "anatole-ws_negative__" : "anatole-ws_positive__"}>{reliability ? `${reliability.error_rate_5xx.toFixed(2)} %` : "—"}</strong><small>{reliability?.total_5xx ?? 0} {words.server_error_s}</small></article>
-              <article className={"anatole-ws_kpiCard__"}><span>{words.p95_latency}</span><strong>{reliability ? `${reliability.p95_duration_ms.toFixed(0)} ms` : "—"}</strong><small>{reliability?.slow_requests ?? 0} {words.request_s_over}</small></article>
-              <article className={"anatole-ws_kpiCard__"}><span>{words.beta_reports}</span><strong>{reliability?.reports_received ?? 0}</strong><small>{words.recorded_in_operational}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>HTTP 5xx</span><strong className={!reliability?.total_requests ? "" : reliability.error_rate_5xx >= 1 ? "anatole-ws_negative__" : "anatole-ws_positive__"}>{reliability?.total_requests ? `${reliability.error_rate_5xx.toFixed(2)} %` : "—"}</strong><small>{reliability?.total_5xx ?? "—"} {words.server_error_s}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>{words.p95_latency}</span><strong>{reliability?.total_requests ? `${reliability.p95_duration_ms.toFixed(0)} ms` : "—"}</strong><small>{reliability?.slow_requests ?? "—"} {words.request_s_over}</small></article>
+              <article className={"anatole-ws_kpiCard__"}><span>{words.beta_reports}</span><strong>{reliability?.reports_received ?? "—"}</strong><small>{words.recorded_in_operational}</small></article>
             </div>
             <div className={"anatole-ws_compactList__"} style={{ marginTop: 14 }}>
-              {reliability?.recent_errors.length ? reliability.recent_errors.slice(0, 6).map((incident) => (
+              {!reliability ? <p>{words.telemetry_unavailable}</p> : reliability.recent_errors.length ? reliability.recent_errors.slice(0, 6).map((incident) => (
                 <div className={"anatole-ws_endpointRow__"} key={`${incident.request_id}-${incident.occurred_at}`}>
                   <div><strong>{incident.method} {incident.path}</strong><small style={{ display: "block", marginTop: 4 }}>{new Date(incident.occurred_at).toLocaleString("fr-CA")} · {incident.duration_ms.toFixed(0)} ms</small></div>
                   <code>{incident.request_id}</code>

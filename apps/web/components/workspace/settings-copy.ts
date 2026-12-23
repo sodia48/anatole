@@ -150,6 +150,7 @@ export const settingsCopy = {
     request_s_over: ["requête(s) au-delà de 2,5 s", "request(s) over 2.5 s"],
     beta_reports: ["Signalements bêta", "Beta reports"],
     recorded_in_operational: ["Enregistrés dans les logs opérationnels", "Recorded in operational logs"],
+    telemetry_unavailable: ["Télémétrie indisponible", "Telemetry unavailable"],
     no_5xx_errors: ["Aucune erreur 5xx observée dans le processus courant.", "No 5xx errors observed in the current process."],
     coverage_and_freshness: ["Couverture et fraîcheur", "Coverage and freshness"],
     coverage: ["Couverture", "Coverage"],

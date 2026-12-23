@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo, type WebSocketRoute } from "@playwright/test";
 
 const checked = "2026-12-04T20:59:00Z";
 const at = "2026-12-04T20:44:00Z";
@@ -59,51 +59,82 @@ async function setup(page: Page, language: "fr" | "en") {
   } }));
 }
 
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  const stamp = page.locator("[data-observation]:visible").first();
+  await stamp.scrollIntoViewIfNeeded();
+  const overflow = await stamp.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.right > innerWidth + 1 || rect.left < -1;
+  });
+  expect(overflow).toBe(false);
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+}
+
 for (const language of ["fr", "en"] as const) {
-  test(`observation, fallback and unknown coverage · ${language}`, async ({ page }, testInfo) => {
-    const en = language === "en";
-    const fallback = en ? "Cached fallback" : "Repli sur cache";
+  const en = language === "en";
+  const fallback = en ? "Cached fallback" : "Repli sur cache";
+
+  test(`cockpit keeps both dates on fallback · ${language}`, async ({ page }, info) => {
     await setup(page, language);
-    const stamp = page.locator("[data-observation]").first();
-    const capture = async (name: string) => {
-      await stamp.scrollIntoViewIfNeeded();
-      const overflow = await stamp.evaluate(el => {
-        const rect = el.getBoundingClientRect();
-        return rect.right > innerWidth + 1 || rect.left < -1;
-      });
-      expect(overflow).toBe(false);
-      await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
-    };
     await page.goto("/cockpit", { waitUntil: "domcontentloaded" });
+    const stamp = page.locator(".cockpit-header:visible [data-observation]");
     await expect(stamp).toContainText(fallback);
     await expect(stamp).toContainText(en ? "Observed" : "Observation");
     await expect(stamp).toContainText(en ? "Checked" : "Contrôle");
-    await capture("cockpit");
+    await capture(page, info, "cockpit");
+  });
+
+  test(`stale evaluation does not notify · ${language}`, async ({ page }, info) => {
+    await setup(page, language);
     await page.goto("/alertes", { waitUntil: "domcontentloaded" });
+    const stamp = page.locator("article:visible [data-observation]");
     await expect(stamp).toContainText(fallback);
     await expect(stamp).toContainText(en ? "Stale" : "Périmé");
     await expect(page.locator("body")).not.toHaveAttribute("data-notified", "true");
-    await capture("alerts");
+    await capture(page, info, "alerts");
+  });
+
+  test(`zero, unknown and partial feed coverage · ${language}`, async ({ page }, info) => {
+    await setup(page, language);
+    await page.route("**/api/v1/reliability/status", r => r.fulfill({ status: 403, json: {} }));
     await page.goto("/qualite", { waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(/parametres.*section=quality/);
-    await expect(stamp).toContainText(en ? "Freshness unknown" : "Fraîcheur inconnue");
-    const card = page.locator("article").filter({ hasText: "RSS" }).last();
+    const card = page.locator("article:visible").filter({ hasText: "RSS" });
+    await expect(card.locator("[data-observation]")).toContainText(en ? "Freshness unknown" : "Fraîcheur inconnue");
     await expect(card).toContainText(en ? "Unknown" : "Inconnue");
     await expect(card).toContainText(/0 (item|élément)/);
     await expect(page.getByText(/0\/60 · 0\.0 %/)).toBeVisible();
     await expect(page.getByText(en ? "Working feeds" : "Flux opérationnels")).toBeVisible();
     await expect(page.getByText(/1\/2 · 50\.0 %/)).toBeVisible();
-    await capture("quality");
+    await expect(page.getByText(en ? "Telemetry unavailable" : "Télémétrie indisponible")).toBeVisible();
+    await capture(page, info, "quality");
+  });
+
+  test(`Focus drops old currency in both headers · ${language}`, async ({ page }, info) => {
+    await setup(page, language);
+    const tick = JSON.stringify({ ...tile, currency: "", exchange: "", volume: null,
+      quality: { ...quality, currency: null, reason: "missing_currency" } });
+    const sockets = new Set<WebSocketRoute>();
+    let ready = false;
     await page.routeWebSocket(/\/ws\/v1\/quotes\//, ws => {
-      ws.send(JSON.stringify({ ...tile, currency: "", exchange: "", volume: null,
-        quality: { ...quality, currency: null, reason: "missing_currency" } }));
+      sockets.add(ws);
+      ws.onClose(() => { sockets.delete(ws); });
+      if (ready) ws.send(tick);
     });
     await page.goto("/focus/RY", { waitUntil: "domcontentloaded" });
-    await expect(stamp).toContainText(en ? "Currency unknown" : "Devise inconnue");
-    await expect(page.locator(".quote-header")).toContainText("Volume —");
-    await expect(page.locator(".quote-header .price-line")).not.toContainText("CAD");
-    await expect(page.locator(".pro-name")).toContainText("RY.TO");
-    await expect(page.locator(".pro-name")).not.toContainText(/CAD|TSX/);
-    await capture("focus");
+    const header = page.locator('[data-focus-ready="true"]:visible .quote-header:visible');
+    await expect(header).toHaveCount(1);
+    await expect(page.locator(".quote-header:visible")).toHaveCount(1);
+    await expect.poll(() => sockets.size).toBeGreaterThan(0);
+    ready = true;
+    for (const ws of sockets) ws.send(tick);
+    await expect(header.locator("[data-observation]")).toContainText(en ? "Currency unknown" : "Devise inconnue");
+    await expect(header).toContainText("Volume —");
+    await expect(header.locator(".price-line")).not.toContainText("CAD");
+    const name = page.locator(".pro-name:visible");
+    await expect(name).toContainText("RY.TO");
+    await expect(name).not.toContainText(/CAD|TSX/);
+    await expect(page.locator(".quote-header:visible")).toHaveCount(1);
+    await capture(page, info, "focus");
   });
 }

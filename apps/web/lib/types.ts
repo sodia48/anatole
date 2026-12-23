@@ -1403,6 +1403,7 @@ export type ReliabilityRequestSample = {
 };
 
 export type ReliabilitySnapshot = {
+  stale?: boolean;
   status: "healthy" | "degraded" | "critical";
   uptime_seconds: number;
   total_requests: number;
