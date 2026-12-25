@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Card, QueryState, Screen, ScreenHeader } from "@/src/components/ui";
-import { AnalysisLink, Chip, Fact, FundSource, PeriodPicker, ui, useFundFormat } from "@/src/components/funds/FundUi";
+import { AnalysisLink, Chip, Fact, FundSource, FundStamp, PeriodPicker, ui, useFundFormat } from "@/src/components/funds/FundUi";
 import { fundsApi, type Fund, type FundAnalysis, type FundWeight, type FundWindow } from "@/src/lib/api/funds";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { createThemedStyles, radius, spacing, typography } from "@/src/theme/tokens";
@@ -47,15 +47,15 @@ function NavHistory({ code, initial }: { code: string; initial?: FundAnalysis["m
     queryKey: ["fund-analysis", code, period],
     queryFn: ({ signal }) => fundsApi.analysis(code, signal, period),
     enabled: period !== "1y",
-    staleTime: 120_000,
+    staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
-  const stats = period === "1y" ? initial : query.data?.metrics;
+  const stats = period === "1y" ? initial : query.isError || query.isFetching || query.isPaused ? undefined : query.data?.metrics;
   return <>
     <Card title={pick("Historique de la valeur liquidative", "Net asset value history")}>
       <PeriodPicker period={period} onChange={setPeriod} />
       <QueryState loading={query.isLoading} error={!stats ? query.error : null} onRetry={() => void query.refetch()} />
       {stats && (query.isError || query.data?.fund.stale) && <Text style={ui.warning} accessibilityRole="alert">
-        {pick("Dernières données disponibles", "Last available data")}</Text>}
+        {pick("Source inaccessible. Chiffres masqués.", "Source unavailable. Figures hidden.")}</Text>}
       {stats?.basis === "nav" && stats.start_date && stats.end_date ? <>
         <Text style={ui.note}>{stats.start_date} – {stats.end_date}</Text>
         <Fact label={pick("Variation cumulée", "Cumulative change")} value={pct(stats.return_pct)} />
@@ -79,22 +79,22 @@ export default function MutualFundScreen() {
   const query = useQuery({
     queryKey: ["fund-analysis", code], enabled: valid,
     queryFn: ({ signal }) => fundsApi.analysis(code, signal),
-    staleTime: 120_000,
+    staleTime: 0, gcTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always",
   });
-  const data = query.data;
+  const data = query.isError || query.isFetching || query.isPaused ? undefined : query.data;
   const fund = data?.fund;
   const stats = data?.metrics;
   if (!valid || !fund || fund.kind !== "mutual" || fund.code !== code) {
     return <Screen>
-      <QueryState loading={valid && query.isLoading} empty={!query.error} error={query.error} onRetry={() => void query.refetch()} />
+      <QueryState loading={valid && query.isFetching} empty={!query.error} error={query.error} onRetry={() => void query.refetch()} />
     </Screen>;
   }
   const conditions = language === "fr" ? fund.conditions_fr : fund.conditions_en;
-  const periods = { "1y": pick("1 an", "1 year"), "3y": pick("3 ans", "3 years"), "5y": pick("5 ans", "5 years"), "10y": pick("10 ans", "10 years") };
+  const periods = { ytd: "YTD", "1y": pick("1 an", "1 year"), "3y": pick("3 ans", "3 years"), "5y": pick("5 ans", "5 years"), "10y": pick("10 ans", "10 years") };
   return <Screen refreshing={query.isRefetching} onRefresh={() => void query.refetch()} testID="mutual-fund-screen">
     <ScreenHeader eyebrow={`${fund.manager} · ${code}`} title={fund.name}
       subtitle={`${pick("Série", "Series")} ${fund.series} · ${fund.currency} · ${label(fund.category)}`} />
-    {(query.isError || fund.stale) && <Text style={ui.warning} accessibilityRole="alert">{pick("Dernières données disponibles", "Last available data")}</Text>}
+    {fund.stale && <Text style={ui.warning} accessibilityRole="alert">{pick("Source inaccessible. Chiffres masqués.", "Source unavailable. Figures hidden.")}</Text>}
     {fund.document_only && <Text style={ui.note}>{pick("Les chiffres sont à vérifier dans le document officiel.",
       "Check the official document for figures.")}</Text>}
     {!!fund.siblings?.length && <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -104,7 +104,9 @@ export default function MutualFundScreen() {
     </ScrollView>}
     <Card title={pick("Frais et accès", "Fees and access")}>
       <Fact label={pick("Ratio des frais de gestion", "Management expense ratio")} value={pct(fund.mer_pct)} />
+      <FundStamp fund={fund} field="mer_pct" />
       <Fact label={pick("Frais de gestion", "Management fee")} value={pct(fund.management_fee_pct)} />
+      <FundStamp fund={fund} field="management_fee_pct" />
       <Fact label={pick("Placement minimal", "Minimum investment")} value={money(fund.minimum, fund.currency)} />
       <Text style={ui.note}>{pick("Conditions d’accès", "Access conditions")}</Text>
       <Text style={ui.copy}>{conditions || nd}</Text>
@@ -113,17 +115,21 @@ export default function MutualFundScreen() {
     </Card>
     <Card title={pick("Caractéristiques", "Fund facts")}>
       <Fact label={pick("Risque publié", "Published risk")} value={label(fund.risk)} />
+      <FundStamp fund={fund} field="risk" />
       <Fact label={pick("Valeur liquidative", "Net asset value")} value={nav(fund.nav, fund.currency)} />
-      {!!fund.nav_date && <Text style={ui.note}>{fund.nav_date}</Text>}
+      <FundStamp fund={fund} field="nav" />
       <Fact label={pick("Actif du fonds", "Fund assets")} value={money(fund.assets, fund.currency, true)} />
       {!!fund.assets_date && <Text style={ui.note}>{fund.assets_date}</Text>}
       <Fact label="Distributions" value={label(fund.distributions)} />
       <Fact label={pick("Indice de référence", "Benchmark")} value={fund.benchmark ?? nd} />
     </Card>
+    {fund.coverage?.nav_history?.status==="historical" && <Text style={ui.note}>{pick("Dernière VL historique", "Latest historical NAV")} · {fund.coverage.nav_history.as_of}</Text>}
     {fund.document_only ? <AnalysisLink code={code} /> : <NavHistory key={code} code={code} initial={stats} />}
     <CalendarReturns fund={fund} />
+    {!fund.returns && <FundStamp fund={fund} field="returns" />}
     {!!fund.returns && <Card title={pick("Rendements publiés", "Published returns")}>
-      <Text style={ui.note}>{fund.returns_date ?? nd} · {pick("Nets, distributions réinvesties, annualisés au-delà d’un an.",
+      <FundStamp fund={fund} field="returns" />
+      <Text style={ui.note}>{pick("Nets, distributions réinvesties, annualisés au-delà d’un an.",
         "Net with distributions reinvested, annualized beyond a year.")}</Text>
       {(Object.keys(periods) as (keyof typeof periods)[]).map(period =>
         <Fact key={period} label={periods[period]} value={pct(fund.returns?.[period])} />)}

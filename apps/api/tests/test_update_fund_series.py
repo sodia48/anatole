@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 
 from scripts import update_fund_series as updater
+from funds_fixtures import approve
 
 
 A = dict(manager="Test", name="Fonds témoin", series="A", code="TST11", currency="CAD",
          category="balanced", as_of="2024-01-01", source_url="https://funds.example/a")
 F = dict(A, series="F", code="TST12", source_url="https://funds.example/f")
-BATCH = [dict(A, nav=10, nav_date="2024-02-29", as_of="2024-03-01", mer_pct=1.5),
-         dict(F, mer_pct=0.8, as_of="2024-03-01")]
+BATCH = [dict(A, nav=10, nav_date="2024-02-29", as_of="2024-03-01", mer_pct=1.5, mer_date="2024-02-29"),
+         dict(F, mer_pct=0.8, mer_date="2024-02-29", as_of="2024-03-01")]
 NEXT = dict(A, nav=11, nav_date="2024-03-31", as_of="2024-04-02")
 
 
@@ -40,6 +41,8 @@ def test_cli_relative_paths_and_restart_preserve_series(paths, monkeypatch):
     # The second import must run even when both files share an mtime.
     os.utime(delta, ns=(target.stat().st_atime_ns, target.stat().st_mtime_ns))
     updater.main()
+    assert updater.SeriesStore(updater.DIRECTORY, target).snapshot()[0]["TST11"].nav is None
+    approve(target)
     loaded, stale = updater.SeriesStore(updater.DIRECTORY, target).snapshot()
     assert not stale and loaded["TST12"].mer_pct == 0.8
     assert loaded["TST11"].mer_pct == 1.5

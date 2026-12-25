@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from app.api.routes.funds import router
 from app.services import funds
+from funds_fixtures import approve
 
 
 URL = "/api/v1/discovery/funds"
@@ -30,14 +31,15 @@ A, F = identity("TST101", "A"), identity("TST102", "F")
 USD = {**identity("TST103", "A"), "currency": "USD"}
 OTHER = {**identity("TST104", "A"), "manager": "Autre"}
 DATA_A = dict(
-    A, as_of="2024-06-30", nav=20, nav_date="2024-06-28", risk="low_medium",
+    A, as_of="2024-06-30", nav=20, nav_date="2024-06-28", risk="low_medium", risk_date="2024-06-20",
+    mer_date="2024-06-20", management_fee_date="2024-06-20",
     assets=90000, assets_date="2024-06-27", mer_pct=1.2, management_fee_pct=1,
     returns={"1y": 8, "3y": 2}, returns_date="2024-05-31",
     holdings_date="2024-03-31", holdings=[{"name": "One", "weight_pct": 7}],
     sectors=[{"name": "Tech", "weight_pct": 20}],
 )
 DATA_F = dict(
-    F, as_of="2024-06-30", mer_pct=0.5, risk="low_medium",
+    F, as_of="2024-06-30", mer_pct=0.5, risk="low_medium", risk_date="2024-06-20", mer_date="2024-06-20",
     returns={"1y": 9, "3y": 3}, returns_date="2024-05-31",
     holdings_date="2024-03-31", holdings=[{"name": "One", "weight_pct": 4}],
 )
@@ -58,6 +60,7 @@ def synthetic(tmp_path, monkeypatch):
     identities.write_text(json.dumps([A, F, USD, OTHER]), encoding="utf-8")
     feed = tmp_path / "feed.json"
     feed.write_text(json.dumps([DATA_A, DATA_F]), encoding="utf-8")
+    approve(feed)
     store = funds.SeriesStore(identities, feed)
     monkeypatch.setattr(funds, "store", store)
     return store
@@ -82,7 +85,7 @@ def test_public_directory_preserves_172_etfs_and_adds_documented_series(client, 
     assert pages[0]["mutual_funds"] == len({(r["manager"], r["name"]) for r in mutual}) == 62
     assert len({(r["manager"], r["name"], r["series"], r["currency"]) for r in mutual}) == len(mutual)
     assert all(set(row) <= {"kind", "code", "manager", "series", "currency", "source_url", "source_name",
-                            "as_of", "category", "name", "alias", "document_only"} for row in mutual)
+                            "as_of", "category", "name", "alias", "document_only", "coverage"} for row in mutual)
     for row in mutual:
         assert row["document_only"]
         original = public.base[row["code"]]
@@ -145,7 +148,7 @@ def test_filters_families_missing_fees_and_selection_outside_page(client, synthe
                   currency="CAD", risk="low_medium", max_mer=1.2, sort="mer", limit=1,
                   selected=" tst101, TST101 ,vfv")
     response = client.get(URL, params=params)
-    assert response.status_code == 200 and "stale-if-error" in response.headers["cache-control"]
+    assert response.status_code == 200 and response.headers["cache-control"] == "private, no-store"
     page = response.json()
     assert (page["mutual_funds"], page["series"], page["total"]) == (2, 4, 2)
     assert [r["code"] for r in page["items"]] == ["TST102"]
@@ -201,7 +204,7 @@ def refresh(store, batch):
     stamp = store.feed.stat().st_mtime + 5
     store.feed.write_text(json.dumps(batch), encoding="utf-8")
     os.utime(store.feed, (stamp, stamp))
-    store._next = 0
+    approve(store.feed)
     return store.snapshot()
 
 
@@ -209,21 +212,18 @@ def test_feed_cache_outage_recovery_and_independent_dates(synthetic, client):
     initial, stale = synthetic.snapshot()
     assert not stale
     synthetic.feed.unlink()
-    assert synthetic.snapshot() == (initial, False)
-    synthetic._next = 0
-    assert synthetic.snapshot() == (initial, True)
+    assert synthetic.snapshot() == (synthetic.base, True)
     assert client.get(URL).json()["stale"]
     last_known = client.get(f"{URL}/TST101/analysis").json()["fund"]
-    assert last_known["stale"] and last_known["nav_date"] == "2024-06-28"
+    assert last_known["stale"] and "nav" not in last_known and "nav_date" not in last_known
     synthetic.feed.touch()
     new = dict(A, as_of="2024-07-10", nav=21, nav_date="2024-07-08",
                holdings_date="2024-06-30", holdings=[{"name": "Two", "weight_pct": 5}])
     updated, stale = refresh(synthetic, [new])
     row = updated["TST101"]
     assert not stale and row.sectors is None and row.holdings[0].name == "Two"
-    assert [p.value for p in row.nav_history] == [20, 21]
-    assert row.returns_date.isoformat() == DATA_A["returns_date"]
-    assert updated["TST102"] == initial["TST102"]
+    assert row.nav == 21 and row.nav_history is None and row.returns_date is None
+    assert updated["TST102"] == synthetic.base["TST102"] != initial["TST102"]
     assert not client.get(URL).json()["stale"]
 
 
@@ -254,7 +254,8 @@ def test_explain_series_stays_in_family_and_cites_valuation(synthetic, providers
 def test_invalid_feed_rejected_atomically(synthetic, patch):
     original, _ = synthetic.snapshot()
     rows, stale = refresh(synthetic, [dict(DATA_F, mer_pct=0.8), {**DATA_A, **patch}])
-    assert stale and rows == original and rows["TST102"].mer_pct == 0.5
+    assert stale and rows == synthetic.base and rows["TST102"].mer_pct is None
+    assert original["TST102"].mer_pct == 0.5
 
 
 def history(values, *, start=1, currency="CAD", basis="price", stale=False):
@@ -307,10 +308,10 @@ def test_compare_rejects_incompatible_return_and_portfolio_dates(client, synthet
         return [item["published_return"] for item in client.get(path).json()["items"]]
 
     assert compare() == [2, 3]
-    refresh(synthetic, [dict(USD, returns={"3y": 5}, returns_date="2024-05-31", as_of="2024-06-30")])
+    refresh(synthetic, [DATA_A, DATA_F, dict(USD, returns={"3y": 5}, returns_date="2024-05-31", as_of="2024-06-30")])
     mixed = client.get(path.replace("TST102", "TST103")).json()["items"]
     assert [item["published_return"] for item in mixed] == [None, None]
-    refresh(synthetic, [dict(DATA_F, returns_date="2024-06-30", holdings_date="2024-06-30")])
+    refresh(synthetic, [DATA_A, dict(DATA_F, returns_date="2024-06-30", holdings_date="2024-06-30")])
     assert compare() == [None, None]
     result = client.get(f"{URL}/TST101/analysis?other=TST102").json()
     assert result["overlap"]["overlap_pct"] is None
@@ -351,7 +352,8 @@ def test_calendar_updates_retain_history_and_allow_corrections(synthetic, client
     assert not stale
     update = dict(A, as_of="2024-07-30", calendar_returns={"2022": -3, "2023": 5},
                   returns={"1y": 9}, returns_date="2024-06-30")
-    records, stale = refresh(synthetic, [update])
+    merged = funds.merge_series(synthetic.snapshot()[0]["TST101"], funds.Series.model_validate(update))
+    records, stale = refresh(synthetic, [merged.model_dump(mode="json", exclude_none=True)])
     assert not stale
     assert records["TST101"].returns == {"1y": 9}
     result = client.get(URL + "/compare?selected=TST101&window=3y").json()

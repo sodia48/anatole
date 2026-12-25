@@ -1,12 +1,19 @@
 import "server-only";
 
 export type Weight={name:string;weight_pct:number};
+export type Field = "nav"|"mer_pct"|"management_fee_pct"|"risk"|"returns"|"nav_history"|"calendar_returns";
+type Coverage = {
+  status:"available"|"stale"|"not_supplied"|"rights_pending"|"unavailable"|"historical";
+  as_of?:string;
+  source_url?:string;
+};
 export type Fund={
   kind:"etf"|"mutual";code:string;name:string;currency:string;manager:string;category:string;series?:string;
   document_only?:boolean;nav_change?:number;annualized_change?:number;published_cumulative?:number;
   composition_source?:string;composition_url?:string;
   as_of?:string;source_url?:string;source_name?:string;history_source?:string;stale?:boolean;
   nav?:number;nav_date?:string;mer_pct?:number;management_fee_pct?:number;minimum?:number;
+  coverage?:Partial<Record<Field,Coverage>>;
   assets?:number;assets_date?:string;distributions?:string;benchmark?:string;risk?:string;
   conditions_fr?:string;conditions_en?:string;returns?:Record<string,number>;returns_date?:string;
   calendar_returns?:Record<string,number>;sectors?:Weight[];geography?:Weight[];holdings?:Weight[];holdings_date?:string;
@@ -14,10 +21,16 @@ export type Fund={
   published_return?:number;price_change?:number;start?:string;end?:string;basis?:string;
 };
 export type Directory={
+  coverage?:{series:number;dated:string;by_currency:Record<string,{
+    series:number;fields:Record<Field,Record<Coverage["status"],number>>}>};
   items:Fund[];total:number;etfs:number;mutual_funds:number;series:number;categories:string[];
   managers:{name:string;series:number;etfs:number}[];selected:Fund[];stale:boolean;
 };
-export type Curve={basis:string;currency:string;dates:string[];lines:Record<string,number[]>;observations:number};
+export type Curve={
+  basis:string;currency:string;dates:string[];lines:Record<string,number[]>;observations:number;
+  partial?:boolean;
+  references?:Record<string,{kind:"etf"|"benchmark";source_url?:string;source_name?:string}>;
+};
 export type Managed={name_en:string; name_fr:string; service_fee_fr:string; service_fee_en:string;
   underlying_mer_fr:string;underlying_mer_en:string;conditions_fr:string;conditions_en:string;
   source_url:string;source_url_fr:string;fees_url:string;fees_url_fr:string;verified_at:string};
@@ -31,8 +44,10 @@ export type Query=Record<string,string>;
 const root=process.env.ANATOLE_API_URL??process.env.NEXT_PUBLIC_API_URL??process.env.NEXT_PUBLIC_API_BASE_URL??"https://anatole-api.onrender.com";
 export async function load<T>(path:string, query:Query):Promise<T|null>{
   try{
+    // A stale Next response could outlive a licence. The API keeps a validated
+    // snapshot and checks rights before exposing any series in that snapshot.
     const response=await fetch(root.replace(/\/$/,"")+"/api/v1/discovery/funds"+path+"?"+new URLSearchParams(query),
-      {next:{revalidate:path?120:60},signal:AbortSignal.timeout(path?14500:4500)});
+      {...(path==="/managed"?{next:{revalidate:120}}:{cache:"no-store" as const}),signal:AbortSignal.timeout(path?14500:4500)});
     if(response.ok)return await response.json() as T;
   }catch{ /* Keep ETF navigation available when the directory server is unavailable. */ }
   return null;
