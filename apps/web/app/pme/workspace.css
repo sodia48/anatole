@@ -1,0 +1,51 @@
+.pme{--accent:var(--blue);--edge:1px solid var(--border);max-width:1240px;margin:auto;padding:8px 0 140px;color:var(--text);font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pme *{min-width:0}
+.pme header,.pme .tools,.pme nav,.pme .entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pme header,.pme .entry{justify-content:space-between}
+.pme header h1,.pme h2,.pme h3{margin:4px 0;line-height:1.25;letter-spacing:-.025em}
+.pme h1{font-size:32px}.pme h1 span{font-weight:400;font-size:22px}
+.pme small,.pme figcaption,.pme footer{font-size:13px;display:block;color:var(--muted)}
+.pme header>div>small{letter-spacing:.12em;font-weight:700}
+.pme .privacy{border-inline-start:3px solid var(--accent);padding:7px 14px;background:var(--panel);font-size:14px}
+.pme .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:12px;margin:16px 0}
+.pme section,.pme form,.pme article,.pme details[open]{border:var(--edge);border-radius:16px;padding:clamp(13px,2.4vw,24px);background:var(--panel);margin:14px 0}
+.pme article{margin:0;padding:15px;background:var(--panel-2)}
+.pme article strong{font-size:clamp(19px,2vw,25px);display:block;margin:5px 0}
+.pme .entry{border-bottom:var(--edge);padding:10px 0}
+.pme fieldset{border:var(--edge);border-radius:12px}
+.pme button,.pme summary,.pme input,.pme select,.pme a{background:var(--panel-2);color:inherit;border:var(--edge);border-radius:10px;min-height:44px;padding:9px 12px;font:inherit;max-width:100%}
+.pme nav button{flex:1 1 145px}
+.pme nav{margin-bottom:15px}
+.pme button,.pme summary,.pme a{cursor:pointer;font-weight:600;font-size:14px}
+.pme a{display:inline-block;text-decoration:underline}
+.pme button:hover,.pme a:hover,.pme summary:hover{border-color:var(--accent)}
+.pme button.primary,.pme button[aria-pressed=true]{background:#1656b8;color:white;border-color:#478af4}
+.pme :focus-visible{outline:3px solid #cc8614;outline-offset:2px}
+.pme .start{background:linear-gradient(114deg,var(--panel),var(--panel-2));padding:clamp(18px,4vw,52px)}
+.pme .start h2{font-size:clamp(24px,3vw,40px);margin-top:14px}
+.pme .start p{max-width:54ch;font-size:17px;margin:15px 0 22px}
+.pme form label,.pme .tools label{display:block;font-size:14px}
+.pme input:not([type=checkbox]),.pme select{display:block;width:100%;margin-top:6px;font-size:16px}
+.pme input[type=date]{appearance:none;text-align:left;box-sizing:border-box}
+.pme input[type=checkbox]{vertical-align:middle;width:22px;margin-right:8px}
+.pme .review{max-height:36vh;overflow:auto}
+.pme .tools{margin-block:8px}.pme details[open]{width:100%}.pme .tools:has(details[open]){max-width:100%}
+.pme .scroll{overflow:auto;max-height:380px;margin:10px 0}
+.pme table{border-spacing:0;width:100%;white-space:nowrap}
+.pme th,.pme td{padding:10px;text-align:right;border-bottom:var(--edge)}
+.pme th{position:sticky;background:var(--panel-2);top:0}
+.pme tbody th{left:0;top:auto;text-align:left}
+.pme thead th{z-index:1}
+.pme [data-deficit=true] td,.pme [role=alert]{color:var(--red);font-weight:700}
+.pme figure{margin:12px 0}.pme svg{display:block;max-height:220px;width:100%}
+.pme footer{margin-top:18px}
+@media(max-width:600px){.pme nav button{flex:1 1 112px;font-size:13px}.pme h2{font-size:21px}.pme .tools>*{flex:1 1 auto}.pme .scroll{font-size:14px}.pme input::-webkit-date-and-time-value{min-width:0;text-align:left}.pme button{margin:2px 0}}
+@media print{.pme nav,.pme button,.pme details,.pme input,.pme select,.sidebar,[data-feedback-trigger]{display:none!important}.pme .scroll{max-height:none;overflow:visible}.pme{color:#101820;padding:0}.pme::before{content:"CONFIDENTIEL • CONFIDENTIAL"}}
+
+/* Keep the global launchers reachable below private figures and forms. */
+body:has(.pme) :is(button[title="Anatole Assistant"],button[data-feedback-trigger]){position:relative;inset:auto;display:inline-flex;vertical-align:middle;margin:8px 12px 96px;z-index:auto}
+.pme{padding-bottom:26px}.pme figcaption{line-height:1.6}.pme .entry{scroll-margin-top:85px}
+.pme figure .scale{display:flex;justify-content:space-between;font-size:13px}
+.pme .entry>span{flex:1 1 180px}
+.pme .info{padding:10px 12px;border-left:3px solid #c88830}
+@media(max-width:760px){.pme nav{display:grid;grid-template-columns:1fr 1fr}.pme nav button:last-child{grid-column:1/-1}.pme nav button{height:100%}}

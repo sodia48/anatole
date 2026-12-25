@@ -132,6 +132,12 @@ const groups: Array<{
         available: true,
       },
       {
+        href: "/pme",
+        label: "PME",
+        icon: Building2,
+        available: true,
+      },
+      {
         href: "/marches-prives",
         label: "Marchés privés",
         icon: BriefcaseBusiness,
@@ -350,7 +356,7 @@ export function AppSidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const readingData = pathname === "/canada/observatoire" || pathname === "/taux-obligations/marches";
+  const readingData = pathname === "/pme" || pathname === "/canada/observatoire" || pathname === "/taux-obligations/marches";
   const { user } = useAccount();
   const { preferences } = usePreferences();
   const language = preferences.language;
