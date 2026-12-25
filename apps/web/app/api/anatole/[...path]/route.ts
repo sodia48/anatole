@@ -33,7 +33,8 @@ function publicCacheTtl(pathname: string): number {
   if (pathname.includes("/api/v1/discovery/calendar")) return 300;
   if (pathname.includes("/api/v1/discovery/earnings-calendar")) return 300;
   if (pathname.includes("/api/v1/discovery/etfs")) return 300;
-  if (pathname.includes("/api/v1/discovery/ipo")) return 300;
+  // A pending IPO page must not outlive the latest atomic price update.
+  if (pathname === "/api/v1/discovery/ipo") return 0;
   if (pathname.includes("/api/v1/discovery/insiders")) return 120;
   if (pathname.includes("/api/v1/discovery/institutions")) return 600;
 

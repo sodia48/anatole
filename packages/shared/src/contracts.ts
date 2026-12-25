@@ -150,11 +150,12 @@ export type EtfHistorySnapshot = {
 };
 
 export type IpoInstrumentType = "company" | "etf" | "cdr" | "fund" | "other";
-export type IpoPriceStatus = "final" | "range" | "reference" | "not_published";
+export type IpoPriceStatus = "final" | "range" | "reference" | "not_published" | "pending" | "not_checked" | "unavailable";
 export type DiscoverySourceStatus = {
   source: string; status: "available" | "partial" | "unavailable"; count: number; detail: string | null; url: string;
 };
 export type IpoItem = {
+  price_verified_at?: string | null;
   id: string; event_date: string | null; company: string; symbol: string; symbols: string[]; exchange: string;
   country: "Canada" | "États-Unis"; event_type: string;
   status: "Cotée" | "Dossier déposé" | "À venir" | "Reportée" | "Retirée" | "À confirmer";
@@ -163,11 +164,16 @@ export type IpoItem = {
   offer_price_low: number | null; offer_price_high: number | null; offer_currency: string;
   offer_price_status: IpoPriceStatus; offer_price_label: string; price_source_url: string | null;
 };
+export type IpoSource = DiscoverySourceStatus & {
+  stale?: boolean; verified_at?: string | null; pending?: number; price_errors?: number; priced?: number;
+};
 export type IpoSnapshot = {
+  prices_pending?: number;
+  retained?: boolean;
   items: IpoItem[];
   total_available?: number | null;
   summary: { total: number; canada: number; united_states: number; companies: number; newly_listed: number; regulatory_filings: number };
-  sources: DiscoverySourceStatus[]; generated_at: string; refresh_after_seconds: number; message: string | null;
+  sources: IpoSource[]; generated_at: string; refresh_after_seconds: number; message: string | null;
 };
 
 export type InsiderTransactionType = "buy" | "sell" | "grant" | "exercise" | "tax" | "other";

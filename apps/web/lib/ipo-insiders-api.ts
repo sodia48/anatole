@@ -1,70 +1,8 @@
 import { resilientFetch } from "./resilient-fetch";
 
-export type IpoInstrumentType =
-  | "company"
-  | "etf"
-  | "cdr"
-  | "fund"
-  | "other";
-
-export type IpoItem = {
-  id: string;
-  event_date: string | null;
-  company: string;
-  symbol: string;
-  symbols: string[];
-  exchange: string;
-  country: "Canada" | "États-Unis";
-  event_type: string;
-  status:
-    | "Cotée"
-    | "Dossier déposé"
-    | "À venir"
-    | "Reportée"
-    | "Retirée"
-    | "À confirmer";
-  instrument_type: IpoInstrumentType;
-  instrument_label: string;
-  source_name: string;
-  source_url: string;
-  official: boolean;
-  confidence_score: number;
-  focus_available: boolean;
-  offer_price: number | null;
-  offer_price_low: number | null;
-  offer_price_high: number | null;
-  offer_currency: string;
-  offer_price_status:
-    | "final"
-    | "range"
-    | "reference"
-    | "not_published";
-  offer_price_label: string;
-  price_source_url: string | null;
-};
-
-export type IpoSnapshot = {
-  items: IpoItem[];
-  total_available?: number | null;
-  summary: {
-    total: number;
-    canada: number;
-    united_states: number;
-    companies: number;
-    newly_listed: number;
-    regulatory_filings: number;
-  };
-  sources: Array<{
-    source: string;
-    status: "available" | "partial" | "unavailable";
-    count: number;
-    detail: string | null;
-    url: string;
-  }>;
-  generated_at: string;
-  refresh_after_seconds: number;
-  message: string | null;
-};
+import type { IpoSnapshot } from "@anatole/shared";
+import { completeIpoList, readIpoPages } from "@anatole/shared/ipo";
+export type { IpoItem, IpoInstrumentType, IpoSnapshot } from "@anatole/shared";
 
 export type InsiderTransactionType =
   | "buy"
@@ -197,54 +135,21 @@ async function apiGet<T>(
 export async function getIpoSnapshot(
   signal?: AbortSignal,
   forceRefresh = false,
+  current?: IpoSnapshot,
 ): Promise<IpoSnapshot> {
-  const query = new URLSearchParams({
-    country: "all",
-    instrument: "all",
-    limit: "220",
-  });
-
-  if (forceRefresh) {
-    query.set("refresh", "true");
-  }
-
-  const page = () => apiGet<IpoSnapshot>(
-    `/api/v1/discovery/ipo?${query.toString()}`, signal, 60_000,
-  );
-  const first = await page();
-  query.delete("refresh");
-  // Finish the same snapshot before applying the local country/type/search filters.
-  const byId = new Map(first.items.map(item => [item.id, item]));
-  const total = first.total_available ?? first.items.length;
-  let offset = first.items.length;
-  while (offset > 0 && offset < total) {
-    query.set("offset", String(offset));
-    let next: IpoSnapshot;
-    try {
-      next = await page();
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      break;
-    }
-    if (next.generated_at !== first.generated_at ||
-        (next.total_available ?? total) !== total || !next.items.length) break;
-    const before = byId.size;
-    for (const item of next.items) byId.set(item.id, item);
-    if (byId.size === before) break;
-    offset += next.items.length;
-  }
-  const items = Array.from(byId.values());
-  return {
-    ...first, items,
-    summary: {
-      total: items.length,
-      canada: items.filter(i => i.country === "Canada").length,
-      united_states: items.filter(i => i.country === "États-Unis").length,
-      companies: items.filter(i => i.instrument_type === "company").length,
-      newly_listed: items.filter(i => i.status === "Cotée").length,
-      regulatory_filings: items.filter(i => i.status === "Dossier déposé").length,
-    },
+  const read = (offset: number, limit: number) => {
+    const query = new URLSearchParams({ country: "all", instrument: "all", limit: String(limit), progressive: "true" });
+    if (offset) query.set("offset", String(offset));
+    if (!offset && forceRefresh) query.set("refresh", "true");
+    return apiGet<IpoSnapshot>(`/api/v1/discovery/ipo?${query}`, signal, 60_000);
   };
+  // A one-row probe avoids repeatedly transferring the full directory while
+  // documents are still being checked. Never retry a manual refresh per page.
+  if (!forceRefresh && current && completeIpoList(current)) {
+    const probe = await read(0, 1);
+    if (probe.generated_at === current.generated_at) return current;
+  }
+  return readIpoPages(read, signal);
 }
 
 export function getInsiderSnapshot(

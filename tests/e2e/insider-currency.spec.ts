@@ -1,13 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+test.beforeEach(async ({ page, locale }) => {
+  await page.addInitScript((language) => {
     localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
-      theme: "blue", language: "fr", density: "comfortable", decimals: 2,
+      theme: "blue", language, density: "comfortable", decimals: 2,
       defaultRange: "1y", defaultUniverse: "tsx60",
     }));
     localStorage.setItem("anatole.appearance-choice.v1", "1");
-  });
+  }, locale === "en-CA" ? "en" : "fr");
 });
 
 function trade(overrides: Record<string, unknown> = {}) {
@@ -236,7 +236,10 @@ test("Canada starts at 180 days, filters mixed currencies and clears the ticker 
   expect(requests.some(q => q.market === "us" && q.ticker)).toBe(false);
 });
 
-async function mockIpoPages(page: Page, changedSnapshot = false) {
+type IpoScenario = { rename?: boolean; mode?: "pending" | "rotation" | "failed" | "empty" };
+
+async function mockIpoPages(page: Page, state: IpoScenario = {}) {
+  const epoch = Date.now() - 30_000;
   const us = {
     id: "sec-1", event_date: "2026-09-09T14:00:00Z", company: "Atlantic Devices", symbol: "ATLD",
     symbols: ["ATLD"], exchange: "NASDAQ", country: "États-Unis", event_type: "Dépôt réglementaire S-1",
@@ -253,27 +256,36 @@ async function mockIpoPages(page: Page, changedSnapshot = false) {
     offer_price: 12, offer_price_low: null, offer_price_high: null, offer_currency: "CAD",
     offer_price_status: "final", offer_price_label: "Prix final",
   };
-  // Fill the first page with instruments excluded by the default companies filter.
+  // Fill the first page to place the Canadian company beyond offset 220.
   const funds = Array.from({ length: 219 }, (_, i) => ({
     ...ca, id: "fund-" + i, company: "Fonds test " + i, symbol: "F" + i, symbols: ["F" + i],
     instrument_type: "etf", instrument_label: "ETF", offer_currency: "",
   }));
-  const items = [us, ...funds, ca];
+  const directory = [us, ...funds, ca];
   const offsets: number[] = [];
   await page.route("**/api/anatole/api/v1/discovery/ipo**", async route => {
     const query = new URL(route.request().url()).searchParams;
     const offset = Number(query.get("offset"));
-    const rows = items.slice(offset, offset + Number(query.get("limit")));
     offsets.push(offset);
+    if (state.mode === "failed" && offset) return route.fulfill({ status: 503, json: {} });
+    const items = state.mode === "empty" ? [] : directory;
+    const changing = state.mode === "failed" || state.mode === "rotation";
+    const rows = items.slice(offset, offset + Number(query.get("limit"))).map(row => {
+      if (row === ca && state.mode === "pending") return { ...row, offer_price_status: "pending", offer_price: null };
+      if (row === us && changing && state.rename) return { ...row, company: "Nouvelle révision" };
+      return row;
+    });
     await route.fulfill({ json: {
       items: rows, total_available: items.length,
       summary: {
         total: rows.length, canada: rows.filter(row => row.country === "Canada").length,
-        united_states: rows.includes(us) ? 1 : 0, companies: rows.filter(row => row.instrument_type === "company").length,
-        newly_listed: rows.filter(row => row.status === "Cotée").length, regulatory_filings: rows.includes(us) ? 1 : 0,
+        united_states: rows.some(row => row.id === us.id) ? 1 : 0, companies: rows.filter(row => row.instrument_type === "company").length,
+        newly_listed: rows.filter(row => row.status === "Cotée").length, regulatory_filings: rows.some(row => row.id === us.id) ? 1 : 0,
       },
       sources: [], refresh_after_seconds: 1800, message: null,
-      generated_at: changedSnapshot && offset ? "2026-09-09T12:30:00Z" : "2026-09-09T12:00:00Z",
+      prices_pending: state.mode === "pending" ? 1 : 0,
+      generated_at: new Date(epoch + (state.mode === "pending" ? 0 : !state.mode ? 1000
+        : state.mode === "rotation" && offset ? 3000 : 2000)).toISOString(),
     } });
   });
   return offsets;
@@ -294,6 +306,7 @@ test("IPO filters include Canadian listings beyond the first page and keep US fi
   await expect(canadian).toContainText(/9 sept\. 2026/);
   await expect(canadian).toContainText(/12,00\s*CAD/);
   await expect(us).toContainText(/11,00\s*USD\s*–\s*13,00\s*USD/);
+  await type.selectOption("company");
   await country.selectOption("Canada");
   await expect(us).toHaveCount(0);
   await search.fill("ebl.wt");
@@ -312,10 +325,102 @@ test("IPO filters include Canadian listings beyond the first page and keep US fi
 });
 
 test("IPO keeps the first page and flags a partial list when the snapshot changes", async ({ page }) => {
-  const offsets = await mockIpoPages(page, true);
+  const offsets = await mockIpoPages(page, { mode: "rotation" });
   await page.goto("/ipo");
   await expect(page.getByText(/Liste partielle/)).toBeVisible();
   expect(offsets).toContain(220);
   await expect(page.getByRole("heading", { name: "Atlantic Devices" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Énergie Boréale" })).toHaveCount(0);
+});
+
+test("IPO fills a cold incomplete directory automatically after page two recovers", async ({ page }) => {
+  const state: IpoScenario = { mode: "failed" };
+  await mockIpoPages(page, state);
+  await page.goto("/ipo");
+  await expect(page.getByText(/Liste partielle/)).toBeVisible();
+  const cards = page.locator("[data-ipo-id]");
+  await expect(cards).toHaveCount(220);
+  state.mode = undefined;
+  await expect(cards).toHaveCount(221);
+  await expect(page.getByText(/Liste partielle/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Énergie Boréale" })).toBeVisible();
+});
+
+for (const mode of ["failed", "rotation"] as const) {
+  test(`IPO keeps a dated complete directory on ${mode} of the second page`, async ({ page }) => {
+    const state: IpoScenario = {};
+    const offsets = await mockIpoPages(page, state);
+    await page.goto("/ipo");
+    const cards = page.locator("[data-ipo-id]");
+    await expect(cards).toHaveCount(221);
+    const stamp = await page.locator("time[datetime]").first().getAttribute("datetime");
+    const initial = offsets.length;
+    state.rename = true;
+    state.mode = mode;
+    await page.reload();
+    await expect.poll(() => offsets.slice(initial).includes(220)).toBe(true);
+    await expect(page.getByText(/Dernière liste complète conservée/)).toBeVisible();
+    await expect(cards).toHaveCount(221);
+    await expect(page.locator("time[datetime]").first()).toHaveAttribute("datetime", stamp!);
+    await expect(page.getByRole("heading", { name: "Nouvelle révision" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Énergie Boréale" })).toBeVisible();
+  });
+}
+
+test("IPO first navigation from cockpit includes all instruments and fills prices in place", async ({ page, isMobile }) => {
+  const state: IpoScenario = { mode: "pending" };
+  const offsets = await mockIpoPages(page, state);
+  await page.goto("/cockpit");
+  expect(offsets).toHaveLength(0);
+  const link = page.locator('a[href="/ipo-insiders"]:visible').first();
+  if (isMobile) {
+    const menu = page.getByRole("button", { name: /menu|navigation/i }).first();
+    await menu.click();
+  }
+  await link.click();
+  const cards = page.locator("[data-ipo-id]");
+  await expect(cards).toHaveCount(221);
+  expect(new Set(await cards.evaluateAll(rows => rows.map(r => r.getAttribute("data-ipo-id")))).size).toBe(221);
+  await expect(page.getByRole("combobox", { name: "TYPE" })).toHaveValue("all");
+  const country = page.getByRole("combobox", { name: "PAYS" });
+  await country.selectOption("Canada");
+  const search = page.getByRole("textbox", { name: "Rechercher dans le radar IPO" });
+  await search.fill("EBL.WT");
+  const company = page.locator('[data-ipo-id="tmx-1"]');
+  await expect(company).toContainText("En attente");
+  await company.scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => window.scrollY);
+  state.mode = undefined;
+  await expect(company).toContainText(/12,00\s*CAD/);
+  await expect(country).toHaveValue("Canada");
+  await expect(search).toHaveValue("EBL.WT");
+  expect(Math.abs(await page.evaluate(() => window.scrollY) - scroll)).toBeLessThan(80);
+  await page.goto("/ipo");
+  await expect(cards).toHaveCount(221);
+  await expect(company).toContainText(/12,00\s*CAD/);
+});
+
+test("IPO verified empty list replaces the previous directory with a true zero", async ({ page }) => {
+  const state: IpoScenario = {};
+  await mockIpoPages(page, state);
+  await page.goto("/ipo");
+  await expect(page.locator("[data-ipo-id]")).toHaveCount(221);
+  state.mode = "empty";
+  await page.reload();
+  await expect(page.getByRole("article").filter({ hasText: "Événements" }).locator("strong")).toHaveText("0");
+  await expect(page.locator("[data-ipo-id]")).toHaveCount(0);
+  await expect(page.getByText(/Liste partielle/)).toHaveCount(0);
+});
+
+test.describe("IPO with English preferences", () => {
+  test.use({ locale: "en-CA" });
+
+  test("first visit loads each page once during language hydration", async ({ page }) => {
+    const offsets = await mockIpoPages(page);
+    await page.goto("/ipo");
+    await expect(page.getByRole("combobox", { name: "COUNTRY" })).toHaveValue("all");
+    await expect(page.locator("[data-ipo-id]")).toHaveCount(221);
+    await expect(page.locator('[data-ipo-id="tmx-1"]')).toContainText(/12[.]00\s*CAD/);
+    expect(offsets).toEqual([0, 220]);
+  });
 });

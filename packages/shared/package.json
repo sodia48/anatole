@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./ipo": "./src/ipo.ts",
     "./portfolio": "./src/portfolio.ts",
     "./heatmap": "./src/heatmap/index.ts",
     "./etf-xray": "./src/etf-xray.ts",
