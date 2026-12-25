@@ -3,9 +3,16 @@ export type MarketTile = {
   price: number; change: number; change_percent: number; volume: number;
   timestamp: string; source: string; delayed: boolean;
 };
-export type SectorSnapshot = { sector: string; change_percent: number; weight: number; advancers: number; decliners: number; unchanged: number };
+export type SectorSnapshot = { contribution_pp?: number | null; carried?: number; sector: string; change_percent: number; weight: number; advancers: number; decliners: number; unchanged: number };
 export type CockpitSnapshot = {
   universe: string; weighted_change_percent: number;
+  universe_source?: string; universe_as_of?: string;
+  coverage?: {
+    requested: number; completed: number | null; valid: number; carried: number; missing: number;
+    zero_weights: number; unknown_weights: number; used_weight: number; known_weight: number;
+    first_session: string; last_session: string; latest_weight: number; latest_change_percent: number | null;
+    method: "reported" | "unweighted";
+  } | null;
   breadth: { advancers: number; decliners: number; unchanged: number; advance_ratio: number };
   sectors: SectorSnapshot[]; constituents: MarketTile[]; top_gainers: MarketTile[]; top_losers: MarketTile[];
   generated_at: string; refresh_after_seconds: number;

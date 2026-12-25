@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 from collections import defaultdict
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -15,6 +16,17 @@ from app.schemas.stocks import Quote
 from app.services.currency_conversion import currency_conversion_service
 
 logger = logging.getLogger(__name__)
+
+
+class QuoteTrace:
+    """One batch only. Finishing a task does not imply a usable price."""
+
+    def __init__(self):
+        self.completed: int | None = None
+        self.carried: set[str] = set()
+
+
+quote_trace: ContextVar[QuoteTrace | None] = ContextVar("quote_trace", default=None)
 
 
 def _env_float(name: str, default: float) -> float:
@@ -265,12 +277,16 @@ class SessionQuoteService:
 
     async def get_quote(self, ticker: str) -> Quote:
         normalized = self.normalize_ticker(ticker)
+        fresh = _env_float("QUOTE_CACHE_TTL_SECONDS", 25.0)
         quote = await self._cache.get_or_load(
             normalized,
             lambda: self._load_quote(ticker),
-            fresh_seconds=_env_float("QUOTE_CACHE_TTL_SECONDS", 25.0),
+            fresh_seconds=fresh,
             stale_seconds=_env_float("QUOTE_STALE_TTL_SECONDS", 1800.0),
         )
+        trace = quote_trace.get()
+        if trace is not None and self._cache.peek(normalized, max_age_seconds=fresh) is None:
+            trace.carried.add(quote.symbol)
         return quote
 
     async def get_quotes(
@@ -331,6 +347,9 @@ class SessionQuoteService:
             )
 
         output: list[Quote] = []
+        trace = quote_trace.get()
+        if trace is not None:
+            trace.completed = len(unique) if deadline_seconds is None else len(done)
         for normalized, result in zip(unique, results, strict=False):
             if isinstance(result, Quote):
                 output.append(result)

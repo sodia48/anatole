@@ -18,7 +18,6 @@ import {
   normalizeHeatmapTile,
 } from "@anatole/shared/heatmap";
 
-import styles from "./MarketHeatmap.module.css";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { research } from "./useCockpit";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
@@ -206,11 +205,13 @@ function directionLabel(tile: NormalizedTile, language: AnatoleLanguage): string
 }
 
 export function MarketHeatmap({
+  styles,
   words,
   tiles,
   universeLabel = "S&P/TSX 60",
   initialSector = null,
 }: {
+  styles: Record<string, string>;
   words: typeof import("./labels").words.fr;
   tiles: readonly unknown[];
   universeLabel?: string;
