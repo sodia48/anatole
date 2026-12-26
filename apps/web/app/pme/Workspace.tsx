@@ -1,5 +1,8 @@
+/** @jsxRuntime classic */
+/** @jsx ui.node */
 "use client";
-import { Fragment, createElement, useMemo, useState, type ReactNode, type FormEvent } from "react";
+import * as ui from "./elements";
+import { Fragment, useMemo, useState, type ReactNode, type FormEvent } from "react";
 import { useAccount } from "@/components/providers/AccountProvider";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
@@ -44,9 +47,22 @@ type Props = {
 // Small view primitives keep the native markup and variable child order.
 function element(tag: string, className?: string) {
   return function renderElement(...content: ReactNode[]) {
-    return createElement(tag, { className }, ...content);
+    return ui.node(tag, { className }, ...content);
   };
 }
+const scrollTop = () => window.scrollTo(0, 0);
+function reveal(id: string) {
+  const trigger = document.activeElement;
+  requestAnimationFrame(() => {
+    const item = document.getElementById(id);
+    // Rendering may remove the trigger. Never steal a subsequent keyboard focus.
+    if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: "start" });
+  });
+}
+const settlement = (r: Row) => r.settle || r.due || r.date;
+const sep = " · ";
 const caption = element("small"),
   heading = element("h3"),
   titleLine = element("h2"),
@@ -61,7 +77,7 @@ const caption = element("small"),
   grid = element("div", "grid"),
   scale = element("div", "scale");
 function group(...children: ReactNode[]) {
-  return createElement(Fragment, null, ...children);
+  return ui.node(Fragment, null, ...children);
 }
 const sourceLink = (href: string, title: string) => (
   <a href={href} target="_blank" rel="noreferrer">
@@ -138,15 +154,19 @@ function Workspace({
       return () => request === current;
     };
   });
+  // Only exact synthetic labels have translations. Never split or rewrite private notes.
+  const isDemo = book.demo;
+  const sampleLabel = (value: string, demo = isDemo) => (demo && text["fixture:" + value]) || value;
   const rows = (type: string) => book.rows.filter((r) => r.type === type);
   const p = rows("profile")[0],
     currency = p?.currency || "CAD",
     na = fr ? "N/D" : "N/A";
-  const locale = fr ? "fr-CA" : "en-CA";
+  const locale = t("fr-CA", "en-CA");
   const numbers = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }), [locale]);
   const format = (v: number | null, suffix = "") => (v == null ? na : numbers.format(v) + suffix);
   const dollars = (v: number | null) => (v == null ? na : format(v / 100, " " + currency));
   const amount = (raw: string) => dollars(money(raw));
+  const repayment = (r: Row) => (r.repay ? r.repay + " + " + amount(r.interest) : text.noInterest);
   const periods = rows("period").sort((a, b) => b.to.localeCompare(a.to)),
     last = periods[0],
     results = last ? ratios(last, periods[1]) : null;
@@ -162,16 +182,16 @@ function Workspace({
     reset();
     select(i);
     pin("");
-    window.scrollTo(0, 0);
+    scrollTop();
     widen(false);
     filter("");
     categorySet("");
   };
   function invalid(e: unknown) {
-    window.scrollTo(0, 0);
+    scrollTop();
     warn(
       text.check_input +
-        " · " +
+        sep +
         (e instanceof SyntaxError ? "JSON" : e instanceof Error ? text[e.message] || e.message : "?"),
     );
   }
@@ -179,6 +199,7 @@ function Workspace({
     try {
       const next = upgrade(b, forms);
       if (preview) pick("");
+      if (editing?.tracking) reveal("pme-steps");
       set(next);
       reset();
       widen(false);
@@ -197,7 +218,7 @@ function Workspace({
         continue;
       }
       const v = form.getAll(key).join(",").trim();
-      if (v) r[key] = v;
+      if (v) r[key] = v === sampleLabel(editing[key]) ? editing[key] : v;
     }
     if (!editing.id && book.rows.some((x) => x.id === r.id)) {
       invalid(Error("duplicate"));
@@ -211,7 +232,7 @@ function Workspace({
   }
   const list = (type: string) => rows(type).map((r) => r.id);
   function field([key, a, b, control = "text", req]: string[]) {
-    const v = editing?.[key] || "";
+    const v = sampleLabel(editing?.[key] || "");
     const choices =
       control === "partner"
         ? list("partner")
@@ -222,7 +243,7 @@ function Workspace({
       !!req || (!!editing?.tracking && ["todo", "follow", "state", "gate", "owner"].includes(key));
     const title =
       (key === "amount" && editing?.type === "scenario" && kind === "sale" ? text.sale : t(a, b)) +
-      (control === "money" || control === "positive" ? " · " + currency : "") +
+      (control === "money" || control === "positive" ? sep + currency : "") +
       (needed ? " *" : "");
     if (control === "roles")
       return (
@@ -272,7 +293,7 @@ function Workspace({
     reset();
     pickKind(r.kind || "move");
     edit(r);
-    window.scrollTo(0, 0);
+    scrollTop();
   };
   const add = (type: string) =>
     action("＋ " + label(type), () =>
@@ -282,7 +303,7 @@ function Workspace({
         ...(type === "scenario" ? { plan, kind: "move" } : type === "order" ? { partner: focus } : {}),
       }),
     );
-  const modify = (r: Row) => action(text.edit + " · " + r.id, () => open(r));
+  const modify = (r: Row) => action(text.edit + sep + r.id, () => open(r));
   const go = (i: number) => action((i === 2 ? text.funding : tr(tabs[i])) + " →", () => move(i));
   function metric(title: string, v: string, sub?: string) {
     return (
@@ -293,7 +314,8 @@ function Workspace({
       </article>
     );
   }
-  const plans = options(fields(forms, "scenario")[0][3]);
+  const scenarioFields = fields(forms, "scenario");
+  const plans = options(scenarioFields[0][3]);
   const planName = plans.find((x) => x[0] === plan)?.[l + 1];
   const goal = need || p?.goal || "all";
   const zone = national ? "CA" : p?.province;
@@ -356,11 +378,12 @@ function Workspace({
       </label>
     </details>,
   );
-  const at = (r: Row, key: string) => fields(forms, r.type).find((s) => s[0] === key)?.[l + 1] || key;
+  const spec = (r: Row, key: string) => fields(forms, r.type).find((s) => s[0] === key)!;
+  const at = (r: Row, key: string) => spec(r, key)?.[l + 1] || key;
   const choice = (kind: string, k: string) =>
     options(kind)
       .find((x) => x[0] === k)
-      ?.[1 + l].replaceAll("_", " ");
+      ?.[1 + l]?.replaceAll("_", " ");
 
   const inputs = editing
     ? fields(forms, editing.type).filter(([key]) =>
@@ -379,7 +402,7 @@ function Workspace({
     : [];
   const entry = (r: Row, key: string | number, ...parts: ReactNode[]) => (
     <div key={key} className="entry">
-      {createElement("span", null, ...parts)}
+      {ui.node("span", null, ...parts)}
       {modify(r)}
     </div>
   );
@@ -405,7 +428,7 @@ function Workspace({
   const orders = rows("order"),
     contacts = rows("partner"),
     books = p ? ageing(book) : [];
-  const byId = useMemo(() => new Map(book.rows.map((r) => [r.id, r])), [book]);
+  const byId = useMemo(() => new Map(book.rows.map((r) => [r.id, r])), [book.rows]);
   const ref = (id: string) => byId.get(id)!;
   const ageDate = p?.openingDate;
   const weekly = month && p ? cash(book) : base;
@@ -488,7 +511,7 @@ function Workspace({
     if (!d)
       return caption(
         text.today,
-        " · ",
+        sep,
         weekly.skipped ||
           weekly.min == null ||
           p.resolution !== "day" ||
@@ -499,6 +522,7 @@ function Workspace({
       );
     const { baseline, choices, first, end, late, bucket, relief } = d;
     const need = dollars(-baseline.min);
+    const gap = (v: number) => dollars(Math.max(0, -v));
     const ids = (x: typeof baseline) => x.legs.map((r) => r.id).join(" + ");
     const best = choices[0];
     const missed = best?.legs.some((r) => r.posted && (r.posted > first || money(r.actual)! < relief(r)));
@@ -506,53 +530,42 @@ function Workspace({
     const fix = (x: number) => format(x / 100);
     const stamp = (date: string) => (fr ? "J" : "D") + (day(date) - day(ageDate)) / DAY;
     const source = (r: Row) => action((r.invoice || r.name || r.id) + " ↗", () => open(r));
+    const lever = (r: Row) =>
+      r === bucket.collect ? text.collectNow : r === bucket.defer ? text.defer : text.draw;
     const track = (r: Row) => {
       const doc = ref(r.target);
       return (
         <div key={r.id} className="lever">
-          {heading(
-            r.id,
-            " · ",
-            r === bucket.collect ? text.collectNow : doc ? text.defer : text.draw,
-            " · ",
-            dollars(relief(r)),
-          )}
-          {paragraph(r.memo, " · ", doc ? (doc.settle || doc.due || doc.date) + " → " : "", r.date)}
-          {caption(text.checkProof, " · ", r.gate)}
-          {!doc &&
-            caption(
-              text.debt,
-              " +",
-              amount(r.amount),
-              " · ",
-              r.repay ? r.repay + " + " + amount(r.interest) : text.noInterest,
-            )}
+          {heading(r.id, sep, lever(r), sep, dollars(relief(r)))}
+          {paragraph(sampleLabel(r.memo), sep, doc ? settlement(doc) + " → " : "", r.date)}
+          {caption(text.checkProof, sep, sampleLabel(r.gate))}
+          {!doc && caption(text.debt, " +", amount(r.amount), sep, repayment(r))}
           {r.state &&
             paragraph(
-              bold(choice(fields(forms, "scenario").find((s) => s[0] === "state")![3], r.state)),
-              " · ",
+              bold(choice(spec(r, "state")[3], r.state)),
+              sep,
               r.todo,
-              " · ",
+              sep,
               r.owner,
-              " · ",
+              sep,
               r.follow,
-              r.follow > first && " · " + text.atRisk,
-              " · ",
+              r.follow > first && sep + text.atRisk,
+              sep,
               r.proof,
             )}
           {r.posted &&
             caption(
               text.released,
-              " · ",
+              sep,
               dollars(relief(r)),
               " / ",
               amount(r.actual),
-              " · ",
+              sep,
               r.posted,
-              r.posted > first && " · " + text.atRisk,
+              r.posted > first && sep + text.atRisk,
             )}
           {toolbar(
-            action(text.nextAct + " · " + r.id, () => open({ ...r, tracking: "1" }), true),
+            action(text.nextAct + sep + r.id, () => open({ ...r, tracking: "1" }), true),
             doc && source(doc),
             doc?.partner && source(ref(doc.partner)),
           )}
@@ -561,13 +574,22 @@ function Workspace({
     };
     return (
       <section className="today">
-        <div className="brief">
-          {caption(text.today, "  /  ", ageDate, "  ·  ", text.projection)}
+        <div className="brief" tabIndex={-1} id="pme-risk">
+          {caption(text.today, " / ", ageDate, sep, text.projection, isDemo && sep + text.demo)}
           {titleLine(text.zeroNeed)}
           {valueText(need)}
-          {bold(text.byDay, " ", first, " · ", stamp(first))}
-          {caption(text.openingCash, " · ", amount(p.opening))}
-          {paragraph(text.trough, " · ", dollars(baseline.min), " · ", weekly.lowPeriod)}
+          {bold(text.byDay, " ", first, sep, stamp(first))}
+          {missed
+            ? paragraph(bold(text.unmet))
+            : best &&
+              block(
+                caption(text.coverNow),
+                ...best.legs.map((r) => bold(lever(r), sep, dollars(relief(r)))),
+                paragraph(bold(text.gapLater, " ", gap(best.min)), sep, best.low),
+              )}
+          {best && action(text.review + " ↓", () => reveal("pme-options"), true)}
+          {caption(text.openingCash, sep, amount(p.opening))}
+          {paragraph(text.trough, sep, dollars(baseline.min), sep, weekly.lowPeriod)}
           {toolbar(
             weekly.flows
               .filter((x) => x.date === first)
@@ -578,27 +600,25 @@ function Workspace({
               )),
           )}
           {caption(text.explain)}
-          {missed
-            ? paragraph(bold(text.unmet))
-            : best &&
-              paragraph(
-                bold(ids(best), " · ", text.gapLater, " ", dollars(Math.max(0, -best.min))),
-                " · ",
-                best.low,
-              )}
         </div>
-        <div className="decide">
+        <div className="decide" id="pme-options" tabIndex={-1}>
           {header(heading(text.review), go(3))}
           {best
             ? group(
-                caption(currency, " · ", first, " → ", end, " · ", text.pickRow),
+                caption(currency, sep, first, " → ", end, sep, text.pickRow),
                 asTable(
                   [text.scenario, stamp(first), stamp(end), text.minClose],
                   [baseline, ...choices].map((x) => [
                     x === baseline ? (
                       text.base
                     ) : (
-                      <button aria-pressed={chosen === x} onClick={() => pick(ids(x))}>
+                      <button
+                        aria-pressed={chosen === x}
+                        onClick={() => {
+                          pick(ids(x));
+                          reveal("pme-steps");
+                        }}
+                      >
                         {ids(x)}
                         {x.legs.length === 1 &&
                           caption(
@@ -617,9 +637,9 @@ function Workspace({
                 ),
                 bold(
                   missed ? text.frozen : text.win,
-                  " · ",
+                  sep,
                   ids(best),
-                  " · ",
+                  sep,
                   fix(best.first),
                   " ",
                   currency,
@@ -631,7 +651,7 @@ function Workspace({
                 late &&
                   paragraph(
                     late.legs[0].id,
-                    " · ",
+                    sep,
                     text.lag,
                     " (",
                     late.legs[0].date,
@@ -639,7 +659,7 @@ function Workspace({
                     stamp(first),
                     " → ",
                     dollars(late.first),
-                    " · ",
+                    sep,
                     stamp(end),
                     " → ",
                     dollars(late.end),
@@ -648,18 +668,11 @@ function Workspace({
             : paragraph(text.noLever)}
         </div>
         {chosen && (
-          <div className="steps" aria-live="polite">
-            {heading(
-              ids(chosen),
-              " · ",
-              text.outcome,
-              " · ",
-              dollars(Math.max(0, -chosen.min)),
-              " · ",
-              chosen.low,
-            )}
+          <div className="steps" id="pme-steps" tabIndex={-1} aria-live="polite">
+            {heading(ids(chosen), sep, text.outcome, sep, gap(chosen.min), sep, chosen.low)}
+            {caption(text.dayTask)}
             {grid(chosen.legs.map(track))}
-            {bold(text.planB, " ", need, " · ", first)}
+            {bold(text.planB, " ", need, sep, first)}
             {caption(text.cashOnly, " ", text.off)}
           </div>
         )}
@@ -671,7 +684,7 @@ function Workspace({
       {issue && <p role="alert">{issue}</p>}
       {header(block(caption("ANATOLE PME 2.0 · ", text.local), <h1>{p?.name || text.executive}</h1>), ctl)}
       <p className="privacy">
-        {book.demo && bold(text.demo, " · ")}
+        {book.demo && bold(text.demo, sep)}
         {text.privacy}
       </p>
       {preview ? (
@@ -679,22 +692,29 @@ function Workspace({
           titleLine(text.preview),
           paragraph(
             preview.demo ? text.sample : text.validFile,
-            " · ",
+            sep,
             preview.version === 1 && <b>{text.migration} · </b>,
             preview.rows.length,
             " ",
             text.records,
-            " · ",
+            sep,
             preview.rows.find((x) => x.type === "profile")?.currency,
           ),
           <div className="review" tabIndex={0} role="region" aria-label={text.preview}>
             {preview.rows.map((r) => (
               <p key={r.id}>
-                {bold(label(r.type), " · ", r.id)}{" "}
+                {bold(label(r.type), sep, r.id)}{" "}
                 {Object.entries(r)
                   .filter(([k]) => k !== "id" && k !== "type")
-                  .map(([k, v]) => at(r, k) + " = " + v)
-                  .join(" · ")}
+                  .map(
+                    ([k, v]) =>
+                      at(r, k) +
+                      " = " +
+                      (k === "roles"
+                        ? v.split(",").map(label).join(sep)
+                        : choice(spec(r, k)?.[3] || "", v) || sampleLabel(v, preview.demo)),
+                  )
+                  .join(sep)}
               </p>
             ))}
           </div>,
@@ -712,8 +732,8 @@ function Workspace({
         )
       ) : editing ? (
         <form onSubmit={save} autoComplete="off" key={editing.id + editing.type}>
-          {titleLine(editing.tracking ? text.tracking + " · " + editing.id : label(editing.type))}
-          {editing.tracking && paragraph(editing.memo, " · ", editing.date, " · ", text.docNeed)}
+          {titleLine(editing.tracking ? text.tracking + sep + editing.id : label(editing.type))}
+          {editing.tracking && paragraph(sampleLabel(editing.memo), sep, editing.date, sep, text.docNeed)}
           {paragraph(
             editing.tracking
               ? text.inert
@@ -739,7 +759,7 @@ function Workspace({
                 field(s)
               ) : (
                 <div key={s[0]} className="fieldHead">
-                  {heading(i + 1, " · ", text[editing.type + i])}
+                  {heading(i + 1, sep, text[editing.type + i])}
                   {field(s)}
                 </div>
               );
@@ -772,7 +792,7 @@ function Workspace({
           !p || !view || !base || !weekly ? (
             <section className="start">
               {block(
-                caption(text.today, " · ", text.welcome),
+                caption(text.today, sep, text.welcome),
                 titleLine(text["intro" + tab]),
                 tab === 0 &&
                   group(
@@ -782,6 +802,8 @@ function Workspace({
                       () => {
                         pick("");
                         commit(morning);
+                        if (window.innerHeight < 740) reveal("pme-risk");
+                        else scrollTop();
                       },
                       true,
                     ),
@@ -791,7 +813,7 @@ function Workspace({
               )}
               <article>
                 {caption(text.sample, " · CAD")}
-                {heading(text.shortfall, " · ", dollars(sample.gap))}
+                {heading(text.shortfall, sep, dollars(sample.gap))}
                 <Curve axis={dollars} a={sample.a} b={sample.b} floor={0} title={text.example} />
               </article>
             </section>
@@ -837,7 +859,7 @@ function Workspace({
                             disabled={!r}
                             onClick={() => r && open(r)}
                           >
-                            {caption(title, " · ", text.daily)}
+                            {caption(title, sep, text.daily)}
                             {valueText(dollars(x.balance))}
                             {inline(r ? (r.invoice || r.id) + " ↗" : text.several)}
                           </button>
@@ -858,61 +880,57 @@ function Workspace({
                                 {bold(x[1 + l])}
                                 {caption(text.gap)}
                                 {valueText(dollars(c.gap))}
-                                {caption(text.trough, " · ", c.lowPeriod || na)}
+                                {caption(text.trough, sep, c.lowPeriod || na)}
                                 {caption(
                                   "Δ ",
                                   text.cash,
-                                  " · ",
+                                  sep,
                                   dollars(end?.end == null ? null : end.end - base.rows[i].end!),
                                 )}
                                 {caption(
                                   "Δ ",
                                   text.profit,
-                                  " · ",
+                                  sep,
                                   dollars(end ? effects(book, x[0], end.to) : null),
                                 )}
-                                {caption("Δ ", text.debt, " · ", dollars(end?.debt ?? null))}
+                                {caption("Δ ", text.debt, sep, dollars(end?.debt ?? null))}
                                 {caption("→ ", end?.to || na)}
                               </button>
                             );
                           })}
                         </div>,
                         section(
-                          heading(text.assumptions, " · ", planName),
+                          heading(text.assumptions, sep, planName),
                           rows("scenario")
                             .filter((r) => r.plan === plan)
                             .map((r) =>
                               entry(
                                 r,
                                 r.id,
-                                bold(choice(fields(forms, "scenario")[1][3], r.kind)),
-                                " · ",
+                                bold(choice(scenarioFields[1][3], r.kind)),
+                                sep,
                                 r.date,
-                                " · ",
-                                r.memo,
+                                sep,
+                                sampleLabel(r.memo),
                                 caption(
                                   r.target
-                                    ? r.target +
-                                        " · " +
-                                        (ref(r.target).settle || ref(r.target).due || ref(r.target).date) +
-                                        " → " +
-                                        r.date
+                                    ? r.target + sep + settlement(ref(r.target)) + " → " + r.date
                                     : amount(r.amount),
-                                  " · ",
+                                  sep,
                                   text[r.kind + "Hint"],
                                 ),
-                                r.kind === "sale" && caption(amount(r.costDelta), " · ", r.collect),
+                                r.kind === "sale" && caption(amount(r.costDelta), sep, r.collect),
                                 r.kind === "credit" &&
                                   caption(
                                     text.creditTerms,
-                                    " · ",
+                                    sep,
                                     amount(r.asked),
                                     " / ",
                                     amount(r.approved),
                                     " / ",
                                     dollars(money(r.approved)! - money(r.amount)!),
-                                    " · ",
-                                    r.repay ? r.repay + " + " + amount(r.interest) : text.noInterest,
+                                    sep,
+                                    repayment(r),
                                   ),
                               ),
                             ),
@@ -924,7 +942,7 @@ function Workspace({
                           {metric(
                             text.gap,
                             dollars(weekly.gap),
-                            weekly.skipped ? text.partial : text.floor + " · " + dollars(weekly.threshold),
+                            weekly.skipped ? text.partial : text.floor + sep + dollars(weekly.threshold),
                           )}
                           {metric(
                             text.runway,
@@ -944,7 +962,7 @@ function Workspace({
                           {metric(
                             label("bfr"),
                             dollars(results?.bfr ?? null),
-                            last ? last.to + " · " + last.source : text.addPeriod,
+                            last ? last.to + sep + sampleLabel(last.source) : text.addPeriod,
                           )}
                         </div>,
                       ),
@@ -952,8 +970,8 @@ function Workspace({
                     <section className="graph">
                       {header(
                         block(
-                          caption(text.projection, " · ", currency),
-                          heading(text.trough, " · ", dollars(view.min)),
+                          caption(text.projection, sep, currency),
+                          heading(text.trough, sep, dollars(view.min)),
                         ),
                         toolbar(
                           [false, true].map((enabled) => (
@@ -972,9 +990,9 @@ function Workspace({
                       )}
                       {caption(
                         view.lowPeriod || na,
-                        " · ",
+                        sep,
                         text.deficit,
-                        " · ",
+                        sep,
                         view.negative || (view.min == null ? na : text.none),
                       )}
                       <Curve
@@ -1003,8 +1021,8 @@ function Workspace({
                           : weekly.gap > 0 && !d?.choices.length
                             ? link(
                                 null,
-                                text.stress + " · " + weekly.stress,
-                                text.try + " · " + dollars(weekly.gap),
+                                text.stress + sep + weekly.stress,
+                                text.try + sep + dollars(weekly.gap),
                               )
                             : null}
                         {dip && dip.end != null && p.resolution === "week" && (
@@ -1014,34 +1032,30 @@ function Workspace({
                             {dip.tx.map((x) => x.id).join(" / ")}
                           </small>
                         )}
-                        {tracked.map((r) => link(r, r.id + " · " + r.todo, r.follow + " · " + r.owner))}
+                        {tracked.map((r) => link(r, r.id + sep + r.todo, r.follow + sep + r.owner))}
                         {pending &&
                           link(
                             pending,
-                            (pending.due < ageDate ? text.overdue + " · " : "") +
+                            (pending.due < ageDate ? text.overdue + sep : "") +
                               (pending.direction === "in" ? text.pay : text.collect) +
-                              " · " +
+                              sep +
                               (pending.invoice || pending.id),
-                            pending.due + " · " + dollars(fulfil(pending).balance),
+                            pending.due + sep + dollars(fulfil(pending).balance),
                           )}
                         {incomplete &&
                           link(
                             incomplete,
-                            text.noDue + " · " + (incomplete.invoice || incomplete.id),
+                            text.noDue + sep + (incomplete.invoice || incomplete.id),
                             incomplete.paid ? text.enterDue : text.enterPaid,
                           )}
                         {stock &&
                           link(
                             stock,
-                            text.stock + " · " + stock.sku,
-                            format(fulfil(stock).reorder, " " + stock.unit) + " · " + text.gross,
+                            text.stock + sep + stock.sku,
+                            format(fulfil(stock).reorder, " " + stock.unit) + sep + text.gross,
                           )}
                         {follow &&
-                          link(
-                            follow,
-                            follow.action + " · " + follow.name,
-                            follow.owner + " · " + follow.follow,
-                          )}
+                          link(follow, follow.action + sep + follow.name, follow.owner + sep + follow.follow)}
                         {!last && add("period")}
                         {covered < 13 && link(p, text.coverage, text.checkPlan)}
                         {go(4)}
@@ -1049,8 +1063,8 @@ function Workspace({
                     )}
                   </div>,
                   section(
-                    header(heading(text.ledger, " · ", currency), toolbar(!scenario && add("flow"), go(2))),
-                    caption(text.trace, " · ", text.bridge, " · ", amount(p.opening)),
+                    header(heading(text.ledger, sep, currency), toolbar(!scenario && add("flow"), go(2))),
+                    caption(text.trace, sep, text.bridge, sep, amount(p.opening)),
                     asTable(
                       [
                         text.start,
@@ -1106,13 +1120,13 @@ function Workspace({
                           row,
                           i,
                           x.date,
-                          " · ",
+                          sep,
                           x.id,
-                          " · ",
+                          sep,
                           dollars(x.amount),
                           caption(
-                            row.memo || row.invoice,
-                            " · ",
+                            sampleLabel(row.memo) || row.invoice,
+                            sep,
                             row.status === "confirmed"
                               ? text.confirmed
                               : row.type === "flow" && !row.status
@@ -1133,16 +1147,16 @@ function Workspace({
                           r.from,
                           " → ",
                           r.to,
-                          " · ",
-                          r.source,
-                          " · ",
+                          sep,
+                          sampleLabel(r.source),
+                          sep,
                           r.status ? text[r.status] : na,
                           caption(r.assets && r.liabilities && r.equity ? text.balanced : text.unverifiedBS),
                         ),
                       ),
                       results
                         ? group(
-                            paragraph(text.prior, " · ", text.noRatio),
+                            paragraph(text.prior, sep, text.noRatio),
                             asTable([currency, last.id, matching ? prior.id : na], stats(last)),
                             asTable(
                               [text.ratio, last.id, matching ? prior.id : na, text.formula],
@@ -1160,7 +1174,7 @@ function Workspace({
               tab === 1 &&
                 section(
                   infoTab,
-                  heading(p.naics, " · ", names[p.naics]?.[l] || na),
+                  heading(p.naics, sep, names[p.naics]?.[l] || na),
                   paragraph(text.ised_fiscal_incorporated),
                   <div className="context">
                     {last?.from || na} → {last?.to || na} · {dollars(rev)} · {p.legal || na} ·{" "}
@@ -1169,7 +1183,7 @@ function Workspace({
                   paragraph(text.vintage),
                   comparable && results && benchmarks
                     ? group(
-                        heading(zone, " · ", last.id),
+                        heading(zone, sep, last.id),
                         (["current", "gross"] as const).map((k) => {
                           const value = results[k],
                             peer = benchmarks[k],
@@ -1189,7 +1203,7 @@ function Workspace({
                               )}
                               {caption(
                                 text.spread,
-                                " · ",
+                                sep,
                                 format(value == null ? null : value - peer, k === "current" ? unit : text.pp),
                               )}
                             </article>
@@ -1208,11 +1222,11 @@ function Workspace({
                   infoTab,
                   paragraph(
                     text.baseGap,
-                    " · ",
+                    sep,
                     dollars(base.gap),
                     " / ",
                     dollars(cash(book, plan, month).gap),
-                    " · ",
+                    sep,
                     planName,
                   ),
                   paragraph(text.directory),
@@ -1230,9 +1244,9 @@ function Workspace({
                       <article key={x.id}>
                         {caption(
                           x.owner[l],
-                          " · ",
+                          sep,
                           x.region,
-                          " · ",
+                          sep,
                           x.region !== "CA" && p.province && p.province !== x.region
                             ? text.outside
                             : text.unverified,
@@ -1244,7 +1258,7 @@ function Workspace({
                       </article>
                     )),
                   paragraph(text.noMatch),
-                  dataset("4e75337e-70d0-4ed7-92d1-3b85192ec6b1", "Business Benefits Finder · OGL"),
+                  dataset("4e75337e-70d0-4ed7-92d1-3b85192ec6b1", text.fundingSource),
                   go(3),
                 ),
               tab === 4 &&
@@ -1252,7 +1266,7 @@ function Workspace({
                   section(
                     header(infoTab, toolbar(add("partner"), add("order"))),
                     paragraph(text.identities),
-                    heading(text.ageing, " · ", ageDate, " · ", currency),
+                    heading(text.ageing, sep, ageDate, sep, currency),
                     asTable(
                       [currency, text.collect, text.pay],
                       [text.current, "1–30", "31–60", "61+", text.missingCount].map((k, i) => [
@@ -1267,7 +1281,7 @@ function Workspace({
                     grid(
                       contacts.map((x) => (
                         <article key={x.id}>
-                          {caption(x.roles.split(",").map(label).join(" · "))}
+                          {caption(x.roles.split(",").map(label).join(sep))}
                           {heading(x.name)}
                           {paragraph(x.need, " ", x.dated, " ", x.source)}
                           {paragraph(
@@ -1277,13 +1291,12 @@ function Workspace({
                             " ",
                             x.follow,
                             " ",
-                            x.state && choice(fields(forms, "partner").at(-1)![3], x.state),
+                            x.state && choice(spec(x, "state")[3], x.state),
                           )}
                           {toolbar(
                             modify(x),
-                            action(
-                              text.orders + " · " + orders.filter((r) => r.partner === x.id).length,
-                              () => pin(x.id),
+                            action(text.orders + sep + orders.filter((r) => r.partner === x.id).length, () =>
+                              pin(x.id),
                             ),
                           )}
                         </article>
@@ -1299,14 +1312,14 @@ function Workspace({
                       return (
                         <section key={r.id}>
                           {header(
-                            heading(ref(r.partner).name, " · ", r.sku, " · ", r.invoice || r.id),
+                            heading(ref(r.partner).name, sep, r.sku, sep, r.invoice || r.id),
                             modify(r),
                           )}
                           {caption(
                             r.date,
                             " → ",
                             r.expected || na,
-                            " · ",
+                            sep,
                             late ? text.overdue : q.left === 0 ? text.complete : text.delivery,
                           )}
                           {grid(
@@ -1326,7 +1339,7 @@ function Workspace({
                               amount(r.amount) +
                                 " − " +
                                 amount(r.paid) +
-                                " · " +
+                                sep +
                                 (r.due || (q.balance === 0 ? na : text.noDue)) +
                                 (r.settle ? " → " + r.settle : ""),
                             ),

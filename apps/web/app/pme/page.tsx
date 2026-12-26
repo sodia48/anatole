@@ -1,11 +1,21 @@
 import Workspace from "./Workspace";
-import copy from "./copy.json";
+import words from "./copy.json";
 import { cash } from "./model";
 import reference from "./reference.json";
 import { pilot as demo, morning, template } from "./demo";
 import { forms, labels } from "./schema";
 import "./workspace.css";
 
+// Localize only literal, built-in demo strings, including previously exported fixtures.
+const copy: Record<string, string[]> = { ...words };
+for (const [value, fr, en] of [
+  ["Crédit au compte / Cleared funds", "Crédit au compte", "Cleared funds"],
+  ["Accord écrit / Written extension", "Accord écrit", "Written extension"],
+  ["Tirage confirmé / Confirmed draw", "Tirage confirmé", "Confirmed draw"],
+  ["Bail / Lease · L22", "Bail · L22", "Lease · L22"],
+  ["Démo / Demo", "Démo", "Demo"],
+])
+  copy["fixture:" + value] = [fr, en];
 const formulas = {
   bfr: "Clients + stocks − fournisseurs|Receivables + inventory − payables",
   growth: "Revenus / exercice précédent de même durée − 1|Revenue / preceding equal-length period − 1",
