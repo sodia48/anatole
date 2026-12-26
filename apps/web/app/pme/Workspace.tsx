@@ -152,15 +152,19 @@ function Workspace({ copy, data, forms, labels, demo, template, formulas, tabs, 
     commit({ ...book, rows: [...book.rows.filter((x) => x.id !== editing.id), r] });
   }
   const list = (type: string) => rows(type).map((r) => r.id);
-  function field([key, a, b, kind = "text", req]: string[]) {
+  function field([key, a, b, control = "text", req]: string[]) {
     const v = editing?.[key] || "";
     const choices =
-      kind === "partner" ? list("partner") : kind === "target" ? [...list("flow"), ...list("order")] : null;
+      control === "partner"
+        ? list("partner")
+        : control === "target"
+          ? [...list("flow"), ...list("order")]
+          : null;
     const title =
       (key === "amount" && editing?.type === "scenario" && kind === "sale" ? word("sale") : t(a, b)) +
-      (kind === "money" || kind === "positive" ? " · " + currency : "") +
+      (control === "money" || control === "positive" ? " · " + currency : "") +
       (req ? " *" : "");
-    if (kind === "roles")
+    if (control === "roles")
       return (
         <fieldset key={key}>
           <legend>{title}</legend>
@@ -175,7 +179,7 @@ function Workspace({ copy, data, forms, labels, demo, template, formulas, tabs, 
     return (
       <label key={key}>
         {title}
-        {choices || kind.includes(" ") ? (
+        {choices || control.includes(" ") ? (
           <select
             name={key}
             onChange={key === "kind" ? (e) => pickKind(e.target.value) : undefined}
@@ -185,7 +189,7 @@ function Workspace({ copy, data, forms, labels, demo, template, formulas, tabs, 
             <option value="">—</option>
             {choices
               ? choices.map((x) => <option key={x}>{x}</option>)
-              : options(kind).map((x) => (
+              : options(control).map((x) => (
                   <option key={x[0]} value={x[0]}>
                     {(x[l + 1] || x[0]).replaceAll("_", " ")}
                   </option>
@@ -195,8 +199,8 @@ function Workspace({ copy, data, forms, labels, demo, template, formulas, tabs, 
           <input
             name={key}
             defaultValue={v}
-            type={kind === "date" ? "date" : "text"}
-            inputMode={["money", "positive", "int"].includes(kind) ? "decimal" : "text"}
+            type={control === "date" ? "date" : "text"}
+            inputMode={["money", "positive", "int"].includes(control) ? "decimal" : "text"}
             required={!!req}
             maxLength={160}
           />
@@ -420,7 +424,7 @@ function Workspace({ copy, data, forms, labels, demo, template, formulas, tabs, 
             {preview.rows.length} {word("records")} ·{" "}
             {preview.rows.find((x) => x.type === "profile")?.currency}
           </p>
-          <div className="review">
+          <div className="review" tabIndex={0} role="region" aria-label={word("replacement_preview")}>
             {preview.rows.map((r) => (
               <p key={r.id}>
                 <b>

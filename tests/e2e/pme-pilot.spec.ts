@@ -37,6 +37,7 @@ test("PME | trace a dip, edit a signed sales change, keep baseline and confirmat
   const field = (s: string) => root.locator('[name="' + s + '"]');
   await field("id").fill("TSTTAG");
   await field("kind").selectOption("sale");
+  await expect(root.getByLabel("Variation signée des ventes")).toBeVisible();
   for (const [key, value] of Object.entries({
     date: "2027-01-18",
     amount: "-2000",
@@ -66,6 +67,11 @@ test("PME | v1 restore, real CSV template, atomic rejection and confidential exp
   await files.locator("summary").click();
   await choose("sample.json", JSON.stringify(demo));
   await expect(root).toContainText("Migration locale");
+  const preview = root.locator(".review");
+  await preview.focus();
+  await expect(preview).toBeFocused();
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => preview.evaluate((el) => el.scrollTop > 0)).toBe(true);
   await click("Confirmer");
   await expect(root.locator(".kpis")).toBeVisible();
   await choose("reject.json", JSON.stringify(demo).replace('"P1"', '"ghost"'));
