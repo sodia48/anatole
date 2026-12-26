@@ -903,63 +903,351 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   max-width: 10ch;
 }
 
-/* A single decision spread. Keep the trigger and its sources together when stacked. */
+/* Daily close and decision journal. Keep the chart and its numeric equivalent together. */
 .pme .today {
+  --ink: #0c2031;
+  --cash: #ffbc89;
+  --scenario: #72e4d9;
+  --rule: #344959;
+  --smoke: #c1d1de;
+  --ledger: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   display: grid;
-  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.2fr);
-  overflow: clip;
+  grid-template-columns: minmax(0, 1.65fr) minmax(375px, 1fr);
   padding: 0;
-  box-shadow: 0 8px 30px rgb(8 30 55 / 6%);
+  overflow: clip;
+  border-radius: 13px;
+  box-shadow: 0 10px 36px #082b4010;
+  font-variant-numeric: tabular-nums;
 }
 .pme .today > div {
-  padding: clamp(18px, 2.6cqw, 32px);
+  padding: clamp(18px, 2.25cqw, 30px);
 }
-.pme .brief {
-  background: radial-gradient(ellipse at 95% 0%, #1d5167 0%, transparent 62%), #102b42;
-  color: #fff;
+.pme .today :is(.brief, .steps, .decide) {
+  scroll-margin-block: 10px 26px;
+}
+.pme .today :is(.brief, .steps, .decide):focus {
+  outline: none;
+}
+.pme .today :is(.brief, .steps, .decide):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.pme .today .brief {
+  color: #f4f9fb;
+  background: radial-gradient(ellipse at right top, #163f4b, transparent 67%), var(--ink);
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
-.pme .brief small {
-  color: #c1dbe9;
+.pme .brief:only-of-type,
+.pme .brief:not(:has(+ .steps)) {
+  grid-column: 1/-1;
 }
-.pme .brief small:first-child {
-  font-weight: 700;
-  color: #90efda;
+.pme .brief header small {
+  color: var(--scenario);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.105em;
+  font-size: 12px;
+  font-weight: 650;
+}
+.pme .brief header small:last-child {
+  color: var(--smoke);
+  font: 12px var(--ledger);
+  letter-spacing: 0.07em;
 }
 .pme .brief h2 {
   color: inherit;
-  font-size: clamp(18px, 2cqw, 25px);
+  margin: 4px 0 0;
+  text-wrap: balance;
 }
-.pme .brief strong {
-  display: block;
-  color: #ffda9b;
-  font-size: clamp(30px, 5cqw, 56px);
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-  font-weight: 670;
+.pme .brief h2 strong {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--cash);
 }
-.pme .brief b {
-  font-size: clamp(16px, 1.6cqw, 20px);
-}
+.pme .brief small,
 .pme .brief p {
-  color: #fff;
+  color: var(--smoke);
   margin: 0;
-  padding-top: 14px;
-  border-top: 1px solid #52728a;
+}
+.pme .brief > p b {
+  color: var(--cash);
+}
+.pme .brief .tape {
+  padding: 16px 10px 23px 76px;
+  margin-block: 7px;
+}
+.pme .plot {
+  position: relative;
+  height: clamp(138px, 15.4cqw, 207px);
+  font: 13px var(--ledger);
+  color: var(--smoke);
+  background:
+    linear-gradient(to bottom, transparent var(--zero), #ed895617 var(--zero)),
+    linear-gradient(to right, #afdbe417 1px, transparent 1px) 0 0/10% 100%,
+    linear-gradient(to bottom, #afdbe417 1px, transparent 1px) 0 0/100% 25%;
+  box-shadow: 1px 1px #afdae323;
+}
+.pme .plot svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+.pme .plot path {
+  stroke: #93abba;
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.pme .plot path:nth-child(2) {
+  stroke-dasharray: 2 4;
+}
+.pme .plot path:nth-child(3) {
+  stroke: var(--cash);
+}
+.pme .plot path:nth-child(4) {
+  stroke: var(--scenario);
+  stroke-dasharray: 8 5;
+}
+.pme .plot > span,
+.pme .plot > small {
+  position: absolute;
+  right: calc(100% + 12px);
+  transform: translateY(-50%);
+  font: inherit;
+  max-width: 70px;
+  text-align: right;
+}
+.pme .plot > small {
+  top: 0;
+}
+.pme .plot > small:not(.max) {
+  top: 100%;
+  color: var(--cash);
+}
+.pme .plot > span {
+  color: #fff;
+}
+.pme .plot > i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 3px solid var(--cash);
+  box-shadow: 0 0 0 6px #ffbc8929;
+}
+.pme .plot > i + i {
+  border: 2px solid var(--scenario);
+  box-shadow: 0 0 0 4px #72e4d921;
+  border-radius: 1px;
+  width: 9px;
+  height: 9px;
+}
+.pme .plot > div {
+  position: absolute;
+  inset: calc(100% + 13px) 0 auto;
+  display: flex;
+  justify-content: space-between;
+  line-height: 1.05;
+}
+.pme .plot > div b {
+  position: absolute;
+  color: var(--cash);
+  white-space: nowrap;
+}
+.pme .quotes {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: 1.03fr 1fr 1fr;
+  font: 16px var(--ledger);
+  border-block: 1px solid var(--rule);
+  padding-block: 10px;
+  row-gap: 6px;
+  text-align: right;
+}
+.pme .quotes > small {
+  font: 12px var(--ledger);
+  letter-spacing: 0.015em;
+}
+.pme .quotes > small:first-child {
+  text-align: left;
+}
+.pme .quotes > div {
+  display: contents;
+  color: var(--cash);
+}
+.pme .quotes > div + div {
+  color: var(--scenario);
+}
+.pme .quotes b {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font: 600 14px system-ui;
+  text-align: left;
+}
+.pme .quotes b:before {
+  content: "";
+  width: 24px;
+  border-top: 3px solid;
+  flex: none;
+}
+.pme .quotes div + div b:before {
+  border-top-style: dashed;
+}
+.pme .quotes span {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.pme .brief .quotes + div {
+  color: var(--smoke);
+  margin-top: 2px;
+}
+.pme .brief .quotes + div b {
+  font-weight: 650;
+}
+.pme .brief > .tools {
+  margin: 0;
+  gap: 6px;
+  justify-content: flex-start;
 }
 .pme .brief button {
-  background: #24455f;
-  border-color: #7597b1;
-  color: white;
+  border-radius: 5px;
+  background: #183347;
+  color: #f0f7ff;
+  border-color: #496678;
+}
+.pme .brief > .tools button {
+  font: 13px var(--ledger);
+  padding: 6px 10px;
+  min-height: 36px;
+}
+.pme .brief > button.primary {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  color: var(--scenario);
+  padding: 0;
+  font-weight: 650;
+  min-height: 34px;
 }
 .pme .brief button:is(:hover, :focus-visible) {
-  background: #315b78;
-  outline: 2px solid #90efda;
+  color: #fff;
+  outline: 2px solid var(--scenario);
+  background: #1b4655;
+}
+.pme .steps {
+  background: var(--panel);
+  color: var(--text);
+}
+.pme .steps header h2 {
+  margin: 0;
+}
+.pme .steps header > b {
+  font: 600 15px var(--ledger);
+  letter-spacing: 0.05em;
+}
+.pme .steps > .grid {
+  display: block;
+  margin: 15px 0;
+}
+.pme .lever {
+  border-block-start: var(--edge);
+  padding-block: 17px;
+}
+.pme .lever:last-child {
+  border-block-end: var(--edge);
+}
+.pme .lever h3 {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  margin: 0;
+  letter-spacing: -0.025em;
+}
+.pme .lever h3 > span {
+  font: 600 13px var(--ledger);
+  background: var(--primary-surface);
+  color: var(--focus);
+  border-radius: 4px;
+}
+.pme .lever h3 > b {
+  font: 600 16px var(--ledger);
+  letter-spacing: -0.035em;
+}
+.pme .lever p {
+  font-size: 14px;
+}
+.pme .lever .tools {
+  display: flex;
+  justify-content: flex-start;
+  margin: 10px 0 0;
+}
+.pme .lever button {
+  font-size: 14px;
+  padding: 6px 9px;
+  min-height: 37px;
+  border-radius: 6px;
+  font-weight: 560;
+}
+.pme .lever button:not(.primary) {
+  background: transparent;
+}
+.pme .steps > b {
+  display: block;
+  margin-bottom: 5px;
+}
+.pme .steps > small:last-child {
+  line-height: 1.45;
+}
+.pme .decide {
+  grid-column: 1/-1;
+  border-top: var(--edge);
+}
+.pme .decide header h3 {
+  font-size: 21px;
+}
+@container (min-width:900px) {
+  .pme .decide:has(table) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: 4.5cqw;
+    align-items: start;
+  }
+  .pme .decide header,
+  .pme .decide > small:first-of-type {
+    grid-column: 1;
+  }
+  .pme .decide > .scroll {
+    grid-column: 1;
+    grid-row: 3/6;
+  }
+  .pme .decide > b {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  .pme .decide > small:last-of-type {
+    grid-column: 2;
+    grid-row: 2/4;
+  }
+  .pme .decide > p {
+    grid-column: 2;
+    grid-row: 4;
+  }
+}
+@container (max-width:899px) {
+  .pme .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pme .steps > .grid {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  }
 }
 .pme .decide > small {
   margin-top: 6px;
@@ -1001,27 +1289,6 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   color: var(--text);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-.pme .steps {
-  grid-column: 1 / -1;
-  border-top: var(--edge);
-  background: linear-gradient(var(--panel-2), var(--panel));
-}
-.pme .lever {
-  padding-inline-start: 16px;
-  border-inline-start: 3px solid var(--accent);
-}
-.pme .lever h3 {
-  font-size: 17px;
-}
-.pme .lever p {
-  margin: 4px 0;
-}
-.pme .lever .tools {
-  margin-top: 10px;
-}
-.pme .steps > small {
-  margin-top: 6px;
-}
 @container (max-width: 800px) {
   .pme .today {
     grid-template-columns: 1fr;
@@ -1055,13 +1322,6 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   gap: 5px;
   flex-wrap: wrap;
 }
-.pme .brief p:last-child {
-  color: #90efda;
-}
-.pme .brief b,
-.pme .brief strong {
-  text-wrap: balance;
-}
 @container (max-width: 420px) {
   .pme .decide .scroll table[data-mobile-scroll] th button {
     gap: 0;
@@ -1080,13 +1340,6 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
 .pme details[open] input[type="file"] {
   width: 100%;
 }
-.pme .brief p:last-child b {
-  color: inherit;
-}
-.pme .brief p:last-child {
-  text-wrap: pretty;
-}
-
 /* Reserve the full page for the controls. The standard shortcuts follow
    the workspace on narrow screens, and the app-bar menu remains available. */
 @media (max-width: 760px) {
@@ -1109,72 +1362,7 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
     padding-bottom: 10px;
   }
 }
-.pme .today :is(.decide, .steps) {
-  scroll-margin-block: 14px 26px;
-}
-.pme .brief > div:not(.tools) {
-  border-block: 1px solid #52728a;
-  padding-block: 10px;
-}
-.pme .brief > div:not(.tools) b {
-  display: block;
-  font-size: 16px;
-  line-height: 1.45;
-}
-.pme .brief p {
-  padding-top: 0;
-  border: 0;
-}
-.pme .brief > button.primary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  text-decoration: none;
-  background: #93f0dd;
-  color: #0a233b;
-}
-.pme .brief > button.primary:focus-visible {
-  outline: 3px solid #ffda9b;
-}
-.pme .brief > div p:last-child {
-  margin-top: 4px;
-}
-.pme .brief > div p:last-child b {
-  display: inline;
-}
-.pme .brief .tools button {
-  padding: 7px 9px;
-}
-.pme .steps > small:first-of-type {
-  font-size: 15px;
-  font-weight: 600;
-}
-@container (max-width: 600px) {
-  .pme .brief h2 {
-    margin: 0;
-  }
-  .pme .brief > b {
-    text-wrap: wrap;
-  }
-  .pme .today .brief {
-    gap: 8px;
-  }
-  .pme .brief > div:not(.tools) b {
-    font-size: 15px;
-  }
-  .pme .brief > div:not(.tools) {
-    padding-block: 7px;
-  }
-  .pme .brief .tools {
-    gap: 5px;
-  }
-  .pme .brief .tools button {
-    font-size: 13px;
-  }
-  .pme .today .decide .scroll {
-    margin-inline: -10px;
-  }
+@container (max-width:600px) {
   .pme .today .decide table[data-mobile-scroll] {
     table-layout: fixed;
   }
@@ -1193,35 +1381,415 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
     font-size: 14px !important;
   }
 }
-@container (max-width: 365px) {
-  .pme .brief > div:not(.tools) b {
-    font-size: 14px;
-  }
-  .pme .today .brief {
-    padding: 13px;
-  }
-  .pme .brief > div:not(.tools) p {
-    font-size: 14px;
-  }
-  .pme .today .decide .scroll table[data-mobile-scroll] th:first-child {
-    width: 25%;
-  }
-}
-
-.pme .brief > button.primary:hover {
-  background: #b4ffeb;
-  color: #0a233b;
-}
-.pme .today :is(.decide, .steps):focus {
-  outline: none;
-}
-.pme .today :is(.decide, .steps):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -3px;
-}
-
 @media (max-height: 739px) {
   .pme .today :is(.brief, .decide, .steps) {
     scroll-margin-top: 0;
+  }
+}
+
+@container (max-width:600px) {
+  .pme .today > div {
+    padding: 16px 14px;
+  }
+  .pme .today .brief {
+    gap: 6px;
+  }
+
+  .pme .brief .tape {
+    padding: 10px 8px 21px 61px;
+    margin-block: 5px;
+  }
+  .pme .plot {
+    height: 127px;
+    font-size: 12px;
+  }
+  .pme .plot > span,
+  .pme .plot > small {
+    right: calc(100% + 8px);
+    max-width: 56px;
+  }
+  .pme .plot > div {
+    font-size: 12px;
+  }
+  .pme .quotes {
+    font-size: 15px;
+    line-height: 1.18;
+    row-gap: 5px;
+    padding-block: 7px;
+  }
+  .pme .quotes > small {
+    white-space: normal;
+  }
+  .pme .quotes b {
+    gap: 5px;
+  }
+  .pme .quotes b:before {
+    width: 14px;
+    border-width: 2px;
+  }
+  .pme .brief .quotes + div {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .pme .brief > button.primary {
+    min-height: 44px;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #164152;
+  }
+  .pme .brief > .tools {
+    display: flex;
+    gap: 4px;
+  }
+  .pme .brief > .tools button {
+    font-size: 12px;
+    min-height: 44px;
+    flex: 1 1 auto;
+    padding: 5px;
+  }
+  .pme .lever button {
+    min-height: 44px;
+    flex: 1 1 auto;
+  }
+  .pme .steps > .grid {
+    display: block;
+  }
+  .pme .lever h3 > b {
+    font-size: 14px;
+  }
+  .pme .steps header h2 {
+    font-size: 20px;
+  }
+  .pme .today .decide .scroll {
+    margin-inline: -10px;
+  }
+}
+@container (max-width:365px) {
+  .pme .today .brief {
+    padding: 12px 10px;
+  }
+  .pme .plot {
+    height: 106px;
+  }
+  .pme .quotes {
+    font-size: 14px;
+  }
+  .pme .lever h3 {
+    grid-template-columns: auto 1fr;
+  }
+  .pme .lever h3 > b {
+    grid-column: 2;
+  }
+}
+
+/* Exact horizontal line at zero, separate from the time grid. */
+.pme .plot > small,
+.pme .plot > span {
+  width: max-content;
+}
+
+.pme .plot > div {
+  left: 0;
+  right: -5px;
+}
+.pme .plot > div b {
+  transform: translateX(-50%);
+}
+.pme .brief header small:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pme .brief header small:first-child:before {
+  content: "";
+  width: 14px;
+  height: 13px;
+  background: linear-gradient(
+    90deg,
+    #72e4d956 24%,
+    transparent 24% 38%,
+    #72e4d9a6 38% 62%,
+    transparent 62% 76%,
+    var(--scenario) 76%
+  );
+  clip-path: polygon(0 68%, 38% 68%, 38% 35%, 76% 35%, 76% 0, 100% 0, 100% 100%, 0 100%);
+}
+.pme .brief h2 {
+  font-size: clamp(25px, 2.9cqw, 39px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.pme .brief h2 strong {
+  font-weight: 720;
+  letter-spacing: -0.045em;
+}
+.pme .plot path:nth-child(3) {
+  stroke-width: 3.25;
+}
+.pme .plot path:nth-child(4) {
+  stroke-width: 2.7;
+}
+.pme .quotes b {
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: -0.035em;
+}
+.pme .brief .quotes + div {
+  display: flex;
+  gap: 4px 9px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  line-height: 1.45;
+  font-size: 14px;
+}
+.pme .brief .quotes + div b {
+  font-size: 16px;
+  letter-spacing: -0.006em;
+  color: var(--cash);
+}
+.pme .steps header > b {
+  color: var(--focus);
+  border: var(--edge);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+.pme .steps > .grid {
+  margin-block: 18px;
+}
+.pme .steps header h2 {
+  font-size: clamp(21px, 2cqw, 25px);
+}
+.pme .steps > small:first-of-type {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pme .steps .lever {
+  padding-block: 20px;
+}
+.pme .lever h3 {
+  font-size: 17px;
+  gap: 10px;
+}
+.pme .lever h3 > span {
+  padding: 5px 8px;
+  align-self: start;
+}
+.pme .lever p {
+  margin: 8px 0 3px;
+}
+.pme .lever .tools {
+  margin-top: 13px;
+  gap: 8px;
+}
+.pme .lever .tools button.primary {
+  font-weight: 600;
+  background: var(--focus);
+  color: var(--panel);
+  border-color: transparent;
+}
+.pme .lever .tools button {
+  padding-inline: 12px;
+}
+.pme .steps > b {
+  border-left: 3px solid #dc975e;
+  padding: 5px 0 5px 11px;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.pme .steps > small:last-child {
+  margin-top: 10px;
+}
+@container (min-width:900px) {
+  .pme .today .brief {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-auto-rows: min-content;
+    align-content: center;
+    gap: 9px 8px;
+  }
+  .pme .brief > * {
+    grid-column: 1/-1;
+  }
+  .pme .brief > .quotes + div {
+    grid-column: 1;
+    align-self: center;
+  }
+  .pme .brief > button.primary {
+    grid-column: 2;
+    align-self: center;
+    font-size: 14px;
+    padding: 8px 11px;
+    background: #1a4250;
+    border: 1px solid #427183;
+  }
+  .pme .brief > button.primary:hover {
+    background: #245366;
+  }
+  .pme .brief .plot {
+    height: clamp(154px, 16.2cqw, 201px);
+  }
+  .pme .brief .tools button {
+    padding: 8px 12px;
+    min-height: 38px;
+  }
+  .pme .brief .tape {
+    margin-block: 9px;
+  }
+}
+@container (max-width:600px) {
+  .pme .brief header {
+    row-gap: 2px;
+  }
+  .pme .brief header small {
+    font-size: 12px;
+    letter-spacing: 0.015em;
+  }
+  .pme .brief header small:first-child {
+    gap: 5px;
+  }
+  .pme .brief h2 {
+    line-height: 1.14;
+  }
+  .pme .plot > div b.edge {
+    transform: translateX(-99%);
+  }
+  .pme .brief .quotes + div {
+    display: block;
+  }
+  .pme .brief .quotes + div b {
+    display: block;
+  }
+  .pme .quotes {
+    grid-template-columns: 0.9fr 1fr 1fr;
+    gap: 6px 4px;
+  }
+  .pme .quotes > small {
+    font-size: 12px;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .pme .quotes b {
+    font-family: inherit;
+    font-size: 13px;
+    letter-spacing: -0.045em;
+  }
+  .pme .steps .lever {
+    padding-block: 16px;
+  }
+  .pme .lever h3 {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .pme .lever .tools {
+    gap: 4px;
+  }
+  .pme .lever .tools button {
+    padding-inline: 7px;
+  }
+}
+@container (max-width:365px) {
+  .pme .brief header small:first-child:before {
+    display: none;
+  }
+  .pme .plot > div b.edge {
+    transform: translateX(-108%);
+  }
+  .pme .quotes b {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .pme .quotes b:before {
+    width: 10px;
+  }
+}
+
+.pme .plot > em {
+  position: absolute;
+  transform: translate(-100%, -50%) translateX(-9px);
+  max-width: 37%;
+  background: #244650;
+  color: #a2fff2;
+  border: 1px solid #407775;
+  border-radius: 4px;
+  font: 600 14px var(--ledger);
+  line-height: 1.2;
+  padding: 4px 7px;
+}
+.pme .brief > .tools > small {
+  width: 100%;
+  font-weight: 550;
+  color: #f4f9fb;
+}
+.pme .brief .tools {
+  gap: 7px;
+}
+.pme .brief > .tools:not(:has(button)) {
+  display: none;
+}
+.pme .brief .quotes small > span {
+  white-space: nowrap;
+}
+.pme .brief > .tools button:focus-visible,
+.pme .lever button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.pme .brief > .tools button:focus-visible {
+  outline-color: var(--scenario);
+}
+.pme .steps > .grid .lever .tools button.primary {
+  background: #096095;
+  color: #fff;
+}
+.pme .steps > .grid .lever .tools button.primary:hover {
+  background: #04476e;
+}
+
+@container (max-width:600px) {
+  .pme .brief h2 {
+    font-size: 23px;
+  }
+  .pme .plot > em {
+    font-size: 12px;
+    padding: 3px 5px;
+  }
+  .pme .brief .quotes > small span {
+    display: block;
+    margin-top: 2px;
+  }
+  .pme .brief .quotes > small:first-child {
+    align-self: end;
+  }
+  .pme .brief .quotes + div b {
+    font-size: 14px;
+  }
+  .pme .brief .tools {
+    gap: 5px;
+  }
+  .pme .today .brief header small {
+    font-size: 12px;
+    letter-spacing: 0.01em;
+  }
+  .pme .brief h2 strong {
+    white-space: normal;
+  }
+  .pme .brief h2 {
+    text-wrap: balance;
+  }
+}
+@container (max-width:365px) {
+  .pme .brief h2 {
+    font-size: 21px;
+  }
+  .pme .today .brief header small {
+    font-weight: 600;
+    font-family: inherit;
+  }
+  .pme .today .brief .quotes {
+    grid-template-columns: 1fr 1fr 1fr;
   }
 }

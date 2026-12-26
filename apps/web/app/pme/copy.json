@@ -153,7 +153,7 @@
   ],
   "trough": [
     "Point bas",
-    "Low point"
+    "Lowest close"
   ],
   "cash": [
     "Encaisse",
@@ -368,8 +368,8 @@
     "Payments"
   ],
   "base": [
-    "Base",
-    "Base"
+    "Référence",
+    "Baseline"
   ],
   "scenario": [
     "Variante",
@@ -759,61 +759,49 @@
     "Testez le cas d’un studio qui doit payer son fournisseur avant d’être payé.",
     "Try a studio’s cash squeeze when a vendor must be paid before a customer pays."
   ],
-  "zeroNeed": [
-    "Manque à couvrir",
-    "Cash shortfall"
-  ],
-  "byDay": [
-    "Fonds requis le",
-    "Funds due"
-  ],
   "explain": [
-    "Soldes de clôture. L’ordre des débits et crédits reste inconnu.",
-    "Daily closes only. Intraday posting order is unknown."
+    "Solde de fin de journée, hors décalages intrajournaliers.",
+    "Daily closes only. Intraday shortfalls may differ."
   ],
   "review": [
     "Comparer les options",
     "Compare options"
   ],
   "rule": [
-    "Classement selon le solde minimal, puis le solde au premier déficit et la dette finale. Plus fort effet initial par levier, hors frais inconnus.",
-    "Highest minimum, then best balance on the first shortfall date and least debt. Largest initial impact per option, unknown fees excluded."
-  ],
-  "outcome": [
-    "Manque résiduel au point bas",
-    "Remaining gap at the low"
+    "Priorité au meilleur point bas, puis au solde à la première rupture et à la dette la plus faible. Un levier par type. Frais inconnus exclus.",
+    "Ranked by highest low, then balance at first shortfall, then lowest debt. One lever per type. Unknown fees excluded."
   ],
   "lag": [
     "Si le paiement arrive un jour après",
     "If payment arrives one day late"
   ],
   "defer": [
-    "Négocier le report",
-    "Agree a deferral"
+    "Reporter le règlement",
+    "Defer payment"
   ],
   "draw": [
     "Simuler le tirage",
     "Model a draw"
   ],
   "collectNow": [
-    "Obtenir le paiement client",
-    "Collect from customer"
+    "Avancer l’encaissement",
+    "Collect earlier"
   ],
   "checkProof": [
     "Preuve requise",
     "Evidence needed"
   ],
   "win": [
-    "Meilleur scénario sous conditions",
-    "Best case if confirmed"
+    "Premier au classement",
+    "Top ranked"
   ],
   "minClose": [
     "Creux",
     "Low"
   ],
   "cashOnly": [
-    "Un décalage ne crée aucun bénéfice. Un tirage ajoute une dette. Aucun ordre transmis.",
-    "Timing is not profit. A draw creates debt. Nothing is sent."
+    "Un report ne crée pas de bénéfice. Un tirage augmente la dette.",
+    "Timing changes do not create profit. A draw adds debt."
   ],
   "nextAct": [
     "Suivre",
@@ -848,32 +836,28 @@
     "Verify"
   ],
   "off": [
-    "Le suivi ne règle aucune facture et ne modifie pas la référence.",
-    "Tracking never settles an invoice or changes the baseline."
+    "Suivi local, sans envoi ni règlement.",
+    "Local tracking only. No instructions or payments."
   ],
   "missingDay": [
     "Clôture journalière N/D. Vérifiez le solde, les dates, les acomptes et la précision du plan.",
     "Daily close unavailable. Check opening cash, dates, deposits and plan frequency."
   ],
   "pickRow": [
-    "Choisissez une ligne pour préparer le suivi.",
-    "Choose a row to plan the next step."
+    "Sélectionnez une hypothèse pour retracer son impact.",
+    "Select a scenario to see its effect."
   ],
   "docNeed": [
     "Fixez un contrôle avant le déficit. Sans preuve, gardez la référence.",
     "Set a review before the shortfall. Without evidence, use the baseline."
   ],
   "planB": [
-    "Plan B · Vérifiez la ligne de l’option confirmée. À défaut, couvrir",
-    "Plan B · Check the confirmed option alone. Otherwise cover"
+    "Sans accord, sécuriser",
+    "Without agreement, secure"
   ],
   "openingCash": [
     "Encaisse initiale",
     "Opening cash"
-  ],
-  "gapLater": [
-    "Reste à couvrir",
-    "Still needed"
   ],
   "Aleg": [
     "Client",
@@ -903,16 +887,40 @@
     "Aucun découvert prévu aux clôtures documentées.",
     "No overdraft projected at documented closes."
   ],
-  "coverNow": [
-    "À vérifier",
-    "Check first"
-  ],
   "dayTask": [
-    "Attribuer une action",
-    "Assign a follow-up"
+    "À confirmer d’ici le",
+    "Confirm by"
   ],
   "fundingSource": [
     "Outil de recherche d’aide aux entreprises · LGO",
     "Business Benefits Finder · OGL"
+  ],
+  "desk": [
+    "Prévision de trésorerie",
+    "Cash forecast"
+  ],
+  "secure": [
+    "à sécuriser",
+    "to secure"
+  ],
+  "levels": [
+    "Soldes aux dates de mouvement, en paliers",
+    "Stepped balances on transaction dates"
+  ],
+  "journal": [
+    "Décisions du jour",
+    "Today’s decisions"
+  ],
+  "under": [
+    "Il manquerait",
+    "Shortfall of"
+  ],
+  "onDay": [
+    "le",
+    "on"
+  ],
+  "captionDue": [
+    "Opérations de référence",
+    "Baseline transactions"
   ]
 }

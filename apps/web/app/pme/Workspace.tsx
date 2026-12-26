@@ -522,7 +522,6 @@ function Workspace({
       );
     const { baseline, choices, first, end, late, bucket, relief } = d;
     const need = dollars(-baseline.min);
-    const gap = (v: number) => dollars(Math.max(0, -v));
     const ids = (x: typeof baseline) => x.legs.map((r) => r.id).join(" + ");
     const best = choices[0];
     const missed = best?.legs.some((r) => r.posted && (r.posted > first || money(r.actual)! < relief(r)));
@@ -532,11 +531,73 @@ function Workspace({
     const source = (r: Row) => action((r.invoice || r.name || r.id) + " ↗", () => open(r));
     const lever = (r: Row) =>
       r === bucket.collect ? text.collectNow : r === bucket.defer ? text.defer : text.draw;
+    // Use the same dated closes as the simulator. Only the display scale changes.
+    const opening = money(p.opening)!;
+    const compare = chosen && cash(book, "", false, chosen.legs);
+    const series = compare ? [weekly, compare] : [weekly];
+    const values = [opening, 0, ...series.flatMap((c) => c.closes.map((r) => r.balance))];
+    const lo = Math.min(...values),
+      hi = Math.max(...values);
+    const px = (date: string) => (100 * (day(date) - day(ageDate))) / (day(end) - day(ageDate) || DAY);
+    const py = (n: number) => (100 * (hi - n)) / (hi - lo || 1);
+    const dateLabel = (date: string, full = false) =>
+      new Date(day(date)).toLocaleDateString(locale, {
+        day: "numeric",
+        month: full ? "long" : "short",
+        timeZone: "UTC",
+      });
+    const timeline = (
+      <div className="tape">
+        <div
+          className="plot"
+          style={{ "--zero": py(0) + "%" } as React.CSSProperties}
+          role="img"
+          aria-label={text.levels + sep + currency}
+        >
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d={"M0 " + py(0) + "H100"} />
+            <path d={"M" + px(first) + " 0V100"} />
+            {series.map((c, i) => (
+              <path
+                key={i}
+                d={
+                  "M0 " +
+                  py(opening) +
+                  c.closes.map((r) => "H" + px(r.date) + "V" + py(r.balance)).join("") +
+                  "H100"
+                }
+              />
+            ))}
+          </svg>
+          <span style={{ top: py(0) + "%" }}>0</span>
+          {py(0) > 16 && <small className="max">{fix(hi)}</small>}
+          {py(0) < 84 && caption(fix(lo))}
+          {chosen && px(first) > 40 && py(chosen.first) > 12 && py(chosen.first) < 86 && (
+            <em style={{ left: px(first) + "%", top: py(chosen.first) + "%" }}>
+              {chosen.first > 0 && "+"}
+              {fix(chosen.first)}
+            </em>
+          )}
+          {series.map((c, i) => (
+            <i key={i} style={{ left: px(c.lowPeriod) + "%", top: py(c.min!) + "%" }} />
+          ))}
+          <div>
+            {dateLabel(ageDate)}
+            {px(first) > 43 && px(first) < 76 && (
+              <b className={px(first) > 56 ? "edge" : ""} style={{ left: px(first) + "%" }}>
+                {dateLabel(first)}
+              </b>
+            )}
+            {inline(dateLabel(end))}
+          </div>
+        </div>
+      </div>
+    );
     const track = (r: Row) => {
       const doc = ref(r.target);
       return (
         <div key={r.id} className="lever">
-          {heading(r.id, sep, lever(r), sep, dollars(relief(r)))}
+          {heading(inline(r.id), lever(r), bold(dollars(relief(r))))}
           {paragraph(sampleLabel(r.memo), sep, doc ? settlement(doc) + " → " : "", r.date)}
           {caption(text.checkProof, sep, sampleLabel(r.gate))}
           {!doc && caption(text.debt, " +", amount(r.amount), sep, repayment(r))}
@@ -575,32 +636,60 @@ function Workspace({
     return (
       <section className="today">
         <div className="brief" tabIndex={-1} id="pme-risk">
-          {caption(text.today, " / ", ageDate, sep, text.projection, isDemo && sep + text.demo)}
-          {titleLine(text.zeroNeed)}
-          {valueText(need)}
-          {bold(text.byDay, " ", first, sep, stamp(first))}
-          {missed
-            ? paragraph(bold(text.unmet))
-            : best &&
-              block(
-                caption(text.coverNow),
-                ...best.legs.map((r) => bold(lever(r), sep, dollars(relief(r)))),
-                paragraph(bold(text.gapLater, " ", gap(best.min)), sep, best.low),
-              )}
+          {header(caption(text.desk), caption(isDemo && text.demo + sep, currency))}
+          {titleLine(dateLabel(weekly.lowPeriod, true), "  —  ", valueText(need), " ", text.secure)}
+          {caption(text.openingCash, sep, ageDate, sep, dollars(opening))}
+          {timeline}
+          <div className="quotes">
+            {caption(currency)}
+            {caption(stamp(first), " ", inline(first))}
+            {caption(stamp(end), " ", inline(end))}
+            {[baseline, ...(chosen ? [chosen] : [])].map((x) => (
+              <div key={ids(x)}>
+                {bold(ids(x) || text.base)}
+                {inline(fix(x.first))}
+                {inline(fix(x.end))}
+              </div>
+            ))}
+          </div>
+          {chosen &&
+            block(
+              bold(
+                ids(chosen),
+                sep,
+                chosen.min < 0 ? text.under : text.trough,
+                " ",
+                dollars(Math.abs(chosen.min)),
+                " ",
+                text.onDay,
+                " ",
+                dateLabel(chosen.low),
+              ),
+            )}
           {best && action(text.review + " ↓", () => reveal("pme-options"), true)}
-          {caption(text.openingCash, sep, amount(p.opening))}
-          {paragraph(text.trough, sep, dollars(baseline.min), sep, weekly.lowPeriod)}
+          {missed && paragraph(bold(text.unmet))}
           {toolbar(
-            weekly.flows
-              .filter((x) => x.date === first)
+            caption(text.captionDue),
+            ...weekly.flows
+              .filter((x) => x.date === first || x.date === end)
               .map((x) => (
                 <button key={x.id} onClick={() => open(ref(x.id))}>
-                  {x.id} · {dollars(x.amount)} ↗
+                  {stamp(x.date)} · {x.id} {x.amount > 0 ? "+" : ""}
+                  {fix(x.amount)} ↗
                 </button>
               )),
           )}
           {caption(text.explain)}
         </div>
+        {chosen && (
+          <div className="steps" id="pme-steps" tabIndex={-1} aria-live="polite">
+            {header(titleLine(text.journal), bold(ids(chosen)))}
+            {caption(text.dayTask, " ", dateLabel(first, true))}
+            {grid(chosen.legs.map(track))}
+            {bold(text.planB, " ", need, " ", text.onDay, " ", dateLabel(weekly.lowPeriod))}
+            {caption(text.cashOnly, " ", text.off)}
+          </div>
+        )}
         <div className="decide" id="pme-options" tabIndex={-1}>
           {header(heading(text.review), go(3))}
           {best
@@ -616,7 +705,7 @@ function Workspace({
                         aria-pressed={chosen === x}
                         onClick={() => {
                           pick(ids(x));
-                          reveal("pme-steps");
+                          reveal("pme-risk");
                         }}
                       >
                         {ids(x)}
@@ -667,15 +756,6 @@ function Workspace({
               )
             : paragraph(text.noLever)}
         </div>
-        {chosen && (
-          <div className="steps" id="pme-steps" tabIndex={-1} aria-live="polite">
-            {heading(ids(chosen), sep, text.outcome, sep, gap(chosen.min), sep, chosen.low)}
-            {caption(text.dayTask)}
-            {grid(chosen.legs.map(track))}
-            {bold(text.planB, " ", need, sep, first)}
-            {caption(text.cashOnly, " ", text.off)}
-          </div>
-        )}
       </section>
     );
   }
@@ -802,7 +882,7 @@ function Workspace({
                       () => {
                         pick("");
                         commit(morning);
-                        if (window.innerHeight < 740) reveal("pme-risk");
+                        if (window.innerWidth < 900 || window.innerHeight < 740) reveal("pme-risk");
                         else scrollTop();
                       },
                       true,
