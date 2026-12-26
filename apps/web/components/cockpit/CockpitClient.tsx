@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { basketView } from "@anatole/shared/basket";
 import { MarketHeatmap } from "./MarketHeatmap";
 import { QuoteTape } from "./QuoteTape";
 import { MoversList } from "./MoversList";
@@ -64,7 +65,10 @@ function refreshDescription(seconds: number, language: AnatoleLanguage): string 
   return pick(language, `actualisation environ toutes les ${minutes} minutes`, `refreshes about every ${minutes} minutes`);
 }
 
-export function CockpitClient(copy: WorkspaceCopy) {
+export function CockpitClient(copy: WorkspaceCopy & {
+  ui: Record<string,string>; mapStyles: Record<string,string>; sectors: Record<string,string>;
+}) {
+  const { ui } = copy;
   const { preferences } = usePreferences();
   const language = preferences.language;
   const words=copy.words[language];
@@ -251,6 +255,7 @@ export function CockpitClient(copy: WorkspaceCopy) {
     );
   }
 
+  const basket = basketView(snapshot, language === "fr", copy.sectors);
   const marketPositive = snapshot.weighted_change_percent >= 0;
 
   return (
@@ -264,13 +269,12 @@ export function CockpitClient(copy: WorkspaceCopy) {
           </p>
         </div>
         <div className="cockpit-market-score">
-          <span>{words.weightedChange}</span>
+          <span>{snapshot.coverage?.method === "unweighted" ? basket.note[1] : words.weightedChange}</span>
           <strong className={marketPositive ? "positive" : "negative"}>
-            {marketPositive ? "+" : ""}
-            {snapshot.weighted_change_percent.toFixed(2)}%
+            {basket.score}
           </strong>
           <small className={refreshing ? "is-refreshing" : ""}>
-            {refreshing ? words.refreshing : words.liveFeed}
+            {refreshing ? words.refreshing : basket.mixed ? pick(language,"Séances mixtes","Mixed sessions") : snapshot.coverage?.last_session || words.liveFeed}
           </small>
         </div>
         {universeSelector}
@@ -298,7 +302,7 @@ export function CockpitClient(copy: WorkspaceCopy) {
           <strong>{snapshot.breadth.advance_ratio.toFixed(0)}%</strong>
         </article>
       </section>,
-      map: <MarketHeatmap words={words}
+      map: <MarketHeatmap styles={copy.mapStyles} words={words}
         initialSector={initialSector}
         tiles={snapshot.constituents}
         universeLabel={snapshot.universe}
@@ -311,22 +315,15 @@ export function CockpitClient(copy: WorkspaceCopy) {
           <div className="cockpit-section-heading">
             <h2>{words.sectorContribution}</h2>
           </div>
-          <div className="sector-list">
-            {snapshot.sectors.map((sector) => (
-              <div className="sector-row" key={sector.sector}>
-                <div>
-                  <strong>{sector.sector}</strong>
-                  <span>{sector.weight.toFixed(1)}% {words.ofBasket}</span>
-                </div>
-                <div className={sector.change_percent >= 0 ? "positive" : "negative"}>
-                  <strong>
-                    {sector.change_percent >= 0 ? "+" : ""}
-                    {sector.change_percent.toFixed(2)}%
-                  </strong>
-                  <span>
-                    {sector.advancers}↑ · {sector.decliners}↓
-                  </span>
-                </div>
+          <div className={ui.note}>{basket.note.map(line => <div key={line}>{line}</div>)}</div>
+          <div className={ui.rows}>
+            {basket.rows.map((sector,i) => (
+              <div className={ui.row} key={snapshot.sectors[i]!.sector}>
+                <strong>{sector.name}</strong>
+                <b className={(snapshot.sectors[i]?.contribution_pp ?? 0) > 0 ? "positive" : (snapshot.sectors[i]?.contribution_pp ?? 0) < 0 ? "negative" : ""}>
+                  {sector.contribution}
+                </b>
+                <div><span>{sector.weight}</span><span>{sector.change}</span><span>{sector.breadth}</span></div>
               </div>
             ))}
           </div>

@@ -2,17 +2,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from math import fsum, isfinite
+from zoneinfo import ZoneInfo
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from time import monotonic
 
 from app.schemas.market import (
+    BasketCoverage,
     CockpitSnapshot,
     MarketBreadth,
     MarketTile,
     SectorSnapshot,
 )
 from app.services.market_data import market_data_service
+from app.services.session_quotes import QuoteTrace, quote_trace
 from app.services.tsx60 import (
     TSX60,
     TSX60_AS_OF,
@@ -35,7 +39,7 @@ class CockpitConstituent:
     symbol: str
     name: str
     sector: str
-    weight: float
+    weight: float | None
 
 
 def _canonical_symbol(value: str) -> str:
@@ -89,14 +93,13 @@ class CockpitService:
 
     async def _composite_constituents(self) -> list[CockpitConstituent]:
         entries = await tsx_composite_universe_service.get_constituents()
-        fallback_weight = 100.0 / max(len(entries), 1)
 
         return [
             CockpitConstituent(
                 symbol=entry.ticker,
                 name=entry.name,
                 sector=entry.sector or "Other",
-                weight=max(entry.weight or fallback_weight, 0.01),
+                weight=entry.weight,
             )
             for entry in entries
         ]
@@ -108,7 +111,7 @@ class CockpitService:
                 symbol=entry.ticker,
                 name=entry.name,
                 sector=entry.sector or "Other",
-                weight=max(entry.weight or 0.01, 0.01),
+                weight=entry.weight,
             )
             for entry in entries
         ]
@@ -136,22 +139,34 @@ class CockpitService:
         quote_deadline_seconds: float,
     ) -> CockpitSnapshot:
         generated_at = datetime.now(UTC)
-        symbols = [item.symbol for item in constituents]
+        unique: dict[str, CockpitConstituent] = {}
+        for item in constituents:
+            unique.setdefault(_canonical_symbol(item.symbol), item)
 
-        quotes = await market_data_service.get_quotes(
-            symbols,
-            deadline_seconds=quote_deadline_seconds,
-        )
-
+        trace = QuoteTrace()
+        token = quote_trace.set(trace)
+        try:
+            quotes = await market_data_service.get_quotes(
+                [i.symbol for i in unique.values()],
+                deadline_seconds=quote_deadline_seconds,
+            )
+        finally:
+            quote_trace.reset(token)
         quote_by_symbol = {
-            _canonical_symbol(quote.symbol): quote
-            for quote in quotes
+            _canonical_symbol(q.symbol): q for q in quotes
+            if all(v is not None and isfinite(v) for v in (q.price, q.change, q.change_percent))
+            and q.price > 0 and q.timestamp is not None
         }
+        def basis(weight: float | None):
+            if weight is None or not isfinite(weight) or weight < 0:
+                return 0.0, "unknown"
+            return weight, "zero" if weight == 0 else "reported"
+
         previous_tiles = self._previous_tiles(previous)
         tiles: list[MarketTile] = []
 
-        for item in constituents:
-            key = _canonical_symbol(item.symbol)
+        for key, item in unique.items():
+            weight, status = basis(item.weight)
             quote = quote_by_symbol.get(key)
 
             if quote is not None:
@@ -161,7 +176,8 @@ class CockpitService:
                         symbol=item.symbol,
                         name=item.name,
                         sector=item.sector,
-                        weight=item.weight,
+                        weight=weight, weight_status=status,
+                        carried=quote.symbol in trace.carried,
                         price=quote.price,
                         change=quote.change,
                         change_percent=quote.change_percent,
@@ -180,27 +196,40 @@ class CockpitService:
                         update={
                             "name": item.name,
                             "sector": item.sector,
-                            "weight": item.weight,
+                            "weight": weight, "weight_status": status, "carried": True,
                         }
                     )
                 )
                 continue
 
-        # Ne remplace jamais une bonne carte par une réponse vide.
-        if not tiles and previous is not None:
-            return previous
-
         if not tiles:
             raise RuntimeError("No market quotes completed before deadline")
 
+        # Only a positive, published weight participates. Preserve the legacy
+        # numeric field for an entirely unweighted universe, mark it explicitly
+        # as a simple mean and withhold all weighted contributions in that case.
         priced_tiles = tiles
-        total_weight = sum(tile.weight for tile in priced_tiles) or 1.0
-        weighted_change = (
-            sum(
-                tile.weight * tile.change_percent
-                for tile in priced_tiles
-            )
-            / total_weight
+        total_weight = fsum(t.weight for t in tiles)
+        zone = ZoneInfo("America/Toronto")
+
+        def session(tile):
+            return tile.timestamp.astimezone(zone).date().isoformat()
+
+        first, last = min(map(session, tiles)), max(map(session, tiles))
+        latest = [t for t in tiles if session(t) == last]
+        latest_weight = fsum(t.weight for t in latest)
+        carried = sum(t.carried for t in tiles)
+        weights = [basis(i.weight) for i in unique.values()]
+        coverage = BasketCoverage(
+            requested=len(unique), completed=trace.completed,
+            valid=len(tiles) - carried, carried=carried, missing=len(unique) - len(tiles),
+            zero_weights=sum(kind == "zero" for _, kind in weights),
+            unknown_weights=sum(kind == "unknown" for _, kind in weights),
+            known_weight=fsum(w for w, _ in weights), used_weight=total_weight,
+            first_session=first, last_session=last, latest_weight=latest_weight,
+            latest_change_percent=(fsum(t.weight * t.change_percent for t in latest)
+                                   / latest_weight if latest_weight else None),
+            method="reported" if total_weight else "unweighted",
         )
 
         advancers = sum(
@@ -227,25 +256,16 @@ class CockpitService:
         for sector in sorted({tile.sector for tile in tiles}):
             members = [tile for tile in tiles if tile.sector == sector]
             priced_members = members
-            sector_weight = sum(tile.weight for tile in members)
-            priced_weight = (
-                sum(tile.weight for tile in priced_members) or 1.0
-            )
-            sector_change = (
-                sum(
-                    tile.weight * tile.change_percent
-                    for tile in priced_members
-                )
-                / priced_weight
-                if priced_members
-                else 0.0
-            )
-
+            sector_weight = fsum(tile.weight for tile in members)
+            numerator = fsum(t.weight * t.change_percent for t in members)
             sectors.append(
                 SectorSnapshot(
                     sector=sector,
-                    weight=round(sector_weight, 2),
-                    change_percent=round(sector_change, 4),
+                    weight=sector_weight,
+                    carried=sum(t.carried for t in members),
+                    contribution_pp=numerator / total_weight if sector_weight else None,
+                    change_percent=(numerator / sector_weight if sector_weight
+                                    else fsum(t.change_percent for t in members) / len(members)),
                     advancers=sum(
                         tile.change_percent > 0.001
                         for tile in priced_members
@@ -268,7 +288,11 @@ class CockpitService:
             universe=universe,
             universe_as_of=universe_as_of,
             universe_source=universe_source,
-            weighted_change_percent=round(weighted_change, 4),
+            coverage=coverage,
+            weighted_change_percent=(
+                fsum(s.contribution_pp for s in sectors if s.contribution_pp is not None)
+                if total_weight else fsum(t.change_percent for t in tiles) / len(tiles)
+            ),
             breadth=breadth,
             sectors=sectors,
             constituents=sorted(

@@ -1,0 +1,19 @@
+.note,.rows{font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.note{padding:12px 14px;background:color-mix(in srgb,currentColor 5%,transparent);font-size:13px;line-height:1.55;border-radius:12px}
+.row{padding:14px 2px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;font-size:15px}
+.row strong{flex:1 1 110px}
+.row b{font-size:17px;margin-left:auto}
+.row div{flex-basis:100%;font-size:13px;display:flex;gap:4px 15px;flex-wrap:wrap}
+.row span:last-child{margin-left:auto;color:var(--muted)}
+
+/* Keep the two shared action buttons reachable after the mobile panel. */
+@media (max-width: 800px) {
+  body:has(.rows) :is(button[title="Anatole Assistant"],button[data-feedback-trigger]) {
+    position:relative;
+    inset:auto;
+    display:inline-flex;
+    vertical-align:middle;
+    margin:8px 12px 96px;
+    z-index:auto;
+  }
+}

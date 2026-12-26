@@ -1,3 +1,6 @@
+import mapStyles from "@/components/cockpit/MarketHeatmap.module.css";
+import contributionStyles from "@/components/cockpit/Contribution.module.css";
+import { sectorNames } from "@anatole/shared/basket";
 import { words } from "@/components/cockpit/labels";
 import { Explore } from "@/components/EconomicLab";
 import { CockpitClient } from "@/components/cockpit/CockpitClient";
@@ -5,7 +8,7 @@ import { CockpitClient } from "@/components/cockpit/CockpitClient";
 export const dynamic = "force-dynamic";
 
 export default function CockpitPage() {
-  return <><Explore links={[]} markets="overview" /><CockpitClient words={words} templates={[
+  return <><Explore links={[]} markets="overview" /><CockpitClient mapStyles={mapStyles} ui={contributionStyles} sectors={sectorNames} words={words} templates={[
     ["Vue générale des marchés", "Market overview", "tape breadth map movers sectors rates"],
     ["Investisseur canadien", "Canadian investor", "watch rates map breadth sectors"],
     ["Investisseur en dividendes", "Dividend investor", "dividends watch rates"],

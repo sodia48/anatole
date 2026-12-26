@@ -67,6 +67,7 @@ describe("critical native screens", () => {
   it("renders the Cockpit mobile heatmap", async () => {
     const view = await render(<MarketsScreen />);
     expect(view.getByTestId("cockpit-heatmap")).toBeTruthy();
+    expect(view.getByTestId("cockpit-contributions")).toBeTruthy();
     expect(view.getByTestId("market-heatmap-svg")).toBeTruthy();
     await view.unmount();
   }, 30_000);

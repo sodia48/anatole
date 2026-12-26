@@ -1,3 +1,4 @@
+import { basketView, sectorNames } from "@anatole/shared/basket";
 import { useQuery } from "@tanstack/react-query";
 import { router, type Href, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -101,6 +102,7 @@ export default function MarketsScreen() {
   }, [requestedHub, requestedUniverse]);
 
   const cockpit = useQuery({ queryKey: ["cockpit", universe], queryFn: ({ signal }) => marketApi.cockpit(universe, signal), enabled: hub === "cockpit", staleTime: 60_000 });
+  const basket = cockpit.data && basketView(cockpit.data, pick("fr", "en") === "fr", sectorNames);
   const bestSector = [...(cockpit.data?.sectors ?? [])].filter((item) => Number.isFinite(item.change_percent)).sort((a, b) => b.change_percent - a.change_percent)[0];
   const navigation = <MarketsNavigation hub={hub} onHub={setHub} />;
   if (hub === "news") return <NewsIntelligenceScreen header={navigation} initialCategory={requestedCategory} initialRegion={requestedRegion} preferredRegions={workspace.data.preferences?.preferred_regions ?? []} />;
@@ -127,7 +129,7 @@ export default function MarketsScreen() {
       </ScrollView>
       {cockpit.data ? <View style={styles.summaryGrid}>
         {[
-          { label: `${universeLabel(universe)} ${pick("indicatif", "indicative")}`, value: `${cockpit.data.weighted_change_percent >= 0 ? "+" : ""}${cockpit.data.weighted_change_percent.toFixed(2)}%` },
+          { label: cockpit.data.coverage?.method === "unweighted" ? pick("Moyenne simple","Simple mean") : `${universeLabel(universe)} ${pick("indicatif", "indicative")}`, value: `${cockpit.data.weighted_change_percent >= 0 ? "+" : ""}${cockpit.data.weighted_change_percent.toFixed(2)}%` },
           { label: pick("Titres en hausse", "Advancing securities"), value: String(cockpit.data.breadth.advancers) },
           { label: pick("Titres en baisse", "Declining securities"), value: String(cockpit.data.breadth.decliners) },
           { label: pick("Meilleur secteur", "Best sector"), value: bestSector?.sector ?? "—", change: bestSector?.change_percent },
@@ -151,6 +153,13 @@ export default function MarketsScreen() {
       {cockpit.data ? <>
         <Card action={<Pressable onPress={() => setConstituentsOpen(true)} style={styles.link}><Text style={styles.linkText}>{pick("Voir les constituants", "View constituents")}</Text></Pressable>} title={pick("Carte du marché", "Market map")} testID="cockpit-heatmap"><MarketHeatmap initialSector={requestedSector ?? null} onAlert={() => router.push("/alerts")} onOpen={(ticker) => router.push({ pathname: "/focus/[ticker]", params: { ticker } })} onOpenSector={(selectedSector) => router.push({ pathname: "/screener", params: { universe, sector: selectedSector } } as Href)} onWatchlist={(ticker) => void addWatchlist(ticker)} isRefreshing={cockpit.isFetching} tiles={cockpit.data.constituents} /></Card>
         <Card title={pick("Largeur du marché", "Market breadth")}><View style={styles.breadth}><View><Text style={styles.breadthValue}>{cockpit.data.breadth.advancers}</Text><Text style={styles.positive}>{pick("Hausses", "Advancers")}</Text></View><View><Text style={styles.breadthValue}>{cockpit.data.breadth.unchanged}</Text><Text style={styles.neutral}>{pick("Inchangés", "Unchanged")}</Text></View><View><Text style={styles.breadthValue}>{cockpit.data.breadth.decliners}</Text><Text style={styles.negative}>{pick("Baisses", "Decliners")}</Text></View><Change value={cockpit.data.weighted_change_percent} /></View></Card>
+        {basket && <Card title={pick("Contribution sectorielle","Sector contribution")} testID="cockpit-contributions">
+          {basket.note.map(line => <Text style={styles.coming} key={line}>{line}</Text>)}
+          {basket.rows.map((row,i) => <View key={i} style={{marginTop:12}}>
+            <Text style={styles.breadthValue}>{row.name} · {row.contribution}</Text>
+            <Text style={styles.coming}>{row.weight} · {row.change} · {row.breadth}</Text>
+          </View>)}
+        </Card>}
         <Card title={pick("Leaders", "Movers")}><Text style={styles.subhead}>{pick("Principales hausses", "Top gainers")}</Text>{cockpit.data.top_gainers.slice(0, 5).map((item) => <StockRow key={item.ticker} quote={item} />)}<Text style={styles.subhead}>{pick("Principales baisses", "Top losers")}</Text>{cockpit.data.top_losers.slice(0, 5).map((item) => <StockRow key={item.ticker} quote={item} />)}</Card>
         <ConstituentsModal items={cockpit.data.constituents} onClose={() => setConstituentsOpen(false)} visible={constituentsOpen} />
       </> : null}
