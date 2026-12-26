@@ -217,7 +217,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
             {j.needs.length > 0 && " / " + t("uiAfter") + " " + j.needs.join(", ")}
           </p>
           {j.status === "proposal" && (
-            <>
+            <Part>
               <h4>{t("uiTaskSpecificCompatibility")}</h4>
               {!eligible.length && <p className="urgent">{t("uiNoConfirmedFitReviewDeclarations")}</p>}
               {p.people
@@ -260,7 +260,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
                   );
                 })}
               <small>{t("uiOptInDeclarationsNoRanking")}</small>
-            </>
+            </Part>
           )}
           {j.status === "offered" && (
             <div className="ex-flex">
@@ -487,7 +487,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
         </h3>
         <small>{t("uiRequiredUseFictionalReferencesA")}</small>
         {s.type === "goal" && (
-          <>
+          <Part>
             <p>{t("uiMeasureCompleteCalendarMonthsUsing")}</p>
             <div className="grid">
               {field("title", t("uiGoal"), tr(s.data.title))}
@@ -507,10 +507,10 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
               {qty("ceiling", t("uiLimitIn") + ccy, s.data.ceiling)}
               {field("requires", t("uiRequiredGoalsId"), s.data.requires.join(", "), "text", false)}
             </div>
-          </>
+          </Part>
         )}
         {s.type === "person" && w && (
-          <>
+          <Part>
             <p>{t("uiDemoAliasesOnlyNoPersonal")}</p>
             <div className="grid">
               {field("alias", t("uiFictionalAlias"), s.data.alias)}
@@ -543,10 +543,10 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
                 },
                 "withdraw",
               )}
-          </>
+          </Part>
         )}
         {s.type === "mission" && (
-          <>
+          <Part>
             <p>{t("uiMondayThroughFridaySplitMulti")}</p>
             <div className="grid">
               {field("title", t("uiTask"), tr(s.data.title))}
@@ -585,7 +585,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
                 (x) => (x ? x + " · " + b.rows.find((r) => r.id === x)!.invoice : "—"),
               )}
             </div>
-          </>
+          </Part>
         )}
         <div className="ex-flex">
           <button className="primary" data-do="save">
@@ -656,11 +656,11 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
         {sheet ? (
           editor(sheet)
         ) : (
-          <>
+          <Part>
             <p>{t("uiFinancialImportRetainedEnterYour")}</p>
             {button(t("uiCreateAGoal"), addGoal, "new-goal", true)}
             {controls}
-          </>
+          </Part>
         )}
       </div>
     );
@@ -813,7 +813,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
             <small>{t("uiWholePlanFeasibility")}</small>
             <h4>{tr(choices.state)}</h4>
             {choices.state === "possible" && (
-              <>
+              <Part>
                 <p>{choices.unique ? t("uiOnlyCompatibleCombination") : t("uiOnePossibilityNoRanking")}</p>
                 {Object.entries(choices.witness).map(([key, id]) => (
                   <b key={key}>
@@ -821,7 +821,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
                   </b>
                 ))}
                 {choices.unique && <p>{t("uiOtherAllocationsExceedCapacityOr")}</p>}
-              </>
+              </Part>
             )}
             {choices.state === "conflict" && <p>{t("uiAReservationCanUseUp")}</p>}
             {p.jobs
@@ -929,7 +929,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
         {test === p && (
           <div data-testid="estimate" className="ex-batch" role="status">
             {scenario ? (
-              <>
+              <Part>
                 <h4>
                   {t("uiCashLow")} · {cash(scenario.base.min)} → {cash(scenario.view.min)}
                 </h4>
@@ -945,7 +945,7 @@ export function Execution({ examples, plan: p, book: b, fr, save, resetDemo, bac
                       </small>
                     ),
                 )}
-              </>
+              </Part>
             ) : (
               t("uiNACheckCostsDates")
             )}

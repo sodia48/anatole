@@ -193,12 +193,12 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
             </div>
           ))}
           {!!records.length && (
-            <>
+            <Part>
               <p>{t("uiSelfReportedEvidenceNotExternally")}</p>
               <button data-do="erase-cv" onClick={() => erase()}>
                 {t("uiEraseAllCvEvidence")}
               </button>
-            </>
+            </Part>
           )}
         </section>
         <section className="cv-card">
@@ -258,7 +258,7 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
         )}
         {!draft ? (
           eligible && (
-            <>
+            <Part>
               <label className="tick">
                 <input
                   type="checkbox"
@@ -278,7 +278,7 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
                   </button>
                 </div>
               )}
-            </>
+            </Part>
           )
         ) : (
           <form

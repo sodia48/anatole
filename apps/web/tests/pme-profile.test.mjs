@@ -23,10 +23,10 @@ const E = load("./engine"),
 const b = F.studio(),
   S = (p) => p.people.find((x) => x.id === "S"),
   M = (p, id = "M1") => p.jobs.find((x) => x.id === id);
-const sample = (p) => V.exampleText("S", "Sam", true);
+const sample = () => V.exampleText("S", "Sam", true);
 const read = (p, raw) => V.extract(raw, S(p), p.date);
 const consent = { id: "S", linked: true, employee: ["CRM"], lead: ["CRM"], replace: false };
-const save = (p, d = read(p, sample(p)), c = consent) => E.saveEvidence(p, b, S(p), d, c);
+const save = (p, d = read(p, sample()), c = consent) => E.saveEvidence(p, b, S(p), d, c);
 const exportPlan = (p) => E.exportLocal(b, p);
 const fit = (p, j = "M1") => E.match(p, M(p, j), S(p));
 const sensitive = [
@@ -50,7 +50,7 @@ const sensitive = [
 test("Fictional CV yields only coded claims and no candidate without both approvals", () => {
   const p = F.study(),
     before = exportPlan(p),
-    d = read(p, [sample(p), ...sensitive].join("\n"));
+    d = read(p, [sample(), ...sensitive].join("\n"));
   a.deepEqual(
     d.items.map((x) => x.code),
     ["manage", "migrate", "certificate"],
@@ -89,7 +89,7 @@ test("Fictional CV yields only coded claims and no candidate without both approv
 test("Consent is separate from employment data and identity cannot be selected by name alone", () => {
   const p = F.study(),
     other = { ...S(p), id: "Z" },
-    d = read(p, sample(p));
+    d = read(p, sample());
   for (const text of [
     "Sam",
     "Fiche Z | Sam",
@@ -99,8 +99,8 @@ test("Consent is separate from employment data and identity cannot be selected b
   ]) {
     a.throws(() => read(p, text + "\nGestion d’un CRM"), /identity/);
   }
-  a.throws(() => V.extract(sample(p), other, p.date), /identity/);
-  a.throws(() => V.extract(sample(p), { ...S(p), consent: false }, p.date), /consent/);
+  a.throws(() => V.extract(sample(), other, p.date), /identity/);
+  a.throws(() => V.extract(sample(), { ...S(p), consent: false }, p.date), /consent/);
   a.throws(() => E.saveEvidence(p, b, other, d, consent), /identity/);
   a.throws(() => save(p, { ...d, id: "Z" }), /identity/);
   const q = save(p);
@@ -137,16 +137,16 @@ test("No skill by title, certificate alone, employer, training, ambiguous or neg
 test("Overlapping intervals remain independent and exact duplicates collapse", () => {
   const p = F.study(),
     row = "2025-01 – 2026-12 · Gestion d’un CRM";
-  const d = read(p, sample(p) + "\n" + row + "\n" + row);
+  const d = read(p, sample() + "\n" + row + "\n" + row);
   a.equal(d.items.length, 4);
   a.equal(d.items.filter((i) => i.months !== null).length, 1);
   a.equal(S(save(p, d)).cv[0].items.filter((i) => i.months !== null)[0].months, 24);
   for (const date of ["2025-15 – 2026-01", "2025-06 – 2025-01", "2027-03 – 2028-06"])
-    a.throws(() => read(p, sample(p) + "\n" + date + " · Contrôle qualité"), /dates/);
+    a.throws(() => read(p, sample() + "\n" + date + " · Contrôle qualité"), /dates/);
 });
 test("Individual approvals, explicit replacement, independent removal, migration and idempotent restore", () => {
   const p = F.study(),
-    multi = read(p, sample(p) + "\nAnalyse de données");
+    multi = read(p, sample() + "\nAnalyse de données");
   a.deepEqual(V.candidates(multi), ["CRM", "data"]);
   const q = save(p, multi);
   a.equal(E.skillsOf(S(q)).includes("data"), false);
@@ -195,7 +195,7 @@ test("Removing consent or evidence keeps bookings and invalidates dependent offe
 });
 test("No archive, image, unsafe MIME, binary, invalid text or large payload", async () => {
   const p = F.study(),
-    s = sample(p);
+    s = sample();
   for (const [n, t, x] of [
     ["cv.pdf", "application/pdf", "%PDF-image"],
     ["cv.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PK"],

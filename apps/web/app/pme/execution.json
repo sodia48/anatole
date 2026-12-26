@@ -1048,8 +1048,8 @@
     "Review a fictional CV"
   ],
   "uiBuiltInSampleOnlyOn": [
-    "Exemple intégré uniquement sur la fiche S de Sam dans la démo. Aucune pièce jointe, aucun CV réel. Les horaires sont renseignés séparément.",
-    "Built-in sample only on Sam’s profile S in the demo. No attachments or real CVs. Enter hours separately."
+    "Seul l’exemple fictif de Sam (fiche S) peut être examiné ici. Le site ne lit ni PDF ni DOCX. Aucun CV réel. Les horaires sont saisis séparément.",
+    "Only Sam’s fictional sample (profile S) can be reviewed here. This site does not read PDF or DOCX files. No real CVs. Enter hours separately."
   ],
   "uiRejectedPlanUnchanged": [
     "Données refusées. Plan inchangé.",

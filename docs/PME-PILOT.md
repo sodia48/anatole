@@ -54,3 +54,11 @@ Contient de l’information visée par la [Licence du gouvernement ouvert – Ca
 - [Recherche d’aides aux entreprises](https://open.canada.ca/data/en/dataset/4e75337e-70d0-4ed7-92d1-3b85192ec6b1), ressource `d07f854d-1cac-4f18-b4f4-5b3c4c7ffa21`. Six pistes de juillet 2025. Vérifier auprès du programme les droits, le statut, les critères, le cumul, les montants et la date limite avant toute décision. Le lien du crédit québécois pour le design est en français.
 
 Ces extraits sont statiques. Suspendre leur utilisation si les droits ou le périmètre deviennent incertains. Le prototype ne surveille pas automatiquement une révocation. Une diffusion nécessiterait une revue dédiée des droits et des budgets.
+
+## Objectifs et exécution dans le pilote
+
+Dans le diagnostic, démarrer **Studio Ardoise** sur un espace vierge. Le chiffre d’affaires passe de 100 000 à 108 000 CAD pour une cible de 120 000 CAD. Les 40 % expriment la part de la progression visée. Il reste 12 000 CAD à réaliser. Le simulateur permet aussi de rejoindre le suivi. L’exécution reste dans les cinq onglets du pilote.
+
+Sur la fiche fictive S de Sam, examiner l’exemple après consentement, contrôler l’identité et vérifier la compétence CRM des deux côtés. Une réservation de 8 h sur 12 h laisse 4 h. Une tâche de 6 h ne tient plus. Retirer la preuve impose une revue de la réservation existante sans déplacer la tâche. Les heures disponibles sont saisies séparément. Ce parcours illustre des contrôles métier, sans authentifier deux personnes distinctes.
+
+Le site ne lit aucun CV PDF ou Word et ne propose pas de saisie libre de CV. Il n’appelle pas le lecteur Windows expérimental. Ne jamais saisir de dossier réel. Le JSON local confidentiel **non chiffré** reste en v2 pour le seul volet financier. Avec un plan complet, l’export v4 inclut le livre financier et l’exécution. La restauration vérifie le format et propose le remplacement complet. Tester sur une copie et conserver l’original, car un client plus ancien peut refuser le nouveau format. Le CSV des flux ne permet pas de restaurer le plan.
