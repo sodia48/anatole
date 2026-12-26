@@ -469,12 +469,12 @@ function Workspace({
   );
   return (
     <div className="pme" data-testid="pme">
+      {issue && <p role="alert">{issue}</p>}
       {header(block(caption("ANATOLE PME 2.0 · ", text.local), <h1>{p?.name || text.executive}</h1>), ctl)}
       <p className="privacy">
         {book.demo && bold(text.demo, " · ")}
         {text.privacy}
       </p>
-      {issue && <p role="alert">{issue}</p>}
       {preview ? (
         section(
           titleLine(text.preview),

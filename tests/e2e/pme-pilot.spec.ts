@@ -197,6 +197,15 @@ test("PME | duplicate references are actionable, invalid files preserve the curr
     buffer: Buffer.from(JSON.stringify(bad)),
   });
   await expect(root.getByRole("alert")).toContainText("Référence déjà utilisée");
+  // A visible box may still sit under the fixed app bar or bottom navigation.
+  await expect
+    .poll(() =>
+      root.getByRole("alert").evaluate((el) => {
+        const { left, width, top, bottom } = el.getBoundingClientRect();
+        return [top + 3, bottom - 3].every((y) => el.contains(document.elementFromPoint(left + width / 2, y)));
+      }),
+    )
+    .toBe(true);
   await expect(root.locator(".review")).toHaveCount(0);
   await stays();
 
