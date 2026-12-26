@@ -8,6 +8,10 @@ import type reference from "./reference.json";
 type Props={copy:Record<string,string[]>;data:typeof reference;forms:Forms;labels:Record<string,string>;demo:Book;template:string;formulas:Record<string,string>};
 const empty:Book={version:1,demo:false,rows:[]};
 
+function action(caption:string,run:()=>void,primary=false){
+  return <button type="button" className={primary?"primary":undefined} onClick={run}>{caption}</button>;
+}
+
 function download(name:string,text:string){
   const url=URL.createObjectURL(new Blob([text],{type:name.endsWith(".json")?"application/json":"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.download="Anatole-confidentiel-"+name;a.href=url;a.click();
@@ -67,8 +71,9 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
       </label>;
   }
   const open=(r:Row)=>{reset();edit(r);window.scrollTo(0,0)};
-  const add=(type:string)=><button type="button" onClick={()=>open({type,id:"",...(type==="scenario"?{plan}:{})})}>＋ {label(type)}</button>;
-  const modify=(r:Row)=><button onClick={()=>open(r)}>{t("Modifier","Edit")} · {r.id}</button>;
+  const add=(type:string)=>action("＋ "+label(type),()=>open({type,id:"",...(type==="scenario"?{plan}:{})}));
+  const modify=(r:Row)=>action(t("Modifier","Edit")+" · "+r.id,()=>open(r));
+  const go=(i:number)=>action((i===2?word("explore_financing"):tr(tabs[i]))+" →",()=>move(i));
   function metric(title:string,v:string,sub?:string){
     return <article key={title}><small>{title}</small><strong>{v}</strong>{sub&&<small>{sub}</small>}</article>
   }
@@ -78,15 +83,15 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
   const rev=last?money(last.revenue):null;
   const comparable=p?.legal==="T2"&&currency==="CAD"&&rev!=null&&rev>=3000000&&rev<=500000000&&last?.from==="2024-01-01"&&last.to==="2024-12-31";
   const editProfile=()=>open(p??{id:"profile",type:"profile",currency:"CAD",resolution:"week"});
-  const ctl=<div className="tools"><button onClick={editProfile}>{label("profile")}</button>
-    <button onClick={()=>{reset();stage(demo)}}>{t("Démo fictive","Sample business")}</button>
+  const ctl=<div className="tools">{action(label("profile"),editProfile)}
+    {action(t("Démo fictive","Sample business"),()=>{reset();stage(demo)})}
     <details><summary>{t("Fichiers privés","Private files")}</summary>
     <p>{word("full_unencrypted_json")}</p>
-    <button onClick={()=>download("modele.csv",template)}>{t("Modèle CSV","CSV template")}</button>
-    {p&&<><button onClick={()=>download("PME-v1.json",JSON.stringify(book))}>{word("confidential_backup")}</button>
-    <button onClick={()=>download("flux.csv",report(book,tab===3?plan:""))}>{word("confidential_cash_csv")}</button>
-    <button onClick={()=>window.print()}>{t("Imprimer","Print")}</button>
-    <button onClick={()=>{if(confirm(word("clear_this_workspace"))){move(0);set(empty)}}}>{t("Effacer","Clear")}</button></>}
+    {action(t("Modèle CSV","CSV template"),()=>download("modele.csv",template))}
+    {p&&<>{action(word("confidential_backup"),()=>download("PME-v1.json",JSON.stringify(book)))}
+    {action(word("confidential_cash_csv"),()=>download("flux.csv",report(book,tab===3?plan:"")))}
+    {action(t("Imprimer","Print"),()=>window.print())}
+    {action(t("Effacer","Clear"),()=>{if(confirm(word("clear_this_workspace"))){move(0);set(empty)}})}</>}
     <label>{word("import_csv_or")}<input type="file" accept=".json,.csv" onChange={async e=>{
       const file=e.target.files?.[0];e.target.value="";reset();
       if(!file)return;
@@ -99,20 +104,20 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
     {preview?<section><h2>{word("replacement_preview")}</h2>
       <p>{preview.demo?word("fictional_sample"):t("Fichier vérifié","Validated file")} · {preview.rows.length} {t("fiches","records")} · {preview.rows.find(x=>x.type==="profile")?.currency}</p>
       <div className="review">{preview.rows.map(r=><p key={r.id}><b>{label(r.type)} · {r.id}</b> {Object.entries(r).map(([k,v])=>k+" = "+v).join(" · ")}</p>)}</div>
-      <button onClick={reset}>{t("Annuler","Cancel")}</button>
-      <button className="primary" onClick={()=>{if(!p||confirm(word("replace_this_entire"))){move(0);commit(preview)}}}>{t("Confirmer","Confirm")}</button>
+      {action(t("Annuler","Cancel"),reset)}
+      {action(t("Confirmer","Confirm"),()=>{if(!p||confirm(word("replace_this_entire"))){move(0);commit(preview)}},true)}
     </section>:editing?<form onSubmit={save} autoComplete="off" key={editing.id+editing.type}>
       <h2>{label(editing.type)}</h2>
       <p>{editing.type==="scenario"&&word("hiring_uses_the")}{word("required_blank_means")}</p>
       <div className="grid">{editing.type!=="profile"&&<label>ID *<input required name="id" readOnly={!!editing.id} defaultValue={editing.id} maxLength={48}/></label>}{fields(forms,editing.type).map(field)}</div>
-      <div className="tools"><button className="primary">{t("Enregistrer","Save")}</button><button type="button" onClick={reset}>{t("Annuler","Cancel")}</button>
-      {editing.id&&editing.type!=="profile"&&<button type="button" onClick={()=>{if(confirm(word("remove_this_record")))commit({...book,rows:book.rows.filter(x=>x.id!==editing.id)})}}>{t("Supprimer","Remove")}</button>}</div>
+      <div className="tools"><button className="primary">{t("Enregistrer","Save")}</button>{action(t("Annuler","Cancel"),reset)}
+      {editing.id&&editing.type!=="profile"&&action(t("Supprimer","Remove"),()=>{if(confirm(word("remove_this_record")))commit({...book,rows:book.rows.filter(x=>x.id!==editing.id)})})}</div>
     </form>:<>
     <nav aria-label={fr?"PME":"SME"}>{tabs.map((s,i)=><button key={i} aria-pressed={tab===i} onClick={()=>move(i)}>{tr(s)}</button>)}</nav>
     {!p||!view||!base?<section className="start"><small>01 / 05</small><h2>{tr(tabs[tab])}</h2>
       <p>{word("build_a_week")}</p>
-      <button className="primary" onClick={editProfile}>{t("Créer le profil","Create profile")}</button>
-      <button onClick={()=>stage(demo)}>{t("Explorer la démo","Explore demo")}</button></section>:<>
+      {action(t("Créer le profil","Create profile"),editProfile,true)}
+      {action(t("Explorer la démo","Explore demo"),()=>stage(demo))}</section>:<>
     <p>{[p.province,p.naics,p.legal,p.staff&&p.staff+t(" personnes"," staff"),currency,p.openingDate+" → "+(p.through||na)].filter(Boolean).join(" · ")}</p>
     {(tab===0||tab===3)&&<>
       <section><header><h2>{tr(tabs[tab])}</h2><div className="tools">{tab===0?<>{add("flow")}{add("period")}</>:add("scenario")}</div></header>
@@ -126,7 +131,7 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
         {metric(word("first_negative_period"),view.negative||"—",t("Sous réserve","Below floor")+" · "+(view.stress||"—"))}
         {last&&metric(t("Bénéfice net","Net income"),dollars(money(last.net)),last.to+" · "+last.source)}
         </div>
-        <div className="tools"><button aria-pressed={!month} onClick={()=>months(false)}>{t("13 semaines","13 weeks")}</button><button aria-pressed={month} onClick={()=>months(true)}>{t("12 mois","12 months")}</button><button onClick={()=>move(2)}>{word("explore_financing")} →</button></div>
+        <div className="tools"><button aria-pressed={!month} onClick={()=>months(false)}>{t("13 semaines","13 weeks")}</button><button aria-pressed={month} onClick={()=>months(true)}>{t("12 mois","12 months")}</button>{go(2)}</div>
         <p>{p.resolution==="week"?word("weekly_flows_the"):word("endofday_minimum_intraday")} {word("balances_are_unknown")} {view.skipped>0&&<b>{word("undated_or_incomplete")} · {view.skipped}</b>}</p>
         <Curve axis={n=>dollars(n)} a={base.rows.map(r=>r.end)} b={view.rows.map(r=>r.end)} floor={view.threshold} title={word("cash_dashed_base")}/>
         <div className="scroll" tabIndex={0}><table><thead><tr>{[t("Début","Start"),t("Entrées","Receipts"),t("Sorties","Payments"),t("Base","Base"),...(tab===3?[t("Variante","Scenario"),"Δ "+t("encaisse","cash"),"Δ "+t("dette","debt")]:[])].map(k=><th key={k}>{k}</th>)}</tr></thead>
@@ -139,7 +144,7 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
       {results?<><p>{last.id} · {word("na_for_missing")}</p>
       <div className="grid">{Object.entries(results).map(([k,v])=>metric(label(k),["working","even","free"].includes(k)?dollars(v):
         format(v,["growth","gross","net","op"].includes(k)?" %":["dso","dpo","dio","cycle"].includes(k)?t(" j"," d"):" ×"),tr(formulas[k])))}</div></>:<p>{word("enter_a_financial")}</p>}
-      <button onClick={()=>move(1)}>{tr(tabs[1])} →</button></section>}
+      {go(1)}</section>}
     </>}
     {tab===1&&<section><h2>{tr(tabs[1])}</h2><h3>{p.naics} · {names[p.naics]?.[l]||na}</h3>
     <p>{word("ised_fiscal_incorporated")}</p>
@@ -147,7 +152,7 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
     {comparable&&results&&benchmarks?<><h3>{benchmarks.zone} · {last.id}</h3>
     {(["current","gross"] as const).map(k=><article key={k}><b>{label(k)}</b><strong>{format(results[k],k==="current"?" ×":" %")} / {format(benchmarks[k],k==="current"?" ×":" %")}</strong>
     <small>{word("business_group_gap")} · {format(results[k]==null?null:results[k]!-benchmarks[k],k==="current"?" ×":t(" pt"," pp"))}</small></article>)}</>:<p>{word("incompatible_or_missing")}</p>}
-    {comparable&&names[p.naics]&&<button onClick={()=>widen(!national)}>{national?p.province:word("compare_explicitly_with")}</button>}
+    {comparable&&names[p.naics]&&action(national?p.province:word("compare_explicitly_with"),()=>widen(!national))}
     <p><a href="https://open.canada.ca/data/en/dataset/3f9e1080-4a08-4c0f-ace7-1b94a1afd61d" rel="noreferrer" target="_blank">{word("ised_source_open")} ↗</a></p></section>}
     {tab===2&&<section><h2>{tr(tabs[tab])}</h2>
       <p>{word("peak_need_base")} · {dollars(base.gap)} / {dollars(cash(book,plan,month).gap)} · {plans.find(x=>x[0]===plan)?.[l+1]}</p>
@@ -157,7 +162,7 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
       {data.programs.filter(x=>(!category||x.kind===category)&&((need||p.goal||"all")==="all"||x.purpose.includes(need||p.goal))).map(x=><article key={x.id}><small>{x.owner[l]} · {x.region} · {x.region!=="CA"&&p.province&&p.province!==x.region?t("Hors province","Outside province"):t("Non vérifié","Unverified")}</small><h3>{x.name[l]}</h3><p>{x.summary[l]}</p><a rel="noreferrer" target="_blank" href={x.url[l]}>{word("check_official_page")} {x.url[0]===x.url[1]?"(FR)":""} ↗</a></article>)}
       <p>{word("if_no_option")}</p>
       <a rel="noreferrer" target="_blank" href="https://open.canada.ca/data/en/dataset/4e75337e-70d0-4ed7-92d1-3b85192ec6b1">Business Benefits Finder · OGL ↗</a>
-      <button onClick={()=>move(3)}>{tr(tabs[3])} →</button>
+      {go(3)}
     </section>}
     {tab===4&&<><section><header><h2>{tr(tabs[4])}</h2><div className="tools">{add("partner")}{add("order")}</div></header>
     <p>{word("private_identities_independent")}</p>
@@ -171,7 +176,7 @@ function Workspace({copy,data,forms,labels,demo,template,formulas}:Props){
           {metric(t("À expédier","To ship"),format(q.later),word("missing_rejected")+" "+format(q.short)+" / "+(r.rejected||na))}
           {metric(r.direction==="in"?t("À payer","Payable"):t("À recevoir","Receivable"),dollars(q.balance),dollars(money(r.amount))+" − "+dollars(money(r.paid))+" · "+(r.due||na))}
           {r.direction==="in"&&metric(word("potential_gross_need"),format(q.reorder," "+r.unit),word("demand_lead_time"))}</div>
-        </section>})}<button onClick={()=>move(0)}>{tr(tabs[0])} →</button></>}
+        </section>})}{go(0)}</>}
     </>}</>}
     <footer>{word("exploration_only_no")}</footer>
   </div>
