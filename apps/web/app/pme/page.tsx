@@ -1,6 +1,7 @@
 import Workspace from "./Workspace";
 import copy from "./copy.json";
-import data from "./reference.json";
+import { cash } from "./model";
+import reference from "./reference.json";
 import { pilot as demo, template } from "./demo";
 import { forms, labels } from "./schema";
 import "./workspace.css";
@@ -43,6 +44,57 @@ const specific = {
   hire: ["count", "burden", "onboard"],
   sale: ["costDelta", "collect"],
 };
+// These are static public values and an explicitly fictitious example only.
+const statements = [
+  "revenue",
+  "cost",
+  "expenses",
+  "net",
+  "assets",
+  "liabilities",
+  "equity",
+  "ar",
+  "inv",
+  "ap",
+  "debt",
+  "operatingCash",
+  "capex",
+];
+const support = [
+  ["loan", "Prêt", "loan"],
+  ["wage", "Salaire", "wage"],
+  ["support", "Expansion", "support"],
+  ["grant", "Subvention", "grant"],
+  ["tax", "Crédit fiscal", "tax"],
+];
+const stats = Object.fromEntries(
+  reference.stats.map(({ code, zone, current, gross }) => [code + "-" + zone, { current, gross }]),
+);
+const data = { ...reference, stats };
+const sampleBase = cash(demo);
+const sample = {
+  gap: sampleBase.gap,
+  a: sampleBase.rows.map((r) => r.end),
+  b: cash(demo, "high").rows.map((r) => r.end),
+};
 export default function Page() {
-  return <Workspace {...{ copy, data, forms, labels, demo, template, formulas, tabs, groups, specific }} />;
+  return (
+    <Workspace
+      {...{
+        statements,
+        support,
+        sample,
+        copy,
+        data,
+        forms,
+        labels,
+        demo,
+        template,
+        formulas,
+        tabs,
+        groups,
+        specific,
+      }}
+    />
+  );
 }

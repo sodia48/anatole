@@ -357,3 +357,49 @@ test("10k less 3k paid, partial receipts, multiple roles and missing replenishme
   assert.equal(cash(b).flows.filter((x) => x.id === "O3").length, 1);
   assert.throws(() => validate({ ...b, rows: [...b.rows, { ...o, id: "copy" }] }, forms));
 });
+
+test("daily postings stay grouped across leap day, week boundaries and the documented horizon", () => {
+  const post = (id, date, direction, amount) => ({ type: "flow", id, date, direction, amount, memo: id });
+  const book = validate(
+    {
+      version: 2,
+      format: "anatole-pme",
+      demo: true,
+      rows: [
+        {
+          type: "profile",
+          id: "profile",
+          currency: "CAD",
+          resolution: "day",
+          opening: "10",
+          openingDate: "2024-02-26",
+          through: "2024-03-03",
+          floor: "0",
+        },
+        post("next", "2024-03-04", "out", "50"),
+        post("receipt", "2024-03-01", "in", "6"),
+        post("payment", "2024-02-29", "out", "15"),
+        post("credit", "2024-02-29", "in", "3"),
+        post("last", "2024-03-03", "in", "0"),
+        post("future", "2025-02-01", "in", "8"),
+      ],
+    },
+    forms,
+  );
+  const weekly = cash(book);
+  const monthly = cash(book, "", true);
+  for (const result of [weekly, monthly]) {
+    assert.equal(result.min, -200);
+    assert.equal(result.minDate, "2024-02-29");
+    assert.equal(result.checkpoints[0].id, "+");
+    assert.deepEqual(
+      result.rows.flatMap((period) => period.tx.map((x) => x.id)),
+      ["payment", "credit", "receipt", "last", "next"],
+    );
+    assert.equal(result.rows[1].end, null);
+    assert.equal(result.flows.at(-1).id, "future");
+  }
+  assert.equal(weekly.rows[0].end, 400);
+  assert.equal(monthly.rows[0].end, -200);
+  assert.equal(monthly.rows[1].before, -200);
+});

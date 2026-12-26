@@ -280,26 +280,28 @@ export function cash(b: Book, plan = "", monthly = false) {
     if (opening < 0) negative = p.openingDate;
     if (threshold != null && opening < threshold) stress = p.openingDate;
   }
+  let cursor = 0;
+  while (cursor < flows.length && flows[cursor].date < p.openingDate) cursor++;
   const rows = Array.from({ length: monthly ? 12 : 13 }, (_, i) => {
     const month = new Date(start);
     month.setUTCDate(1);
     month.setUTCMonth(month.getUTCMonth() + i);
     const from = monthly ? Math.max(start, +month) : start + i * 7 * DAY;
     const to = monthly ? month.setUTCMonth(month.getUTCMonth() + 1) - DAY : from + 6 * DAY;
-    const tx = flows.filter((x) => day(x.date) >= from && day(x.date) <= to);
+    const first = cursor;
     let incoming = 0,
       outgoing = 0;
     const before = balance;
     for (let t = from; t <= to; t += DAY) {
       let source = "";
-      for (const x of tx)
-        if (day(x.date) === t) {
-          if (x.amount > 0) incoming += x.amount;
-          else outgoing -= x.amount;
-          source = source ? "+" : x.id;
-          debt += x.loan;
-          if (balance != null) balance += x.amount;
-        }
+      while (cursor < flows.length && day(flows[cursor].date) <= t) {
+        const x = flows[cursor++];
+        if (x.amount > 0) incoming += x.amount;
+        else outgoing -= x.amount;
+        source = source ? "+" : x.id;
+        debt += x.loan;
+        if (balance != null) balance += x.amount;
+      }
       // Monthly display must keep the original observation frequency, even
       // when a complete seven-day window straddles two calendar months.
       const precise = p.resolution === "day";
@@ -325,7 +327,7 @@ export function cash(b: Book, plan = "", monthly = false) {
       incoming: known ? incoming : null,
       outgoing: known ? outgoing : null,
       debt: known ? debt : null,
-      tx,
+      tx: flows.slice(first, cursor),
     };
   });
   const valid = opening != null && start + (p.resolution === "day" ? 0 : 6 * DAY) <= limit;
