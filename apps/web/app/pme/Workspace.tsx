@@ -4,6 +4,7 @@ import { useAccount } from "@/components/providers/AccountProvider";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
   ageing,
+  brief,
   comparablePeriods,
   DAY,
   day,
@@ -36,6 +37,7 @@ type Props = {
   forms: Forms;
   labels: Record<string, string>;
   demo: Book;
+  morning: Book;
   template: string;
   formulas: Record<string, string>;
 };
@@ -101,6 +103,7 @@ function Workspace({
   forms,
   labels,
   demo,
+  morning,
   template,
   formulas,
   tabs,
@@ -114,6 +117,7 @@ function Workspace({
 
   const tr = (s: string) => s.split("|")[l] ?? s;
   const label = (key: string) => tr(labels[key] ?? key);
+  const [selected, pick] = useState("");
   const [tab, select] = useState(0),
     [book, set] = useState(empty),
     [editing, edit] = useState<Row | null>(null);
@@ -174,6 +178,7 @@ function Workspace({
   function commit(b: Book) {
     try {
       const next = upgrade(b, forms);
+      if (preview) pick("");
       set(next);
       reset();
       widen(false);
@@ -187,6 +192,10 @@ function Workspace({
     const form = new FormData(e.currentTarget);
     const r: Row = { type: editing.type, id: editing.id || String(form.get("id") ?? "").trim() };
     for (const [key] of fields(forms, r.type)) {
+      if (editing.tracking && !form.has(key)) {
+        if (editing[key]) r[key] = editing[key];
+        continue;
+      }
       const v = form.getAll(key).join(",").trim();
       if (v) r[key] = v;
     }
@@ -209,10 +218,12 @@ function Workspace({
         : control === "target"
           ? [...list("flow"), ...list("order")]
           : null;
+    const needed =
+      !!req || (!!editing?.tracking && ["todo", "follow", "state", "gate", "owner"].includes(key));
     const title =
       (key === "amount" && editing?.type === "scenario" && kind === "sale" ? text.sale : t(a, b)) +
       (control === "money" || control === "positive" ? " · " + currency : "") +
-      (req ? " *" : "");
+      (needed ? " *" : "");
     if (control === "roles")
       return (
         <fieldset key={key}>
@@ -233,7 +244,7 @@ function Workspace({
             name={key}
             onChange={key === "kind" ? (e) => pickKind(e.target.value) : undefined}
             defaultValue={v}
-            required={!!req}
+            required={needed}
           >
             <option value="">—</option>
             {choices
@@ -250,7 +261,7 @@ function Workspace({
             defaultValue={v}
             type={control === "date" ? "date" : "text"}
             inputMode={["money", "positive", "int"].includes(control) ? "decimal" : "text"}
-            required={!!req}
+            required={needed}
             maxLength={160}
           />
         )}
@@ -352,17 +363,18 @@ function Workspace({
       ?.[1 + l].replaceAll("_", " ");
 
   const inputs = editing
-    ? fields(forms, editing.type).filter(
-        ([key]) =>
-          editing.type !== "scenario" ||
-          [
-            "plan",
-            "kind",
-            "date",
-            "memo",
-            ...(kind === "move" ? ["target"] : ["amount"]),
-            ...(specific[kind] ?? []),
-          ].includes(key),
+    ? fields(forms, editing.type).filter(([key]) =>
+        editing.tracking
+          ? specific.move.includes(key)
+          : editing.type !== "scenario" ||
+            [
+              "plan",
+              "kind",
+              "date",
+              "memo",
+              ...(kind === "move" ? ["target"] : ["amount"]),
+              ...(specific[kind] ?? []),
+            ].includes(key),
       )
     : [];
   const entry = (r: Row, key: string | number, ...parts: ReactNode[]) => (
@@ -439,6 +451,9 @@ function Workspace({
     </button>
   );
 
+  const tracked = rows("scenario")
+    .filter((r) => r.state && r.state !== "done")
+    .sort((a, b) => a.follow.localeCompare(b.follow));
   const prior = periods[1],
     matching = last && comparablePeriods(last, prior);
   const priorMetrics = matching ? ratios(prior) : null;
@@ -467,6 +482,190 @@ function Workspace({
       </table>
     </div>
   );
+  const d = tab === 0 && weekly ? brief(book, weekly) : undefined;
+  function today() {
+    if (!p || tab !== 0 || !weekly) return;
+    if (!d)
+      return caption(
+        text.today,
+        " · ",
+        weekly.skipped ||
+          weekly.min == null ||
+          p.resolution !== "day" ||
+          !weekly.flows.length ||
+          weekly.negative
+          ? text.missingDay
+          : text.noBreach,
+      );
+    const { baseline, choices, first, end, late, bucket, relief } = d;
+    const need = dollars(-baseline.min);
+    const ids = (x: typeof baseline) => x.legs.map((r) => r.id).join(" + ");
+    const best = choices[0];
+    const missed = best?.legs.some((r) => r.posted && (r.posted > first || money(r.actual)! < relief(r)));
+    const chosen = choices.find((x) => ids(x) === selected) || best;
+    const fix = (x: number) => format(x / 100);
+    const stamp = (date: string) => (fr ? "J" : "D") + (day(date) - day(ageDate)) / DAY;
+    const source = (r: Row) => action((r.invoice || r.name || r.id) + " ↗", () => open(r));
+    const track = (r: Row) => {
+      const doc = ref(r.target);
+      return (
+        <div key={r.id} className="lever">
+          {heading(
+            r.id,
+            " · ",
+            r === bucket.collect ? text.collectNow : doc ? text.defer : text.draw,
+            " · ",
+            dollars(relief(r)),
+          )}
+          {paragraph(r.memo, " · ", doc ? (doc.settle || doc.due || doc.date) + " → " : "", r.date)}
+          {caption(text.checkProof, " · ", r.gate)}
+          {!doc &&
+            caption(
+              text.debt,
+              " +",
+              amount(r.amount),
+              " · ",
+              r.repay ? r.repay + " + " + amount(r.interest) : text.noInterest,
+            )}
+          {r.state &&
+            paragraph(
+              bold(choice(fields(forms, "scenario").find((s) => s[0] === "state")![3], r.state)),
+              " · ",
+              r.todo,
+              " · ",
+              r.owner,
+              " · ",
+              r.follow,
+              r.follow > first && " · " + text.atRisk,
+              " · ",
+              r.proof,
+            )}
+          {r.posted &&
+            caption(
+              text.released,
+              " · ",
+              dollars(relief(r)),
+              " / ",
+              amount(r.actual),
+              " · ",
+              r.posted,
+              r.posted > first && " · " + text.atRisk,
+            )}
+          {toolbar(
+            action(text.nextAct + " · " + r.id, () => open({ ...r, tracking: "1" }), true),
+            doc && source(doc),
+            doc?.partner && source(ref(doc.partner)),
+          )}
+        </div>
+      );
+    };
+    return (
+      <section className="today">
+        <div className="brief">
+          {caption(text.today, "  /  ", ageDate, "  ·  ", text.projection)}
+          {titleLine(text.zeroNeed)}
+          {valueText(need)}
+          {bold(text.byDay, " ", first, " · ", stamp(first))}
+          {caption(text.openingCash, " · ", amount(p.opening))}
+          {paragraph(text.trough, " · ", dollars(baseline.min), " · ", weekly.lowPeriod)}
+          {toolbar(
+            weekly.flows
+              .filter((x) => x.date === first)
+              .map((x) => (
+                <button key={x.id} onClick={() => open(ref(x.id))}>
+                  {x.id} · {dollars(x.amount)} ↗
+                </button>
+              )),
+          )}
+          {caption(text.explain)}
+          {missed
+            ? paragraph(bold(text.unmet))
+            : best &&
+              paragraph(
+                bold(ids(best), " · ", text.gapLater, " ", dollars(Math.max(0, -best.min))),
+                " · ",
+                best.low,
+              )}
+        </div>
+        <div className="decide">
+          {header(heading(text.review), go(3))}
+          {best
+            ? group(
+                caption(currency, " · ", first, " → ", end, " · ", text.pickRow),
+                asTable(
+                  [text.scenario, stamp(first), stamp(end), text.minClose],
+                  [baseline, ...choices].map((x) => [
+                    x === baseline ? (
+                      text.base
+                    ) : (
+                      <button aria-pressed={chosen === x} onClick={() => pick(ids(x))}>
+                        {ids(x)}
+                        {x.legs.length === 1 &&
+                          caption(
+                            x.legs[0] === bucket.collect
+                              ? text.Aleg
+                              : x.legs[0] === bucket.defer
+                                ? text.Bleg
+                                : text.Cleg,
+                          )}
+                      </button>
+                    ),
+                    fix(x.first),
+                    fix(x.end),
+                    fix(x.min),
+                  ]),
+                ),
+                bold(
+                  missed ? text.frozen : text.win,
+                  " · ",
+                  ids(best),
+                  " · ",
+                  fix(best.first),
+                  " ",
+                  currency,
+                  " (",
+                  stamp(first),
+                  ")",
+                ),
+                caption(text.rule),
+                late &&
+                  paragraph(
+                    late.legs[0].id,
+                    " · ",
+                    text.lag,
+                    " (",
+                    late.legs[0].date,
+                    ") · ",
+                    stamp(first),
+                    " → ",
+                    dollars(late.first),
+                    " · ",
+                    stamp(end),
+                    " → ",
+                    dollars(late.end),
+                  ),
+              )
+            : paragraph(text.noLever)}
+        </div>
+        {chosen && (
+          <div className="steps" aria-live="polite">
+            {heading(
+              ids(chosen),
+              " · ",
+              text.outcome,
+              " · ",
+              dollars(Math.max(0, -chosen.min)),
+              " · ",
+              chosen.low,
+            )}
+            {grid(chosen.legs.map(track))}
+            {bold(text.planB, " ", need, " · ", first)}
+            {caption(text.cashOnly, " ", text.off)}
+          </div>
+        )}
+      </section>
+    );
+  }
   return (
     <div className="pme" data-testid="pme">
       {issue && <p role="alert">{issue}</p>}
@@ -513,14 +712,22 @@ function Workspace({
         )
       ) : editing ? (
         <form onSubmit={save} autoComplete="off" key={editing.id + editing.type}>
-          {titleLine(label(editing.type))}
+          {titleLine(editing.tracking ? text.tracking + " · " + editing.id : label(editing.type))}
+          {editing.tracking && paragraph(editing.memo, " · ", editing.date, " · ", text.docNeed)}
           {paragraph(
-            editing.type === "scenario" ? text[kind + "Hint"] : text[editing.type + "Hint"],
+            editing.tracking
+              ? text.inert
+              : editing.type === "scenario"
+                ? text[kind + "Hint"]
+                : text[editing.type + "Hint"],
             " ",
-            text.required,
+            !editing.tracking && text.required,
+            editing.type === "scenario" &&
+              specific[kind]?.includes("gate") &&
+              caption(text.track, " ", text.evidence),
           )}
           {grid(
-            editing.type !== "profile" && (
+            !editing.tracking && editing.type !== "profile" && (
               <label>
                 ID *
                 <input required name="id" readOnly={!!editing.id} defaultValue={editing.id} maxLength={48} />
@@ -542,6 +749,7 @@ function Workspace({
             <button className="primary">{text.save}</button>,
             action(text.cancel, reset),
             editing.id &&
+              !editing.tracking &&
               editing.type !== "profile" &&
               action(text.remove, () => {
                 if (confirm(text.removePrompt))
@@ -560,13 +768,26 @@ function Workspace({
               </button>
             ))}
           </nav>,
+          today(),
           !p || !view || !base || !weekly ? (
             <section className="start">
               {block(
-                caption(text.welcome),
+                caption(text.today, " · ", text.welcome),
                 titleLine(text["intro" + tab]),
+                tab === 0 &&
+                  group(
+                    paragraph(text.guide),
+                    action(
+                      text.tryDay,
+                      () => {
+                        pick("");
+                        commit(morning);
+                      },
+                      true,
+                    ),
+                  ),
                 paragraph(text.build_a_week),
-                toolbar(action(text.tryDemo, showDemo, true), action(text.newProfile, editProfile)),
+                toolbar(action(text.tryDemo, showDemo), action(text.newProfile, editProfile)),
               )}
               <article>
                 {caption(text.sample, " · CAD")}
@@ -779,7 +1000,7 @@ function Workspace({
                         {heading(text.priorities)}
                         {weekly.gap == null
                           ? link(p, text.missing, text.checkPlan)
-                          : weekly.gap > 0
+                          : weekly.gap > 0 && !d?.choices.length
                             ? link(
                                 null,
                                 text.stress + " · " + weekly.stress,
@@ -793,6 +1014,7 @@ function Workspace({
                             {dip.tx.map((x) => x.id).join(" / ")}
                           </small>
                         )}
+                        {tracked.map((r) => link(r, r.id + " · " + r.todo, r.follow + " · " + r.owner))}
                         {pending &&
                           link(
                             pending,

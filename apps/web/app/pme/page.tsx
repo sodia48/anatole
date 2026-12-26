@@ -2,7 +2,7 @@ import Workspace from "./Workspace";
 import copy from "./copy.json";
 import { cash } from "./model";
 import reference from "./reference.json";
-import { pilot as demo, template } from "./demo";
+import { pilot as demo, morning, template } from "./demo";
 import { forms, labels } from "./schema";
 import "./workspace.css";
 
@@ -38,8 +38,10 @@ const groups = {
   order: ["partner", "shipped", "amount", "stock"],
   partner: ["name", "need", "action"],
 };
+const track = ["gate", "todo", "owner", "follow", "state", "proof", "posted", "actual"];
 const specific = {
-  credit: ["asked", "approved", "repay", "interest"],
+  move: track,
+  credit: ["asked", "approved", "repay", "interest", "liquid", ...track],
   asset: ["depreciation", "maintenance"],
   hire: ["count", "burden", "onboard"],
   sale: ["costDelta", "collect"],
@@ -89,6 +91,7 @@ export default function Page() {
         forms,
         labels,
         demo,
+        morning,
         template,
         formulas,
         tabs,

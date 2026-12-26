@@ -155,6 +155,21 @@ export function validate(value: unknown, f: Forms): Book {
     }
     if (r.type === "scenario") {
       check(r.date >= p.openingDate, "date");
+      // The follow-up is part of a single assumption, never another cash event.
+      if (r.liquid) check(v2 && r.kind === "credit" && money(r.liquid)! <= money(r.approved)!, "approved");
+      if (r.gate || r.todo || r.state || r.owner || r.follow || r.proof || r.posted || r.actual) {
+        check(v2 && (r.kind === "move" || r.kind === "credit") && r.gate, "evidence");
+        if (r.todo || r.state || r.owner || r.follow || r.proof || r.posted || r.actual) {
+          check(r.todo && r.state && r.owner && r.follow && r.follow >= p.openingDate, "track");
+          check(
+            !!r.proof === ["documented", "done"].includes(r.state) &&
+              !!r.posted === !!r.actual &&
+              !!r.actual === (r.state === "done") &&
+              (!r.posted || r.posted >= p.openingDate),
+            "evidence",
+          );
+        }
+      }
       if (r.kind === "sale") {
         check(v2 && r.collect && r.collect >= r.date && r.costDelta && r.amount, "sale");
         money(r.costDelta);
@@ -248,11 +263,11 @@ export function fulfil(r: Row) {
     balance: r.paid ? money(r.amount)! - money(r.paid)! : null,
   };
 }
-export function cash(b: Book, plan = "", monthly = false) {
+export function cash(b: Book, plan = "", monthly = false, only?: Row[]) {
   const p = b.rows.find((r) => r.type === "profile")!,
     start = day(p.openingDate);
   const threshold = money(p.floor),
-    sc = b.rows.filter((r) => r.type === "scenario" && r.plan === plan);
+    sc = only ?? b.rows.filter((r) => r.type === "scenario" && r.plan === plan);
   const moves = new Map(sc.filter((r) => r.kind === "move").map((r) => [r.target, r.date]));
   const flows: { date: string; id: string; amount: number; loan: number }[] = [];
   const add = (id: string, date: string, amount: number, loan = 0) => flows.push({ date, id, amount, loan });
@@ -358,6 +373,7 @@ export function cash(b: Book, plan = "", monthly = false) {
   return {
     rows,
     flows,
+    closes,
     checkpoints: dates.filter((_, i) => !i || i === dates.length - 1),
     skipped,
     threshold,
@@ -447,4 +463,63 @@ export function effects(b: Book, plan: string, until: string) {
     } else return null;
   }
   return profit;
+}
+
+// Compare the same ledger through the last documented daily close (13 weeks max).
+// Isolate each named assumption from unrelated edits in its simulator plan.
+// A single move per source, never a second receipt or payment.
+export function brief(b: Book, base = cash(b)) {
+  const p = b.rows.find((r) => r.type === "profile")!;
+  const first = base.negative;
+  if (p.resolution !== "day" || !first || base.skipped || !base.flows.length) return;
+  const end = p.through < base.rows[12].to ? p.through : base.rows[12].to;
+  const bucket: Record<string, Row> = {};
+  const at = (id: string) => base.flows.find((f) => f.id === id);
+  const relief = (r: Row) => Math.abs(r.target ? at(r.target)!.amount : money(r.amount)!);
+  // One largest documented lever per type that covers the first breach.
+  for (const r of b.rows) {
+    if (r.type !== "scenario" || !r.gate || r.date > end) continue;
+    const x = at(r.target);
+    const k = x
+      ? x.amount > 0 && r.date <= first && x.date > first && x.date <= end
+        ? "collect"
+        : x.amount < 0 && x.date === first && r.date > first
+          ? "defer"
+          : ""
+      : r.kind === "credit" &&
+          r.date <= first &&
+          money(r.amount)! > 0 &&
+          money(r.liquid)! >= money(r.amount)! &&
+          (!r.repay || r.repay > first)
+        ? "draw"
+        : "";
+    if (k && (!bucket[k] || relief(r) > relief(bucket[k]))) bucket[k] = r;
+  }
+  function replay(...legs: Row[]) {
+    const c = legs.length ? cash(b, "", false, legs) : base;
+    const close = (d: string) => c.closes.findLast((x) => x.date <= d)?.balance ?? money(p.opening)!;
+    return {
+      legs,
+      first: close(first),
+      end: close(end),
+      min: c.min!,
+      low: c.lowPeriod,
+      debt: c.flows.reduce((n, x) => (x.date <= end ? n + x.loan : n), 0),
+    };
+  }
+  const { collect, defer } = bucket;
+  const choices = Object.values(bucket).map((r) => replay(r));
+  if (collect && defer) choices.push(replay(collect, defer));
+  choices.sort(
+    (a, b) => b.min - a.min || b.first - a.first || a.debt - b.debt || a.legs.length - b.legs.length,
+  );
+  return {
+    first,
+    end,
+    choices,
+    baseline: replay(),
+    relief,
+    bucket,
+    late: collect && replay({ ...collect, date: iso(day(collect.date) + DAY) }),
+  };
 }

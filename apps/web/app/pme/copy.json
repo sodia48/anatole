@@ -1,7 +1,7 @@
 {
   "build_a_week": [
-    "Construisez votre échéancier à 13 semaines. Un seul profil relie vos chiffres, votre marché et vos partenaires.",
-    "Build a 13-week cash plan. One profile connects financials, market and trading partners."
+    "Créez un profil fictif ou restaurez un fichier. Renseignez l’encaisse de départ, les échéances et la date limite des prévisions. Aucun flux présumé.",
+    "Create a fictional profile or restore a file. Enter opening cash, dated items and forecast coverage. No flows assumed."
   ],
   "ised_fiscal_incorporated": [
     "ISDE · Exercice 2024 · sociétés T2 · 30 000 à 5 000 000 CAD · taille mesurée par revenus. Pas de comparaison T1, de percentile ni de conversion interannuelle.",
@@ -20,8 +20,8 @@
     "PREVIEW · FICTIONAL DATA"
   ],
   "intro0": [
-    "Votre trésorerie couvre-t-elle les prochaines échéances ?",
-    "Will cash cover your next payments?"
+    "Quelle décision prendre ce matin ?",
+    "What needs a decision this morning?"
   ],
   "intro1": [
     "Comparez vos marges au secteur",
@@ -746,5 +746,161 @@
   "id": [
     "Vérifiez les identifiants uniques, sans espaces, sur 48 caractères au plus.",
     "Check for unique IDs without spaces, up to 48 characters."
+  ],
+  "today": [
+    "Aujourd’hui",
+    "Today"
+  ],
+  "tryDay": [
+    "Essayer la journée fictive →",
+    "Try the fictional day →"
+  ],
+  "guide": [
+    "Essai séparé · arbitrer entre recouvrement, report et dette.",
+    "Separate demo · weigh collection, deferral and borrowing."
+  ],
+  "zeroNeed": [
+    "À sécuriser pour éviter le découvert",
+    "Minimum to avoid an overdraft"
+  ],
+  "byDay": [
+    "En compte au plus tard le",
+    "In the account by"
+  ],
+  "explain": [
+    "Seuil de zéro en clôture, selon les pièces saisies. Le risque intrajournalier reste inconnu.",
+    "Zero floor at close, based on entered records. Intraday risk is unknown."
+  ],
+  "review": [
+    "Arbitrer les options",
+    "Compare options"
+  ],
+  "rule": [
+    "Comparaison théorique. D’abord le creux le moins profond, puis le solde à la rupture, puis la dette la plus faible. Plus fort effet par levier, hors frais inconnus.",
+    "Hypothetical comparison. Highest minimum, then highest first balance and least debt. Largest effect per lever, unknown costs excluded."
+  ],
+  "outcome": [
+    "Manque résiduel au point bas",
+    "Remaining gap at the low"
+  ],
+  "lag": [
+    "Seul, avec un jour de retard",
+    "Alone, one day late"
+  ],
+  "defer": [
+    "Négocier un report",
+    "Negotiate a deferral"
+  ],
+  "draw": [
+    "Simuler le tirage",
+    "Model a draw"
+  ],
+  "collectNow": [
+    "Avancer le règlement client",
+    "Collect earlier"
+  ],
+  "checkProof": [
+    "Condition",
+    "Condition"
+  ],
+  "win": [
+    "Meilleur scénario sous conditions",
+    "Best case if confirmed"
+  ],
+  "minClose": [
+    "Creux",
+    "Low"
+  ],
+  "cashOnly": [
+    "Un décalage ne crée aucun bénéfice. Un tirage ajoute une dette. Coûts éventuels non chiffrés. Rien n’est exécuté.",
+    "Timing is not profit. A draw creates debt. Other fees are unknown. Nothing is executed."
+  ],
+  "nextAct": [
+    "Suivre",
+    "Track"
+  ],
+  "track": [
+    "Précisez l’action, le statut, le responsable et l’échéance à partir de l’ouverture.",
+    "Enter a task, status, owner and review date on or after the start."
+  ],
+  "evidence": [
+    "Justificatif requis aux stades documenté et terminé uniquement. Date et effet constatés à la clôture de l’action uniquement.",
+    "Evidence required only for documented and done. Observed date and amount only for done."
+  ],
+  "tracking": [
+    "Suivi privé",
+    "Private follow-up"
+  ],
+  "noLever": [
+    "Dans le simulateur, indiquez une preuve requise pour un décalage ou un tirage disponible qui couvre cette date. Aucun accord présumé.",
+    "In the simulator, enter an evidence requirement for a date shift or available draw covering this date. No agreement assumed."
+  ],
+  "released": [
+    "Prévu / constaté hors registre",
+    "Planned / reported off ledger"
+  ],
+  "atRisk": [
+    "Après la rupture",
+    "After the breach"
+  ],
+  "watch": [
+    "À contrôler",
+    "Verify"
+  ],
+  "off": [
+    "Le suivi ne règle aucune facture et ne modifie pas la référence. Le montant constaté mesure la liquidité libérée, pas un bénéfice.",
+    "Tracking never settles an invoice or changes the baseline. Reported amounts represent liquidity freed, not earnings."
+  ],
+  "missingDay": [
+    "Clôture journalière N/D. Vérifiez le solde, les dates, les acomptes et la précision du plan.",
+    "Daily close unavailable. Check opening cash, dates, deposits and plan frequency."
+  ],
+  "pickRow": [
+    "Choisissez une option ci-dessous.",
+    "Select an option below."
+  ],
+  "docNeed": [
+    "Vérifiez avant la rupture. Faute de preuve à temps, conservez la référence. Aucune relance automatique.",
+    "Check before the breach. Without evidence in time, keep the baseline. No automated contact."
+  ],
+  "planB": [
+    "Plan B · Si une condition échoue, consultez la ligne de l’autre option seule. Sans confirmation, sécuriser",
+    "Plan B · If one condition fails, use the other option alone. With no confirmation, secure"
+  ],
+  "openingCash": [
+    "Ouverture",
+    "Opening"
+  ],
+  "gapLater": [
+    "Reste à couvrir",
+    "Still needed"
+  ],
+  "Aleg": [
+    "Client",
+    "Client"
+  ],
+  "Bleg": [
+    "Report",
+    "Defer"
+  ],
+  "Cleg": [
+    "Dette +",
+    "Debt +"
+  ],
+  "inert": [
+    "Suivi déclaratif. Aucune opération sur la trésorerie.",
+    "Self-reported tracking. No cash transaction."
+  ],
+  "unmet": [
+    "Hypothèse non réalisée à temps. Revoir la couverture.",
+    "Assumption not met on time. Recheck cover."
+  ],
+  "frozen": [
+    "Scénario initial uniquement",
+    "Original scenario only"
+  ],
+  "noBreach": [
+    "Aucun découvert prévu aux clôtures documentées.",
+    "No overdraft projected at documented closes."
   ]
 }
