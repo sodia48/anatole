@@ -81,11 +81,12 @@ main.adminPage {
   opacity: 0.55;
 }
 
+/* Keep compound button selectors ahead of the shared mobile touch target rule. */
 .adminPage .refresh,
 .adminPage .primary,
-.adminPage .search button,
-.adminPage .createdCode button,
-.adminPage .inviteCard button {
+.app-main main.adminPage .search button,
+.app-main main.adminPage .createdCode button,
+.app-main main.adminPage .inviteCard button {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid var(--light-border, rgba(78, 147, 194, 0.55));
@@ -97,8 +98,8 @@ main.adminPage {
 
 .adminPage .refresh:hover,
 .adminPage .primary:hover,
-.adminPage .search button:hover,
-.adminPage .createdCode button:hover {
+.app-main main.adminPage .search button:hover,
+.app-main main.adminPage .createdCode button:hover {
   border-color: var(--light-border, #659cff);
   background: var(--light-raised, rgba(39, 94, 145, 0.88));
 }
@@ -111,7 +112,7 @@ main.adminPage {
   gap: 8px;
 }
 
-.adminPage .tabs button {
+.app-main main.adminPage .tabs button {
   min-height: 50px;
   padding: 8px 14px;
   border: 1px solid transparent;
@@ -125,7 +126,7 @@ main.adminPage {
   font-weight: 850;
 }
 
-.adminPage .tabs button.active {
+.app-main main.adminPage .tabs button.active {
   border-color: var(--light-border, #5086ef);
   color: var(--light-text, #fff);
   background:
@@ -438,7 +439,7 @@ main.adminPage {
   color: var(--light-muted, #7898ac);
 }
 
-.adminPage .inviteCard button {
+.app-main main.adminPage .inviteCard button {
   flex: 0 0 auto;
   border-color: var(--light-border, rgba(255, 99, 115, 0.38));
   color: var(--light-negative, #ff9ba6);
@@ -526,7 +527,7 @@ main.adminPage {
   }
 
   .adminPage .search input,
-  .adminPage .search button {
+  .app-main main.adminPage .search button {
     width: 100%;
   }
 
@@ -546,7 +547,7 @@ main.adminPage {
     flex-direction: column;
   }
 
-  .adminPage .inviteCard button,
+  .app-main main.adminPage .inviteCard button,
   .adminPage .reportHead select {
     width: 100%;
   }
