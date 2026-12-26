@@ -16,6 +16,18 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["lucide-react"],
   },
   turbopack: {
+    rules: {
+      "*.tsx": {
+        condition: {
+          all: [
+            "production",
+            { not: "foreign" },
+            { path: /(?:^|[\\/])components[\\/].*\.tsx$/ },
+          ],
+        },
+        loaders: ["./compact-client.mjs"],
+      },
+    },
     root: fileURLToPath(new URL("../..", import.meta.url)),
   },
 
