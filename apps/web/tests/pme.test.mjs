@@ -403,3 +403,91 @@ test("daily postings stay grouped across leap day, week boundaries and the docum
   assert.equal(monthly.rows[0].end, -200);
   assert.equal(monthly.rows[1].before, -200);
 });
+
+const orderBook = () => {
+  const book = copy();
+  book.rows = book.rows.filter((r) => ["profile", "P1", "O3"].includes(r.id));
+  return book;
+};
+
+test("PME | reject repeated order, invoice and named cash references without dropping rows", () => {
+  for (const version of [1, 2]) {
+    const b = version === 1 ? orderBook() : upgrade(orderBook(), forms);
+    const o = get(b, "O3"),
+      snapshot = JSON.stringify(b);
+    for (const extra of [
+      { ...o, id: "o3", invoice: "I33" },
+      { ...o, id: "O5" },
+      { ...o, id: "O5", invoice: "i3" },
+      { type: "flow", id: "i3", date: o.due, memo: "Payment", direction: "out", amount: "7000" },
+      { type: "flow", id: "M", date: o.due, memo: "i3", direction: "out", amount: "7 000,00" },
+      { type: "flow", id: "M", date: "2027-01-26", memo: "O3", direction: "out", amount: "7000.00" },
+    ]) {
+      for (const rows of [
+        [...b.rows, extra],
+        [extra, ...b.rows],
+      ]) {
+        const bad = { ...b, rows };
+        assert.throws(() => upgrade(bad, forms), /duplicate/);
+        assert.throws(() => readFile(JSON.stringify(bad), forms), /duplicate/);
+        const csv = [
+          "type;id;field;value",
+          ...rows.flatMap((r) =>
+            Object.entries(r)
+              .filter(([k]) => !["type", "id"].includes(k))
+              .map(([k, v]) => [r.type, r.id, k, v].join(";")),
+          ),
+        ].join("\n");
+        assert.throws(() => readFile(csv, forms), /duplicate/);
+      }
+    }
+    assert.equal(JSON.stringify(b), snapshot);
+    assert.equal(cash(b).flows.length, 1);
+    assert.equal(report(b, "").split(";CAD;-7000.00").length, 2);
+  }
+});
+
+test("PME | same invoice across partners or directions and common SKU are not duplicates", () => {
+  const b = orderBook(),
+    o = get(b, "O3");
+  b.rows.push(
+    { ...get(b, "P1"), id: "P2" },
+    { ...o, id: "B", partner: "P2" },
+    { ...o, id: "C", direction: "out" },
+    { ...o, id: "D", invoice: "I-3" },
+    { type: "flow", id: "E", date: o.due, amount: "7000", direction: "out", memo: "Supply I3.2" },
+    { type: "flow", id: "F", date: o.due, amount: "7000", direction: "in", memo: "D" },
+  );
+  const restored = readFile(JSON.stringify(upgrade(b, forms)), forms);
+  assert.deepEqual(
+    cash(restored).flows.map((x) => x.amount),
+    [-700000, -700000, 700000, -700000, -700000, 700000],
+  );
+});
+
+test("PME | migrations reject an impossible move and a non-restorable UTF-8 book before committing", () => {
+  const b = orderBook(),
+    o = get(b, "O3");
+  o.date = "2027-01-05";
+  o.paid = "0";
+  b.rows.push({
+    type: "scenario",
+    kind: "move",
+    plan: "mid",
+    date: "2027-01-04",
+    target: o.id,
+    id: "M",
+    memo: "Test",
+  });
+  assert.throws(() => readFile(JSON.stringify(b), forms), /target/);
+  b.rows.at(-1).date = o.date;
+  assert.deepEqual(readFile(JSON.stringify(upgrade(b, forms)), forms).rows, b.rows);
+  const big = orderBook(),
+    value = "é".repeat(160);
+  for (let i = 0; i < 496; i++)
+    big.rows.push({ ...get(big, "P1"), id: "L" + i, name: value, need: value, source: value, owner: value });
+  const raw = JSON.stringify(big);
+  assert.ok(raw.length < 500000 && Buffer.byteLength(raw) > 500000);
+  assert.throws(() => upgrade(big, forms), /size/);
+  assert.throws(() => readFile(raw, forms), /size/);
+});

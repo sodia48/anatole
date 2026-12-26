@@ -39,7 +39,9 @@ export function validate(value: unknown, f: Forms): Book {
   );
   const all = new Map<string, Row>(),
     links = new Set<string>(),
-    bills = new Set<string>();
+    bills = new Set<string>(),
+    documents = new Set<string>(),
+    posted = new Set<string>();
   for (const r of b.rows) {
     check(
       r &&
@@ -96,6 +98,13 @@ export function validate(value: unknown, f: Forms): Book {
           label,
         );
     }
+    // Only document references are folded. Links and private partner identities stay exact.
+    if (r.type === "order" || r.type === "flow") {
+      const ref = r.id.toUpperCase();
+      check(!documents.has(ref), "duplicateRef");
+      documents.add(ref);
+      if (r.type === "flow") posted.add([r.direction, r.memo.toUpperCase(), money(r.amount)].join("/"));
+    }
   }
   const p = all.get("profile");
   check(p?.type === "profile" && b.rows.filter((r) => r.type === "profile").length === 1, "profile");
@@ -122,8 +131,9 @@ export function validate(value: unknown, f: Forms): Book {
         "quantity",
       );
       if (r.invoice) {
-        const ref = r.partner + "/" + r.direction + "/" + r.invoice;
-        check(!bills.has(ref) && !all.has(r.invoice), "invoice");
+        const invoice = r.invoice.toUpperCase();
+        const ref = r.partner + "/" + r.direction + "/" + invoice;
+        check(!bills.has(ref) && !all.has(r.invoice) && !documents.has(invoice), "duplicateRef");
         bills.add(ref);
       }
       check(
@@ -132,6 +142,16 @@ export function validate(value: unknown, f: Forms): Book {
       );
       check(!r.settle || (r.due && r.settle >= p.openingDate && r.settle >= r.date), "settle");
       check(!r.due || (r.paid && r.due >= r.date), "due");
+      // A cash row naming the entire reference and repeating the balance is ambiguous.
+      // Never infer a link from a shared SKU, a substring, a date or a price alone.
+      const balance = fulfil(r).balance;
+      if (r.due && balance)
+        for (const ref of [r.id, r.invoice])
+          if (ref)
+            check(
+              !posted.has([r.direction === "in" ? "out" : "in", ref.toUpperCase(), balance].join("/")),
+              "duplicateCash",
+            );
     }
     if (r.type === "scenario") {
       check(r.date >= p.openingDate, "date");
@@ -145,8 +165,7 @@ export function validate(value: unknown, f: Forms): Book {
           ref = r.plan + "/" + r.target;
         check(
           !links.has(ref) &&
-            (target?.type === "flow" ||
-              (target?.type === "order" && target.due && (!v2 || r.date >= target.date))) &&
+            (target?.type === "flow" || (target?.type === "order" && target.due && r.date >= target.date)) &&
             !r.amount,
           "target",
         );
@@ -169,6 +188,8 @@ export function validate(value: unknown, f: Forms): Book {
       } else check(!r.approved && !r.repay && !r.interest && !r.asked, "credit");
     }
   }
+  // Any accepted edit or v1 upgrade must remain restorable under the file limit.
+  check(new Blob([JSON.stringify({ ...b, version: 2, format: "anatole-pme" })]).size <= 500000, "size");
   return b;
 }
 
@@ -354,7 +375,7 @@ export function upgrade(b: Book, forms: Forms): Book {
   return { ...validate(b, forms), version: 2, format: "anatole-pme" };
 }
 export function readFile(raw: string, forms: Forms) {
-  check(raw.length <= 500000, "size");
+  check(new Blob([raw]).size <= 500000, "size");
   if (raw.trimStart().startsWith("{")) return validate(JSON.parse(raw), forms);
   const [head, ...rows] = raw
     .replace(/^\uFEFF/, "")

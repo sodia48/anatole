@@ -572,8 +572,8 @@
     "Balances are unknown after the documented horizon."
   ],
   "skipped": [
-    "Hors prévision · vérifier solde, échéance et date de règlement",
-    "Excluded · check balance, due date and settlement date"
+    "Prévision partielle. Vérifiez le solde et les dates des engagements exclus",
+    "Partial forecast. Check the balance and dates of excluded commitments"
   ],
   "legend": [
     "Encaisse · base en pointillé, sélection en bleu et seuil en orange",
@@ -698,5 +698,53 @@
   "delivery": [
     "À suivre",
     "Track delivery"
+  ],
+  "duplicateRef": [
+    "Référence déjà utilisée. Modifiez la commande liée ou vérifiez le numéro de facture, même si les majuscules diffèrent.",
+    "Reference already used. Edit the linked order or check the invoice number. Letter case does not distinguish references."
+  ],
+  "duplicateCash": [
+    "Solde déjà prévu par la commande. Vérifiez le flux et sa référence.",
+    "The order already includes this balance. Review the cash entry and its reference."
+  ],
+  "size": [
+    "La sauvegarde complète dépasse 500 Ko. Réduisez le volume avant de valider.",
+    "The full backup exceeds 500 KB. Reduce the data before saving."
+  ],
+  "noDue": [
+    "Échéance inconnue",
+    "Due date unknown"
+  ],
+  "enterDue": [
+    "Ajouter l’échéance pour prévoir le solde",
+    "Enter a due date to forecast the balance"
+  ],
+  "enterPaid": [
+    "Indiquer le montant réglé (0 si aucun) et l’échéance",
+    "Enter the amount paid (0 if none) and the due date"
+  ],
+  "orderHint": [
+    "Un seul ID par commande. Liez la facture ici et indiquez 0 si aucun acompte n’a été payé. Ne créez pas de flux séparé.",
+    "Use one ID per order. Link its invoice here and enter 0 if no deposit was paid. Do not add a separate cash entry."
+  ],
+  "flowHint": [
+    "Ne ressaisissez pas le solde d’une commande déjà prévue.",
+    "Do not repeat a balance already scheduled through an order."
+  ],
+  "target": [
+    "Choisissez un flux ou une commande avec échéance. Le report doit respecter la date de commande et ne pas répéter le même scénario.",
+    "Select a cash entry or order with a due date. Do not move it before its order date or repeat it in one scenario."
+  ],
+  "due": [
+    "Précisez le montant déjà réglé (0 si aucun) et une échéance à partir de la commande.",
+    "Enter the amount already paid (0 if none) and a due date on or after the order."
+  ],
+  "paid": [
+    "Vérifiez l’acompte et la date de commande par rapport à l’ouverture.",
+    "Check the deposit and the order date against the opening date."
+  ],
+  "id": [
+    "Vérifiez les identifiants uniques, sans espaces, sur 48 caractères au plus.",
+    "Check for unique IDs without spaces, up to 48 characters."
   ]
 }

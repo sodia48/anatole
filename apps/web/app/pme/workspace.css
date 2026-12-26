@@ -748,7 +748,8 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   .pme nav button,
   .pme nav button:last-child {
     flex: 1 1 27%;
-    height: 44px;
+    padding-inline: 2px;
+    min-height: 44px;
     justify-content: center;
   }
   .pme nav button:nth-last-child(-n + 2) {
@@ -760,7 +761,7 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   }
   .pme nav b {
     display: block;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
   }
   .pme > header > .tools {
@@ -776,11 +777,25 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   }
   .pme .privacy {
     margin: 7px 0;
-    font-size: 12px;
+    font-size: 13px;
     padding: 5px 8px;
   }
   .pme .context {
     margin: 8px 0;
+  }
+  .app-main .pme :is(button, summary, input:not([type="checkbox"]), select) {
+    min-height: 44px;
+  }
+  .pme .queue small,
+  .pme .grid small,
+  .pme .review p {
+    font-size: 14px;
+  }
+  .pme .closes button {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  }
+  .pme .closes span {
+    max-width: 8ch;
   }
   .pme .tools:empty {
     display: none;

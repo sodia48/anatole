@@ -142,3 +142,74 @@ test("PME | a weekly surplus hides Tuesday's shortfall, inspect bills, defer and
   await root.locator(".risk").last().click();
   await expect(root).toContainText("2027-01-05 → 2027-01-11");
 });
+
+test("PME | duplicate references are actionable, invalid files preserve the current book", async ({
+  page,
+}) => {
+  const root = await openPilot(page),
+    field = (name: string) => root.locator('[name="' + name + '"]'),
+    click = (name: string) => root.getByRole("button", { name, exact: true }).first().click(),
+    input = root.locator("input[type=file]"),
+    files = root.locator("summary").first();
+  await files.click();
+  await input.setInputFiles("tests/e2e/pme-mardi-v1.json");
+  await click("Confirmer");
+  const stays = () => expect(root.locator(".closes")).toContainText(/-2\s*000 CAD.*4\s*000 CAD/);
+  await stays();
+  if (page.viewportSize()!.width < 600) {
+    const heights = await root
+      .locator("nav button")
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+    expect(heights).toHaveLength(5);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  }
+  await root.locator("nav button").last().click();
+  await root
+    .getByRole("button", { name: /＋ Commande/ })
+    .first()
+    .click();
+  await field("partner").selectOption("P1");
+  await field("direction").selectOption("in");
+  for (const [key, value] of Object.entries({
+    id: "ACHAT2",
+    sku: "CAP-10",
+    unit: "u",
+    quantity: "100",
+    date: "2026-12-16",
+    amount: "10000",
+    paid: "0",
+    due: "2027-01-05",
+    invoice: "f10",
+  }))
+    await field(key).fill(value);
+  await click("Enregistrer");
+  await expect(root.getByRole("alert")).toContainText("Référence déjà utilisée");
+  await expect(field("invoice")).toHaveValue("f10");
+  await click("Annuler");
+  await root.locator("nav button").first().click();
+  await stays();
+  const o = demo.rows.find((r) => r.id === "O3")!;
+  const bad = { ...demo, rows: [...demo.rows, { ...o, id: "BIS", invoice: "i3" }] };
+  await files.click();
+  await input.setInputFiles({
+    name: "duplicate.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(bad)),
+  });
+  await expect(root.getByRole("alert")).toContainText("Référence déjà utilisée");
+  await expect(root.locator(".review")).toHaveCount(0);
+  await stays();
+
+  // A missing due date must neither eclipse a known receipt nor imply a paid order.
+  await files.click();
+  await root.locator(".closes").getByRole("button", { name: /F10/ }).click();
+  await field("paid").fill("");
+  await field("due").fill("");
+  await click("Enregistrer");
+  await expect(root.getByRole("status")).toContainText("Prévision partielle");
+  const queue = root.locator(".queue");
+  await expect(queue).toContainText("C6");
+  await queue.getByRole("button", { name: /Échéance inconnue.*F10/ }).click();
+  await expect(field("id")).toHaveValue("ACHAT");
+  await expect(field("paid")).toHaveValue("");
+});
