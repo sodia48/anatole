@@ -40,7 +40,7 @@ import {
   X,
 } from "@/components/layout/AppIcons";
 
-import guardStyles from "./AppSidebarGuard.module.css";
+import "./AppSidebarGuard.css";
 import { AccountStatus } from "@/components/account/AccountStatus";
 import { useAccount } from "@/components/providers/AccountProvider";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
@@ -686,7 +686,7 @@ export function AppSidebar({
   return (
     <>
       <header
-        className={`mobile-appbar ${guardStyles.mobileAppbar}`}
+        className="mobile-appbar anNav-mobileAppbar"
       >
         <button
           type="button"
@@ -732,7 +732,7 @@ export function AppSidebar({
 
       <button
         type="button"
-        className={`mobile-sidebar-backdrop ${guardStyles.mobileBackdrop}`}
+        className="mobile-sidebar-backdrop anNav-mobileBackdrop"
         aria-label={pick(language, "Fermer le menu", "Close menu")}
         hidden={!drawerOpen}
         onClick={() => setDrawerOpen(false)}
@@ -740,7 +740,7 @@ export function AppSidebar({
 
       {searchOpen ? (
         <div
-          className={guardStyles.searchBackdrop}
+          className="anNav-searchBackdrop"
           role="presentation"
           onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => {
             if (event.target === event.currentTarget) {
@@ -749,12 +749,12 @@ export function AppSidebar({
           }}
         >
           <section
-            className={guardStyles.searchDialog}
+            className="anNav-searchDialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="anatole-search-title"
           >
-            <div className={guardStyles.searchHeader}>
+            <div className="anNav-searchHeader">
               <div>
                 <span>{pick(language, "RECHERCHE ANATOLE", "ANATOLE SEARCH")}</span>
                 <h2 id="anatole-search-title">
@@ -763,7 +763,7 @@ export function AppSidebar({
               </div>
               <button
                 type="button"
-                className={guardStyles.searchClose}
+                className="anNav-searchClose"
                 aria-label={pick(language, "Fermer la recherche", "Close search")}
                 onClick={closeSearch}
               >
@@ -772,7 +772,7 @@ export function AppSidebar({
             </div>
 
             <label
-              className={guardStyles.searchField}
+              className="anNav-searchField"
             >
               <Search size={20} />
               <input
@@ -791,7 +791,7 @@ export function AppSidebar({
             </label>
 
             <div
-              className={guardStyles.searchResults}
+              className="anNav-searchResults"
               role="listbox"
               aria-label={pick(language, "Résultats de recherche", "Search results")}
             >
@@ -806,9 +806,9 @@ export function AppSidebar({
                       type="button"
                       role="option"
                       aria-selected={active}
-                      className={`${guardStyles.searchResult} ${
+                      className={`anNav-searchResult ${
                         active
-                          ? guardStyles.searchResultActive
+                          ? "anNav-searchResultActive"
                           : ""
                       }`}
                       key={result.key}
@@ -820,9 +820,7 @@ export function AppSidebar({
                       }
                     >
                       <span
-                        className={
-                          guardStyles.searchResultIcon
-                        }
+                        className="anNav-searchResultIcon"
                       >
                         <Icon size={19} />
                       </span>
@@ -833,9 +831,7 @@ export function AppSidebar({
                         </small>
                       </span>
                       <span
-                        className={
-                          guardStyles.searchResultArrow
-                        }
+                        className="anNav-searchResultArrow"
                         aria-hidden="true"
                       >
                         →
@@ -844,7 +840,7 @@ export function AppSidebar({
                   );
                 })
               ) : (
-                <p className={guardStyles.searchEmpty}>
+                <p className="anNav-searchEmpty">
                   {pick(
                     language,
                     "Aucun résultat. Saisis un symbole TSX, par exemple RY ou SHOP.",
@@ -854,7 +850,7 @@ export function AppSidebar({
               )}
             </div>
 
-            <p className={guardStyles.searchHelp}>
+            <p className="anNav-searchHelp">
               {pick(
                 language,
                 "↑↓ pour naviguer · Entrée pour ouvrir · Ctrl/⌘ K pour rechercher",
@@ -876,7 +872,7 @@ export function AppSidebar({
         }`}
       >
         <div
-          className={`mobile-drawer-heading ${guardStyles.mobileDrawerHeading}`}
+          className="mobile-drawer-heading anNav-mobileDrawerHeading"
         >
           <Link prefetch={readingData ? false : null}
             href="/aujourdhui"
@@ -1076,7 +1072,7 @@ export function AppSidebar({
       </aside>
 
       <nav
-        className={`mobile-bottom-nav ${guardStyles.mobileBottomNav}`}
+        className="mobile-bottom-nav anNav-mobileBottomNav"
         aria-label={pick(language, "Accès rapide Anatole", "Anatole quick access")}
       >
         <Link prefetch={readingData ? false : null}
