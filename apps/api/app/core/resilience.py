@@ -591,6 +591,13 @@ class AsyncStaleCache(Generic[K, T]):
 
         wait_started = monotonic()
         try:
+            if joined_inflight and task.done():
+                # shield() returns immediately for a done task. Wait behind the
+                # owner's already registered _finish_load before readers peek
+                # at freshness. Cancellation only affects this reader.
+                published = asyncio.Event()
+                task.add_done_callback(lambda _: published.set())
+                await published.wait()
             loaded = await asyncio.shield(task)
             if joined_inflight:
                 performance_monitor.record(
