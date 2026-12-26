@@ -128,3 +128,39 @@ async def test_fresh_cache_of_last_close_vs_fallback_on_failure(monkeypatch):
         assert close.timestamp.date().isoformat() == "2026-12-24"
     finally:
         quote_trace.reset(token)
+
+
+async def test_join_at_completion_does_not_label_a_fresh_quote_as_carried(monkeypatch):
+    import asyncio
+    from app.core.resilience import AsyncStaleCache
+    from app.services.session_quotes import QuoteTrace
+
+    service = SessionQuoteService()
+    service._cache = AsyncStaleCache(max_entries=2)
+    completed = asyncio.Event()
+    calls = []
+    close = quote("A", 2)
+
+    async def load(symbol):
+        calls.append(symbol)
+        # The other reader becomes runnable just before the cache callback.
+        completed.set()
+        return close
+
+    async def second_reader():
+        await completed.wait()
+        trace = QuoteTrace()
+        token = quote_trace.set(trace)
+        try:
+            return await service.get_quote("A"), trace
+        finally:
+            quote_trace.reset(token)
+
+    monkeypatch.setattr(service, "_load_quote", load)
+    first, (second, trace) = await asyncio.wait_for(
+        asyncio.gather(service.get_quote("A"), second_reader()), timeout=2
+    )
+    assert first is second is close
+    assert calls == ["A"]
+    assert not trace.carried
+    assert service._cache.peek(service.normalize_ticker("A")) is close

@@ -285,8 +285,13 @@ class SessionQuoteService:
             stale_seconds=_env_float("QUOTE_STALE_TTL_SECONDS", 1800.0),
         )
         trace = quote_trace.get()
-        if trace is not None and self._cache.peek(normalized, max_age_seconds=fresh) is None:
-            trace.carried.add(quote.symbol)
+        if trace is not None and self._cache.peek(normalized, max_age_seconds=fresh) is not quote:
+            # A late joiner can read an already-completed task before its
+            # publication callback runs. Let that callback run, then check
+            # this exact observation. Never reload or refresh the cache age.
+            await asyncio.sleep(0)
+            if self._cache.peek(normalized, max_age_seconds=fresh) is not quote:
+                trace.carried.add(quote.symbol)
         return quote
 
     async def get_quotes(
