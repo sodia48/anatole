@@ -32,8 +32,8 @@
     "SYNTHETIC DEMO"
   ],
   "prototype_fictional_data": [
-    "Prototype · Données fictives uniquement. Mémoire de cet onglet, sans synchronisation. Sauvegardez avant de quitter.",
-    "Prototype · Fictional data only. Held in this tab, no sync. Back up before leaving."
+    "Données fictives uniquement. En mémoire, sans synchronisation. Sauvegardez avant de quitter.",
+    "Fictional data only. Memory only, no sync. Back up before leaving."
   ],
   "replacement_preview": [
     "Aperçu du remplacement",
@@ -46,10 +46,6 @@
   "replace_this_entire": [
     "Remplacer tout cet espace ?",
     "Replace this entire workspace?"
-  ],
-  "hiring_uses_the": [
-    "Embauche : montant par personne à cette échéance. Équipement : l’amortissement ne modifie pas l’encaisse. ",
-    "Hiring uses the amount per person on this date. Depreciation does not change cash. "
   ],
   "required_blank_means": [
     "* Obligatoire. Vide = inconnu. Montants en unités, 2 décimales. Un seul enregistrement par engagement, jamais un flux indépendant pour une facture liée.",
@@ -84,8 +80,8 @@
     "Peak funding gap"
   ],
   "first_negative_period": [
-    "Première période négative",
-    "First negative period"
+    "Premier déficit",
+    "First deficit"
   ],
   "explore_financing": [
     "Explorer le financement",
@@ -104,8 +100,8 @@
     "Balances are unknown after the documented horizon."
   ],
   "undated_or_incomplete": [
-    "Engagements non datés ou incomplets",
-    "Undated or incomplete commitments"
+    "Hors prévision · vérifier solde, échéance et date de règlement",
+    "Excluded · check balance, due date and settlement date"
   ],
   "cash_dashed_base": [
     "Encaisse · base en pointillé, sélection en bleu et seuil en orange",
@@ -148,8 +144,8 @@
     "Public extract dated Dec 25, 2026. Pilot coverage of 16 codes. No per-cell count or quality grade. Quartiles group businesses by revenue."
   ],
   "business_group_gap": [
-    "Entreprise / groupe. Écart",
-    "Business / group. Gap"
+    "Entreprise en bleu / groupe en gris. Écart",
+    "Business in blue / cohort in grey. Gap"
   ],
   "incompatible_or_missing": [
     "Groupe incompatible ou absent du pilote. Vérifiez le code, le territoire, le statut et l’exercice civil 2024.",
@@ -164,8 +160,8 @@
     "ISED source · Open Government Licence"
   ],
   "peak_need_base": [
-    "Besoin maximal, base / hypothèse",
-    "Peak need, base / scenario"
+    "Besoin maximal documenté · base / hypothèse",
+    "Documented peak need · baseline / scenario"
   ],
   "july_directory_check": [
     "Guide historique de juillet 2025. Statut, admissibilité, cumul, dépenses et échéances à vérifier auprès de chaque organisme. Aucune promesse d’aide ou demande transmise.",
@@ -202,5 +198,513 @@
   "exploration_only_no": [
     "Outil exploratoire sans conseil financier, accès bancaire, commande ni transmission à un tiers.",
     "Exploration only. No financial advice, banking access, order placement or third-party submission."
+  ],
+  "local": [
+    "PILOTE FICTIF",
+    "FICTIONAL PILOT"
+  ],
+  "executive": [
+    "Tableau de direction",
+    "Executive overview"
+  ],
+  "welcome": [
+    "APERÇU · DONNÉES FICTIVES",
+    "PREVIEW · FICTIONAL DATA"
+  ],
+  "intro0": [
+    "Votre trésorerie couvre-t-elle les prochaines échéances ?",
+    "Will cash cover your next payments?"
+  ],
+  "intro1": [
+    "Comparez vos marges au secteur",
+    "Compare margins with your industry"
+  ],
+  "intro2": [
+    "Chiffrez le besoin avant de chercher une aide",
+    "Quantify the gap before exploring funding"
+  ],
+  "intro3": [
+    "Évaluez un décalage ou un investissement",
+    "Test a delay or an investment"
+  ],
+  "intro4": [
+    "Reliez les engagements aux flux",
+    "Connect commitments to cash"
+  ],
+  "shortfall": [
+    "Besoin à couvrir",
+    "Funding gap"
+  ],
+  "example": [
+    "Exemple sur 13 semaines · base en tirets et variante avec tirage en bleu. Huit semaines documentées.",
+    "13-week example · dashed baseline and blue draw scenario. Eight documented weeks."
+  ],
+  "migration": [
+    "Migration locale de v1 vers v2 à la confirmation",
+    "Local v1 to v2 migration on confirmation"
+  ],
+  "profile0": [
+    "Identité et activité",
+    "Business details"
+  ],
+  "profile1": [
+    "Horizon et trésorerie",
+    "Horizon and cash"
+  ],
+  "period0": [
+    "Période et source",
+    "Period and source"
+  ],
+  "period1": [
+    "Résultats",
+    "Income statement"
+  ],
+  "period2": [
+    "Bilan et dette",
+    "Balance sheet and debt"
+  ],
+  "period3": [
+    "Cycle d’exploitation",
+    "Operating cycle"
+  ],
+  "period4": [
+    "Point mort et flux",
+    "Break-even and cash flow"
+  ],
+  "order0": [
+    "Engagement",
+    "Commitment"
+  ],
+  "order1": [
+    "Suivi des livraisons",
+    "Delivery tracking"
+  ],
+  "order2": [
+    "Facture et solde",
+    "Invoice and outstanding amount"
+  ],
+  "order3": [
+    "Stock et délai",
+    "Inventory and lead time"
+  ],
+  "partner0": [
+    "Relation",
+    "Relationship"
+  ],
+  "partner1": [
+    "Besoin documenté",
+    "Documented need"
+  ],
+  "partner2": [
+    "Prochaine étape",
+    "Next step"
+  ],
+  "sale": [
+    "Variation signée des ventes",
+    "Signed change in sales"
+  ],
+  "saleHint": [
+    "Résultat = variation signée des ventes moins celle des coûts. Paiement des coûts à la date d’effet. Recette à la date de règlement. Saisir 0 si inchangé.",
+    "Profit = signed sales change less the change in costs. Costs paid on effective date, sales collected on settlement. Enter 0 if unchanged."
+  ],
+  "moveHint": [
+    "Seule la date de trésorerie de la pièce change.",
+    "Only the cash date of the source record changes."
+  ],
+  "creditHint": [
+    "Seul le tirage augmente l’encaisse et la dette. Intérêts constatés au remboursement. Sans échéance, résultat inconnu.",
+    "Only the draw increases cash and debt. Interest booked at repayment. Without repayment terms, profit is unknown."
+  ],
+  "hireHint": [
+    "Charge ponctuelle = effectif × (salaire + charges) + recrutement. Une fiche par date.",
+    "One payment = headcount × (salary + burden) + onboarding. One record per date."
+  ],
+  "assetHint": [
+    "Achat et entretien documenté décaissés. Saisir zéro si aucun entretien. Résultat diminué des charges et de l’amortissement saisis.",
+    "Purchase and documented maintenance paid. Enter zero for no maintenance. Profit reduced by recorded expenses and depreciation."
+  ],
+  "inHint": [
+    "Encaissement seul, effet sur le résultat inconnu.",
+    "Receipt only, income effect unknown."
+  ],
+  "outHint": [
+    "Décaissement seul, effet sur le résultat inconnu.",
+    "Payment only, income effect unknown."
+  ],
+  "fixedHint": [
+    "Charge fixe supplémentaire payée et passée en résultat à la date indiquée.",
+    "Additional fixed expense paid and recognized on this date."
+  ],
+  "variableHint": [
+    "Charge variable supplémentaire. Excluez les coûts déjà inclus dans un choc de ventes.",
+    "Additional variable expense. Exclude costs already included in a sales change."
+  ],
+  "model": [
+    "Écarts cumulés par rapport à la base à la dernière clôture couverte. Le résultat avant impôt mesure les effets documentés des hypothèses, hors activité de base. Chaque variante est indépendante.",
+    "Cumulative changes from baseline at the last covered close. Pre-tax income shows documented effects of assumptions alone. Each scenario is independent."
+  ],
+  "trough": [
+    "Point bas",
+    "Low point"
+  ],
+  "cash": [
+    "Encaisse",
+    "Cash"
+  ],
+  "profit": [
+    "Résultat avant impôt",
+    "Pre-tax income"
+  ],
+  "debt": [
+    "Dette",
+    "Debt"
+  ],
+  "assumptions": [
+    "Hypothèses datées",
+    "Dated assumptions"
+  ],
+  "floor": [
+    "Réserve",
+    "Reserve"
+  ],
+  "runway": [
+    "Autonomie avant déficit",
+    "Runway before deficit"
+  ],
+  "weeks": [
+    " sem.",
+    " wk"
+  ],
+  "days": [
+    " j",
+    " d"
+  ],
+  "horizon": [
+    "Sur l’horizon couvert",
+    "Within covered horizon"
+  ],
+  "projection": [
+    "TRÉSORERIE PRÉVISIONNELLE",
+    "CASH FORECAST"
+  ],
+  "coverage": [
+    "Semaines documentées",
+    "Documented weeks"
+  ],
+  "asof": [
+    "À L’OUVERTURE ·",
+    "AT OPENING ·"
+  ],
+  "priorities": [
+    "Décisions prioritaires",
+    "Priority decisions"
+  ],
+  "missing": [
+    "Vérifier le solde et la réserve",
+    "Check opening cash and reserve"
+  ],
+  "checkPlan": [
+    "Confirmer la période documentée",
+    "Confirm documented horizon"
+  ],
+  "stress": [
+    "Réserve franchie",
+    "Reserve breached"
+  ],
+  "try": [
+    "Tester une solution",
+    "Test a response"
+  ],
+  "pay": [
+    "À payer",
+    "Payables"
+  ],
+  "collect": [
+    "À recevoir",
+    "Receivables"
+  ],
+  "stock": [
+    "Vérifier le stock",
+    "Review stock"
+  ],
+  "gross": [
+    "avant arrivages",
+    "before arrivals"
+  ],
+  "ledger": [
+    "Flux par période",
+    "Cash by period"
+  ],
+  "all": [
+    "Tout afficher",
+    "Show all"
+  ],
+  "prior": [
+    "Comparaison avec l’exercice précédent contigu de même durée ou deux années civiles complètes",
+    "Compare contiguous periods of equal length or two full calendar years"
+  ],
+  "ratio": [
+    "Indicateur",
+    "Measure"
+  ],
+  "formula": [
+    "Formule",
+    "Formula"
+  ],
+  "final": [
+    "Définitif",
+    "Final"
+  ],
+  "draft": [
+    "Provisoire",
+    "Draft"
+  ],
+  "company": [
+    "Entreprise",
+    "Company"
+  ],
+  "cohort": [
+    "Groupe",
+    "Cohort"
+  ],
+  "record": [
+    "Extrait consulté, statut actuel non vérifié",
+    "Extract reviewed, current status unverified"
+  ],
+  "checks": [
+    "À valider sur la fiche officielle · territoire, dépenses, cumul et date limite",
+    "Check region, expenses, stacking and deadline with the official source"
+  ],
+  "orders": [
+    "Commandes",
+    "Orders"
+  ],
+  "ageing": [
+    "Âge des soldes en jours",
+    "Ageing in days"
+  ],
+  "invoice": [
+    "Factures",
+    "Invoices"
+  ],
+  "current": [
+    "À échoir",
+    "Not overdue"
+  ],
+  "ageNote": [
+    "Factures liées seulement. La dernière ligne compte les pièces sans solde ou échéance. Les arriérés restent hors du plan jusqu’à la saisie d’une date de règlement.",
+    "Linked invoices only. Last row counts missing amounts or dates. Enter a settlement date to include arrears in the plan."
+  ],
+  "partnerHelp": [
+    "Créez un partenaire fictif avant de lier une commande.",
+    "Create a fictional partner before linking an order."
+  ],
+  "check_input": [
+    "Vérifiez la saisie",
+    "Check input"
+  ],
+  "edit": [
+    "Modifier",
+    "Edit"
+  ],
+  "sample_business": [
+    "Démo",
+    "Demo"
+  ],
+  "private_files": [
+    "Fichiers",
+    "Files"
+  ],
+  "csv_template": [
+    "Modèle CSV",
+    "CSV template"
+  ],
+  "print": [
+    "Imprimer",
+    "Print"
+  ],
+  "clear": [
+    "Effacer",
+    "Clear"
+  ],
+  "validated_file": [
+    "Fichier vérifié",
+    "Validated file"
+  ],
+  "records": [
+    "fiches",
+    "records"
+  ],
+  "cancel": [
+    "Annuler",
+    "Cancel"
+  ],
+  "confirm": [
+    "Confirmer",
+    "Confirm"
+  ],
+  "save": [
+    "Enregistrer",
+    "Save"
+  ],
+  "remove": [
+    "Supprimer",
+    "Remove"
+  ],
+  "explore_demo": [
+    "Explorer la démo",
+    "Explore demo"
+  ],
+  "create_profile": [
+    "Créer le profil",
+    "Create profile"
+  ],
+  "staff": [
+    " personnes",
+    " staff"
+  ],
+  "13_weeks": [
+    "13 semaines",
+    "13 weeks"
+  ],
+  "12_months": [
+    "12 mois",
+    "12 months"
+  ],
+  "start": [
+    "Début",
+    "Start"
+  ],
+  "receipts": [
+    "Entrées",
+    "Receipts"
+  ],
+  "payments": [
+    "Sorties",
+    "Payments"
+  ],
+  "base": [
+    "Base",
+    "Base"
+  ],
+  "scenario": [
+    "Variante",
+    "Scenario"
+  ],
+  "confirmed": [
+    "Confirmé",
+    "Confirmed"
+  ],
+  "forecast": [
+    "Prévision",
+    "Forecast"
+  ],
+  "pp": [
+    " pt",
+    " pp"
+  ],
+  "need": [
+    "Besoin",
+    "Need"
+  ],
+  "all_label": [
+    "Tous",
+    "All"
+  ],
+  "support": [
+    "Soutien",
+    "Support"
+  ],
+  "outside_province": [
+    "Hors province",
+    "Outside province"
+  ],
+  "unverified": [
+    "Non vérifié",
+    "Unverified"
+  ],
+  "overdue": [
+    "En retard",
+    "Overdue"
+  ],
+  "complete": [
+    "Complète",
+    "Complete"
+  ],
+  "track_delivery": [
+    "À suivre",
+    "Track delivery"
+  ],
+  "remaining": [
+    "Solde",
+    "Remaining"
+  ],
+  "to_ship": [
+    "À expédier",
+    "To ship"
+  ],
+  "payable": [
+    "À payer",
+    "Payable"
+  ],
+  "receivable": [
+    "À recevoir",
+    "Receivable"
+  ],
+  "profile": [
+    "Profil",
+    "Profile"
+  ],
+  "tab0": [
+    "Diagnostic",
+    "Overview"
+  ],
+  "tab1": [
+    "Secteur",
+    "Industry"
+  ],
+  "tab2": [
+    "Financement",
+    "Financing"
+  ],
+  "tab3": [
+    "Simulateur",
+    "Scenarios"
+  ],
+  "tab4": [
+    "Partenaires 360",
+    "Partners 360"
+  ],
+  "partial": [
+    "Engagements exclus",
+    "Excludes commitments"
+  ],
+  "none": [
+    "Aucune sur la période",
+    "None in period"
+  ],
+  "baseline": [
+    "Clôtures documentées en bleu, réserve en orange si renseignée.",
+    "Blue shows documented closes. Orange shows reserve if supplied."
+  ],
+  "missingCount": [
+    "Incomplètes (n)",
+    "Incomplete (n)"
+  ],
+  "trace": [
+    "Sélectionnez une date pour voir les pièces",
+    "Select a date to see source records"
+  ],
+  "daily": [
+    "Solde prévu",
+    "Projected close"
+  ],
+  "several": [
+    "Plusieurs flux",
+    "Multiple flows"
+  ],
+  "stockNeeded": [
+    "Renseigner le stock, la demande quotidienne et le délai en jours",
+    "Enter stock, daily demand and lead time in days"
   ]
 }

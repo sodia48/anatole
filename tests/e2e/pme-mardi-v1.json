@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "demo": true,
+  "rows": [
+    {
+      "type": "profile",
+      "id": "profile",
+      "name": "Atelier du Cap · Démo",
+      "province": "QC",
+      "currency": "CAD",
+      "resolution": "day",
+      "openingDate": "2027-01-04",
+      "opening": "8000",
+      "floor": "0",
+      "through": "2027-01-17"
+    },
+    {
+      "type": "partner",
+      "id": "P1",
+      "name": "Delta · 01",
+      "roles": "supplier,customer",
+      "need": "Décaler F10 après la rentrée de C6",
+      "source": "Note fictive · F10",
+      "dated": "2027-01-04",
+      "action": "Vérifier un report de F10 au 11 janvier",
+      "owner": "Direction",
+      "follow": "2027-01-04",
+      "state": "open"
+    },
+    {
+      "type": "order",
+      "id": "ACHAT",
+      "partner": "P1",
+      "direction": "in",
+      "sku": "CAP-10",
+      "unit": "u",
+      "quantity": "100",
+      "date": "2026-12-16",
+      "amount": "10000",
+      "invoice": "F10",
+      "paid": "0",
+      "due": "2027-01-05"
+    },
+    {
+      "type": "order",
+      "id": "VENTE",
+      "partner": "P1",
+      "direction": "out",
+      "sku": "CAP-06",
+      "unit": "u",
+      "quantity": "60",
+      "date": "2026-12-18",
+      "amount": "6000",
+      "invoice": "C6",
+      "paid": "0",
+      "due": "2027-01-08"
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+import { test, expect, type Page } from "@playwright/test";
+import { demo, template } from "../../apps/web/app/pme/demo";
+
+async function openPilot(page: Page) {
+  await page.route("**/api/**", (route) =>
+    route.fulfill({
+      status: new URL(route.request().url()).pathname === "/api/account/me" ? 401 : 200,
+      json: {},
+    }),
+  );
+  const ready = page.waitForResponse((r) => r.url().endsWith("/api/account/me"));
+  await page.goto("/pme");
+  await ready;
+  return page.getByTestId("pme");
+}
+
+test("PME | trace a dip, edit a signed sales change, keep baseline and confirmations private", async ({
+  page,
+}) => {
+  const leaked: string[] = [];
+  page.on("request", (r) => {
+    if (/TSTTAG|AX-12|Bor%C3%A9al/.test(r.url() + r.postData())) leaked.push(r.method());
+  });
+  const root = await openPilot(page);
+  const tabs = root.locator("nav button");
+  const button = (name: string) => root.getByRole("button", { name, exact: true }).first();
+  await expect(tabs).toHaveCount(5);
+  await button("Explorer la démo").click();
+  await button("Confirmer").click();
+  await expect(root.locator(".kpis")).toContainText(/7\s*000 CAD/);
+  const week = root.locator("tbody").first().locator("tr").nth(2);
+  await week.locator("button").click();
+  await expect(root.locator("#pme-source")).toContainText("O3");
+  await root.locator(".risk").click();
+  await expect(root.locator(".variants button").nth(1)).toHaveAttribute("aria-pressed", "true");
+  await button("＋ Hypothèse").click();
+  const field = (s: string) => root.locator('[name="' + s + '"]');
+  await field("id").fill("TSTTAG");
+  await field("kind").selectOption("sale");
+  for (const [key, value] of Object.entries({
+    date: "2027-01-18",
+    amount: "-2000",
+    costDelta: "-500",
+    collect: "2027-01-28",
+    memo: "TSTTAG",
+  }))
+    await field(key).fill(value);
+  await button("Enregistrer").click();
+  await expect(week.locator("td").nth(3)).toHaveText(/-5\s*500/);
+  await expect(root.locator(".variants button").nth(1)).toContainText(/-1\s*500 CAD/);
+  await tabs.first().click();
+  await expect(week.locator("td").nth(2)).toHaveText(/-7\s*000/);
+  await expect(root.locator("table td").first()).toHaveCSS("font-size", "14px");
+  await expect(page).toHaveURL(/\/pme$/);
+  expect(leaked).toEqual([]);
+});
+
+test("PME | v1 restore, real CSV template, atomic rejection and confidential export", async ({ page }) => {
+  const root = await openPilot(page);
+  const choose = (name: string, data: string) =>
+    root
+      .locator("input[type=file]")
+      .setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(data) });
+  const click = (name: string) => root.getByRole("button", { name, exact: true }).first().click();
+  const files = root.locator("header details").first();
+  await files.locator("summary").click();
+  await choose("sample.json", JSON.stringify(demo));
+  await expect(root).toContainText("Migration locale");
+  await click("Confirmer");
+  await expect(root.locator(".kpis")).toBeVisible();
+  await choose("reject.json", JSON.stringify(demo).replace('"P1"', '"ghost"'));
+  await expect(root.getByRole("alert")).toBeVisible();
+  await expect(root.locator(".kpis")).toContainText(/7\s*000 CAD/);
+  await choose("sample.csv", template);
+  await expect(root.locator(".review")).toBeVisible();
+  await click("Annuler");
+  await expect(root.locator(".kpis")).toContainText(/7\s*000 CAD/);
+  await files.locator("summary").click();
+  const download = page.waitForEvent("download");
+  await click("Sauvegarde confidentielle");
+  const file = await download;
+  const bytes: Buffer[] = [];
+  for await (const part of await file.createReadStream()) bytes.push(part);
+  expect(JSON.parse(Buffer.concat(bytes).toString())).toEqual({ ...demo, version: 2, format: "anatole-pme" });
+  await page.reload();
+  await expect(root.locator(".kpis")).toHaveCount(0);
+  await expect(root.getByRole("button", { name: "Créer le profil" })).toBeVisible();
+});
+
+test("PME | a weekly surplus hides Tuesday's shortfall, inspect bills, defer and restore", async ({
+  page,
+}) => {
+  const root = await openPilot(page),
+    btn = (name: string) => root.getByRole("button", { name, exact: true }).first(),
+    files = root.locator("header summary").first(),
+    input = root.locator("input[type=file]"),
+    field = (name: string) => root.locator('[name="' + name + '"]'),
+    checkpoint = root.locator(".closes");
+  const confirm = async () => {
+    await btn("Confirmer").click();
+    await expect(checkpoint).toContainText(/-2\s*000 CAD/);
+  };
+  await files.click();
+  await input.setInputFiles("tests/e2e/pme-mardi-v1.json");
+  await confirm();
+  await expect(checkpoint).toContainText(/mardi.*-2\s*000 CAD.*F10.*vendredi.*4\s*000 CAD.*C6/i);
+  await checkpoint.getByRole("button", { name: /F10/ }).click();
+  await expect(field("due")).toHaveValue("2027-01-05");
+  await expect(field("amount")).toHaveValue("10000");
+  await btn("Annuler").click();
+  await root
+    .locator(".queue")
+    .getByRole("button", { name: /report de F10/ })
+    .click();
+  await expect(field("owner")).toHaveValue("Direction");
+  await btn("Annuler").click();
+  await root.locator(".queue .risk").click();
+  await btn("＋ Hypothèse").click();
+  await field("id").fill("REPORT");
+  await field("target").selectOption("ACHAT");
+  await field("date").fill("2027-01-11");
+  await field("memo").fill("Report F10 à vérifier");
+  await btn("Enregistrer").click();
+  await expect(checkpoint).toContainText(/lundi.*4\s*000 CAD.*F10/i);
+  await expect(root.locator(".graph h3")).toContainText(/4\s*000 CAD/);
+  await root.locator("nav button").first().click();
+  await expect(checkpoint).toContainText(/-2\s*000 CAD/);
+  await files.click();
+  const download = page.waitForEvent("download");
+  await btn("Sauvegarde confidentielle").click();
+  const backup = await (await download).path();
+  await page.reload();
+  await files.click();
+  await input.setInputFiles(backup);
+  await confirm();
+  await root.locator(".risk").last().click();
+  await expect(root).toContainText("2027-01-05 → 2027-01-11");
+});
