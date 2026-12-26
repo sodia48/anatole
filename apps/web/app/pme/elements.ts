@@ -3,3 +3,4 @@
 import { createElement } from "react";
 export type { JSX } from "react";
 export const node = createElement;
+export { Fragment } from "react";

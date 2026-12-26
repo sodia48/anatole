@@ -492,8 +492,8 @@
     "Currency locked after entry"
   ],
   "jsonNotice": [
-    "Sauvegarde JSON complète, non chiffrée. Le CSV du rapport ne restaure pas le profil. Import UTF-8, 500 Ko, 500 fiches. Séparateur ; et décimales , ou .",
-    "Full unencrypted JSON backup. Report CSV cannot restore a profile. UTF-8 import, 500 KB, 500 records. Semicolon delimiter, decimal comma or point."
+    "JSON confidentiel non chiffré. Registre seul v2, avec plan v4. CSV et registre de 500 ko maximum, 500 fiches. Sauvegarde complète jusqu’à 1 Mo. UTF-8, séparateur point-virgule, décimales , ou . Le CSV du rapport ne restaure pas un profil. Aucune donnée réelle.",
+    "Unencrypted confidential JSON. Ledger only v2, with plan v4. CSV and ledger up to 500 KB, 500 records. Full backup up to 1 MB. UTF-8, semicolon delimiter, decimal comma or point. Report CSV cannot restore a profile. No real data."
   ],
   "backup": [
     "Sauvegarde confidentielle",
@@ -922,5 +922,13 @@
   "captionDue": [
     "Opérations de référence",
     "Baseline transactions"
+  ],
+  "planPreview": [
+    "Remplacement complet • objectifs / missions / profils",
+    "Full replacement • goals / tasks / profiles"
+  ],
+  "tryStudio": [
+    "Objectifs & Exécution · Essayer Studio Ardoise",
+    "Goals & Execution · Try Studio Ardoise"
   ]
 }

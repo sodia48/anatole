@@ -1,0 +1,345 @@
+/* Isolated extension; no global navigation changes. */
+.pme .exec-entry,
+.exec-head,
+#exec .ex-flex,
+#exec .ex-line,
+#exec .ex-person,
+#exec .ex-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pme .exec-entry {
+  width: 100%;
+  background: var(--panel);
+  text-align: left;
+  border-left: 5px solid #12887e;
+  padding: 14px 20px;
+}
+.pme .exec-entry b {
+  font-size: 17px;
+}
+.pme .exec-entry > span:last-child {
+  color: var(--accent-text);
+}
+.pme .exec-entry small,
+#exec small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  font-weight: 500;
+}
+#exec {
+  font-size: 15px;
+  padding-top: 8px;
+  scroll-margin-top: 14px;
+}
+#exec :is(summary, button, input, select) {
+  scroll-margin-block: 12px 85px;
+}
+#exec :is(h2, h3, h4, p) {
+  margin: 0;
+}
+#exec :is(h2, h3) {
+  letter-spacing: -0.035em;
+}
+#exec h2 {
+  font-size: clamp(24px, 2.7vw, 34px);
+}
+#exec h3 {
+  font-size: 21px;
+}
+#exec h4 {
+  font-size: 17px;
+  line-height: 1.35;
+}
+#exec .ex-flex {
+  justify-content: start;
+  gap: 8px;
+}
+#exec .exec-head,
+#exec p,
+#exec .ex-flex {
+  margin-block: 10px;
+}
+#exec .ex-hero {
+  background: radial-gradient(80% 140% at 53% -40%, #184958, transparent), #0c2031;
+  color: #f0fafb;
+  border-radius: 20px 20px 0 0;
+  padding: clamp(17px, 2.4vw, 34px);
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: clamp(20px, 3vw, 46px);
+  align-items: center;
+}
+#exec .ex-hero h3 {
+  font-size: clamp(22px, 2.3vw, 30px);
+  margin: 10px 0;
+}
+#exec .ex-hero small {
+  color: #c0d6e2;
+}
+#exec .ex-kpi {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+#exec .ex-kpi strong {
+  font-size: clamp(41px, 5vw, 64px);
+  letter-spacing: -0.06em;
+  color: #72e4d9;
+  line-height: 1.2;
+}
+#exec .ex-meter {
+  height: 9px;
+  border-radius: 9px;
+  background: #41586a;
+  margin: 17px 0;
+  position: relative;
+}
+#exec .ex-meter i {
+  display: block;
+  background: #72e4d9;
+  border-radius: inherit;
+  height: 100%;
+}
+#exec .ex-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#exec .ex-numbers > div {
+  flex: 1 1 130px;
+}
+#exec .ex-numbers b {
+  font-size: clamp(16px, 1.4vw, 19px);
+  font-weight: 680;
+}
+#exec .ex-next {
+  display: grid;
+  gap: 7px;
+}
+#exec .ex-next h4 {
+  color: #ffca9b;
+  margin-bottom: 3px;
+}
+#exec .ex-next button {
+  display: block;
+  width: 100%;
+  padding: 10px 13px;
+  text-align: left;
+  background: #183449;
+  color: white;
+  border: 1px solid #41586a;
+}
+#exec .ex-next button:hover {
+  border-color: #72e4d9;
+}
+#exec .ex-foot {
+  background: var(--panel);
+  padding: 16px 22px;
+  border: var(--edge);
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
+  font-size: 14px;
+}
+#exec .ex-note {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 13px 0 20px;
+}
+#exec .ex-columns {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+#exec .ex-panel {
+  border: var(--edge);
+  border-radius: 18px;
+  background: var(--panel);
+  padding: clamp(13px, 1.7vw, 22px);
+  margin-bottom: 16px;
+}
+#exec .ex-panel .exec-head {
+  margin-top: 0;
+}
+#exec .ex-job {
+  border: 0;
+  border-top: var(--edge);
+  margin: 9px 0 0;
+  border-radius: 0;
+  padding: 0;
+}
+#exec .ex-job summary {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(90px, 32%);
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0 6px;
+  border: none;
+  background: transparent;
+  list-style: none;
+}
+#exec .ex-job summary::-webkit-details-marker {
+  display: none;
+}
+#exec .ex-job summary:hover b {
+  color: var(--accent-text);
+}
+#exec .ex-job summary b {
+  font-size: 15px;
+}
+#exec .ex-id {
+  color: var(--accent-text);
+  font:
+    650 13px ui-monospace,
+    monospace;
+  white-space: nowrap;
+}
+#exec .ex-id:before {
+  content: "＋ ";
+}
+#exec .ex-job[open] .ex-id:before {
+  content: "− ";
+}
+#exec .ex-pill {
+  font-size: 13px;
+  border-radius: 11px;
+  background: var(--panel-2);
+  padding: 6px 9px;
+  justify-self: end;
+}
+#exec .ex-watch .ex-pill,
+#exec .urgent {
+  color: var(--negative-text);
+  background: var(--negative-surface);
+}
+#exec .urgent {
+  padding: 10px 12px;
+  border-left: 3px solid var(--negative-text);
+}
+#exec .ex-line,
+#exec button.ex-person {
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+  border: none;
+  border-top: var(--edge);
+  background: transparent;
+  border-radius: 0;
+}
+#exec .ex-person:hover {
+  background: var(--hover-bg);
+}
+#exec .ex-person > b {
+  color: var(--accent-text);
+}
+#exec .ex-batch,
+#exec .ex-detail {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 13px;
+  background: var(--panel-2);
+}
+#exec .ex-batch h4 {
+  margin: 4px 0 10px;
+}
+#exec .ex-batch > b {
+  display: inline-block;
+  margin-bottom: 6px;
+}
+#exec .ex-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 15px;
+}
+#exec label {
+  display: grid;
+  gap: 4px;
+  color: inherit;
+  font-size: 14px;
+}
+#exec label.tick {
+  min-height: 44px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#exec label.tick input {
+  height: 26px;
+  width: 26px;
+  min-height: 26px;
+  flex: none;
+}
+#exec input,
+#exec select {
+  font-size: 16px;
+  width: 100%;
+  background: var(--surface-raised);
+}
+#exec .ex-samples {
+  margin-top: 24px;
+}
+@media (max-width: 940px) {
+  #exec .ex-hero,
+  #exec .ex-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  #exec .ex-columns {
+    gap: 0;
+  }
+}
+@media (max-width: 530px) {
+  #exec .ex-numbers > div {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+  }
+  #exec .ex-numbers {
+    gap: 5px;
+  }
+  #exec .ex-numbers b {
+    font-size: 15px;
+    text-align: right;
+  }
+  #exec .ex-job summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  #exec .ex-pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+  #exec .ex-kpi {
+    gap: 8px;
+  }
+  #exec .ex-foot {
+    gap: 6px;
+    padding: 12px;
+  }
+  #exec .ex-next button {
+    padding: 8px;
+  }
+  #exec .ex-detail {
+    padding: 9px;
+  }
+  #exec .ex-line,
+  #exec .ex-person {
+    gap: 6px;
+  }
+  #exec .ex-panel {
+    padding: 12px;
+  }
+  .pme .exec-entry {
+    padding: 11px;
+    gap: 5px;
+  }
+}

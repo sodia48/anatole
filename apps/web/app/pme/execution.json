@@ -1,0 +1,1114 @@
+{
+  "qualityControl": [
+    "Contrôle qualité",
+    "Quality control"
+  ],
+  "cvAdd": [
+    "Validation CV",
+    "CV confirmation"
+  ],
+  "cvErase": [
+    "Retrait CV",
+    "CV removal"
+  ],
+  "identity": [
+    "Fiche différente ou alias lié. Retirez les preuves avant de modifier l’alias.",
+    "Profile mismatch or linked alias. Remove evidence before changing alias."
+  ],
+  "salesTitle": [
+    "Développer les ventes mensuelles",
+    "Grow monthly sales"
+  ],
+  "salesMetric": [
+    "Ventes mensuelles",
+    "Monthly sales"
+  ],
+  "salesCriteria": [
+    "120 000 CAD sur le mois de juin, sur relevé de ventes",
+    "CAD 120,000 for June, on the sales statement"
+  ],
+  "prep": [
+    "Préparer le fichier de comptes",
+    "Prepare the account file"
+  ],
+  "crmTask": [
+    "Structurer le pipeline CRM",
+    "Organise the CRM pipeline"
+  ],
+  "prospectTask": [
+    "Lancer la prospection",
+    "Start prospecting"
+  ],
+  "meeting": [
+    "Faire le suivi partenaire",
+    "Follow up with the partner"
+  ],
+  "quality": [
+    "Contrôler la qualité des données",
+    "Check data quality"
+  ],
+  "salesValidation": [
+    "Valider les ventes",
+    "Validate sales"
+  ],
+  "resultM0": [
+    "Liste dédoublonnée",
+    "Deduplicated list"
+  ],
+  "resultM1": [
+    "Étapes CRM validées",
+    "Validated CRM stages"
+  ],
+  "resultM2": [
+    "Plan de campagne",
+    "Campaign plan"
+  ],
+  "resultM3": [
+    "Compte rendu signé",
+    "Signed meeting notes"
+  ],
+  "resultM4": [
+    "Contrôle des doublons",
+    "Duplicate check"
+  ],
+  "resultM5": [
+    "État des ventes",
+    "Sales report"
+  ],
+  "basisM0": [
+    "Fiabiliser la liste",
+    "Clean up the list"
+  ],
+  "basisM1": [
+    "Couverture des dossiers",
+    "Account coverage"
+  ],
+  "basisM2": [
+    "Demandes qualifiées",
+    "Qualified leads"
+  ],
+  "basisM3": [
+    "Propositions à suivre",
+    "Proposals to review"
+  ],
+  "basisM4": [
+    "Fiabilité des ventes",
+    "Sales reliability"
+  ],
+  "basisM5": [
+    "Chiffre vérifié",
+    "Verified total"
+  ],
+  "data": [
+    "Analyse de données",
+    "Data analysis"
+  ],
+  "prospecting": [
+    "Prospection",
+    "Prospecting"
+  ],
+  "validation": [
+    "Validation des ventes",
+    "Sales validation"
+  ],
+  "choose": [
+    "Responsable à confirmer",
+    "Confirm an owner"
+  ],
+  "reply": [
+    "Attente de réponse",
+    "Awaiting reply"
+  ],
+  "skills": [
+    "Compétence requise non confirmée",
+    "Required skill unconfirmed"
+  ],
+  "hours": [
+    "Capacité insuffisante",
+    "Insufficient capacity"
+  ],
+  "unconfirmed": [
+    "Déclaration non confirmée",
+    "Declaration unconfirmed"
+  ],
+  "unknown": [
+    "Disponibilité à confirmer",
+    "Availability unknown"
+  ],
+  "check": [
+    "Aucun profil confirmé · vérifier les disponibilités",
+    "No confirmed match · check availability"
+  ],
+  "gap": [
+    "Compétences manquantes · prévoir formation ou renfort",
+    "Skill gap · consider training or support"
+  ],
+  "hold": [
+    "Obstacle déclaré",
+    "Declared obstacle"
+  ],
+  "late": [
+    "Échéance dépassée",
+    "Overdue"
+  ],
+  "outside": [
+    "Après la cible",
+    "Past target date"
+  ],
+  "waiting": [
+    "Attendre le jalon précédent",
+    "Wait for prerequisite"
+  ],
+  "waitingGoal": [
+    "Objectif préalable en attente",
+    "Waiting for prior goal"
+  ],
+  "pendingGate": [
+    "Démarrage suspendu au jalon",
+    "Start waits for previous milestone"
+  ],
+  "future": [
+    "Fenêtre à venir",
+    "Future window"
+  ],
+  "proposal": [
+    "Proposée",
+    "Proposed"
+  ],
+  "offered": [
+    "Proposition du dirigeant",
+    "Manager proposal"
+  ],
+  "accepted": [
+    "Acceptée",
+    "Accepted"
+  ],
+  "active": [
+    "En cours",
+    "In progress"
+  ],
+  "cancelled": [
+    "Annulée",
+    "Cancelled"
+  ],
+  "done": [
+    "Terminée avec preuve",
+    "Completed with evidence"
+  ],
+  "possible": [
+    "Répartition compatible sur le lot",
+    "Feasible allocation for this batch"
+  ],
+  "reserved": [
+    "Réservations compatibles",
+    "Compatible reservations"
+  ],
+  "conflict": [
+    "Conflit sur le lot · revue humaine nécessaire",
+    "Batch conflict · human review needed"
+  ],
+  "notEvaluated": [
+    "Lot non évalué · plan incomplet, attente ou limite de recherche",
+    "Batch not evaluated · incomplete plan, pending item or search limit"
+  ],
+  "fixed": [
+    "Estimation fixe",
+    "Fixed estimate"
+  ],
+  "rate": [
+    "Coût générique horaire",
+    "Generic hourly cost"
+  ],
+  "linked": [
+    "Facture fournisseur",
+    "Supplier invoice"
+  ],
+  "offer": [
+    "Proposition",
+    "Proposal"
+  ],
+  "accept": [
+    "Accord simulé",
+    "Simulated acceptance"
+  ],
+  "refuse": [
+    "Refus simulé",
+    "Simulated refusal"
+  ],
+  "cancel": [
+    "Annulation",
+    "Cancellation"
+  ],
+  "start": [
+    "Début",
+    "Start"
+  ],
+  "release": [
+    "Libération validée",
+    "Manual release"
+  ],
+  "finish": [
+    "Preuve validée",
+    "Proof validated"
+  ],
+  "goal": [
+    "Objectif",
+    "Goal"
+  ],
+  "edit": [
+    "Mission modifiée",
+    "Task updated"
+  ],
+  "clock": [
+    "Date d’étude",
+    "Study date"
+  ],
+  "member": [
+    "Déclaration mise à jour",
+    "Declaration updated"
+  ],
+  "withdraw": [
+    "Consentement retiré",
+    "Consent withdrawn"
+  ],
+  "cycle": [
+    "Cycle de dépendances refusé",
+    "Circular dependency rejected"
+  ],
+  "unit": [
+    "Unité non comparable",
+    "Incomparable unit"
+  ],
+  "month": [
+    "Utiliser une fin de mois comparable et une source",
+    "Use a comparable month end and a source"
+  ],
+  "date": [
+    "Vérifier les dates et la date d’étude",
+    "Review dates and study date"
+  ],
+  "amount": [
+    "Montant ou durée invalide",
+    "Invalid amount or duration"
+  ],
+  "week": [
+    "Une seule semaine, du lundi au vendredi",
+    "One Monday to Friday window"
+  ],
+  "target": [
+    "Cible distincte requise",
+    "Distinct target required"
+  ],
+  "fit": [
+    "Conditions non satisfaites ou modifiées",
+    "Requirements unmet or changed"
+  ],
+  "link": [
+    "Référence inconnue",
+    "Unknown reference"
+  ],
+  "invoice": [
+    "Référence prévue en double ou facture invalide",
+    "Duplicate reference or invalid invoice"
+  ],
+  "mismatch": [
+    "Nouvel indicateur ou unité ? Créez un objectif distinct.",
+    "Different metric or unit? Create a separate goal."
+  ],
+  "elapsed": [
+    "Revoir le début de la mission pour exclure les jours passés",
+    "Reschedule to exclude elapsed days"
+  ],
+  "locked": [
+    "Étape verrouillée",
+    "Step locked"
+  ],
+  "proof": [
+    "Preuve et date requises",
+    "Proof and date required"
+  ],
+  "uiNA": [
+    "N/D",
+    "N/A"
+  ],
+  "uiGoalsExecution": [
+    "Objectifs & Exécution",
+    "Goals & Execution"
+  ],
+  "uiCreateAPlan": [
+    "Créer un plan",
+    "Create a plan"
+  ],
+  "uiToReview": [
+    "à examiner",
+    "to review"
+  ],
+  "uiCheckFieldsAndLinksNo": [
+    "Vérifiez les champs et les liens. Aucune modification.",
+    "Check fields and links. No change."
+  ],
+  "uiThisWeekSDecisions": [
+    "Décisions de la semaine",
+    "This week’s decisions"
+  ],
+  "uiBack": [
+    "← Retour",
+    "← Back"
+  ],
+  "uiResetStudioArdoise": [
+    "Restaurer Studio Ardoise",
+    "Reset Studio Ardoise"
+  ],
+  "uiTryTheCrmConflict": [
+    "Essayer le conflit CRM",
+    "Try the CRM conflict"
+  ],
+  "uiDeliverable": [
+    "Livrable",
+    "Deliverable"
+  ],
+  "uiDocumentedContribution": [
+    "Contribution documentée",
+    "Documented contribution"
+  ],
+  "uiAssumption": [
+    "Hypothèse",
+    "Assumption"
+  ],
+  "uiRequired": [
+    "Obligatoire",
+    "Required"
+  ],
+  "uiPreferred": [
+    "Souhaité",
+    "Preferred"
+  ],
+  "uiAfter": [
+    "Après",
+    "After"
+  ],
+  "uiTaskSpecificCompatibility": [
+    "Compatibilité vérifiée par mission",
+    "Task-specific compatibility"
+  ],
+  "uiNoConfirmedFitReviewDeclarations": [
+    "Aucune affectation confirmable. Vérifier les déclarations, fractionner, former ou revoir la date.",
+    "No confirmed fit. Review declarations, split, train or reschedule."
+  ],
+  "uiProfile": [
+    "Fiche",
+    "Profile"
+  ],
+  "uiBothPartiesConfirmedTheCv": [
+    "CV confirmé par les deux parties",
+    "Both parties confirmed the CV claim"
+  ],
+  "uiManualDeclaration": [
+    "Déclaration manuelle",
+    "Manual declaration"
+  ],
+  "uiRequirementsConfirmed": [
+    "Exigences confirmées",
+    "Requirements confirmed"
+  ],
+  "uiPreferredAlt": [
+    "Atout",
+    "Preferred"
+  ],
+  "uiProfileAlt": [
+    "Fiche ",
+    "Profile "
+  ],
+  "uiProposeTo": [
+    "Proposer à ",
+    "Propose to "
+  ],
+  "uiOptInDeclarationsNoRanking": [
+    "Déclarations volontaires, sans classement. La proposition du dirigeant ne réserve rien.",
+    "Opt-in declarations, no ranking. The manager’s proposal reserves nothing."
+  ],
+  "uiAcceptSimulation": [
+    " · Accepter (simulation)",
+    " · Accept (simulation)"
+  ],
+  "uiDeclineSimulation": [
+    "Refuser (simulation)",
+    "Decline (simulation)"
+  ],
+  "uiReviewBeforeStarting": [
+    "Revoir avant de commencer",
+    "Review before starting"
+  ],
+  "uiStart": [
+    "Démarrer",
+    "Start"
+  ],
+  "uiFictionalEvidence": [
+    "Preuve fictive du livrable",
+    "Fictional evidence"
+  ],
+  "uiValidationDate": [
+    "Date de validation",
+    "Validation date"
+  ],
+  "uiValidateMilestone": [
+    "Valider le jalon",
+    "Validate milestone"
+  ],
+  "uiEditTask": [
+    "Modifier la mission",
+    "Edit task"
+  ],
+  "uiReleaseHours": [
+    "Libérer les heures",
+    "Release hours"
+  ],
+  "uiConfirmRelease": [
+    "Confirmer la désaffectation ?",
+    "Confirm release?"
+  ],
+  "uiCancelTask": [
+    "Annuler la mission",
+    "Cancel task"
+  ],
+  "uiCancelAndReleaseHours": [
+    "Annuler et libérer les heures ?",
+    "Cancel and release hours?"
+  ],
+  "uiSimulatedEmployeeConfirmationForThis": [
+    "Accord simulé de l’employé pour cette compétence ? ",
+    "Simulated employee confirmation for this skill? "
+  ],
+  "uiSimulatedManagerConfirmation": [
+    "Validation simulée du responsable ? ",
+    "Simulated manager confirmation? "
+  ],
+  "uiDeclaredAvailability": [
+    "Disponibilité déclarée",
+    "Declared availability"
+  ],
+  "uiTaskAndMilestone": [
+    "Mission et jalon",
+    "Task and milestone"
+  ],
+  "uiRequiredUseFictionalReferencesA": [
+    "* Requis. Utilisez des références fictives. Un champ facultatif vide reste inconnu.",
+    "* Required. Use fictional references. A blank optional field remains unknown."
+  ],
+  "uiMeasureCompleteCalendarMonthsUsing": [
+    "Mesurez des mois civils entiers pour le même indicateur et la même unité. Dates de fin de mois uniquement.",
+    "Measure complete calendar months using the same metric and unit. Month-end dates only."
+  ],
+  "uiGoal": [
+    "Objectif",
+    "Goal"
+  ],
+  "uiMonthlyMeasure": [
+    "Indicateur mensuel",
+    "Monthly measure"
+  ],
+  "uiUnit": [
+    "Unité",
+    "Unit"
+  ],
+  "uiAccountableTeam": [
+    "Équipe responsable",
+    "Accountable team"
+  ],
+  "uiSuccessCriteria": [
+    "Critères de succès",
+    "Success criteria"
+  ],
+  "uiBaselineMonth": [
+    "Mois de référence",
+    "Baseline month"
+  ],
+  "uiBaseline": [
+    "Référence",
+    "Baseline"
+  ],
+  "uiTarget": [
+    "Cible",
+    "Target"
+  ],
+  "uiTargetDate": [
+    "Échéance",
+    "Target date"
+  ],
+  "uiReportedResult": [
+    "Valeur déclarée",
+    "Reported result"
+  ],
+  "uiReportedMonth": [
+    "Mois déclaré",
+    "Reported month"
+  ],
+  "uiMeasurementSource": [
+    "Source du relevé",
+    "Measurement source"
+  ],
+  "uiEnteredForecast": [
+    "Prévision déclarée",
+    "Entered forecast"
+  ],
+  "uiScenario": [
+    "Hypothèse",
+    "Scenario"
+  ],
+  "uiLimitIn": [
+    "Plafond en ",
+    "Limit in "
+  ],
+  "uiRequiredGoalsId": [
+    "Objectifs requis (ID, …)",
+    "Required goals (ID, …)"
+  ],
+  "uiDemoAliasesOnlyNoPersonal": [
+    "Alias de démo uniquement. Aucune information personnelle ni salaire. Les compétences ne sont jamais déduites du rôle.",
+    "Demo aliases only. No personal information or pay. Skills are never inferred from roles."
+  ],
+  "uiFictionalAlias": [
+    "Alias fictif",
+    "Fictional alias"
+  ],
+  "uiFictionalTeamOrRole": [
+    "Équipe ou rôle fictif",
+    "Fictional team or role"
+  ],
+  "uiManualSkillsExcludingCvEvidence": [
+    "Déclarations manuelles hors CV (virgules)",
+    "Manual skills excluding CV evidence (commas)"
+  ],
+  "uiHoursPerDayBeforeOutside": [
+    "Heures par jour, avant les autres engagements. N’inscrivez pas les missions de ce plan dans la charge existante.",
+    "Hours per day, before outside commitments. Do not include this plan’s tasks in existing work."
+  ],
+  "uiCapacityH": [
+    "Capacité (h)",
+    "Capacity (h)"
+  ],
+  "uiExistingH": [
+    "Charge (h)",
+    "Existing (h)"
+  ],
+  "uiSimulatedDeclarationAndConsentFor": [
+    "Déclaration et consentement simulés pour ce plan",
+    "Simulated declaration and consent for this plan"
+  ],
+  "uiWithdrawConsentAndEraseProfile": [
+    "Retirer le consentement et effacer la fiche",
+    "Withdraw consent and erase profile"
+  ],
+  "uiDecisionsRetainTheFictionalId": [
+    "Les décisions conservent le code fictif. Continuer ?",
+    "Decisions retain the fictional ID. Continue?"
+  ],
+  "uiMondayThroughFridaySplitMulti": [
+    "Semaine du lundi au vendredi. Découpez les travaux sur plusieurs semaines. Une virgule sépare les compétences et les dépendances.",
+    "Monday through Friday. Split multi-week work. Separate skills and dependencies with commas."
+  ],
+  "uiTask": [
+    "Mission",
+    "Task"
+  ],
+  "uiContributionOrSource": [
+    "Contribution attendue ou source",
+    "Contribution or source"
+  ],
+  "uiRequiredSkills": [
+    "Compétences obligatoires",
+    "Required skills"
+  ],
+  "uiPreferredSkills": [
+    "Compétences souhaitées",
+    "Preferred skills"
+  ],
+  "uiWorkH": [
+    "Effort (h)",
+    "Work (h)"
+  ],
+  "uiStartAlt": [
+    "Début",
+    "Start"
+  ],
+  "uiDeadline": [
+    "Échéance",
+    "Deadline"
+  ],
+  "uiRequiredMilestonesId": [
+    "Jalons requis (ID, …)",
+    "Required milestones (ID, …)"
+  ],
+  "uiDeclaredBlocker": [
+    "Obstacle déclaré",
+    "Declared blocker"
+  ],
+  "uiOneCostPerTask": [
+    "Un seul coût par mission",
+    "One cost per task"
+  ],
+  "uiExternalCostsOnlyALinked": [
+    "Coûts externes uniquement. Facture liée = montant, échéance et paiements du registre. Les champs d’estimation sont alors ignorés.",
+    "External costs only. A linked invoice uses amount, due date and payments from the ledger. Estimate fields are then ignored."
+  ],
+  "uiBasis": [
+    "Base",
+    "Basis"
+  ],
+  "uiFixedOrGenericHourlyRate": [
+    "Forfait ou tarif générique / h",
+    "Fixed or generic hourly rate"
+  ],
+  "uiUniqueReference": [
+    "Référence distincte",
+    "Unique reference"
+  ],
+  "uiEstimatedPayment": [
+    "Décaissement estimé",
+    "Estimated payment"
+  ],
+  "uiOrderAndInvoice": [
+    "Commande et facture",
+    "Order and invoice"
+  ],
+  "uiSave": [
+    "Enregistrer",
+    "Save"
+  ],
+  "uiCloseWithoutSaving": [
+    "Fermer sans enregistrer",
+    "Close without saving"
+  ],
+  "uiFinancialImportRetainedEnterYour": [
+    "Import financier conservé. Saisissez un premier objectif mensuel.",
+    "Financial import retained. Enter your first monthly goal."
+  ],
+  "uiCreateAGoal": [
+    "Créer un objectif",
+    "Create a goal"
+  ],
+  "uiNoMilestone": [
+    "Sans jalon",
+    "No milestone"
+  ],
+  "uiAtRisk": [
+    "À risque",
+    "At risk"
+  ],
+  "uiReviewNeeded": [
+    "À confirmer",
+    "Review needed"
+  ],
+  "uiTracking": [
+    "Suivi en cours",
+    "Tracking"
+  ],
+  "uiEditActualAndTarget": [
+    "Modifier le relevé et la cible",
+    "Edit actual and target"
+  ],
+  "uiGoalAlt": [
+    "+ Objectif",
+    "+ Goal"
+  ],
+  "uiMonthlyTarget": [
+    "Cible mensuelle",
+    "Monthly target"
+  ],
+  "uiOfTheTargetChange": [
+    "de la variation visée",
+    "of the target change"
+  ],
+  "uiTargetMinusActual": [
+    "Écart à la cible",
+    "Target minus actual"
+  ],
+  "uiReported": [
+    "Déclaré",
+    "Reported"
+  ],
+  "uiBasedOnThePlanNo": [
+    "Selon le plan, sans probabilité",
+    "Based on the plan, no probability"
+  ],
+  "uiDecisionsThisWeek": [
+    "décisions cette semaine",
+    "decisions this week"
+  ],
+  "uiReviewUpcomingMilestones": [
+    "Vérifier les prochains jalons.",
+    "Review upcoming milestones."
+  ],
+  "uiProfilesAndSampleCvs": [
+    "Fiches et CV fictifs",
+    "Profiles and sample CVs"
+  ],
+  "uiForecast": [
+    "Prévision",
+    "Forecast"
+  ],
+  "uiScenarioAlt": [
+    "Scénario",
+    "Scenario"
+  ],
+  "uiBudgetLeft": [
+    "Reste au budget",
+    "Budget left"
+  ],
+  "uiProgressActualBaselineTargetBaseline": [
+    "Progression = (déclaré − référence) / (cible − référence). Les tâches terminées ne modifient pas le relevé.",
+    "Progress = (actual − baseline) / (target − baseline). Completed tasks never update the measurement."
+  ],
+  "uiMilestonePlan": [
+    "Plan par jalons",
+    "Milestone plan"
+  ],
+  "uiTaskAlt": [
+    "+ Mission",
+    "+ Task"
+  ],
+  "uiOpenARowToDecide": [
+    "Ouvrir une ligne pour décider ou vérifier la preuve.",
+    "Open a row to decide or check evidence."
+  ],
+  "uiWholePlanFeasibility": [
+    "Faisabilité du lot complet",
+    "Whole-plan feasibility"
+  ],
+  "uiOnlyCompatibleCombination": [
+    "Unique combinaison compatible.",
+    "Only compatible combination."
+  ],
+  "uiOnePossibilityNoRanking": [
+    "Une possibilité sans classement.",
+    "One possibility, no ranking."
+  ],
+  "uiOtherAllocationsExceedCapacityOr": [
+    "Les autres répartitions dépassent la capacité ou ne couvrent pas les compétences. Aucun changement automatique.",
+    "Other allocations exceed capacity or lack required skills. No automatic changes."
+  ],
+  "uiAReservationCanUseUp": [
+    "Une réservation peut épuiser la seule capacité compatible. Réviser dates ou réservations manuellement.",
+    "A reservation can use up the only compatible capacity. Review dates or reservations manually."
+  ],
+  "uiReserved": [
+    "réservées",
+    "reserved"
+  ],
+  "uiUpTo8OpenTasks": [
+    "8 missions ouvertes au plus, 4 000 essais. Les affectations acceptées restent fixes.",
+    "Up to 8 open tasks and 4,000 attempts. Accepted assignments stay fixed."
+  ],
+  "uiTeamCapacity": [
+    "Capacité de l’équipe",
+    "Team capacity"
+  ],
+  "uiAlias": [
+    "+ Alias",
+    "+ Alias"
+  ],
+  "uiWeekOf": [
+    "Semaine du",
+    "Week of"
+  ],
+  "uiNext": [
+    "Suivante →",
+    "Next →"
+  ],
+  "uiNetOfOutsideWorkReserved": [
+    "Capacité nette des autres charges · heures réservées · reste",
+    "Net of outside work · reserved · remaining"
+  ],
+  "uiCvConfirmed": [
+    "CV confirmé",
+    "CV confirmed"
+  ],
+  "uiProfileAndCv": [
+    "Fiche et CV",
+    "Profile and CV"
+  ],
+  "uiMondayToFridayDivisibleHours": [
+    "Du lundi au vendredi, heures fractionnables. Une disponibilité absente reste inconnue. Corriger une fiche ne libère jamais une réservation.",
+    "Monday to Friday, divisible hours. Missing availability stays unknown. Changes never release bookings."
+  ],
+  "uiBudgetAndCashOutflows": [
+    "Budget et décaissements",
+    "Budget and cash outflows"
+  ],
+  "uiViewInvoices": [
+    "Voir les factures →",
+    "View invoices →"
+  ],
+  "uiPlanIncludingCommitments": [
+    "Prévu avec engagements",
+    "Plan including commitments"
+  ],
+  "uiPartial": [
+    "partiel",
+    "partial"
+  ],
+  "uiInvoicedCommitments": [
+    "Factures engagées",
+    "Invoiced commitments"
+  ],
+  "uiPaidBeforeOpening": [
+    "Payé avant ouverture",
+    "Paid before opening"
+  ],
+  "uiLimit": [
+    "Plafond",
+    "Limit"
+  ],
+  "uiAlreadyInLedger": [
+    "· déjà au registre",
+    "· already in ledger"
+  ],
+  "ui13WeekScenarioAllDated": [
+    "Hypothèse sur 13 semaines. Toutes les estimations datées de cet objectif sont incluses une seule fois. Aucun paiement ni gain enregistré.",
+    "13-week scenario. All dated estimates for this goal are included once. No payment or gain recorded."
+  ],
+  "uiModelTheseOutflows": [
+    "Simuler ces décaissements",
+    "Model these outflows"
+  ],
+  "uiBaselineTrajectory": [
+    "Trajectoire de référence →",
+    "Baseline trajectory →"
+  ],
+  "uiCashLow": [
+    "Point bas",
+    "Cash low"
+  ],
+  "uiFundingToProtectTheFloor": [
+    "À sécuriser pour respecter le seuil",
+    "Funding to protect the floor"
+  ],
+  "uiClosingCash": [
+    "Solde",
+    "Closing cash"
+  ],
+  "uiNACheckCostsDates": [
+    "N/D · vérifier coûts, dates et couverture sur 13 semaines.",
+    "N/A · check costs, dates and 13-week coverage."
+  ],
+  "uiLocalHistoryAndStudyDate": [
+    "Journal local et date d’étude",
+    "Local history and study date"
+  ],
+  "uiAdvanceFictionalDate": [
+    "Avancer le calendrier fictif",
+    "Advance fictional date"
+  ],
+  "uiConfirm": [
+    "Confirmer",
+    "Confirm"
+  ],
+  "uiSimulatedDecisionsCodesAndDates": [
+    "Décisions simulées, codes et dates. Fichier local modifiable, sans authentification.",
+    "Simulated decisions, codes and dates. Editable local file, no authentication."
+  ],
+  "uiUncertainProfileCheckThePerson": [
+    "Fiche incertaine. Vérifiez la personne, son code et son alias. Aucun rapprochement automatique.",
+    "Uncertain profile. Check the person, profile ID and alias. No automatic link."
+  ],
+  "uiNoExplicitTaskRecognisedA": [
+    "Aucune tâche explicite reconnue. Un titre ou une certification ne suffit pas. Consultez les exemples.",
+    "No explicit task recognised. A title or certificate alone is insufficient. See examples."
+  ],
+  "uiBothConfirmationsAreRequiredFor": [
+    "Les deux validations sont nécessaires pour chaque compétence retenue.",
+    "Both confirmations are required for each selected skill."
+  ],
+  "uiConfirmReplacementOfTheSelected": [
+    "Confirmez le remplacement des preuves concernées.",
+    "Confirm replacement of the selected evidence."
+  ],
+  "uiEraseSelectedEvidenceAndCv": [
+    "Effacer les preuves sélectionnées et leur validation CV ? Les déclarations séparées et les affectations resteront en place.",
+    "Erase selected evidence and CV confirmations? Separate declarations and assignments will remain."
+  ],
+  "uiMonthsReported": [
+    " mois déclarés",
+    " months reported"
+  ],
+  "uiDateUnspecified": [
+    "date non précisée",
+    "date unspecified"
+  ],
+  "uiRelatedNeed": [
+    "Besoin lié",
+    "Related need"
+  ],
+  "uiNoExplicitLinkToOpen": [
+    "Aucun lien explicite avec les missions ouvertes",
+    "No explicit link to open tasks"
+  ],
+  "uiSummary": [
+    "← Synthèse",
+    "← Summary"
+  ],
+  "uiFictionalProfile": [
+    "Fiche fictive",
+    "Fictional profile"
+  ],
+  "uiRoleUnspecified": [
+    "Rôle non renseigné",
+    "Role unspecified"
+  ],
+  "uiLeftThisWeek": [
+    "Reste cette semaine",
+    "Left this week"
+  ],
+  "uiWorkPlan": [
+    "← Plan de travail",
+    "← Work plan"
+  ],
+  "uiReviewACv": [
+    "Examiner un CV",
+    "Review a CV"
+  ],
+  "uiDetailsHoursAndConsent": [
+    "Fiche, horaires et consentement",
+    "Details, hours and consent"
+  ],
+  "uiHistoryIsFullYouCan": [
+    "Journal plein. Le retrait et l’effacement restent possibles sans nouvel événement.",
+    "History is full. You can still withdraw or erase without adding an event."
+  ],
+  "uiBookingsRetained": [
+    "Réservations maintenues",
+    "Bookings retained"
+  ],
+  "uiReviewRequired": [
+    "À réexaminer",
+    "Review required"
+  ],
+  "uiNoAutomaticReassignment": [
+    "Aucune réaffectation automatique.",
+    "No automatic reassignment."
+  ],
+  "uiConfirmedSkills": [
+    "Savoir-faire confirmé",
+    "Confirmed skills"
+  ],
+  "uiSeparateManualDeclarations": [
+    "Déclarations manuelles distinctes",
+    "Separate manual declarations"
+  ],
+  "uiUnconfirmed": [
+    "À confirmer",
+    "Unconfirmed"
+  ],
+  "uiNoCvEvidenceRetainedUndocumented": [
+    "Aucune preuve CV retenue. Une compétence non documentée reste à confirmer.",
+    "No CV evidence retained. Undocumented skills remain unconfirmed."
+  ],
+  "uiCvClaimEmployeeAndManager": [
+    "CV déclaré · employé et responsable d’accord",
+    "CV claim · employee and manager confirmed"
+  ],
+  "uiRemoveThisCvConfirmation": [
+    "Retirer cette validation CV",
+    "Remove this CV confirmation"
+  ],
+  "uiSelfReportedEvidenceNotExternally": [
+    "Preuves déclaratives, sans vérification externe. Durées non cumulées.",
+    "Self-reported evidence, not externally verified. Durations are never added together."
+  ],
+  "uiEraseAllCvEvidence": [
+    "Effacer toutes les preuves CV",
+    "Erase all CV evidence"
+  ],
+  "uiTasksToReview": [
+    "Missions à examiner",
+    "Tasks to review"
+  ],
+  "uiBasedOnConfirmedSkillsAnd": [
+    "Selon les savoir-faire confirmés et les heures saisies séparément.",
+    "Based on confirmed skills and separately entered hours."
+  ],
+  "uiNoOpenTask": [
+    "Aucune mission ouverte.",
+    "No open task."
+  ],
+  "uiMayBeProposed": [
+    "Proposition possible",
+    "May be proposed"
+  ],
+  "uiConfirmed": [
+    "Confirmé",
+    "Confirmed"
+  ],
+  "uiAvailableInWindow": [
+    "Disponibilité dans la fenêtre",
+    "Available in window"
+  ],
+  "uiReviewAFictionalCv": [
+    "Examiner un CV fictif",
+    "Review a fictional CV"
+  ],
+  "uiBuiltInSampleOnlyOn": [
+    "Exemple intégré uniquement sur la fiche S de Sam dans la démo. Aucune pièce jointe, aucun CV réel. Les horaires sont renseignés séparément.",
+    "Built-in sample only on Sam’s profile S in the demo. No attachments or real CVs. Enter hours separately."
+  ],
+  "uiRejectedPlanUnchanged": [
+    "Données refusées. Plan inchangé.",
+    "Rejected. Plan unchanged."
+  ],
+  "uiSimulatedPermissionToReviewThis": [
+    "Accord simulé de la personne pour lire ce texte fictif sur la fiche",
+    "Simulated permission to review this fictional text for"
+  ],
+  "uiTrySamSSampleCv": [
+    "Essayer le CV fictif de Sam",
+    "Try Sam’s sample CV"
+  ],
+  "uiCancelReading": [
+    "Annuler la lecture",
+    "Cancel reading"
+  ],
+  "uiLocalPreviewNoChangesYet": [
+    "Aperçu local · aucune modification",
+    "Local preview · no changes yet"
+  ],
+  "uiClaimsToConfirm": [
+    "Déclarations à confirmer",
+    "Claims to confirm"
+  ],
+  "uiStandardisedExcerptsNoCredentialsWere": [
+    "Extraits normalisés. Aucun justificatif n’a été vérifié. Les durées ne sont pas additionnées. Seules les lignes validées par les deux personnes sont retenues.",
+    "Standardised excerpts. No credentials were verified. Durations are not added. Only mutually confirmed skills are retained."
+  ],
+  "uiEmployeeConfirms": [
+    "L’employé confirme",
+    "Employee confirms"
+  ],
+  "uiManagerConfirms": [
+    "Le responsable valide",
+    "Manager confirms"
+  ],
+  "uiReplacePreviousEvidenceOnlyFor": [
+    "Remplacer les anciennes preuves des compétences sélectionnées uniquement",
+    "Replace previous evidence only for selected skills"
+  ],
+  "uiRetypeTargetProfileId": [
+    "Ressaisir le code de la fiche cible",
+    "Retype target profile ID"
+  ],
+  "uiICheckedTheDocumentFictional": [
+    "J’ai vérifié le document, l’identité fictive et le consentement de",
+    "I checked the document, fictional identity and consent of"
+  ],
+  "uiSaveConfirmations": [
+    "Enregistrer les validations",
+    "Save confirmations"
+  ],
+  "uiCancelAndClear": [
+    "Annuler et effacer",
+    "Cancel and clear"
+  ],
+  "uiThePlanKeepsOnlyApprovals": [
+    "Le plan conserve uniquement les validations et preuves codifiées. Les exports JSON sont en clair. Un retrait n’efface pas vos anciens fichiers.",
+    "The plan keeps only approvals and coded evidence. JSON exports are unencrypted. Withdrawal cannot erase earlier files."
+  ]
+}

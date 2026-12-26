@@ -4,7 +4,11 @@ import { cash } from "./model";
 import reference from "./reference.json";
 import { pilot as demo, morning, template } from "./demo";
 import { forms, labels } from "./schema";
+import { studio, study, permutation } from "./example";
+import wordsExecution from "./execution.json";
 import "./workspace.css";
+import "./execution.css";
+import "./profile.css";
 
 // Localize only literal, built-in demo strings, including previously exported fixtures.
 const copy: Record<string, string[]> = { ...words };
@@ -93,6 +97,7 @@ export default function Page() {
   return (
     <Workspace
       {...{
+        examples: { book: studio(), study: study(), conflict: permutation(), words: wordsExecution },
         statements,
         support,
         sample,

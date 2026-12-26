@@ -1793,3 +1793,5 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
     grid-template-columns: 1fr 1fr 1fr;
   }
 }
+
+.pme .start > div > button + button { display: block; margin-block-start: 10px; }
