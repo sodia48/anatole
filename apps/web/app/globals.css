@@ -1326,9 +1326,9 @@ html[data-sidebar-state="collapsed"] {
   .preview-persistence-notice a { width: fit-content; }
 }
 
-/* Reserve a rail for global actions on Institutions pages. On phones they occupy
+/* Reserve a rail for global actions on Institutions and Private Markets pages. On phones they occupy
    the available space in the fixed header, outside the plot's touch surface. */
-body:has([data-institutions]) {
+body:has([data-institutions],[data-pm]) {
   & :is(button[title="Anatole Assistant"],[data-feedback-trigger]) {
     right:9px;
     width:44px;
