@@ -16,6 +16,7 @@ import {
   type WorkspaceSnapshot,
   WorkspaceConflict,
   getAccountStatus,
+  MissingSession,
   getRemoteWorkspace,
   loginAccount,
   logoutAccount,
@@ -78,7 +79,7 @@ function wait(milliseconds: number): Promise<void> {
 
 function isMissingSession(reason: unknown): boolean {
   const message = reason instanceof Error ? reason.message : "";
-  return message.includes("Connexion requise");
+  return reason instanceof MissingSession || message.includes("Connexion requise");
 }
 
 function fullyPresent(data: SyncedWorkspaceData) {
@@ -213,7 +214,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
             if (isMissingSession(reason)) {
               switchPortfolio();
-    setUser(null);
+              setUser(null);
               setWorkspaceRevision(0);
               setLastSyncedAt(null);
               setError(null);
