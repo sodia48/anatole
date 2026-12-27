@@ -26,5 +26,5 @@ export function managerHistory(cik: string): Promise<InstitutionHistory | null> 
 }
 
 export function positionHistory(query: string): Promise<InstitutionPositionHistory | null> {
-  return readHistory<InstitutionPositionHistory>(`security/history?q=${encodeURIComponent(query)}`);
+  return readHistory<InstitutionPositionHistory>(`security/history?scope=shares&q=${encodeURIComponent(query)}`);
 }

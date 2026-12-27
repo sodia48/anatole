@@ -21,7 +21,11 @@ export function ResearchBar(){
  const [invalid,setInvalid]=useState(false);
  const [locked,setLocked]=useState("");
  const focus=path.match(/^\/focus\/([^/]+)/)?.[1];
- const explicit=listing(focus?focus.replace(/%3a/ig,":"):params.get("security") || (path==="/comparateur"?params.get("symbols")?.split(",")[0]:""));
+ const inst=path.startsWith("/institutions");
+ const security=params.get("security") || (inst?params.get("q"):null);
+ // A CUSIP, company name or unqualified ticker is not a TSX listing.
+ const unresolved=inst && !!security && !/^(US:|INTL:)|[.](TO|V|NE|CN)$/i.test(security);
+ const explicit=listing(focus?focus.replace(/%3a/ig,":").replace(/^TSX:([A-Z0-9-]+)$/i,"$1.TO"):unresolved?"":security || (path==="/comparateur"?params.get("symbols")?.split(",")[0]:""));
  const range=period(params.get("period"));
  const peers=(params.get("symbols")||"").split(",").map(listing).filter(Boolean).slice(0,5).join(",");
  const benchmark=listing(params.get("benchmark"));
@@ -56,10 +60,10 @@ export function ResearchBar(){
  },[path,explicit,range,peers,benchmark]);
  if(!routes.some(route=>path===route||route!=="/"&&path.startsWith(route.endsWith("/")?route:route+"/")))return null;
  const code=explicit||state.symbol, active=code===state.symbol?state:{symbol:code};
- if(!code)return null;
+ if(!code || inst && security && !explicit)return null;
  const raw=short(code),base="/focus/"+encodeURIComponent(code);
  const compare=active.peers?.split(",").map(listing).filter(Boolean)??[];
- const group=compare.includes(code)&&compare.length>=2?compare:[code,...(bank.has(raw)?["RY.TO","TD.TO","NA.TO"].filter(x=>x!==code).slice(0,2):["^GSPTSE"])];
+ const group=compare.includes(code)&&compare.length>=2?compare:[code,...(code.endsWith(".TO")&&bank.has(raw)?["RY.TO","TD.TO","NA.TO"].filter(x=>x!==code).slice(0,2):["^GSPTSE"])];
  function go(href:string,fields:Record<string,string>={}){
    const q=new URLSearchParams({security:code,...fields});
    if(active.period)q.set("period",active.period);
@@ -67,7 +71,7 @@ export function ResearchBar(){
    if(!q.has("symbols")&&compare.length>=2)q.set("symbols",compare.join(","));
    return href+"?"+q;
  }
- const prov=province[raw];
+ const prov=code.endsWith(".TO")?province[raw]:undefined;
  const links=[
    [fr?"Graphique":"Chart",go(base,{view:"chart"})],
    [fr?"Fondamentaux":"Financials",go(base,{view:"financials"})],
@@ -95,7 +99,13 @@ export function ResearchBar(){
   </div>
   {locked&&<small>{fr?"Titre épinglé conservé":"Pinned listing retained"} · {locked}</small>}
   {edit&&<form key={code} onSubmit={e=>{
-   e.preventDefault();const next=listing(String(new FormData(e.currentTarget).get("ticker")));
+   e.preventDefault();const input=String(new FormData(e.currentTarget).get("ticker")).trim();
+   if(inst && input) {
+     setEdit(false);
+     router.push("/institutions?security="+encodeURIComponent(input));
+     return;
+   }
+   const next=listing(input);
    if(!next){setInvalid(true);return}
    setEdit(false);router.push("/focus/"+encodeURIComponent(next)+"?view=chart");
   }}>

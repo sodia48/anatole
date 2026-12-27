@@ -662,6 +662,7 @@ export type InstitutionHistory = {
 };
 
 export type InstitutionPositionHistory = {
+  shares_only?:boolean;
   query: string;
   periods: Array<{
     report_period: string;
@@ -675,7 +676,16 @@ export type InstitutionPositionHistory = {
   }>;
 };
 
+export type SecurityLookup = {
+  state: "linked" | "empty" | "choose" | "unlinked" | "unknown";
+  choices: {code:string; venue:string; currency:string; issuer:string; kind:string; cusip:string|null;
+    source:string; underlying:string|null; since:string|null; until:string|null}[];
+  flow?: InstitutionFlow | null;
+  stale?: boolean;
+  report_period?: string;
+};
 export type InstitutionFlow = {
+  shares?: number | null;
   ticker: string | null;
   cusip: string;
   issuer: string;

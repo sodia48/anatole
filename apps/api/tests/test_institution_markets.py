@@ -146,13 +146,16 @@ def test_interlisting_and_unmapped_are_not_duplicates(tmp_path, monkeypatch):
     url = "/api/v1/discovery/institutions/markets"
     all_rows = client.get(url).json()
     assert len(all_rows["results"]) == 2 and all_rows["results"][0]["security"] is None
-    for market in ("CA", "US"):
-        data = client.get(url, params={"market": market, "q": "RY.TO", "country": "CA",
+    # The same filing is searchable on either valid listing. Its two possible
+    # venues are not evidence of which one was used to acquire the shares.
+    for market, q in (("CA", "RY.TO"), ("US", "US:RY"), ("CA", "RY"), ("US", "RY")):
+        data = client.get(url, params={"market": market, "q": q, "country": "CA",
                                        "status": "increased", "filed_at": "2026-08-10",
                                        "sector": "financials", "manager": "0000000001"}).json()
         position, = data["results"]
         assert position["security"]["exchanges"] == ["TSX", "NYSE"]
         assert position["cusip"] == "780087102" and not data["disclosures"]
+    assert not client.get(url, params={"market": "US", "q": "RY.TO"}).json()["results"]
     assert not client.get(url + "?status=closed").json()["results"]
     assert client.get(url + "?exchange=TSXV").json()["disclosures"][0]["kind"] == "ownership"
     assert len(client.get(url + "?q=XIC").json()["disclosures"]) == 3

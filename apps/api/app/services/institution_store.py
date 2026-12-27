@@ -29,7 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from pydantic_core import from_json
-from app.services.institution_markets import LOCAL_TICKERS, canadian_id
+from app.services.institution_markets import LOCAL_TICKERS, identity
 from app.services.institution_lookup import PublicLookup
 
 from app.schemas.institutions import (
@@ -866,7 +866,7 @@ class InstitutionStore:
             ))
         return InstitutionHistory(cik=cik, name=name, periods=points)
 
-    def position_history(self, query: str) -> InstitutionPositionHistory:
+    def position_history(self, query: str, *, shares_only: bool = False) -> InstitutionPositionHistory:
         """Aggregate stored 13F values by actual published period, never interpolating."""
         periods = self.published_periods()
         if not periods:
@@ -876,7 +876,7 @@ class InstitutionStore:
             if not cusip:
                 return InstitutionPositionHistory(query=query, periods=[])
             rows = connection.execute(
-                select(self.holdings).where(self.holdings.c.cusip == cusip)
+                select(self.holdings).where(self._position(cusip, shares_only))
                 .order_by(self.holdings.c.period)
             ).mappings().all()
             snapshot_rows = connection.execute(
@@ -972,33 +972,36 @@ class InstitutionStore:
         }
 
     def verified_ticker_exists(self, ticker: str) -> bool:
-        if canadian_id(ticker):
-            return True
         with self.engine.connect() as connection:
-            return connection.execute(
-                select(self.symbols.c.cusip).where(self.symbols.c.ticker == ticker).limit(1)
-            ).scalar_one_or_none() is not None
+            return self._cusip_for_query(connection, ticker, None) is not None
 
-    def _cusip_for_query(self, connection: Any, query: str, period: date) -> str | None:
-        """Resolve a verified ticker before touching the large holdings index."""
-        if re.fullmatch(r"[A-Z0-9]{9}", query):
-            return query
-        mapped = canadian_id(query)
-        cusips = connection.execute(
-            select(self.symbols.c.cusip).where(self.symbols.c.ticker == query)
-        ).scalars().all()
-        if mapped and mapped not in cusips:
-            cusips.append(mapped)
-        if not cusips:
-            cusips = connection.execute(
-                select(self.holdings.c.cusip).where(and_(
-                    self.holdings.c.ticker == query,
-                    self.holdings.c.period == period.isoformat(),
-                )).distinct()
-            ).scalars().all()
-        if len(cusips) > 1:
+    def _cusip_for_query(self, connection: Any, query: str, period: date | None) -> str | None:
+        match = identity(query)
+        if match.state == "choose":
+            return None
+        if match.state == "unlinked":
+            return None
+        if match.cusip and (match.state == "identifier" or ":" in query or "." in query):
+            return match.cusip
+        if not re.fullmatch(r"[A-Z0-9.\-]{1,32}", query) or ":" in query:
+            return match.cusip
+        # A symbol from a filing alone is not a verified mapping. Retain
+        # separately seeded exact pairs. Reject conflicting mappings.
+        values = set(connection.scalars(
+            select(self.symbols.c.cusip).where(self.symbols.c.ticker == query).limit(2)
+        ))
+        if match.cusip:
+            values.add(match.cusip)
+        if len(values) > 1:
             raise ValueError("Symbole ambigu : recherchez par CUSIP")
-        return cusips[0] if cusips else None
+        return next(iter(values), None)
+
+    def _position(self, cusip, shares_only):
+        h = self.holdings.c
+        predicate = h.cusip == cusip
+        if shares_only:
+            predicate = and_(predicate, h.put_call == "", h.amount_type == "SH")
+        return predicate
 
     def detail(
         self, cik: str, period: date | None = None, *,
@@ -1070,7 +1073,7 @@ class InstitutionStore:
         payload["holdings"] = holdings[offset:offset + limit]
         return InstitutionDetail.model_validate(payload)
 
-    def activity(self, query: str, period: date) -> InstitutionFlow | None:
+    def activity(self, query: str, period: date, *, shares_only: bool = False) -> InstitutionFlow | None:
         needle = query.strip().upper()
         with self.engine.connect() as connection:
             cusip = self._cusip_for_query(connection, needle, period)
@@ -1079,12 +1082,12 @@ class InstitutionStore:
             rows = connection.execute(
                 select(self.holdings).where(and_(
                     self.holdings.c.period == period.isoformat(),
-                    self.holdings.c.cusip == cusip,
+                    self._position(cusip, shares_only),
                 )).order_by(self.holdings.c.value.desc())
             ).mappings().all()
             if not rows:
                 return None
-        snapshot = self.latest_snapshot()
+        snapshot = self.snapshot_for_period(period)
         names = {item.cik: item.name for item in snapshot.institutions} if snapshot else {}
         active = {row["cik"] for row in rows if row["status"] != "closed"}
         reliable_shares = all(row["put_call"] == "" and row["amount_type"] == "SH" for row in rows)
@@ -1092,29 +1095,31 @@ class InstitutionStore:
             ticker=LOCAL_TICKERS.get(cusip) or next((row["ticker"] for row in rows if row["ticker"]), None),
             cusip=cusip, issuer=rows[0]["issuer"],
             institutions_holding=len(active),
+            shares=sum(row["shares"] for row in rows if row["status"] != "closed") if reliable_shares else None,
             institutions_increased=len({row["cik"] for row in rows if row["status"] == "increased"}),
             institutions_reduced=len({row["cik"] for row in rows if row["status"] == "reduced"}),
             institutions_new=len({row["cik"] for row in rows if row["status"] == "new"}),
             institutions_closed=len({row["cik"] for row in rows if row["status"] == "closed"}),
             aggregate_share_change=sum(row["share_change"] for row in rows) if reliable_shares else None,
             current_reported_value=sum(row["value"] for row in rows),
-            institution_names=list(dict.fromkeys(names.get(row["cik"], row["cik"]) for row in rows))[:10],
+            institution_names=list(dict.fromkeys(names.get(row["cik"], row["cik"]) for row in rows if row["status"] != "closed"))[:10],
         )
 
-    def holdings_page(self, query: str, period: date, *, limit: int, offset: int) -> tuple[list[dict[str, Any]], int]:
+    def holdings_page(self, query: str, period: date, *, limit: int, offset: int, shares_only: bool = False) -> tuple[list[dict[str, Any]], int]:
         needle = query.strip().upper()
         with self.engine.connect() as connection:
             cusip = self._cusip_for_query(connection, needle, period)
             if not cusip:
                 return [], 0
             predicate = and_(
-                self.holdings.c.cusip == cusip,
+                self._position(cusip, shares_only),
                 self.holdings.c.period == period.isoformat(),
             )
             total = connection.execute(select(func.count()).select_from(self.holdings).where(predicate)).scalar_one()
             rows = connection.execute(
                 select(self.holdings).where(predicate)
-                .order_by(self.holdings.c.value.desc(), self.holdings.c.cik)
+                .order_by(self.holdings.c.value.desc(), self.holdings.c.cik,
+                          self.holdings.c.security_class, self.holdings.c.put_call)
                 .limit(limit).offset(offset)
             ).mappings().all()
         return [{**row, "ticker": LOCAL_TICKERS.get(row["cusip"], row["ticker"])} for row in rows], total

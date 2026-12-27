@@ -193,5 +193,20 @@ export const labels = {
   "only13": "Ce filtre ne s’applique qu’aux déclarations 13F. Les autres sources sont masquées.|This filter only applies to 13F filings. Other sources are hidden.",
   "all13": "Synthèse 13F du dernier trimestre publié, avant filtres de marché|Latest published 13F quarter, before market filters",
   "archived": "Plus de 180 jours|Over 180 days",
-  "quarter13F": "Trimestre 13F|13F quarter"
+  "quarter13F": "Trimestre 13F|13F quarter",
+  "choose":"Plusieurs cotations possibles. Sélectionnez le titre et le marché.|More than one possible listing. Choose a security and market.",
+  "unlinked":"Aucun CUSIP 13F confirmé pour ce titre. Détenteurs inconnus.|No confirmed 13F CUSIP for this security. Holders unknown.",
+  "receipt":"Un dépôt sur l’action ne prouve aucune détention du certificat.|An underlying share filing does not establish ownership of the receipt.",
+  "underlying":"Voir les détenteurs 13F de l’action sous-jacente Micron (NASDAQ:MU)|View 13F holders of the underlying Micron share (NASDAQ:MU)",
+  "empty":"Aucune ligne d’actions dans les dépôts suivis pour cette période. Couverture partielle.|No share rows in the filings tracked for this period. Partial coverage.",
+  "commonShares":"Actions ordinaires|Common shares",
+  "issuerMatch":"Résultats par nom, titres à confirmer|Name matches, verify securities",
+  "linked":"Actions déclarées uniquement · hors options et principal|Reported shares only · excludes options and principal",
+  "old13":"Dernier relevé disponible, données antérieures|Last available observation, older data",
+  "mixed":"Catégories non séparées. Options possibles.|Unseparated positions. May include options.",
+  "shareTotal":"Titres détenus|Shares held",
+  "through":"Jusqu’au|Through",
+  "since":"Depuis le|Since",
+  "className":"Classe|Class",
+  "expiredPage":"La période a changé. Relancez la recherche.|The quarter changed. Search again."
 };

@@ -525,3 +525,34 @@ for (const language of ["fr", "en"]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   });
 }
+
+test("le reçu et l’action sous-jacente restent deux titres distincts", async ({ page }) => {
+  const receipt = {code:"MU.TO", venue:"TSX", currency:"CAD", issuer:"CIBC", kind:"CDR", cusip:null,
+    underlying:"US:MU", since:"2025-12-19", source:"https://example.invalid/receipt"};
+  const stock = {code:"US:MU", venue:"NASDAQ", currency:"USD", issuer:"Micron", kind:"COM",
+    cusip:"595112103", source:"https://example.invalid/stock"};
+  const requests: string[] = [];
+  await page.route("**/institutions/security/activity?**", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const q = params.get("q");
+    requests.push(q + "/" + params.get("scope"));
+    await route.fulfill({json:q === "MU.TO" ? {state:"unlinked",choices:[receipt]}
+      : q === "US:MU" ? {state:"linked",choices:[stock], report_period:"2025-09-30",stale:true,
+        flow:{...flow,cusip:stock.cusip,issuer:"Micron",ticker:"MU",shares:100}}
+      : {state:"choose",choices:[receipt,stock]}});
+  });
+  await page.goto("/institutions?security=MU.TO");
+  const input=page.locator("#institution-security-search");
+  await expect(input).toHaveValue("MU.TO");
+  await expect(page.getByText(/Détenteurs inconnus/)).toBeVisible();
+  expect(requests).toEqual(["MU.TO/shares"]);
+  await page.getByRole("link",{name:/sous-jacente Micron/}).click();
+  await expect(input).toHaveValue("US:MU");
+  await expect(page.getByText(/données antérieures/)).toBeVisible();
+  await expect(page.getByRole("link",{name:/Ouvrir Focus/})).toHaveAttribute("href","/focus/US%3AMU");
+  await input.fill("MU");
+  await input.press("Enter");
+  await expect(page.getByText(/Plusieurs cotations/)).toBeVisible();
+  await expect(page.getByRole("link",{name:/Ouvrir Focus/})).toHaveCount(0);
+  expect(requests).toEqual(["MU.TO/shares","US:MU/shares","MU/shares"]);
+});
