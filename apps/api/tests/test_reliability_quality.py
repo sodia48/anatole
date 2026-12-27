@@ -258,3 +258,53 @@ async def test_public_routes_keep_fallback_dates_and_preserve_native_price(monke
         body = response.json()
         assert body["quote"]["price"] == 100 and body["quote"]["quality"]["currency"] is None
         assert body["history"] == [] and "X-Anatole-Stale" not in response.headers
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("meta,venue,unit", [
+    ({"exchangeName": "NYQ"}, "NYQ", ""),
+    ({"currency": "USD"}, "", "USD"),
+    ({"currency": "CAD"}, "", "CAD"),
+    ({"currency": "CAD", "exchangeName": "N/D"}, "", "CAD"),
+    ({"currency": "USD", "exchangeName": ["NMS"]}, "", "USD"),
+    ({"currency": "N/A", "exchangeName": "NYQ"}, "NYQ", ""),
+    ({"currency": "XXX", "exchangeName": "NYQ"}, "NYQ", ""),
+    ({"currency": 123, "exchangeName": "NYQ"}, "NYQ", ""),
+])
+async def test_incomplete_listing_is_native_only_even_when_carried(monkeypatch, meta, venue, unit):
+    from app.services.observations import alert_quality
+
+    service = CurrencyConversionService()
+    rate = AsyncMock(return_value=(None, None))
+    monkeypatch.setattr(service, "_cad_rate", rate)
+    raw = session_quote_service._quote_from_result("US:NA", result(**meta))
+    for carried in (False, True):
+        quote = annotate(await service.quote_to_cad(raw), fallback=carried)
+        assert (quote.exchange, quote.currency) == (venue, unit)
+        assert quote.native_price == quote.price == 100
+        assert quote.native_currency == (unit or None)
+        assert not usable_cad(quote)
+        status = alert_quality(quote, [], datetime.now(UTC))
+        assert status.reason == ("missing_exchange" if not venue else "missing_currency")
+        assert status.as_of == raw.timestamp and status.fallback is carried
+    rate.assert_not_called()
+
+
+def test_remote_quote_keeps_product_guard_without_changing_public_payload():
+    from app.core.distributed_cache import decode_snapshot, encode_snapshot
+
+    now = datetime(2026, 12, 22, 16, tzinfo=UTC)
+    raw = cad(instrumentType="MUTUALFUND").model_copy(update={"timestamp": now})
+    cached = decode_snapshot(encode_snapshot(raw)).value
+    assert "instrument_type" not in cached.model_dump()
+    assert quote_quality(raw, now).session == quote_quality(cached, now).session == "unknown"
+    assert cached.instrument_type == "MUTUALFUND"
+
+
+@pytest.mark.asyncio
+async def test_rate_without_fx_leg_never_relabels_dollars(monkeypatch):
+    fx = CurrencyConversionService()
+    monkeypatch.setattr(fx, "_cad_rate", AsyncMock(return_value=(1.35, None)))
+    usd = session_quote_service._quote_from_result("US:NA", result(currency="USD", exchangeName="NYQ"))
+    value = annotate(await fx.quote_to_cad(usd))
+    assert value.price == 100 and value.currency == "USD" and not usable_cad(value)

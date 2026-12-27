@@ -30,6 +30,7 @@ async def basket(patch, rows, previous=None):
         universe="S&P/TSX Composite", universe_source="XIC (fixture)", universe_as_of="2026-12-24",
         previous=previous, refresh_after_seconds=90, quote_deadline_seconds=1)
     assert len(calls) == 1
+    assert all(row.currency == "CAD" for row in result.constituents)
     return result
 
 

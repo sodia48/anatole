@@ -188,6 +188,7 @@ class CockpitService:
                         weight=weight, weight_status=status,
                         carried=carried_quote,
                         price=quote.price,
+                        currency=quote.currency,
                         change=quote.change,
                         change_percent=quote.change_percent,
                         volume=quote.volume,

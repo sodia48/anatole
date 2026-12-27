@@ -20,6 +20,20 @@ from app.services.observations import annotate, listing_conflict
 logger = logging.getLogger(__name__)
 
 
+def _listing_field(value: object, *, currency: bool = False) -> str:
+    """Keep a supplied venue/unit, never coerce null markers or containers."""
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    if not text or text.upper() in {
+        "N/A", "N/D", "NA", "NULL", "NONE", "UNKNOWN", "UNDEFINED", "-", "—", "?", "XXX",
+    } or not text.isprintable():
+        return ""
+    if currency and len(text) > 16:
+        return ""
+    return text
+
+
 class QuoteTrace:
     """One batch only. Finishing a task does not imply a usable price."""
 
@@ -46,7 +60,9 @@ class SessionQuoteService:
 
     def __init__(self) -> None:
         self._cache: AsyncStaleCache[str, Quote] = shared_data_hub.cache(
-            "session-quotes",
+            # Legacy entries may contain fabricated CAD/Toronto defaults.
+            # Isolate the new reader without deleting the previous generation.
+            "session-quotes-v2",
             max_entries=3000,
         )
 
@@ -223,7 +239,7 @@ class SessionQuoteService:
         meta = result.get("meta") or {}
         valid = self._valid_candles(result)
         last = valid[-1]
-        exchange = str(meta.get("exchangeName") or "").strip()
+        exchange = _listing_field(meta.get("exchangeName"))
         normalized = self.normalize_ticker(ticker)
         if listing_conflict(normalized, exchange, str(meta.get("symbol") or "")):
             raise RuntimeError("Yahoo listing conflicts with requested market")
@@ -240,9 +256,7 @@ class SessionQuoteService:
             raise RuntimeError("Previous close is not positive")
         change = price - previous_close
         high, low, volume = self._current_session_values(meta, valid)
-        currency = str(meta.get("currency") or "").strip()
-        if len(currency) > 16:
-            currency = ""
+        currency = _listing_field(meta.get("currency"), currency=True)
 
         return Quote(
             instrument_type=str(meta.get("instrumentType") or meta.get("quoteType") or "").upper() or None,

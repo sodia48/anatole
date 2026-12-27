@@ -394,6 +394,10 @@ class CurrencyConversionService:
                 or (quote.quality and quote.quality.reason == "market_conflict")):
             return quote
         rate, leg = await self._cad_rate(native_currency)
+        if currency_unit(native_currency)[0] != "CAD":
+            leg = review_fx(leg, native_currency, datetime.now(UTC)) if leg else None
+            if not leg or rate != leg.rate_to_cad * leg.unit_scale:
+                return quote
         if rate is None or not math.isfinite(rate) or rate <= 0:
             return quote.model_copy(
                 update={"native_currency": native_currency}

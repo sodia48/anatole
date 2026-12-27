@@ -33,10 +33,16 @@ def _to_wire(value: Any) -> Any:
     if isinstance(value, date):
         return {_WIRE_TAG: "date", "value": value.isoformat()}
     if isinstance(value, BaseModel):
+        model = f"{value.__class__.__module__}:{value.__class__.__qualname__}"
+        data = value.model_dump(mode="python")
+        # Session quotes need the product guard after a remote cache hit.
+        # Public serialization intentionally excludes this internal field.
+        if model == "app.schemas.stocks:Quote" and value.instrument_type:
+            data["instrument_type"] = value.instrument_type
         return {
             _WIRE_TAG: "pydantic",
-            "model": f"{value.__class__.__module__}:{value.__class__.__qualname__}",
-            "data": _to_wire(value.model_dump(mode="python")),
+            "model": model,
+            "data": _to_wire(data),
         }
     if isinstance(value, tuple):
         return {_WIRE_TAG: "tuple", "items": [_to_wire(item) for item in value]}

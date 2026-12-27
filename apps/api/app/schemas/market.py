@@ -18,6 +18,7 @@ class MarketTile(BaseModel):
     timestamp: datetime
     source: str
     delayed: bool
+    currency: str | None = None
     weight_status: str = "reported"
     carried: bool = False
     fallback: bool = False

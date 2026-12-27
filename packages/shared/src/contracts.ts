@@ -1,4 +1,5 @@
 export type MarketTile = {
+  currency?: string | null; carried?: boolean; fallback?: boolean;
   ticker: string; symbol: string; name: string; sector: string; weight: number;
   price: number; change: number; change_percent: number; volume: number;
   timestamp: string; source: string; delayed: boolean;
