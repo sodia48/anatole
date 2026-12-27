@@ -21,6 +21,7 @@ export function pick(
 }
 
 const NAV_ENGLISH: Record<string, string> = {
+  "PME": "SME",
   "Marchés": "Markets",
   "Aujourd’hui": "Today",
   "Canada 360": "Canada 360",
