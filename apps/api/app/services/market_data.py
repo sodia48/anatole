@@ -331,12 +331,12 @@ class YahooProvider:
         native_currency = str(meta.get("currency") or "").strip()
         if result.get("_fallback"):
             output[-1].fallback = True
+        if listing_conflict(symbol, meta.get("exchangeName") or "", meta.get("symbol") or ""):
+            raise ListingConflict("History listing conflict")
         if not normalize_symbol:
             # Exact-symbol callers compare source-native listing prices. Do not
             # convert a Nasdaq USD series to CAD before labeling its range USD.
             return NativeBars(output, meta)
-        if listing_conflict(symbol, meta.get("exchangeName") or "", meta.get("symbol") or ""):
-            raise ListingConflict("History listing conflict")
         return await currency_conversion_service.candles_to_cad(
             symbol,
             native_currency,

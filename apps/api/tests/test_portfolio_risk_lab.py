@@ -257,3 +257,87 @@ def test_fallback_batch_preserves_valuation_but_not_a_fresh_lab(monkeypatch, opt
     assert fresh==old and old is not fresh and loader.await_count==2
     assert calculate(book,fx).reason is None
     assert (calculate(book,old).reason=="fx" if optional else calculate(old,fx).reason=="history")
+
+
+def _chart_payload(series, meta):
+    return dict(meta=meta, timestamp=[c.time for c in series],
+                indicators={"quote": [{key: [getattr(c, key) for c in series]
+                                       for key in ("open", "high", "low", "close", "volume")}]})
+
+
+@pytest.mark.parametrize("ticker,venue,valid", [
+    ("NA.TO", "VAN", False), ("TOI.V", "TOR", False),
+    ("NA.TO", "TOR", True), ("TOI.V", "VAN", True),
+    ("NA.TO", None, True),
+])
+@pytest.mark.asyncio
+async def test_exact_native_history_checks_venue_before_return(monkeypatch, ticker, venue, valid):
+    from app.services.observations import ListingConflict
+
+    provider = market_data_service.yahoo
+    raw = bars(ticker)
+    meta = {"exchangeName": venue, "currency": "USD"} if venue else {}
+    monkeypatch.setattr(provider, "chart", AsyncMock(return_value=_chart_payload(raw, meta)))
+    convert = AsyncMock(return_value=raw)
+    monkeypatch.setattr(currency_conversion_service, "candles_to_cad", convert)
+    if not valid:
+        for normalize in (True, False):
+            with pytest.raises(ListingConflict):
+                await provider.history(ticker, "1y", "1d", normalize_symbol=normalize)
+        convert.assert_not_awaited()
+        return
+    native = await provider.history(ticker, "1y", "1d", normalize_symbol=False)
+    assert native == raw and native.meta["currency"] == meta.get("currency")
+    assert native.meta["exchangeName"] == venue and native.meta["symbol"] is None
+    convert.assert_not_awaited()
+    if venue:
+        await provider.history(ticker, "1y", "1d")
+        convert.assert_awaited_once_with(ticker, "USD", raw)
+
+
+@pytest.mark.parametrize("ticker,venue,valid", [
+    ("NA.TO", "VAN", False), ("TOI.V", "TOR", False),
+    ("NA.TO", "TOR", True), ("TOI.V", "VAN", True),
+])
+def test_portfolio_rejects_conflicting_history_but_keeps_quote(monkeypatch, ticker, venue, valid):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api.routes import workspace
+
+    monkeypatch.setattr(settings, "market_data_provider", "yahoo")
+    now = datetime.now(UTC)
+    raw = bars(ticker, now=now)
+    meta = dict(raw.meta, exchangeName=venue, currency="CAD", exchangeTimezoneName="America/Toronto")
+
+    async def chart(symbol, *args, **kwargs):
+        if symbol != ticker:
+            raise RuntimeError("unavailable fixture")
+        return _chart_payload(raw, meta)
+
+    current = Quote(ticker=ticker, symbol=ticker.removesuffix(".TO"), name="TEST",
+                    exchange="TOR" if ticker.endswith(".TO") else "VAN", currency="CAD",
+                    price=140, previous_close=139, change=1, change_percent=.72, day_high=141,
+                    day_low=138, volume=100, timestamp=now, source="fixture")
+    service = PortfolioService()
+    monkeypatch.setattr(market_data_service.yahoo, "chart", chart)
+    monkeypatch.setattr(market_data_service, "get_quotes", AsyncMock(return_value=[current]))
+    monkeypatch.setattr(service, "_canada_10y_driver", AsyncMock(return_value=([], True)))
+    monkeypatch.setattr(workspace, "portfolio_service", service)
+    app = FastAPI()
+    app.include_router(workspace.router, prefix="/api/v1/workspace")
+    with TestClient(app) as client:
+        response = client.post("/api/v1/workspace/portfolio?fast=false", json={
+            "positions": [{"symbol": ticker, "quantity": 10, "average_cost": 120}],
+        })
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["total_market_value"] == 1400
+    risk, position = data["risk"], data["positions"][0]
+    if valid:
+        assert risk["history_observations"] > 0 and risk["volatility_percent"] > 0
+        assert position["relative_volume"] == .2 and data["risk_sample"]["reason"] is None
+    else:
+        assert not data["performance"] and risk["history_observations"] == 0
+        assert risk["volatility_percent"] is None and risk["max_drawdown_percent"] is None
+        assert position["relative_volume"] is None and position["momentum_20d"] is None
+        assert data["risk_sample"]["reason"] == "history"
