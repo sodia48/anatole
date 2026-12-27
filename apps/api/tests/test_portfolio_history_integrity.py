@@ -381,3 +381,32 @@ async def test_imported_positions_share_live_quote_and_risk_without_inventing_co
     imported["statement"]["currency"] = "USD"
     mismatch = await service.analyze(PortfolioAnalyzeRequest(positions=rows), fast=True)
     assert mismatch.total_market_value == 500 and mismatch.total_unrealized_pnl is None
+
+
+@pytest.mark.parametrize(("volume", "expected"), [(None, None), (0, 0.0), (500, 2.0)])
+def test_full_analysis_keeps_cad_value_without_current_volume(monkeypatch, volume, expected):
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import workspace
+    from app.main import app
+
+    async def histories(tickers, **kwargs):
+        bars = [c.model_copy(update={"volume": 250}) for c in candles()]
+        return {ticker: bars for ticker in tickers if ticker in {"RY.TO", "^GSPTSE"}}
+
+    monkeypatch.setattr(workspace, "portfolio_service", PortfolioService())
+    current = quote("RY", 140).model_copy(update={"volume": volume})
+    monkeypatch.setattr(market_data_service, "get_quotes", AsyncMock(return_value=[current]))
+    monkeypatch.setattr(market_data_service, "get_history_many_strict", histories)
+    monkeypatch.setattr(bank_of_canada_valet_service, "yields", AsyncMock(return_value={}))
+    response = TestClient(app).post("/api/v1/workspace/portfolio?fast=false", json={
+        "positions": [{"symbol": "RY", "quantity": 10, "average_cost": 120}],
+        "base_currency": "CAD",
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total_market_value"] == 1400
+    position, = data["positions"]
+    assert position["market_value"] == 1400
+    assert position["relative_volume"] == expected
+    assert (position["score"] is None) == (volume is None)
