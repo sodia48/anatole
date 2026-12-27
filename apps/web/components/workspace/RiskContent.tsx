@@ -1,0 +1,145 @@
+// Server-rendered controls and bilingual copy only. All financial inputs and
+// results stay in the mounted client; there is no submit action or persistence.
+import type { ReactNode } from "react";
+
+const t = (fr: string, en: string) => <><span lang="fr">{fr}</span><span lang="en">{en}</span></>;
+const value = (id: string) => <b data-out={id}>—</b>;
+function choice(name: string, text: ReactNode, id: string, checked = false) {
+  return <label><input type="radio" name={name} value={id} defaultChecked={checked}/>{text}</label>;
+}
+function field(id: string, text: ReactNode, initial: number, min = -100, max = 1000) {
+  return <label>{text}<input type="number" data-key={id} defaultValue={initial}
+    min={min} max={max} step="any" autoComplete="off" required /></label>;
+}
+function options(id: string, text: ReactNode, items: (number|string)[]) {
+  return <label>{text}<select data-key={id}>{items.map(v => <option key={v}>{v}</option>)}</select></label>;
+}
+
+export function RiskContent() {
+  const curve = Array.from({ length: 161 }, (_, i) =>
+    (i*3) + "," + (108 - 100*Math.exp(-(((i-80)/20)**2)/2)).toFixed(2)
+  ).join(" ");
+  return <>
+    <summary>
+      <span><strong>{t("Laboratoire de risque", "Risk lab")}</strong>
+        <small>{t("Mon objectif · Roy · VaR · Chocs", "My target · Roy · VaR · Stress")}</small></span>
+      <span className="rl-action">{t("Explorer", "Explore")}</span>
+    </summary>
+    <div className="rl-body">
+      <div className="rl-options">
+        {choice("mode", t("Mes positions", "My positions"), "book", true)}
+        {choice("mode", t("Simulation indépendante A–D", "Independent simulation A–D"), "manual")}
+      </div>
+      <div className="rl-book">
+        <div className="rl-report" data-show="noData">
+          <strong>{t("Estimation indisponible", "Estimate unavailable")}</strong>
+          <p>{value("why")} {t("Vérifiez les positions et actualisez l’analyse, ou essayez la simulation indépendante.", "Check your positions and refresh the analysis, or try the independent simulation.")}</p>
+        </div>
+        <div data-show="ready">
+          <strong>{t("Capital à la clôture", "Closing capital")} · {value("bookValue")}</strong>
+          <p>Yahoo Finance · {value("dates")} · {value("fx")}</p>
+        </div>
+        <small>{t("Historiques natifs vérifiés", "Verified native histories")} · {value("coverage")} · {value("n")} {t("rendements communs", "common returns")}</small>
+      </div>
+      <div className="rl-manual">
+        <div className="rl-presets">
+          {options("currency", t("Unité du scénario", "Scenario unit"), ["CAD", "USD", "GBP", "EUR"])}
+          <button type="button" data-preset="CAD">{t("Nouveau scénario (CAD)", "New scenario (CAD)")}</button>
+          <button type="button" data-preset="GBP">{t("Exemple du manuel (GBP)", "Textbook example (GBP)")}</button>
+        </div>
+        <p><strong data-out="scenario" aria-live="polite"/> · {t("Montants fictifs, distincts de vos positions. Changer l’unité conserve les nombres sans conversion. Les deux boutons rétablissent les hypothèses de départ.", "Fictional amounts, separate from your positions. Changing units keeps the numbers without conversion. Both buttons reset the assumptions.")}</p>
+      </div>
+      <div className="rl-main">
+        <details className="rl-inputs">
+          <summary>{t("Modifier les hypothèses", "Edit assumptions")}
+            <small>{value("basis")}</small>
+            <small>{t("Retrait et croissance", "Draw and growth")} · {value("draw")}</small>
+          </summary>
+          <div className="rl-manual">
+        <div className="rl-fields">
+          {field("capital", <span>{t("Capital initial", "Starting capital")} · {value("capitalUnit")}</span>, 1350000, .01, 1e12)}
+        </div>
+          </div>
+        <div className="rl-fields">
+          {["book","manual"].map(mode => {
+            const book = mode === "book";
+            return <div className={"rl-"+mode+" rl-shared"} key={mode}>
+              {options(book ? "bookDays" : "days", t("Horizon en séances", "Trading days"), [252, 63, 10, 1])}
+              {options(book ? "bookConfidence" : "confidence", t("Confiance VaR (%)", "VaR confidence (%)"), [95,99])}
+              {field(mode+"Draw", <span>{t("Retrait final", "End withdrawal")} · {value(mode+"Unit")}</span>, book ? 0 : 50000, 0, book ? 1e15 : 1e12)}
+            </div>;
+          })}
+          <div className="rl-book">{field("bookGoal", t("Croissance nette visée (%)", "Net growth goal (%)"), 0)}</div>
+          <div className="rl-manual">{field("manualGoal", t("Croissance nette visée (%)", "Net growth goal (%)"), 0)}</div>
+        </div>
+        <p>{t("Sur la période choisie, zéro croissance vise à préserver le capital après retrait. Vérifiez le retrait à chaque changement d’horizon.", "For this horizon, zero growth aims to preserve principal after withdrawal. Review the draw whenever the horizon changes.")}</p>
+        </details>
+        <div className="rl-report" aria-live="polite">
+          <div data-show="invalid">{t("Calcul suspendu. Vérifiez le capital, le retrait, l’objectif et les paramètres de la ligne sélectionnée.", "Calculation paused. Check the capital, draw, target and selected row.")}</div>
+          <div data-show="short">{t("Historique commun trop court. Essayez un horizon plus court ou une confiance de 95 %.", "Too little common history. Try a shorter horizon or 95% confidence.")}</div>
+          <div className="rl-feature">
+            <div><span className="rl-manual">{value("letter")} · </span>{t("Risque de manquer l’objectif", "Probability of missing the target")}
+              <strong>{value("chance")}</strong>
+              {t("Rendement minimal", "Minimum return")} {value("target")}
+            </div>
+            <div data-show="curve">
+              <svg viewBox="0 0 480 112" aria-hidden="true">
+                <clipPath id="rl-tail"><rect width="0" height="112"/></clipPath>
+                <path id="rl-bell" d={"M"+curve+" L480,108 H0 Z"} fill="currentColor" stroke="currentColor" strokeWidth="2"/>
+                <use href="#rl-bell" clipPath="url(#rl-tail)" fill="currentColor"/>
+                <line x1="240" x2="240" y1="8" y2="108" stroke="currentColor" strokeDasharray="3 3"/>
+                <line data-marker="" y1="5" y2="110" strokeWidth="3"/>
+              </svg>
+              <small>{t("Orange sous le seuil · pointillé à la moyenne · ±4 σ", "Orange below target · dashed mean · ±4 σ")}</small>
+            </div>
+          </div>
+          <div className="rl-values">
+            <div>{t("Rendement attendu", "Expected return")}{value("mean")}</div>
+            <div>{t("Volatilité", "Volatility")}{value("vol")}</div>
+            <div>{t("Ratio de Roy", "Roy ratio")}{value("roy")}</div>
+            <div>VaR · {value("confidence")}{value("loss")}{value("cashLoss")}</div>
+          </div>
+          <p>{t("Capital moyen modélisé après retrait", "Modelled mean capital after draw")} · {value("net")}</p>
+          <small>{t("La VaR est un quantile de perte avant retrait. Des pertes plus fortes restent possibles. Une valeur négative indique un gain au quantile.", "VaR is a loss quantile before withdrawals. Larger losses are possible. Negative VaR denotes a gain at the quantile.")}</small>
+        </div>
+        <div className="rl-manual">
+          <h3>{t("Comparer les allocations", "Compare allocations")}</h3>
+          <p>{t("Sélectionnez une ligne pour explorer sa distribution. Les valeurs saisies sont en % par an.", "Select a row to inspect its distribution. Inputs are annual percentages.")}</p>
+          {[[16,24],[12,17],[10,12],[9,11]].map(([m,s],i) =>
+            <div key={i} className="rl-row">
+              {choice("allocation", "ABCD"[i], String(i), i === 2)}
+              {field("mu"+i,t("Rendement %","Return %"),m)}
+              {field("sd"+i,t("Volatilité %","Volatility %"),s,0)}
+              <div>Roy {value("roy"+i)}</div>
+              <div>{t("Risque", "Miss")} {value("risk"+i)}</div>
+            </div>)}
+          <p>{t("Roy maximal parmi les ratios définis", "Highest defined Roy ratio")} · {value("best")}</p>
+        </div>
+        <h3>{t("Tests de résistance", "Stress tests")}</h3>
+        <div className="rl-fields">
+          <div className="rl-book">{field("bookShock", t("Choc direct (%)", "Direct shock (%)"),-10)}</div>
+          <div className="rl-manual">{field("shock", t("Choc direct (%)", "Direct shock (%)"),-10)}</div>
+          <label className="rl-book">{t("Portée", "Scope")}<select data-key="sector"><option value="">100 %</option></select></label>
+          <div>{t("Impact isolé", "Standalone impact")}{value("impact")}</div>
+          <div>{t("Solde après choc", "Post-shock balance")}{value("balance")}</div>
+        </div>
+        <div className="rl-book">
+          <p>{t("Scénarios de Portfolio sur la valeur cotée, avec les conventions de change de l’analyse existante. Effets linéaires approximatifs. Couverture en poids et en titres.", "Portfolio scenarios on the quoted valuation using the original FX conventions. Approximate linear effects. Coverage by weight and listing.")}</p>
+          <div className="rl-factors" data-out="factors"/>
+        </div>
+        <p>{t("Choc immédiat sur le capital initial, avant retrait. Ne pas cumuler les scénarios.", "Immediate shock to initial capital before withdrawal. Do not combine scenarios.")}</p>
+        <details className="rl-book"><summary>{t("Poids et contributions à la variance", "Weights and variance contributions")}</summary>
+          <small>{t("Titre · devise · poids · contribution (négative si diversification)", "Listing · currency · weight · contribution (negative if diversifying)")}</small>
+          <div className="rl-factors" data-out="weights"/>
+        </details>
+      </div>
+      <details><summary>{t("Méthode et limites", "Method and limits")}</summary>
+        <p>{t("Rendements simples de clôture, hors distributions, sur un an au plus. Quantités actuelles aux derniers cours communs, poids constants rééquilibrés chaque jour. Les intervalles incomplets et la séance en cours sont exclus. Dernière clôture commune de sept jours au plus. Pour les titres canadiens et américains admissibles uniquement. FX historique CAD par USD aux mêmes dates, heures de clôture potentiellement différentes.", "Simple closing-price returns excluding distributions, up to one year. Current quantities at the last common close, constant weights rebalanced daily. Incomplete intervals and today excluded. Last common close at most seven days old. Eligible Canadian and US listings only. Historical CAD per USD on matching dates, potentially different closing times.")}</p>
+        <p>{t("Avec h séances, μ = h × moyenne quotidienne, σ² = h × wᵀΣw, covariance d’échantillon. Simulation annuelle sur 252 séances, moyenne proportionnelle et écart-type en racine du temps.", "For h sessions, μ = h × daily mean, σ² = h × wᵀΣw, sample covariance. Simulation uses 252 trading days per year, linear mean and square-root-of-time volatility.")}</p>
+        <p>{t("Seuil = croissance + retrait / capital. Roy = (μ − seuil) / σ. Risque = Φ(−Roy). Si σ = 0, Roy est indéfini et seul un rendement strictement inférieur manque la cible.", "Threshold = growth + withdrawal / capital. Roy = (μ − threshold) / σ. Risk = Φ(−Roy). With σ = 0, Roy is undefined and only a strictly lower return misses the target.")}</p>
+        <p>{t("VaR = zσ − μ, avec z ≈ 1,645 ou 2,326. Minimum de 60 observations, 126 sur 63 séances et 200 sur 252. VaR à 95 % ou 99 % dès 100 ou 200 observations respectivement.", "VaR = zσ − μ, with z ≈ 1.645 or 2.326. Minimum 60 observations, 126 for 63 sessions and 200 for 252. VaR at 95% or 99% requires 100 or 200 observations respectively.")}</p>
+        <p>{t("Hypothèse normale, rendements indépendants et identiquement distribués. Les crises, la liquidité, les frais, l’impôt, le levier et les flux intermédiaires ne sont pas modélisés. Les pertes extrêmes peuvent être sous-estimées. Un Roy plus élevé correspond ici à un moindre risque de manquer le seuil pour une volatilité positive. La VaR peut classer les choix autrement. Aucune garantie ni recommandation.", "Normal, independent and identically distributed returns. Crises, liquidity, fees, taxes, leverage and interim flows are not modelled. Extreme losses can be understated. With positive volatility, higher Roy means lower modelled shortfall probability. VaR may rank choices differently. No guarantee or advice.")}</p>
+      </details>
+    </div>
+  </>;
+}

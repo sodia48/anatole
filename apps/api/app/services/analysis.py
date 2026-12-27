@@ -448,7 +448,7 @@ class AnalysisService:
                 metrics = fundamental.metrics if fundamental is not None else None
                 name, sector, instrument_type = _metadata(symbol, quote)
                 avg_volume = _average_volume(candles)
-                relative_volume = quote.volume / avg_volume if avg_volume else None
+                relative_volume = quote.volume / avg_volume if avg_volume and quote.volume is not None else None
                 total_return = _total_return(candles)
                 annualized = _annualized_return(candles)
                 volatility = _volatility(candles)

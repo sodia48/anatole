@@ -42,10 +42,14 @@ def usd_quote(ticker: str = "GC=F") -> Quote:
 async def test_quote_money_is_normalized_to_cad(monkeypatch) -> None:
     service = CurrencyConversionService()
 
-    async def rate(_currency):
-        return 1.35
+    from app.services.currency_conversion import _verified_spot
 
-    monkeypatch.setattr(service, "rate_to_cad", rate)
+    async def rate(_currency):
+        leg = _verified_spot(dict(symbol="USDCAD=X", regularMarketTime=datetime.now(UTC).timestamp(),
+                                  regularMarketPrice=1.35), "USDCAD=X", [])
+        return 1.35, leg
+
+    monkeypatch.setattr(service, "_cad_rate", rate)
     quote = await service.quote_to_cad(usd_quote("GC=F"))
 
     assert quote.currency == "CAD"
@@ -64,7 +68,7 @@ async def test_fx_and_indices_are_not_monetary_conversions(monkeypatch) -> None:
     async def forbidden(_currency):
         raise AssertionError("FX conversion must not be requested")
 
-    monkeypatch.setattr(service, "rate_to_cad", forbidden)
+    monkeypatch.setattr(service, "_cad_rate", forbidden)
 
     fx = await service.quote_to_cad(usd_quote("CADUSD=X"))
     index = await service.quote_to_cad(usd_quote("^GSPC"))

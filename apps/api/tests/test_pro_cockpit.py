@@ -15,7 +15,8 @@ def rule(metric="price", operator="above", threshold=20, **extra):
 
 
 def prices(count=366):
-    return [SimpleNamespace(time=86400 * i, close=20, high=21, low=18, volume=100) for i in range(count)]
+    now = int(datetime.now(UTC).timestamp())
+    return [SimpleNamespace(time=now - 86400 * (count - 1 - i), close=20, high=21, low=18, volume=100) for i in range(count)]
 
 
 def test_old_and_personalized_workspace_round_trip():
@@ -57,9 +58,10 @@ def test_cross_only_on_transition(direction, last):
 
 
 @pytest.mark.asyncio
-async def test_combined_thresholds_share_histories_and_distinguish_missing(monkeypatch):
+async def test_combined_thresholds_share_histories_and_distinguish_missing(monkeypatch, regular_session):
     calls = []
     quote = SimpleNamespace(symbol="NA", ticker="NA.TO", name="Bank", source="test",
+                            timestamp=datetime.now(UTC), exchange="TSX", currency="CAD",
                             price=21, volume=260, change_percent=1)
 
     async def quotes(symbols):

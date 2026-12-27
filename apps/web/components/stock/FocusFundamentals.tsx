@@ -1208,6 +1208,11 @@ export function FocusFundamentals({
         </div>
       </header>
 
+      {view !== "analysts" && [...snapshot.annual_financials, ...snapshot.quarterly_financials].some(
+        row => row.currency === "CAD" && row.native_currency && row.native_currency !== "CAD" && row.fx_rate_to_cad,
+      ) && <small>{tr(language, "Conversions historiques en CAD au taux disponible lors du calcul.",
+        "Historical CAD conversions use the rate available at calculation time.")}</small>}
+
       {view === "fundamentals" ? (
         <Fundamentals snapshot={snapshot} />
       ) : view === "financials" ? (

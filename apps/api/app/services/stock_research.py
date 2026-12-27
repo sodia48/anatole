@@ -55,7 +55,8 @@ def _technical(bundle: AnatoleEvidenceBundle, focus: FocusSnapshot) -> None:
     add("overview", "Cours", f"{_number(quote.price)} {currency}")
     add("overview", "Variation de séance", f"{_pct(quote.change_percent)} ({_number(quote.change)} {currency})")
     add("overview", "Horodatage de cotation", at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"))
-    add("technical", "Volume courant", _number(quote.volume, 0))
+    if quote.volume is not None:
+        add("technical", "Volume courant", _number(quote.volume, 0))
     add("technical", "Calcul technique", focus.generated_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC"))
     candles = sorted((c for c in focus.history if c.close > 0), key=lambda c: c.time)
     if not candles:
@@ -93,7 +94,8 @@ def _technical(bundle: AnatoleEvidenceBundle, focus: FocusSnapshot) -> None:
         average = sum(row.volume for row in recent[:-1]) / (len(recent) - 1)
         if average > 0:
             add("technical", "Volume moyen (19 séances précédentes)", _number(average, 0))
-            add("technical", "Volume relatif", f"{_number(quote.volume / average)} x")
+            if quote.volume is not None:
+                add("technical", "Volume relatif", f"{_number(quote.volume / average)} x")
     add("levels", "Support observé (plus bas des 20 dernières séances)", f"{_number(min(row.low for row in recent))} {currency}")
     add("levels", "Résistance observée (plus haut des 20 dernières séances)", f"{_number(max(row.high for row in recent))} {currency}")
     year = candles[-252:]

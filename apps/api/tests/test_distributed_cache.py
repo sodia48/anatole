@@ -290,3 +290,37 @@ async def test_redis_outage_falls_through_to_provider_without_breaking_request()
     assert result.value == {"price": 205.0}
     assert result.age_seconds == 0.0
     assert calls == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("delay", [1, 1.01])
+async def test_distributed_recovery_keeps_age_at_sample(monkeypatch, delay):
+    import json
+    from app.core import resilience, distributed_cache
+
+    clock = [100.0]
+    monkeypatch.setattr(resilience, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(distributed_cache, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(distributed_cache, "time", lambda: clock[0])
+    redis = FakeRedis()
+    backend = TestRedisSnapshotStore(redis)
+    cache = resilience.AsyncStaleCache(remote_backend=backend.namespace("quotes"))
+    key = backend._redis_key("quotes", "RY")
+    saved = json.loads(encode_snapshot("old"))
+    saved["stored_at"] = 96.0
+    before = redis.data[key] = json.dumps(saved).encode()
+
+    async def fail():
+        clock[0] += delay
+        raise RuntimeError("fixture")
+
+    result = cache.get_or_load("RY", fail, fresh_seconds=1, stale_seconds=5,
+                               on_stale=lambda x: x + "-annotated")
+    if delay == 1:
+        assert await result == "old-annotated"
+    else:
+        with pytest.raises(TimeoutError):
+            await result
+    assert redis.data[key] == before and not cache._inflight
+    assert cache._entries["RY"].stored_at == pytest.approx(96)
+    assert cache.peek("RY", max_age_seconds=5) == ("old" if delay == 1 else None)

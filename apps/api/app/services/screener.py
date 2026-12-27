@@ -99,7 +99,8 @@ def build_rows_from_quotes_and_histories(
         symbol = constituent.ticker
         quote = quote_by_symbol.get(symbol.upper())
         candles = histories.get(symbol, [])
-        if quote is None:
+        # Screener and Terminal rows require observed volume, including an explicit zero.
+        if quote is None or quote.volume is None:
             continue
         technicals = market_data_service.calculate_technicals(candles) if candles else None
         average_volume = _average_volume(candles) if candles else None
@@ -317,6 +318,7 @@ class ScreenerService:
             sectors=sorted({item.sector for item in rows}),
             generated_at=datetime.now(UTC),
             refresh_after_seconds=180 if normalized in {"composite", "tsxv"} else 45,
+            excluded_missing_volume=sum(quote.volume is None for quote in quotes),
             live_items=sum(item.source != "demo-fallback" for item in rows),
             fallback_items=sum(item.source == "demo-fallback" for item in rows),
         )

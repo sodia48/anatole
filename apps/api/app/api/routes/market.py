@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.schemas.market import CockpitSnapshot
 from app.schemas.watchlist import WatchlistRequest, WatchlistSnapshot
@@ -9,7 +9,14 @@ router = APIRouter()
 
 
 @router.get("/cockpit", response_model=CockpitSnapshot)
-async def cockpit(universe: str = Query("tsx60")) -> CockpitSnapshot:
+async def cockpit(response: Response, universe: str = Query("tsx60")) -> CockpitSnapshot:
+    snapshot = await _cockpit(universe)
+    if snapshot.quality and snapshot.quality.fallback:
+        response.headers["X-Anatole-Stale"] = "true"
+    return snapshot
+
+
+async def _cockpit(universe: str) -> CockpitSnapshot:
     normalized = universe.strip().lower().replace("_", "-")
 
     if normalized in {"tsx60", "tsx-60", "60"}:
