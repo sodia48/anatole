@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 
 from app.schemas.stocks import Observation
-from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
 
 PortfolioMarket = Literal["CA", "US", "INTL"]
@@ -55,6 +55,25 @@ class PortfolioAnalyzeRequest(BaseModel):
     positions: list[PortfolioPositionInput] = Field(min_length=1, max_length=100)
     base_currency: Literal["CAD", "USD"] = "CAD"
     benchmark: str = "^GSPTSE"
+
+    _risk_exclusions: int = PrivateAttr(default=0)
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def check_lab_scope(cls, data, handler):
+        # Keep the existing valuation contract, including its statement filtering.
+        request = handler(data)
+        if isinstance(data, dict):
+            for raw in data.get("positions", []):
+                row = raw.model_dump() if isinstance(raw, PortfolioPositionInput) else raw
+                statement = row.get("statement") or {}
+                kind = statement.kind if isinstance(statement, StatementLine) else statement.get("kind", "stock")
+                symbol = row["symbol"].strip().upper()
+                if kind not in {"stock", "fund"} or (
+                    row.get("market", "CA") != "CA" and symbol.endswith((".TO", ".V", ".CN", ".NE"))
+                ):
+                    request._risk_exclusions += 1
+        return request
 
     @field_validator("positions")
     @classmethod
@@ -340,7 +359,31 @@ class PortfolioAttributionHorizon(BaseModel):
     methodology: Literal["observed_day", "current_positions_reconstructed"]
 
 
+class RiskExposure(BaseModel):
+    ticker: str
+    currency: Literal["CAD", "USD"]
+    weight: float
+    daily_mean: float
+    daily_sigma: float
+    variance_share: float | None
+
+
+class RiskSample(BaseModel):
+    reason: Literal["scope", "history", "fx", "dates", "short", "demo"] | None = None
+    expected: int
+    covered: int = 0
+    observations: int = 0
+    start: str | None = None
+    end: str | None = None
+    fx: bool = False
+    capital: float | None = None
+    daily_mean: float | None = None
+    daily_sigma: float | None = None
+    exposures: list[RiskExposure] = Field(default_factory=list, max_length=100)
+
+
 class PortfolioSnapshot(BaseModel):
+    risk_sample: RiskSample | None = None
     base_currency: str
     benchmark: str
     benchmark_name: str

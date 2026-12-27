@@ -20,6 +20,7 @@ from app.schemas.workspace import (
     PortfolioSnapshot,
 )
 from app.services.market_data import market_data_service
+from app.services.portfolio_risk_lab import LastGoodBatch, risk_sample
 from app.services.bank_of_canada import bank_of_canada_valet_service
 from app.services.currency_conversion import currency_conversion_service
 from app.services.portfolio_symbols import distinguish_listings, portfolio_provider_ticker
@@ -313,6 +314,7 @@ class PortfolioService:
                 if optional
                 else self.history_cache_stale_seconds
             ),
+            on_stale=LastGoodBatch,
         )
 
     async def _canada_10y_driver(
@@ -722,6 +724,10 @@ class PortfolioService:
         ]
 
         snapshot = PortfolioSnapshot(
+            risk_sample=None if fast else risk_sample(
+                request, history_tickers, core_histories, optional_histories,
+                demo=market_data_service.demo_mode,
+            ),
             base_currency=request.base_currency,
             benchmark=request.benchmark,
             benchmark_name="S&P/TSX Composite",

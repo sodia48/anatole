@@ -26,6 +26,18 @@ from app.services.session_quotes import session_quote_service
 
 logger = logging.getLogger(__name__)
 
+class NativeBars(list[Candle]):
+    """Exact native bars keep the observed metadata, never a currency default."""
+    __slots__ = ("meta",)
+
+    def __init__(self, candles, meta):
+        super().__init__(candles)
+        self.meta = {key: meta.get(key) for key in (
+            "symbol", "currency", "instrumentType", "exchangeTimezoneName",
+            "exchangeName", "dataGranularity",
+        )}
+
+
 class DemoProvider:
     def normalize_ticker(self, ticker: str) -> str:
         return session_quote_service.normalize_ticker(ticker)
@@ -322,7 +334,7 @@ class YahooProvider:
         if not normalize_symbol:
             # Exact-symbol callers compare source-native listing prices. Do not
             # convert a Nasdaq USD series to CAD before labeling its range USD.
-            return output
+            return NativeBars(output, meta)
         if listing_conflict(symbol, meta.get("exchangeName") or "", meta.get("symbol") or ""):
             raise ListingConflict("History listing conflict")
         return await currency_conversion_service.candles_to_cad(
