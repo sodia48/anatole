@@ -42,10 +42,6 @@ TRADING_DAYS = 252
 RISK_FREE_RATE_PERCENT = 3.0
 
 
-def _key(value: str) -> str:
-    return value.strip().upper().removesuffix(".TO").replace("-", ".")
-
-
 def _returns(candles: list[Candle]) -> dict[int, float]:
     output: dict[int, float] = {}
     for previous, current in zip(candles, candles[1:], strict=False):
@@ -433,7 +429,7 @@ class PortfolioService:
             )
             canada_10y, canada_10y_unavailable = driver_result
             histories = {
-                symbol: core_histories.get(ticker, core_histories.get(symbol, []))
+                symbol: core_histories.get(ticker, [])
                 for symbol, ticker in history_tickers.items()
             }
             histories[request.benchmark] = core_histories.get(
@@ -451,16 +447,11 @@ class PortfolioService:
                 benchmark_points,
                 "ok" if benchmark_points >= 2 else "unavailable",
             )
-        quote_by_symbol = {_key(item.symbol): item for item in quotes}
-        quote_by_symbol.update({_key(item.ticker): item for item in quotes})
-
+        # Exact provider tickers preserve both market and class. A Canadian
+        # fallback must never substitute for a missing US listing or vice versa.
         exact = {item.ticker.upper(): item for item in quotes}
-        ambiguous = {key.split(":", 1)[1] for key in symbols if ":" in key}
         position_quotes = {
-            item.symbol: exact.get(history_tickers[item.symbol].upper()) or (
-                None if item.symbol.split(":")[-1] in ambiguous
-                else quote_by_symbol.get(_key(history_tickers[item.symbol]))
-            )
+            item.symbol: exact.get(history_tickers[item.symbol].upper())
             for item in request.positions
         }
 
@@ -484,8 +475,8 @@ class PortfolioService:
                     return_exceptions=True,
                 )
                 for symbol, result in zip(conversion_jobs, converted, strict=False):
-                    if not isinstance(result, Exception):
-                        histories[symbol] = result
+                    # A failed FX conversion cannot leave native returns in a CAD series.
+                    histories[symbol] = [] if isinstance(result, Exception) else result
 
         currencies = {
             quote.currency
@@ -518,7 +509,7 @@ class PortfolioService:
                 continue
             technicals = market_data_service.calculate_technicals(candles)
             average_volume = _average_volume(candles)
-            relative_volume = quote.volume / average_volume if average_volume else None
+            relative_volume = quote.volume / average_volume if average_volume and quote.volume is not None else None
             momentum = _momentum(candles)
             name, sector = direct_metadata(item.symbol, item.market, quote.name)
             market_fx_rate = fx_rates.get(quote.currency)

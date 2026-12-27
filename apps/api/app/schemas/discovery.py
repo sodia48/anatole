@@ -45,6 +45,7 @@ class ScreenerSnapshot(BaseModel):
     refresh_after_seconds: int = 45
     live_items: int = 0
     fallback_items: int = 0
+    excluded_missing_volume: int | None = Field(default=None, ge=0)
 
 
 class FeedStatus(BaseModel):

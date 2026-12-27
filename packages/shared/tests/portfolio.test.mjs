@@ -26,3 +26,13 @@ test("manual editors preserve Venture and reject Canadian suffixes in foreign ma
   assert.equal(portfolioSymbol("BMW.DE","INTL"),"BMW.DE");
   assert.equal(portfolioSymbol("BRK.B","US"),"BRK.B");
 });
+
+test("explicit market prefixes are checked, with distinct classes", () => {
+  assert.equal(portfolioSymbol("US:NA", "CA"), "");
+  assert.equal(portfolioSymbol("CA:NA.TO", "CA"), "NA");
+  assert.equal(portfolioSymbol("US:NA", "US"), "NA");
+  assert.equal(portfolioSymbol("BBD.A", "CA"), "BBD.A");
+  assert.equal(portfolioSymbol("BBD.B", "CA"), "BBD.B");
+  assert.equal(portfolioSymbol("X.V.TO", "CA"), "");
+  assert.equal(portfolioSymbol("BMW.DE", "US"), "");
+});

@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { eligibleObservation } from "./api/checkedAlerts";
 import type { AlertEvaluation, AlertRule } from "./api/types";
 
 export const ALERT_STATE_KEY = "anatole.mobile.alert-state.v1";
@@ -40,7 +41,7 @@ export function evaluateAlertTransitions(
 
   for (const evaluation of evaluations) {
     const rule = byRule.get(evaluation.id);
-    if (!rule || !rule.enabled || evaluation.status === "disabled" || evaluation.status === "unavailable") continue;
+    if (!rule || !rule.enabled || !eligibleObservation(evaluation.quality) || evaluation.status === "disabled" || evaluation.status === "unavailable") continue;
     const current = states[rule.id] ?? emptyState();
 
     if ((rule.kind ?? "threshold") === "threshold") {

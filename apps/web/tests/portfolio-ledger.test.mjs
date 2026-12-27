@@ -21,7 +21,7 @@ test("Positions survive round trips, refused before writing at 101",()=>{
   }
 });
 test("Quoted CSV, fractional units, no double FX, missing basis and per-account identities",()=>{
-  const a=load('\ufeffCompte;Symbole;Quantité;Prix;Devise;Coût total;Secteur;Type\r\nCELI;FOO;2;50;USD;;"A;B";Stock\nREER;FOO;3;50;USD;;"A""B";Stock',[],{fx:"1,35",day:"2026-12-20"});
+  const a=load('\ufeffCompte;Symbole;Quantité;Prix;Devise;Coût total;Secteur;Type\r\nCELI;FOO;2;50;USD;;"A;B";Stock\nREER;FOO;3;50;USD;;"A""B";Stock',[],{fx:"1,35",day:"2026-12-20",fxDay:"2026-12-20"});
   assert.equal(a.valid,true);
   const rows=valueRows(a.next,[]);
   assert.equal(rows[0].value,135);assert.equal(rows[0].basis,null);
@@ -197,4 +197,33 @@ test("5,000 ledger rows fit and an additional row cannot change the persisted le
   const overflow=load(header+"2026-01-01,deposit,CAD,1,last",[],{events:full.next});
   assert.equal(overflow.valid,false);
   assert.equal(overflow.next,full.next);
+});
+
+
+test("statement FX is separately dated and cents reconcile without invented gains",()=>{
+  const h="symbol,quantity,currency,price,date,fx,fx_date,market\n";
+  const row="NA,3,USD,10.03,2026-12-21,1.35,";
+  assert.equal(load(h+row+",US").valid,false);
+  const [line]=valueRows(load(h+row+"2026-12-18,US").next,[]);
+  assert.equal(Math.round(line.value*100),4062);
+  assert.equal(line.price,10.03);
+  assert.equal(line.statement.fx_date,"2026-12-18");
+  assert.equal(line.basis,null);
+  const [unpriced]=valueRows(load(h+"NA,3,USD,10.03,2026-12-21,,,US").next,[]);
+  assert.equal(unpriced.value,null);
+  assert.equal(unpriced.price,10.03);
+  assert.equal(unpriced.basis,null);
+});
+
+test("transfers between accounts and a deposit never become gains",()=>{
+  const entries=load("date,account,action,amount,currency\n"+[
+    "2026-12-18,CELI,balance,100.10,CAD","2026-12-18,REER,balance,200.20,CAD",
+    "2026-12-21,CELI,trfout,50.05,CAD","2026-12-21,REER,trfin,50.05,CAD",
+    "2026-12-21,REER,deposit,25.50,CAD","2026-12-21,CELI,balance,50.05,CAD",
+    "2026-12-21,REER,balance,275.75,CAD"].join("\n"));
+  assert.equal(entries.valid,true);
+  const p=performance(entries.items);
+  assert.equal(Math.round(p.net*100),2550);
+  assert.ok(Math.abs(p.gain)<.005 && Math.abs(p.twr)<1e-9);
+  assert.equal(performance(entries.items.slice(0,-1)),null);
 });

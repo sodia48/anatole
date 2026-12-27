@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from app.schemas.stocks import (
     FocusSnapshot,
@@ -17,8 +17,11 @@ router = APIRouter()
 
 
 @router.get("/{ticker}/quote", response_model=Quote)
-async def quote(ticker: str) -> Quote:
-    return await market_data_service.get_quote(ticker)
+async def quote(ticker: str, response: Response) -> Quote:
+    value = await market_data_service.get_quote(ticker)
+    if value.quality and value.quality.fallback:
+        response.headers["X-Anatole-Stale"] = "true"
+    return value
 
 
 @router.get("/{ticker}/history", response_model=HistoryResponse)
@@ -69,5 +72,8 @@ async def stock_news(
 
 
 @router.get("/{ticker}/focus", response_model=FocusSnapshot)
-async def focus(ticker: str, range_: str = Query("1y", alias="range"), interval: str = Query("1d")) -> FocusSnapshot:
-    return await market_data_service.get_focus_snapshot(ticker, range_=range_, interval=interval)
+async def focus(ticker: str, response: Response, range_: str = Query("1y", alias="range"), interval: str = Query("1d")) -> FocusSnapshot:
+    snapshot = await market_data_service.get_focus_snapshot(ticker, range_=range_, interval=interval)
+    if snapshot.stale or (snapshot.quote.quality and snapshot.quote.quality.fallback):
+        response.headers["X-Anatole-Stale"] = "true"
+    return snapshot

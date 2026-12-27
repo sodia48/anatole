@@ -126,3 +126,23 @@ async def test_two_markets_same_symbol_and_exactly_one_conversion(monkeypatch, c
     assert listings["CA"].market_value == 30
     assert result.total_market_value == 165
     assert sum(x.value for x in result.currency_allocation) == 165
+
+
+@pytest.mark.asyncio
+async def test_canadian_homonym_is_not_a_us_quote(monkeypatch):
+    from app.schemas.workspace import PortfolioAnalyzeRequest
+    from app.services.portfolio import PortfolioService
+
+    service = PortfolioService()
+    monkeypatch.setattr(service, "_fx_rates", AsyncMock(return_value=({"CAD": 1}, [])))
+    monkeypatch.setattr(market_data_service, "get_quotes", AsyncMock(return_value=[
+        make_quote(ticker="NA.TO", symbol="NA", exchange="TSX", price=30, currency="CAD", native_currency="CAD"),
+        make_quote(ticker="BBD-B.TO", symbol="BBD-B", exchange="TSX", price=70, currency="CAD", native_currency="CAD"),
+    ]))
+    snapshot = await service.analyze(PortfolioAnalyzeRequest(positions=[
+        dict(symbol="NA", market="US", quantity=1, average_cost=1),
+        dict(symbol="BBD.B", market="CA", quantity=1, average_cost=10),
+        dict(symbol="BBD.A", market="CA", quantity=1, average_cost=12),
+    ]), fast=True)
+    assert [(p.symbol, p.ticker) for p in snapshot.positions] == [("BBD.B", "BBD-B.TO")]
+    assert snapshot.total_market_value == 70

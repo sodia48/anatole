@@ -11,11 +11,12 @@ from app.services.market_data import market_data_service
 
 
 def history() -> list[Candle]:
+    now = int(datetime.now(UTC).timestamp())
     return [
-        Candle(time=1, open=3, high=4, low=2, close=3, volume=100),
-        Candle(time=2, open=2, high=3, low=1, close=2, volume=100),
-        Candle(time=3, open=1, high=2, low=0.5, close=1, volume=100),
-        Candle(time=4, open=3, high=5, low=2.5, close=4, volume=200),
+        Candle(time=now - 3 * 86400, open=3, high=4, low=2, close=3, volume=100),
+        Candle(time=now - 2 * 86400, open=2, high=3, low=1, close=2, volume=100),
+        Candle(time=now - 1 * 86400, open=1, high=2, low=0.5, close=1, volume=100),
+        Candle(time=now - 0 * 86400, open=3, high=5, low=2.5, close=4, volume=200),
     ]
 
 
@@ -30,7 +31,7 @@ def test_drawing_level_interpolates_real_anchor_prices() -> None:
 
 @pytest.mark.asyncio
 async def test_advanced_alerts_use_indicator_drawing_and_strategy_engines(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, regular_session,
 ) -> None:
     quote = Quote(
         ticker="RY.TO",
@@ -125,7 +126,7 @@ async def test_advanced_alerts_use_indicator_drawing_and_strategy_engines(
 
 @pytest.mark.asyncio
 async def test_invalid_custom_rule_isolated_as_unavailable(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, regular_session,
 ) -> None:
     quote = Quote(
         ticker="RY.TO", symbol="RY", name="RY", exchange="TSX",

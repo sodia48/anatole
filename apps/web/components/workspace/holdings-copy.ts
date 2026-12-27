@@ -53,7 +53,7 @@ export const holdingsCopy = {
     market: ["Place par défaut","Default exchange"],
     day: ["Date du relevé","Statement date"],
     fx: ["Taux en CAD par unité","CAD per unit"],
-    fxDay: ["Date de change","FX date"],
+    fxDay: ["Date du taux (si fourni)","Rate date (if supplied)"],
     currency: ["Devise","Currency"],
     map: ["Associer les colonnes","Map columns"],
     apply: ["Confirmer","Confirm"],

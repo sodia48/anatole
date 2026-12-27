@@ -36,6 +36,7 @@ from app.services.institution_metrics import institution_runtime_metrics
 from app.services.institutions import institution_service
 from app.services.news import news_service
 from app.services.notifications import notification_service
+from app.services.observations import ListingConflict
 from app.services.paper_trading import paper_trading_service
 from app.services.psychology import psychology_service
 from app.services.provincial_statistics import provincial_statistics_service
@@ -341,6 +342,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(ListingConflict)
+async def unavailable_listing(_request: Request, _error: ListingConflict) -> JSONResponse:
+    return JSONResponse(
+        status_code=503, content={"detail": "Cotation indisponible pour cette place de marché."},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.middleware("http")

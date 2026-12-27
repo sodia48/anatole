@@ -81,7 +81,7 @@ export function ResearchBar(){
    [fr?"Initiés":"Insiders",go("/insiders")],
    [fr?"Portefeuille":"Portfolio",go("/portefeuille")]
  ];
- const label=Array.from(new Set([active.exchange||(/\.TO$/.test(code)?"TSX":""),active.sector,active.currency,prov].filter(Boolean))).join(" · ");
+ const label=Array.from(new Set([active.exchange,active.sector,active.currency,prov].filter(Boolean))).join(" · ");
  return <nav className="pro-bar" aria-label={fr?"Recherche interconnectée":"Connected research"}>
   <div className="pro-identity">
    <button type="button" aria-label={fr?"Retour au module précédent":"Previous module"} onClick={()=>router.back()}>←</button>

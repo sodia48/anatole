@@ -129,6 +129,44 @@ async def test_duplicate_distribution_wrong_series_currency_and_scope(files):
         data._validate(sample(), grant.model_copy(update={"scope": {"XBB": ["nav"]}}), today)
 
 
+async def test_late_reader_sees_published_coverage(files, monkeypatch):
+    approval, _, _ = files
+    key = hashlib.sha256(approval.read_bytes()).hexdigest()
+    cache = data.CACHE
+    load = cache._load_with_remote
+    ready = asyncio.Event()
+    reads = 0
+
+    async def finishing(*args, **kwargs):
+        nonlocal reads
+        reads += 1
+        result = await load(*args, **kwargs)
+        ready.set()  # Queue the second reader ahead of the task's done callback.
+        return result
+
+    monkeypatch.setattr(cache, "_load_with_remote", finishing)
+    to_thread = asyncio.to_thread
+
+    async def inline_approval(func, *args, **kwargs):
+        if func is data._read and args[0] == str(approval):
+            return func(*args, **kwargs)
+        return await to_thread(func, *args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "to_thread", inline_approval)
+
+    async def late_reader():
+        await ready.wait()
+        assert cache._inflight[key].done() and cache.peek(key) is None
+        return await data.verified_data()
+
+    async with asyncio.timeout(5):
+        first, late = await asyncio.gather(data.verified_data(), late_reader())
+    assert reads == 1 and not cache._inflight
+    for result in (first, late):
+        assert result["covered"] == 1 and result["status"] == "available"
+        assert result["funds"]["XBB"]["metrics"]["nav"]["value"] == 21.35
+
+
 async def test_singleflight_and_regressive_source_preserve_last_good_as_stale(files, monkeypatch):
     approval, source, _ = files
     key = hashlib.sha256(approval.read_bytes()).hexdigest()

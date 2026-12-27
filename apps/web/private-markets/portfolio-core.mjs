@@ -150,7 +150,7 @@ export function portfolio({fields,actions,sectors,exchanges}){
         const day=date(get("date")||opt.day);
         const currency=(get("currency")||opt.currency||"").toUpperCase();
         if(!/^[A-Z]{3}$/.test(currency))throw Error();
-        const fx=currency==="CAD"?null:num(get("fx")||opt.fx), fx_date=fx?date(get("fx_date")||opt.fxDay||day):null;
+        const fx=currency==="CAD"?null:num(get("fx")||opt.fx), fx_date=fx?date(get("fx_date")||opt.fxDay):null;
         if(fx!=null && (!(fx>0)||!fx_date))throw Error();
         const exchange=get("market").toUpperCase();
         const market=exchanges[exchange]||exchange||opt.market;

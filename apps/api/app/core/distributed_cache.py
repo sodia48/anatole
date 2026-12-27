@@ -33,10 +33,16 @@ def _to_wire(value: Any) -> Any:
     if isinstance(value, date):
         return {_WIRE_TAG: "date", "value": value.isoformat()}
     if isinstance(value, BaseModel):
+        model = f"{value.__class__.__module__}:{value.__class__.__qualname__}"
+        data = value.model_dump(mode="python")
+        # Session quotes need the product guard after a remote cache hit.
+        # Public serialization intentionally excludes this internal field.
+        if model == "app.schemas.stocks:Quote" and value.instrument_type:
+            data["instrument_type"] = value.instrument_type
         return {
             _WIRE_TAG: "pydantic",
-            "model": f"{value.__class__.__module__}:{value.__class__.__qualname__}",
-            "data": _to_wire(value.model_dump(mode="python")),
+            "model": model,
+            "data": _to_wire(data),
         }
     if isinstance(value, tuple):
         return {_WIRE_TAG: "tuple", "items": [_to_wire(item) for item in value]}
@@ -119,9 +125,11 @@ def decode_snapshot(payload: bytes) -> RemoteCacheEntry[Any]:
     if not isinstance(document, dict) or document.get("version") != _WIRE_VERSION:
         raise ValueError("Unsupported Redis snapshot version")
     stored_at = float(document["stored_at"])
+    sampled_at = monotonic()
     age_seconds = max(0.0, time() - stored_at)
     return RemoteCacheEntry(
         value=_from_wire(document["value"]),
+        sampled_at=sampled_at,
         age_seconds=age_seconds,
     )
 
@@ -436,6 +444,7 @@ class RedisSnapshotStore:
                 stale = RemoteCacheEntry(
                     value=current.value,
                     age_seconds=current_age,
+                    sampled_at=current.sampled_at if current.sampled_at is not None else monotonic(),
                 )
 
         lease_available, token = await self._acquire_fill_lease(

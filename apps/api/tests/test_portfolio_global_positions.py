@@ -53,3 +53,21 @@ def test_venture_and_zero_are_retained_and_unknown_cost_stays_unknown():
                                  statement=dict(currency="CAD", price=0))
     assert row.symbol == "X.V" and row.statement.price == 0
     assert not row.statement.cost_known
+
+
+@pytest.mark.parametrize("market,raw,expected", [
+    ("CA", "CA:NA.TO", "NA"), ("US", "US:NA", "NA"),
+    ("CA", "BBD.B", "BBD.B"), ("CA", "BBD.A", "BBD.A"),
+])
+def test_explicit_route_must_match_its_listing(market, raw, expected):
+    row = PortfolioPositionInput(symbol=raw, market=market, quantity=1, average_cost=0)
+    assert row.symbol == expected
+
+
+@pytest.mark.parametrize("market,raw", [
+    ("CA", "US:NA"), ("US", "CA:NA"), ("CA", "US:NA.TO"), ("CA", "NA.V.TO"),
+    ("CA", "INTL:ABC.DE"), ("CA", "ABC.DE"), ("US", "NA.TO"),
+])
+def test_cancel_conflicting_prefix_without_inference(market, raw):
+    with pytest.raises(ValueError):
+        PortfolioPositionInput(symbol=raw, market=market, quantity=1, average_cost=0)
