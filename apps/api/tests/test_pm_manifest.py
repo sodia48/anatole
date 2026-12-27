@@ -459,3 +459,60 @@ def test_directory_preserves_utf8_bom_per_record_and_rejects_invalid_json(tmp_pa
         assert list(job.private_directory._read(z, "example")) == [json.loads(bom + v) for v in (first, second)]
         with pytest.raises(json.JSONDecodeError):
             list(job.private_directory._read(z, "bad"))
+
+
+@pytest.mark.parametrize("key", ["sec", "fx"])
+@pytest.mark.parametrize("review_merge", [False, True])
+def test_rebased_checkpoint_cannot_drop_a_published_row(slot, tmp_path, monkeypatch, key, review_merge):
+    import gzip
+
+    engine, builds = slot
+
+    def rows(*ids):
+        if key == "sec":
+            lines = [{"version": 1}, *({"cik": str(i), "filings": []} for i in ids)]
+            return gzip.compress(b"".join(idx.encode(x).encode() + b"\n" for x in lines), mtime=0)
+        return idx.encode({"rates": {f"2024-01-0{i}": 1 + i / 10 for i in ids}}).encode()
+
+    seed = tmp_path / "seed"
+    seed.write_bytes(rows(1))
+    if key == "sec":
+        monkeypatch.setattr(job.private_deals, "BUNDLE", seed)
+    else:
+        monkeypatch.setattr(job.pm_fx, "OUT", seed)
+    source = tmp_path / "overlay"
+    source.write_bytes(rows(1, 2))
+    cache = {k: job.pack(source if k == key else path, path)
+             for k, path in (("sec", job.private_deals.BUNDLE), ("fx", job.pm_fx.OUT))}
+    job.state.prepare(engine)
+    job.save(engine, cache)
+    assert job.bootstrap(engine)
+    published, original = metadata(), idx.INDEX.read_bytes()
+    prior = cache[key]
+    assert published["manifest"]["external"] == [key]
+    seed.write_bytes(rows(1, 3))
+    source.write_bytes(rows(1))
+    cache[key] = job.pack(source, seed)
+    assert job._payload(cache[key]) == rows(1)  # Valid digest, missing row 2.
+    job.save(engine, cache)
+    assert not restart(engine) and status() == "stale" and idx.blocked == key
+    assert job.read(engine) == cache and metadata() == published
+    assert idx.INDEX.read_bytes() == original and len(builds) == 2
+    staged = job.SOURCE if key == "sec" else job.RATES
+    assert staged.read_bytes() == rows(1, 2)
+
+    if review_merge:
+        source.write_bytes(rows(1, 2, 3))
+        merged = job.pack(source, seed)
+        review = (key, prior["base"], prior["hash"], merged["base"], merged["hash"])
+        monkeypatch.setattr(job, "REVIEWED_REBASES", frozenset({review}))
+        assert not job.bootstrap(engine) and metadata() == published  # Wrong replacement.
+        cache[key] = merged
+    else:
+        source.write_bytes(rows(1, 2))
+        cache[key] = job.pack(source, seed)
+    job.save(engine, cache)
+    assert job.bootstrap(engine) and status() == "complete" and idx.blocked is None
+    assert metadata()["manifest"]["inputs"][key] == cache[key]["hash"]
+    assert staged.read_bytes() == source.read_bytes()
+    assert restart(engine) and len(builds) == 3

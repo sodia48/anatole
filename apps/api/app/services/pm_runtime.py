@@ -157,6 +157,8 @@ def audit_monthly(engine, cache, now):
 # overlay with a different seed. Never accept approvals from the checkpoint.
 # (feed, previous seed SHA256, verified overlay SHA256, replacement seed SHA256)
 REVIEWED_EDITIONS: frozenset[tuple[str, str, str, str]] = frozenset()
+# Reconciled overlays bind the same four fields AND the exact replacement bytes.
+REVIEWED_REBASES: frozenset[tuple[str, str, str, str, str]] = frozenset()
 
 
 class EditionReview(ValueError):
@@ -167,20 +169,29 @@ def _edition(key, item, path, published):
     if not item:
         return path.read_bytes()
     current = pm_manifest.file_digest(path)
-    if item["base"] == current and (published is None or item.get("hash") != current):
-        # An actual, validated override for the current seed can resume normal publication.
+    prior = None
+    if published is not None:
+        prior = published.get("bundle", {}).get(key), published.get("inputs", {}).get(key)
+        if not all(isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v) for v in prior):
+            raise EditionReview(key)
+    if item["base"] == current and (prior is None or item.get("hash") != current):
+        # A digest checks integrity, not preservation across a change of seed.
+        # Keep normal same-edition updates. Otherwise require the published
+        # bytes or an explicit review bound to both editions and both overlays.
+        if prior and prior[0] != current and item.get("hash") != prior[1]:
+            if (key, *prior, current, item.get("hash")) not in REVIEWED_REBASES:
+                raise EditionReview(key)
         return _payload(item)
     try:
         _payload(item)  # Validate even if the bytes will be superseded.
     except (KeyError, TypeError, ValueError) as exc:
         raise EditionReview(key) from exc
     origin, effective = item["base"], item["hash"]
-    if published is not None:
-        prev = published.get("bundle", {}).get(key), published.get("inputs", {}).get(key)
-        if not all(prev) or (origin != current and prev != (origin, effective)):
+    if prior:
+        if origin != current and prior != (origin, effective):
             raise EditionReview(key)
         # Repacking the seed as a checkpoint cannot authorize dropping an overlay.
-        origin, effective = prev
+        origin, effective = prior
     if (effective not in (origin, current)
             and (key, origin, effective, current) not in REVIEWED_EDITIONS):
         raise EditionReview(key)
