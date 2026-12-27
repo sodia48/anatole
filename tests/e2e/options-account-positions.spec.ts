@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// Exercise the stale fixture one minute after generation, inside the 900 s window.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-11-20T12:01:00Z"));
+});
+
 test("tracks an option on the account and detects edits from another device", async ({ page }, testInfo) => {
   const email = `option-positions-${Date.now()}-${testInfo.project.name}@example.test`;
   const registered = await page.request.post("/api/account/register", { data: { email, password: "Anatole2026!", display_name: "Synthetic test", accepted_terms: true, accepted_privacy: true } });

@@ -14,6 +14,7 @@ class OptionSourceStatus(BaseModel):
     source: str
     status: Literal["available", "partial", "unavailable"]
     detail: str | None = None
+    observation_date: str | None = None
 
 
 class OptionUniverseItem(BaseModel):
@@ -62,9 +63,9 @@ class OptionContract(BaseModel):
 
 
 class OptionAnalytics(BaseModel):
-    contract_count: int = 0
-    call_count: int = 0
-    put_count: int = 0
+    contract_count: int | None = None
+    call_count: int | None = None
+    put_count: int | None = None
     call_volume: int | None = None
     put_volume: int | None = None
     call_open_interest: int | None = None
@@ -91,5 +92,9 @@ class OptionChainSnapshot(BaseModel):
     generated_at: datetime
     refresh_after_seconds: int = 30
     stale: bool = False
+    # No current provider attests a complete, empty inventory or a delisting.
+    status: Literal["available", "partial", "stale", "unavailable"] = "partial"
+    checked_at: datetime | None = None
+    stale_reason: str | None = None
     # Earliest source date found, not the time at which a quote was observed.
     source_observation_date: str | None = None

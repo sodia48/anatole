@@ -1,5 +1,27 @@
 // Option-specific static copy is serialized with the /options page, not bundled into every web route.
 export const optionsCopy = {
+  "chain1": {"fr": "Spread maximum", "en": "Maximum spread"},
+  "chain2": {"fr": "Cotations", "en": "Quotes"},
+  "chain3": {"fr": "Incomplètes", "en": "Incomplete"},
+  "chain4": {"fr": "Fraîcheur", "en": "Freshness"},
+  "chain5": {"fr": "Non différé", "en": "Not delayed"},
+  "chain6": {"fr": "Différé ou périmé", "en": "Delayed or stale"},
+  "chain7": {"fr": "Prix fourni*", "en": "Provider price*"},
+  "chain8": {"fr": "Contrat absent", "en": "Contract unavailable"},
+  "chain9": {"fr": "Chaîne d'options", "en": "Option chain"},
+  "chain10": {"fr": "Vue compacte", "en": "Compact view"},
+  "chain11": {"fr": "Vue avancée", "en": "Advanced view"},
+  "chain12": {"fr": "Filtres de chaîne", "en": "Chain filters"},
+  "chain13": {"fr": "Contrats paginés", "en": "Paged contracts"},
+  "chain14": {"fr": "strikes", "en": "strikes"},
+  "windowBefore": {"fr": "fenêtre UTC avant la date d'échéance affichée", "en": "UTC window before the displayed expiry date"},
+  "windowAfter": {"fr": "fenêtre UTC après la date d'échéance affichée", "en": "UTC window after the displayed expiry date"},
+  "windowNear": {"fr": "date de l'événement proche de l'échéance, horaire à vérifier", "en": "event date near expiry, timing to be confirmed"},
+  "partial": { "fr": "Chaîne partielle", "en": "Partial chain" },
+  "observed": { "fr": "Observation", "en": "Observed" },
+  "checked": { "fr": "Contrôle", "en": "Checked" },
+  "na": { "fr": "N/D", "en": "N/A" },
+  "fallback": { "fr": "Repli après échec", "en": "Refresh failed" },
   "client_001": {
     "fr": "Symbole invalide.",
     "en": "Invalid symbol."
@@ -229,8 +251,8 @@ export const optionsCopy = {
     "en": "Authorized source and configured ingestion required."
   },
   "client_058": {
-    "fr": "La chaîne peut être absente chez le fournisseur.",
-    "en": "The provider may not have this chain."
+    "fr": "Données non confirmées. Réessayez avec Charger.",
+    "en": "Unconfirmed data. Select Load to retry."
   },
   "client_059": {
     "fr": "Chargez une chaîne pour utiliser le Screener.",

@@ -21,3 +21,8 @@
 .op-screen-detail button { min-height: 38px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-raised); color: var(--text); cursor: pointer; }
 @media (max-width: 1150px) { .op-screen-layout, .op-screen-layout:has(.op-screen-detail) { grid-template-columns: 1fr; } .op-screen-layout .op-screen-filters { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } .op-screen-detail { position: static; } }
 @media (max-width: 820px) { .op-screener .op-screen-scroll-hint { display: block; } }
+
+/* A pinned contract column can cover both action buttons on narrow phones. */
+@media (max-width: 360px) {
+  .app-main .op-screen-table table :is(th, td):first-child { position: static; }
+}

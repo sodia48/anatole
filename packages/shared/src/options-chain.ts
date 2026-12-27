@@ -121,3 +121,27 @@ export function volatilitySeries<T extends VolatilityOption>(contracts: T[], und
   }
   return series.sort((a, b) => a.expiry.localeCompare(b.expiry) || (a.contract ?? "").localeCompare(b.contract ?? ""));
 }
+
+export type ChainStatus = {
+  status?: "available" | "partial" | "unavailable" | "stale";
+  source_observation_date?: string | null;
+  checked_at?: string | null;
+  stale_reason?: string | null;
+};
+
+export function optionRoot(input: string, market: OptionIdentity["market"] = "tsx") {
+  const key = input.trim().toUpperCase();
+  if (market === "commodities") return /^[A-Z0-9.^-]{1,16}$/.test(key) ? key : "";
+  const root = key.replace(/\.TO$/, "");
+  return key.length <= 16 && /^[A-Z0-9][A-Z0-9-]*(?:\.(?:A|B|U|UN))?$/.test(root) ? root : "";
+}
+
+export function inChainScope(
+  chain: { market: string; symbol: string; provider_symbol: string; requested_expiration: string | null; contracts: OptionIdentity[] },
+  market: string, symbol: string, expiry = "",
+) {
+  return chain.market === market && (chain.symbol === symbol || chain.provider_symbol === symbol)
+    && (chain.requested_expiration ?? "") === expiry
+    && chain.contracts.every(row => row.market === market && row.underlying === chain.symbol
+      && (!expiry || row.expiration === expiry));
+}

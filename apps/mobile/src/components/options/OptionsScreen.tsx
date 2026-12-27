@@ -1,3 +1,4 @@
+import { inChainScope, optionRoot } from "@anatole/shared/options-chain";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -82,12 +83,26 @@ export function OptionsScreen() {
     queryFn: ({ signal }) => optionsApi.universe(market, signal),
     staleTime: 5 * 60_000,
   });
-  const chain = useQuery({
+  const query = useQuery({
     queryKey: ["options-chain", market, symbol],
     queryFn: ({ signal }) => optionsApi.chain(market, symbol, undefined, signal),
     staleTime: 20_000,
     refetchInterval: 60_000,
   });
+
+  const [expired, expire] = useState<string>();
+  const [invalid, setInvalid] = useState(false);
+  const snapshot = query.data;
+  useEffect(() => {
+    if (snapshot && (snapshot.checked_at || snapshot.stale) && snapshot.market === "tsx" && snapshot.contracts.length) {
+      const id = setTimeout(() => expire(snapshot.generated_at), Date.parse(snapshot.generated_at) + 900_000 - Date.now());
+      return () => clearTimeout(id);
+    }
+  }, [snapshot]);
+  const usable = snapshot && inChainScope(snapshot, market, symbol)
+    && snapshot.generated_at !== expired && snapshot.status !== "unavailable" && snapshot.contracts.length > 0
+    && !(market === "tsx" && query.error);
+  const chain = { ...query, data: usable ? snapshot : undefined };
 
   const contracts = useMemo(() => {
     const items = chain.data?.contracts ?? [];
@@ -101,6 +116,7 @@ export function OptionsScreen() {
 
   function switchMarket(next: OptionMarket) {
     const nextSymbol = next === "tsx" ? "RY" : "GC";
+    setInvalid(false);
     setMarket(next);
     setSymbol(nextSymbol);
     setDraft(nextSymbol);
@@ -109,13 +125,18 @@ export function OptionsScreen() {
     setContextRevision((value) => value + 1);
   }
 
-  function applySymbol() {
-    const next = draft.trim().toUpperCase();
-    if (/^[A-Z0-9.^-]{1,16}$/.test(next)) {
-      setSymbol(next);
-      setExpiry("");
-      setContextRevision((value) => value + 1);
+  function applySymbol(input = draft) {
+    const next = optionRoot(input, market);
+    setInvalid(!next);
+    if (!next) return;
+    setDraft(next);
+    if (next === symbol) {
+      if (!query.isFetching) void query.refetch();
+      return;
     }
+    setSymbol(next);
+    setExpiry("");
+    setContextRevision((value) => value + 1);
   }
 
   function addToBuilder(contract: OptionContract) {
@@ -180,7 +201,22 @@ export function OptionsScreen() {
           onChangeText={setDraft}
           placeholder={market === "tsx" ? "RY, TD, XIU…" : "GC, CL, ZC…"}
         />
-        <Button label={pick("Charger la chaîne", "Load chain")} onPress={applySymbol} />
+        <Button label={pick("Charger la chaîne", "Load chain")} onPress={() => applySymbol()} />
+        {invalid && <Text accessibilityRole="alert">{pick("Symbole invalide", "Invalid symbol")}</Text>}
+        <Text accessibilityLiveRegion="polite" style={styles.sourceDetail}>
+          {chain.data
+            ? [
+                chain.data.stale || chain.error ? pick("Instantané périmé", "Stale snapshot")
+                  : chain.data.status === "available" ? pick("Instantané chargé", "Snapshot loaded") : pick("Chaîne partielle", "Partial chain"),
+                chain.data.stale_reason === "refresh_unavailable" && pick("Repli après échec", "Refresh failed"),
+                chain.data.contracts[0]?.source,
+                pick("Observation", "Observed") + " " + (chain.data.source_observation_date ?? pick("N/D", "N/A")),
+                pick("Relevé", "Snapshot") + " " + new Date(chain.data.generated_at).toLocaleString(),
+              ].filter(Boolean).join(" · ")
+            : chain.isLoading ? pick("Chargement…", "Loading…")
+              : pick("Chaîne indisponible · Contrats N/D", "Chain unavailable · Contracts N/A")}
+          {snapshot?.checked_at && inChainScope(snapshot, market, symbol) && " · " + pick("Contrôle", "Checked") + " " + new Date(snapshot.checked_at).toLocaleString()}
+        </Text>
         <QueryState
           loading={universe.isLoading}
           error={universe.error}
@@ -191,12 +227,7 @@ export function OptionsScreen() {
             {universe.data.items.filter((item) => item.symbol.startsWith(draft.trim().toUpperCase()) || item.name.toUpperCase().includes(draft.trim().toUpperCase())).slice(0, 6).map((item) => (
               <Pressable
                 key={`${item.provider_symbol}-${item.symbol}`}
-                onPress={() => {
-                  setDraft(item.symbol);
-                  setSymbol(item.symbol);
-                  setExpiry("");
-                  setContextRevision((value) => value + 1);
-                }}
+                onPress={() => applySymbol(item.symbol)}
                 style={[styles.shortcut, item.symbol === symbol && styles.shortcutActive]}
               >
                 <Text style={styles.shortcutSymbol}>{item.symbol}</Text>
@@ -227,7 +258,7 @@ export function OptionsScreen() {
 
       <QueryState
         loading={chain.isLoading && !chain.data}
-        error={!chain.data ? chain.error : null}
+        error={!chain.data && chain.error ? new Error(pick("Échec de la vérification", "Verification failed")) : null}
         onRetry={() => void chain.refetch()}
       />
 
@@ -245,7 +276,7 @@ export function OptionsScreen() {
           <View style={styles.kpis}>
             <Card>
               <Text style={styles.kpiLabel}>{pick("Contrats", "Contracts")}</Text>
-              <Text style={styles.kpiValue}>{integer(analytics?.contract_count)}</Text>
+              <Text style={styles.kpiValue}>{analytics?.contract_count == null ? pick("N/D", "N/A") : integer(analytics.contract_count)}</Text>
             </Card>
             {analytics?.put_call_volume_ratio != null ? <Card>
               <Text style={styles.kpiLabel}>Put / Call · Vol.</Text>

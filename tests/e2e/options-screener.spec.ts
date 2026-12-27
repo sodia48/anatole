@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// Exercise the stale fixture one minute after generation, inside the 900 s window.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-27T12:01:00Z"));
+});
+
 test("filters the loaded chain, distinguishes missing liquidity and adds a contract to a strategy", async ({ page }, testInfo) => {
   const make = (symbol: string, side: "call" | "put", strike: number, expiration: string, volume: number | null, open_interest: number | null) => ({
     symbol, side, strike, expiration, volume, open_interest, underlying: "RY", market: "tsx", contract: null,

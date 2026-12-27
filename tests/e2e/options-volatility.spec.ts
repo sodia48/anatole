@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// Exercise the stale fixture one minute after generation, inside the 900 s window.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-27T12:01:00Z"));
+});
+
 test("shows sourced volatility, Greeks, term structure, skew and earnings", async ({ page }, testInfo) => {
   const make = (side: "call" | "put", strike: number, iv: number | null, delta: number | null, expiry = "2027-11-25") => ({
     symbol: `SYNTH-${expiry}-${side}-${strike}`, underlying: "RY", market: "tsx", contract: null, side, strike,

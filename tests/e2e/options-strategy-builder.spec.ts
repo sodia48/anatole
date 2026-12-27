@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// Exercise the stale fixture one minute after generation, inside the 900 s window.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-27T12:01:00Z"));
+});
+
 test("builds and compares hypothetical spreads using the payoff API", async ({ page }, testInfo) => {
   const market = "tsx";
   const expiry = "2027-11-25";

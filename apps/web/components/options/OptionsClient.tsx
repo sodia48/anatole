@@ -1,9 +1,10 @@
 "use client";
 
+import { optionRoot, inChainScope } from "@anatole/shared/options-chain";
 import { RefreshCw, Search } from "@/components/layout/AppIcons";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { useAssistantContext } from "@/components/assistant/AssistantContextProvider";
@@ -56,9 +57,9 @@ function SelectControl({ label, value, onChange, disabled, children }: {
 }
 
 function settleRequest<T>(request: Promise<T>, controller: AbortController, setData: (data: T) => void,
-  setError: (error: string | null) => void, setLoading: (loading: boolean) => void, fallback: string) {
+  setError: (error: string | null) => void, setLoading: (loading: boolean) => void, fallback: () => string) {
   void request.then((data) => { if (!controller.signal.aborted) { setData(data); setError(null); } }).catch((reason: unknown) => {
-    if (!controller.signal.aborted && (reason as Error)?.name !== "AbortError") setError(reason instanceof Error ? reason.message : fallback);
+    if (!controller.signal.aborted && (reason as Error)?.name !== "AbortError") setError(reason instanceof Error ? reason.message : fallback());
   }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
 }
 
@@ -105,11 +106,11 @@ export function OptionsClient() {
   const { openAssistant } = useAssistantContext();
   const language = preferences.language;
   const t = useOptionsText(language);
-  const requestedSymbol = rawSymbol?.trim().toUpperCase().replace(/\.TO$/, "");
-  const initialSymbol = requestedSymbol === undefined ? "RY" : /^[A-Z0-9.^-]{1,16}$/.test(requestedSymbol) ? requestedSymbol : "";
+  const initialSymbol = optionRoot(rawSymbol ?? "RY");
+  const [retry, setRetry] = useState(0);
   const [market, setMarket] = useState<OptionMarket>("tsx");
   const [universe, setUniverse] = useState<OptionUniverseSnapshot | null>(null);
-  const [chain, setChain] = useState<OptionChainSnapshot | null>(null);
+  const [result, setChain] = useState<OptionChainSnapshot | null>(null);
   const [symbol, setSymbol] = useState(initialSymbol);
   const [draftSymbol, setDraftSymbol] = useState(initialSymbol);
   const [expiration, setExpiration] = useState("");
@@ -132,6 +133,10 @@ export function OptionsClient() {
   const [trackedContract, setTrackedContract] = useState<OptionContract | null>(null);
   const [appliedQuery, setAppliedQuery] = useState(rawSymbol);
   const nextLegId = useRef(0);
+  const chain = result && inChainScope(result, market, symbol, expiration) ? result : null;
+  const known = chain && chain.status !== "unavailable" && chain.contracts.length > 0;
+  const unavailable = t("na");
+  const stamp = (date: string) => new Date(date).toLocaleString(language === "fr" ? "fr-CA" : "en-CA");
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -140,7 +145,8 @@ export function OptionsClient() {
       if (rawSymbol === null) {
         try {
           const saved = window.localStorage.getItem(`${SYMBOL_KEY}.tsx`);
-          if (saved && /^[A-Z0-9.^-]{1,16}$/.test(saved)) { setSymbol(saved); setDraftSymbol(saved); }
+          const last = saved && optionRoot(saved);
+          if (last) { setSymbol(last); setDraftSymbol(last); }
         } catch { /* Storage is optional. */ }
         setSymbolReady(true);
       }
@@ -228,20 +234,34 @@ export function OptionsClient() {
     return true;
   }
 
+  // Language hydration must not issue a second request for the same scope.
+  const failure = useEffectEvent((chain: boolean) => t(chain ? "client_006" : "client_005"));
   useEffect(() => {
     const controller = new AbortController();
     settleRequest(getOptionsUniverse(market, controller.signal), controller, setUniverse, setUniverseError, setLoadingUniverse,
-      t("client_005"));
+      () => failure(false));
     return () => controller.abort();
-  }, [language, market, refreshKey, t]);
+  }, [market, refreshKey]);
 
   useEffect(() => {
     if (!symbol || !symbolReady) return;
     const controller = new AbortController();
     settleRequest(getOptionChain(market, symbol, expiration || undefined, controller.signal), controller,
-      setChain, setChainError, setLoadingChain, t("client_006"));
+      setChain, error => {
+        if (error) setChain(null);
+        setChainError(error);
+      }, setLoadingChain, () => failure(true));
     return () => controller.abort();
-  }, [expiration, language, market, refreshKey, symbol, symbolReady, t]);
+  }, [expiration, market, refreshKey, retry, symbol, symbolReady]);
+
+  // A tab left open must not extend the server's last-good window.
+  useEffect(() => {
+    if (known && chain.market === "tsx" && (chain.checked_at || chain.stale)) {
+      const id = setTimeout(() => setChain(current => current === chain ? null : current),
+        Date.parse(chain.generated_at) + 900_000 - Date.now());
+      return () => clearTimeout(id);
+    }
+  }, [known, chain]);
 
   const categories = useMemo(() => {
     const items = universe?.items ?? [];
@@ -281,11 +301,12 @@ export function OptionsClient() {
     let nextSymbol = next === "tsx" ? "RY" : "GC";
     try {
       const saved = window.localStorage.getItem(`${SYMBOL_KEY}.${next}`);
-      if (saved && /^[A-Z0-9.^-]{1,16}$/.test(saved)) nextSymbol = saved;
+      if (saved) nextSymbol = optionRoot(saved, next) || nextSymbol;
     } catch { /* Storage is optional. */ }
     setLoadingUniverse(true);
     setLoadingChain(true);
     setMarket(next);
+    setChainError(null);
     setSymbol(nextSymbol);
     setDraftSymbol(nextSymbol);
     setExpiration("");
@@ -296,20 +317,26 @@ export function OptionsClient() {
 
   function submitSymbol(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = draftSymbol.trim().toUpperCase();
-    if (!/^[A-Z0-9.^-]{1,16}$/.test(next)) {
+    chooseSymbol(draftSymbol);
+  }
+
+  function chooseSymbol(input: string) {
+    const next = optionRoot(input, market);
+    if (!next) {
       setChainError(t("client_007"));
       return;
     }
-    chooseSymbol(next);
-  }
-
-  function chooseSymbol(next: string) {
     setChainError(null);
-    if (next === symbol && !expiration) return;
-    setLoadingChain(true);
-    if (next !== symbol) setChain(null);
     setDraftSymbol(next);
+    if (next === symbol) {
+      if (!loadingChain) {
+        setLoadingChain(true);
+        setRetry(v => v + 1);
+      }
+      return;
+    }
+    setLoadingChain(true);
+    setChain(null);
     setSymbol(next);
     setExpiration("");
     try {
@@ -320,7 +347,7 @@ export function OptionsClient() {
     } catch { /* Storage is optional. */ }
   }
 
-  const analytics = chain?.analytics;
+  const analytics = known ? chain.analytics : null;
   const metrics = [
     ["Put / Call · Vol.", analytics?.put_call_volume_ratio == null ? null : ratio(analytics.put_call_volume_ratio), `${integer(analytics?.put_volume)} P / ${integer(analytics?.call_volume)} C`],
     ["Put / Call · OI", analytics?.put_call_open_interest_ratio == null ? null : ratio(analytics.put_call_open_interest_ratio), `${integer(analytics?.put_open_interest)} P / ${integer(analytics?.call_open_interest)} C`],
@@ -343,9 +370,17 @@ export function OptionsClient() {
           <span>{market === "tsx" ? t("client_012") : t("client_013")}{chain ? ` · ${chain.exchange}` : ""}</span>
         </div>
         <div className="op-terminalQuote">
-          <strong>{chain?.underlying_price == null ? "N/D" : value(chain.underlying_price)}</strong>
+          <strong>{!known || chain.underlying_price == null ? unavailable : value(chain.underlying_price)}</strong>
           <span>{t("client_014")}</span>
-          <small>{chain?.stale ? t("client_015") : chain ? t("client_016") : t("client_017")}{chain ? ` · ${new Date(chain.generated_at).toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}` : ""}</small>
+          <small role="status">
+            {known ? <>
+              {chain.stale ? t("client_015") : chain.status === "available" ? t("client_016") : t("partial")}
+              {chain.stale_reason === "refresh_unavailable" && " · " + t("fallback")}
+              {" · " + chain.contracts[0]?.source + " · " + t("observed") + " " + (chain.source_observation_date ?? unavailable)}
+              {" · " + t("client_051") + " " + stamp(chain.generated_at)}
+            </> : loadingChain ? t("client_017") : t("client_006") + " " + (chain?.source_statuses[0]?.source ?? "")}
+            {chain?.checked_at && " · " + t("checked") + " " + stamp(chain.checked_at)}
+          </small>
         </div>
         <div className="op-terminalTools" role="region" aria-label={t("client_018")}>
           {chain?.market === "tsx" && /^[A-Z^][A-Z0-9.^-]{0,14}$/.test(chain.symbol) ? <a href={`/focus/${chain.symbol}`}>{t("client_019")}</a> : null}
@@ -415,9 +450,10 @@ export function OptionsClient() {
                 setLoadingChain(true);
                 setExpiration(next);
               }}
-              disabled={!chain?.expirations.length}
+              disabled={!expiration && !chain?.expirations.length}
             >
               <option value="">{t("client_037")}</option>
+              {expiration && !chain?.expirations.includes(expiration) && <option>{expiration}</option>}
               {chain?.expirations.map((item) => (
                 <option key={item} value={item}>{item}</option>
               ))}
@@ -493,18 +529,14 @@ export function OptionsClient() {
             <span className="eyebrow">{market === "tsx" ? "MX" : "COMMODITIES"}</span>
             <h2>{t("client_048")} · {chain?.symbol ?? symbol}</h2>
             <p>
-              {chain?.underlying_price != null
+              {known && chain.underlying_price != null
                 ? `${t("client_049")}: ${value(chain.underlying_price)}`
                 : t("client_050")}
             </p>
-            {market === "commodities" && chain?.contracts.length ? <p>
-              {t("client_051")}: {new Date(chain.generated_at).toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}
-              {chain.stale ? ` · ${t("client_052")}` : ""}
-              {` · ${t("client_053")}`}
-            </p> : null}
+            {market === "commodities" && known && <p>{t("client_053")}</p>}
           </div>
           <div className={"op-chainMeta"}>
-            <strong>{contracts.length.toLocaleString("fr-CA")}</strong>
+            <strong>{known ? contracts.length : unavailable}</strong>
             <span>{t("client_054")}</span>
           </div>
         </div>
@@ -513,9 +545,9 @@ export function OptionsClient() {
           <div className={"op-empty"}>
             {t("client_055")}
           </div>
-        ) : contracts.length ? (
+        ) : known && contracts.length ? (
           <PremiumChain contracts={contracts} underlying={chain?.underlying_price ?? null}
-            stale={chain?.stale ?? false} language={language} display={value} onAddStrategy={addStrategyLeg} />
+            stale={chain.stale} language={language} display={(v, digits) => v == null ? unavailable : value(v, digits)} onAddStrategy={addStrategyLeg} />
         ) : (
           <div className={"op-empty"}>
             <strong>{t("client_056")}</strong>
@@ -528,21 +560,21 @@ export function OptionsClient() {
         )}
       </section>
       </div>
-      {screenerOpened && chain ? <div hidden={chainView !== "screener"}>
+      {screenerOpened && known ? <div hidden={chainView !== "screener"}>
         <OptionsScreener chain={chain} language={language} onAddStrategy={addStrategyLeg}
           onTrack={(contract) => { setTrackedContract(contract); navigate("portfolio"); }} />
       </div> : null}
-      {chainView === "screener" && !chain ? <div className="panel op-empty">{t("client_059")}</div> : null}
+      {chainView === "screener" && !known ? <div className="panel op-empty">{t("client_059")}</div> : null}
       </div>
 
       {visited.includes("strategies") ? <div className="op-workspaceBody" hidden={activeWorkspace !== "strategies"}>
         <StrategyBuilder legs={legs} setLegs={setLegs} language={language} onChooseContracts={() => navigate("chain", "quotes")} />
       </div> : null}
       {visited.includes("volatility") ? <div className="op-workspaceBody" hidden={activeWorkspace !== "volatility"}>
-        {chain ? <VolatilityIntelligence chain={chain} language={language} active={activeWorkspace === "volatility"} /> : <div className="panel op-empty">{t("client_060")}</div>}
+        {known ? <VolatilityIntelligence chain={chain} language={language} active={activeWorkspace === "volatility"} /> : <div className="panel op-empty">{t("client_060")}</div>}
       </div> : null}
       {visited.includes("portfolio") ? <div className="op-workspaceBody" hidden={activeWorkspace !== "portfolio"}>
-        <OptionsPortfolio chain={chain} selected={trackedContract} language={language} onAnalyze={analyzeTracked} />
+        <OptionsPortfolio chain={known ? chain : null} selected={trackedContract} language={language} onAnalyze={analyzeTracked} />
       </div> : null}
 
       <p className={"op-disclaimer"}>

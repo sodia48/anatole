@@ -1,3 +1,4 @@
+import type { ChainStatus } from "@anatole/shared/options-chain";
 import { apiRequest } from "./base";
 
 export type OptionMarket = "tsx" | "commodities";
@@ -53,7 +54,7 @@ export type OptionContract = {
   delayed: boolean;
 };
 
-export type OptionChainSnapshot = {
+export type OptionChainSnapshot = ChainStatus & {
   market: OptionMarket;
   symbol: string;
   provider_symbol: string;
@@ -65,9 +66,9 @@ export type OptionChainSnapshot = {
   expirations: string[];
   contracts: OptionContract[];
   analytics: {
-    contract_count: number;
-    call_count: number;
-    put_count: number;
+    contract_count: number | null;
+    call_count: number | null;
+    put_count: number | null;
     call_volume: number | null;
     put_volume: number | null;
     call_open_interest: number | null;

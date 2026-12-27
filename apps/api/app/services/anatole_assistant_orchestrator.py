@@ -788,6 +788,8 @@ class AnatoleAssistantOrchestrator:
                     and all(item == symbol for item in explicit_symbols)):
                 try:
                     snapshot = await options_service.chain(market=market, symbol=symbol, expiration=expiration)
+                    if getattr(snapshot, "status", None) == "unavailable":
+                        raise ValueError("unverified inventory")
                     if snapshot.market != market or snapshot.symbol != symbol or snapshot.requested_expiration != expiration:
                         raise ValueError("chain identity mismatch")
                     sources = sorted({item.source for item in snapshot.source_statuses if item.status != "unavailable"})

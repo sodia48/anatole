@@ -1,3 +1,4 @@
+import type { ChainStatus } from "@anatole/shared/options-chain";
 export type OptionMarket = "tsx" | "commodities";
 export type OptionSide = "call" | "put";
 
@@ -52,9 +53,9 @@ export type OptionContract = {
 };
 
 export type OptionAnalytics = {
-  contract_count: number;
-  call_count: number;
-  put_count: number;
+  contract_count: number | null;
+  call_count: number | null;
+  put_count: number | null;
   call_volume: number | null;
   put_volume: number | null;
   call_open_interest: number | null;
@@ -65,7 +66,7 @@ export type OptionAnalytics = {
   max_pain_estimate: number | null;
 };
 
-export type OptionChainSnapshot = {
+export type OptionChainSnapshot = ChainStatus & {
   market: OptionMarket;
   symbol: string;
   provider_symbol: string;

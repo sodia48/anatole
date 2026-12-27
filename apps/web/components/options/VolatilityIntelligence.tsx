@@ -13,16 +13,16 @@ function value(number: number | null | undefined, digits = 2): string {
   return number != null && Number.isFinite(number) ? number.toFixed(digits) : "N/D";
 }
 
-function eventTiming(event: Event, expiry: string | undefined, language: "fr" | "en"): string {
+function eventTiming(event: Event, expiry: string | undefined, t: ReturnType<typeof useOptionsText>): string {
   if (!expiry) return "";
   const start = Date.parse(event.window_start);
   const end = Date.parse(event.window_end);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return "";
   const firstDay = new Date(start).toISOString().slice(0, 10);
   const lastDay = new Date(end).toISOString().slice(0, 10);
-  if (lastDay < expiry) return language === "fr" ? "fenêtre UTC avant la date d'échéance affichée" : "UTC window before the displayed expiry date";
-  if (firstDay > expiry) return language === "fr" ? "fenêtre UTC après la date d'échéance affichée" : "UTC window after the displayed expiry date";
-  return language === "fr" ? "date de l'événement proche de l'échéance, horaire à vérifier" : "event date near expiry, timing to be confirmed";
+  if (lastDay < expiry) return " · " + t("windowBefore");
+  if (firstDay > expiry) return " · " + t("windowAfter");
+  return " · " + t("windowNear");
 }
 
 type VolatilityView = "overview" | "smile" | "term" | "greeks" | "events";
@@ -103,7 +103,7 @@ export function VolatilityIntelligence({ chain, language, active }: { chain: Opt
       : currentEvents.status === "unavailable" || currentEvents.status === "loading" ? <p>{t("volatility_025")}</p>
       : currentEvents.events.length ? <ul>{currentEvents.events.map((event, index) => <li key={`${event.symbol}:${event.window_start}:${index}`}>
         {event.company} · {event.window_start} — {event.window_end} · {event.source}
-        {eventTiming(event, selected?.expiry, language) ? ` · ${eventTiming(event, selected?.expiry, language)}` : ""}
+        {eventTiming(event, selected?.expiry, t)}
         {event.time_is_estimated ? ` · ${t("volatility_026")}` : ""}
         {currentEvents.stale ? ` · ${t("volatility_027")}` : ""}
         {currentEvents.status === "partial" ? ` · ${t("volatility_028")}` : ""}
