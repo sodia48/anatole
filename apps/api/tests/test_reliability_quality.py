@@ -308,3 +308,20 @@ async def test_rate_without_fx_leg_never_relabels_dollars(monkeypatch):
     usd = session_quote_service._quote_from_result("US:NA", result(currency="USD", exchangeName="NYQ"))
     value = annotate(await fx.quote_to_cad(usd))
     assert value.price == 100 and value.currency == "USD" and not usable_cad(value)
+
+
+def test_ipo_retained_list_is_not_an_unverified_failure_or_new_observation():
+    from time import monotonic
+    from app.schemas.ipo_insiders import IpoSourceStatus
+
+    good = IpoSourceStatus(source="TMX", url="fixture", count=3, status="available")
+    outage = IpoSourceStatus(source="S-1", url="fixture", count=0, status="unavailable")
+    def summarize(feed):
+        return _cached_source(key="ipo", label="IPO", category="Feed", source="fixture",
+                              cached=object(), cached_at=monotonic(), ttl=600, detail="",
+                              count=3 + feed.count, feeds=[good, feed], official=True)
+    assert not summarize(outage).quality.fallback
+    old = summarize(outage.model_copy(update={"count": 12, "stale": True}))
+    assert old.status == "degraded" and old.quality.fallback and old.item_count == 15
+    assert old.quality.as_of is None and old.quality.freshness == "unknown"
+    assert not summarize(good).quality.fallback

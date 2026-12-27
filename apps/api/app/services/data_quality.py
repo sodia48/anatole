@@ -76,8 +76,10 @@ def _cached_source(
     expired = age is not None and ttl is not None and age > ttl
     states = [feed.status for feed in feeds]
     failed = bool(states) and all(s == "unavailable" for s in states)
-    impaired = any(s not in {"ok", "available"} for s in states)
-    fallback = expired or "stale" in states or (failed and count > 0)
+    # IPO keeps the failed provider status and flags its last verified list separately.
+    retained = any(getattr(feed, "stale", False) for feed in feeds)
+    impaired = retained or any(s not in {"ok", "available"} for s in states)
+    fallback = retained or expired or "stale" in states or (failed and count > 0)
     technical = "unknown"
     if failed:
         technical = "unavailable"

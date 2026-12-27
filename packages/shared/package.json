@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./basket": "./src/basket.ts",
+    "./ipo": "./src/ipo.ts",
     "./portfolio": "./src/portfolio.ts",
     "./heatmap": "./src/heatmap/index.ts",
     "./etf-xray": "./src/etf-xray.ts",
