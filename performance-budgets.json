@@ -38,7 +38,7 @@
   },
   "ceilings": {
     "web_js_largest_bytes": 435998,
-    "web_js_total_bytes": 2209777,
+    "web_js_total_bytes": 2220000,
     "web_public_largest_bytes": 65536,
     "web_public_total_bytes": 524288,
     "mobile_assets_largest_bytes": 1066543,

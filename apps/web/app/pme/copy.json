@@ -1,206 +1,1454 @@
 {
-  "duplicate_id": [
-    "Identifiant déjà utilisé",
-    "Duplicate ID"
+  "cJ build_a_week": [
+    "Créez un profil fictif ou restaurez un fichier. Renseignez l’encaisse de départ, les échéances et la date limite des prévisions. Aucun flux présumé.",
+    "Create a fictional profile or restore a file. Enter opening cash, dated items and forecast coverage. No flows assumed."
   ],
-  "currency_locked_after": [
-    "Devise verrouillée après saisie",
-    "Currency locked after entry"
-  ],
-  "full_unencrypted_json": [
-    "Sauvegarde JSON complète, non chiffrée. Le CSV du rapport ne restaure pas le profil. Import UTF-8, 500 Ko, 500 fiches. Séparateur ; et décimales , ou .",
-    "Full unencrypted JSON backup. Report CSV cannot restore a profile. UTF-8 import, 500 KB, 500 records. Semicolon delimiter, decimal comma or point."
-  ],
-  "confidential_backup": [
-    "Sauvegarde confidentielle",
-    "Confidential backup"
-  ],
-  "confidential_cash_csv": [
-    "Flux confidentiels CSV",
-    "Confidential cash CSV"
-  ],
-  "clear_this_workspace": [
-    "Effacer cet espace local ?",
-    "Clear this workspace?"
-  ],
-  "import_csv_or": [
-    "Importer CSV ou restaurer JSON",
-    "Import CSV or restore JSON"
-  ],
-  "synthetic_demo": [
-    "DÉMO SYNTHÉTIQUE",
-    "SYNTHETIC DEMO"
-  ],
-  "prototype_fictional_data": [
-    "Prototype · Données fictives uniquement. Mémoire de cet onglet, sans synchronisation. Sauvegardez avant de quitter.",
-    "Prototype · Fictional data only. Held in this tab, no sync. Back up before leaving."
-  ],
-  "replacement_preview": [
-    "Aperçu du remplacement",
-    "Replacement preview"
-  ],
-  "fictional_sample": [
-    "Exemple fictif",
-    "Fictional sample"
-  ],
-  "replace_this_entire": [
-    "Remplacer tout cet espace ?",
-    "Replace this entire workspace?"
-  ],
-  "hiring_uses_the": [
-    "Embauche : montant par personne à cette échéance. Équipement : l’amortissement ne modifie pas l’encaisse. ",
-    "Hiring uses the amount per person on this date. Depreciation does not change cash. "
-  ],
-  "required_blank_means": [
-    "* Obligatoire. Vide = inconnu. Montants en unités, 2 décimales. Un seul enregistrement par engagement, jamais un flux indépendant pour une facture liée.",
-    "* Required. Blank means unknown. Amounts in units, two decimals. Enter each commitment once. Do not duplicate linked invoices in separate cash flows."
-  ],
-  "remove_this_record": [
-    "Retirer cette fiche ?",
-    "Remove this record?"
-  ],
-  "build_a_week": [
-    "Construisez votre échéancier à 13 semaines. Un seul profil relie vos chiffres, votre marché et vos partenaires.",
-    "Build a 13-week cash plan. One profile connects financials, market and trading partners."
-  ],
-  "requested_approved_assumed": [
-    "Demandé / autorisé / disponible sous hypothèse",
-    "Requested / approved / assumed remaining"
-  ],
-  "before_interest_and": [
-    "Avant intérêts et remboursement",
-    "Before interest and repayment"
-  ],
-  "only_the_draw": [
-    "Seul le tirage change l’encaisse. Charges et investissements ponctuels à leur date. Aucun revenu ou coût induit automatiquement.",
-    "Only the draw changes cash. One-time costs and investments on their dates. No inferred sales or costs."
-  ],
-  "at_documented_closes": [
-    "Aux clôtures documentées",
-    "At documented closes"
-  ],
-  "peak_funding_gap": [
-    "Besoin maximal",
-    "Peak funding gap"
-  ],
-  "first_negative_period": [
-    "Première période négative",
-    "First negative period"
-  ],
-  "explore_financing": [
-    "Explorer le financement",
-    "Explore financing"
-  ],
-  "weekly_flows_the": [
-    "Point bas des semaines complètes, même en vue mensuelle. Minimum journalier inconnu.",
-    "Low across complete weeks, including in monthly view. Daily minimum unknown."
-  ],
-  "endofday_minimum_intraday": [
-    "Minimum de fin de journée. Les creux intrajournaliers restent inconnus.",
-    "End-of-day minimum. Intraday lows are unknown."
-  ],
-  "balances_are_unknown": [
-    "Après la dernière période documentée, les soldes restent inconnus.",
-    "Balances are unknown after the documented horizon."
-  ],
-  "undated_or_incomplete": [
-    "Engagements non datés ou incomplets",
-    "Undated or incomplete commitments"
-  ],
-  "cash_dashed_base": [
-    "Encaisse · base en pointillé, sélection en bleu et seuil en orange",
-    "Cash · dashed base, selected in blue and floor in orange"
-  ],
-  "close_opening_receipts": [
-    "Clôture = ouverture + entrées − sorties. Encaisse initiale",
-    "Close = opening + receipts − payments. Opening cash"
-  ],
-  "schedule_and_linked": [
-    "Échéancier et pièces liées",
-    "Schedule and linked records"
-  ],
-  "financial_statements_and": [
-    "Ratios et états",
-    "Financial statements and ratios"
-  ],
-  "balanced_statement": [
-    "Bilan équilibré",
-    "Balanced statement"
-  ],
-  "balance_not_verifiable": [
-    "Équilibre non vérifiable",
-    "Balance not verifiable"
-  ],
-  "na_for_missing": [
-    "N/D si base absente ou dénominateur non positif.",
-    "N/A for missing inputs or a non-positive denominator."
-  ],
-  "enter_a_financial": [
-    "Saisissez un exercice pour calculer les ratios.",
-    "Enter a financial period to calculate ratios."
-  ],
-  "ised_fiscal_incorporated": [
+  "dn ised_fiscal_incorporated": [
     "ISDE · Exercice 2024 · sociétés T2 · 30 000 à 5 000 000 CAD · taille mesurée par revenus. Pas de comparaison T1, de percentile ni de conversion interannuelle.",
     "ISED · Fiscal 2024 · incorporated T2 · CAD 30,000 to 5,000,000 · size by revenue. No T1 comparison, percentile or year conversion."
   ],
-  "public_extract_dated": [
+  "cn local": [
+    "PILOTE FICTIF",
+    "FICTIONAL PILOT"
+  ],
+  "bj executive": [
+    "Bureau du dirigeant",
+    "Owner’s desk"
+  ],
+  "welcome": [
+    "APERÇU · DONNÉES FICTIVES",
+    "PREVIEW · FICTIONAL DATA"
+  ],
+  "intro0": [
+    "Quelle décision prendre ce matin ?",
+    "What needs a decision this morning?"
+  ],
+  "intro1": [
+    "Comparez vos marges au secteur",
+    "Compare margins with your industry"
+  ],
+  "intro2": [
+    "Chiffrez le besoin avant de chercher une aide",
+    "Quantify the gap before exploring funding"
+  ],
+  "intro3": [
+    "Évaluez un décalage ou un investissement",
+    "Test a delay or an investment"
+  ],
+  "intro4": [
+    "Reliez les engagements aux flux",
+    "Connect commitments to cash"
+  ],
+  "cL shortfall": [
+    "Besoin à couvrir",
+    "Funding gap"
+  ],
+  "cM example": [
+    "Exemple sur 13 semaines · base en tirets et variante avec tirage en bleu. Huit semaines documentées.",
+    "13-week example · dashed baseline and blue draw scenario. Eight documented weeks."
+  ],
+  "cr migration": [
+    "Migration locale de v1 vers v2 à la confirmation",
+    "Local v1 to v2 migration on confirmation"
+  ],
+  "profile0": [
+    "Identité et activité",
+    "Business details"
+  ],
+  "profile1": [
+    "Horizon et trésorerie",
+    "Horizon and cash"
+  ],
+  "period0": [
+    "Période et source",
+    "Period and source"
+  ],
+  "period1": [
+    "Résultats",
+    "Income statement"
+  ],
+  "period2": [
+    "Bilan et dette",
+    "Balance sheet and debt"
+  ],
+  "period3": [
+    "Cycle d’exploitation",
+    "Operating cycle"
+  ],
+  "period4": [
+    "Point mort et flux",
+    "Break-even and cash flow"
+  ],
+  "order0": [
+    "Engagement",
+    "Commitment"
+  ],
+  "order1": [
+    "Suivi des livraisons",
+    "Delivery tracking"
+  ],
+  "order2": [
+    "Facture et solde",
+    "Invoice and outstanding amount"
+  ],
+  "order3": [
+    "Stock et délai",
+    "Inventory and lead time"
+  ],
+  "partner0": [
+    "Relation",
+    "Relationship"
+  ],
+  "partner1": [
+    "Besoin documenté",
+    "Documented need"
+  ],
+  "partner2": [
+    "Prochaine étape",
+    "Next step"
+  ],
+  "sale": [
+    "Variation signée des ventes",
+    "Signed change in sales"
+  ],
+  "saleHint": [
+    "Résultat = variation signée des ventes moins celle des coûts. Paiement des coûts à la date d’effet. Recette à la date de règlement. Saisir 0 si inchangé.",
+    "Profit = signed sales change less the change in costs. Costs paid on effective date, sales collected on settlement. Enter 0 if unchanged."
+  ],
+  "moveHint": [
+    "Seule la date de trésorerie de la pièce change.",
+    "Only the cash date of the source record changes."
+  ],
+  "creditHint": [
+    "Seul le tirage augmente l’encaisse et la dette. Intérêts constatés au remboursement. Sans échéance, résultat inconnu.",
+    "Only the draw increases cash and debt. Interest booked at repayment. Without repayment terms, profit is unknown."
+  ],
+  "hireHint": [
+    "Charge ponctuelle = effectif × (salaire + charges) + recrutement. Une fiche par date.",
+    "One payment = headcount × (salary + burden) + onboarding. One record per date."
+  ],
+  "assetHint": [
+    "Achat et entretien documenté décaissés. Saisir zéro si aucun entretien. Résultat diminué des charges et de l’amortissement saisis.",
+    "Purchase and documented maintenance paid. Enter zero for no maintenance. Profit reduced by recorded expenses and depreciation."
+  ],
+  "inHint": [
+    "Encaissement seul, effet sur le résultat inconnu.",
+    "Receipt only, income effect unknown."
+  ],
+  "outHint": [
+    "Décaissement seul, effet sur le résultat inconnu.",
+    "Payment only, income effect unknown."
+  ],
+  "fixedHint": [
+    "Charge fixe supplémentaire payée et passée en résultat à la date indiquée.",
+    "Additional fixed expense paid and recognized on this date."
+  ],
+  "variableHint": [
+    "Charge variable supplémentaire. Excluez les coûts déjà inclus dans un choc de ventes.",
+    "Additional variable expense. Exclude costs already included in a sales change."
+  ],
+  "cR model": [
+    "Écarts cumulés par rapport à la base à la dernière clôture couverte. Le résultat avant impôt mesure les effets documentés des hypothèses, hors activité de base. Chaque variante est indépendante.",
+    "Cumulative changes from baseline at the last covered close. Pre-tax income shows documented effects of assumptions alone. Each scenario is independent."
+  ],
+  "bl trough": [
+    "Point bas",
+    "Lowest close"
+  ],
+  "cash": [
+    "Encaisse",
+    "Cash"
+  ],
+  "cS profit": [
+    "Résultat avant impôt",
+    "Pre-tax income"
+  ],
+  "debt": [
+    "Dette",
+    "Debt"
+  ],
+  "cT assumptions": [
+    "Hypothèses datées",
+    "Dated assumptions"
+  ],
+  "cW floor": [
+    "Réserve",
+    "Reserve"
+  ],
+  "cX runway": [
+    "Autonomie avant déficit",
+    "Runway before deficit"
+  ],
+  "cY weeks": [
+    " sem.",
+    " wk"
+  ],
+  "ap days": [
+    " j",
+    " d"
+  ],
+  "horizon": [
+    "Sur l’horizon couvert",
+    "Within covered horizon"
+  ],
+  "c0 projection": [
+    "TRÉSORERIE PRÉVISIONNELLE",
+    "CASH FORECAST"
+  ],
+  "coverage": [
+    "Semaines documentées",
+    "Documented weeks"
+  ],
+  "c5 asof": [
+    "À L’OUVERTURE ·",
+    "AT OPENING ·"
+  ],
+  "c6 priorities": [
+    "Décisions prioritaires",
+    "Priority decisions"
+  ],
+  "c7 missing": [
+    "Vérifier le solde et la réserve",
+    "Check opening cash and reserve"
+  ],
+  "bn checkPlan": [
+    "Prévision quotidienne à compléter",
+    "Daily forecast incomplete"
+  ],
+  "c8 stress": [
+    "Réserve franchie",
+    "Reserve breached"
+  ],
+  "try": [
+    "Tester une solution",
+    "Test a response"
+  ],
+  "pay": [
+    "À payer",
+    "Payables"
+  ],
+  "collect": [
+    "À recevoir",
+    "Receivables"
+  ],
+  "stock": [
+    "Vérifier le stock",
+    "Review stock"
+  ],
+  "gross": [
+    "avant arrivages",
+    "before arrivals"
+  ],
+  "ledger": [
+    "Flux par période",
+    "Cash by period"
+  ],
+  "all": [
+    "Tout afficher",
+    "Show all"
+  ],
+  "dj prior": [
+    "Comparaison avec l’exercice précédent contigu de même durée ou deux années civiles complètes",
+    "Compare contiguous periods of equal length or two full calendar years"
+  ],
+  "dl ratio": [
+    "Indicateur",
+    "Measure"
+  ],
+  "dm formula": [
+    "Formule",
+    "Formula"
+  ],
+  "final": [
+    "Définitif",
+    "Final"
+  ],
+  "draft": [
+    "Provisoire",
+    "Draft"
+  ],
+  "dp company": [
+    "Entreprise",
+    "Company"
+  ],
+  "dq cohort": [
+    "Groupe",
+    "Cohort"
+  ],
+  "dx record": [
+    "Extrait consulté, statut actuel non vérifié",
+    "Extract reviewed, current status unverified"
+  ],
+  "dz checks": [
+    "À valider sur la fiche officielle · territoire, dépenses, cumul et date limite",
+    "Check region, expenses, stacking and deadline with the official source"
+  ],
+  "aR orders": [
+    "Commandes",
+    "Orders"
+  ],
+  "dF ageing": [
+    "Âge des soldes en jours",
+    "Ageing in days"
+  ],
+  "invoice": [
+    "Factures",
+    "Invoices"
+  ],
+  "current": [
+    "À échoir",
+    "Not overdue"
+  ],
+  "dH ageNote": [
+    "Factures liées seulement. La dernière ligne compte les pièces sans solde ou échéance. Les arriérés restent hors du plan jusqu’à la saisie d’une date de règlement.",
+    "Linked invoices only. Last row counts missing amounts or dates. Enter a settlement date to include arrears in the plan."
+  ],
+  "partnerHelp": [
+    "Créez un partenaire fictif avant de lier une commande.",
+    "Create a fictional partner before linking an order."
+  ],
+  "ab check_input": [
+    "Vérifiez la saisie",
+    "Check input"
+  ],
+  "edit": [
+    "Modifier",
+    "Edit"
+  ],
+  "ak print": [
+    "Imprimer",
+    "Print"
+  ],
+  "al clear": [
+    "Effacer",
+    "Clear"
+  ],
+  "cs records": [
+    "fiches",
+    "records"
+  ],
+  "cancel": [
+    "Annuler",
+    "Cancel"
+  ],
+  "ct confirm": [
+    "Confirmer",
+    "Confirm"
+  ],
+  "save": [
+    "Enregistrer",
+    "Save"
+  ],
+  "cz remove": [
+    "Supprimer",
+    "Remove"
+  ],
+  "cN staff": [
+    " personnes",
+    " staff"
+  ],
+  "13_weeks": [
+    "13 semaines",
+    "13 weeks"
+  ],
+  "12_months": [
+    "12 mois",
+    "12 months"
+  ],
+  "start": [
+    "Début",
+    "Start"
+  ],
+  "de receipts": [
+    "Entrées",
+    "Receipts"
+  ],
+  "df payments": [
+    "Sorties",
+    "Payments"
+  ],
+  "b6 base": [
+    "Référence",
+    "Baseline"
+  ],
+  "scenario": [
+    "Variante",
+    "Scenario"
+  ],
+  "confirmed": [
+    "Confirmé",
+    "Confirmed"
+  ],
+  "forecast": [
+    "Prévision",
+    "Forecast"
+  ],
+  "pp": [
+    " pt",
+    " pp"
+  ],
+  "need": [
+    "Besoin",
+    "Need"
+  ],
+  "ao all_label": [
+    "Tous",
+    "All"
+  ],
+  "support": [
+    "Soutien",
+    "Support"
+  ],
+  "dy unverified": [
+    "Non vérifié",
+    "Unverified"
+  ],
+  "c9 overdue": [
+    "En retard",
+    "Overdue"
+  ],
+  "dI complete": [
+    "Complète",
+    "Complete"
+  ],
+  "remaining": [
+    "Solde",
+    "Remaining"
+  ],
+  "dJ to_ship": [
+    "À expédier",
+    "To ship"
+  ],
+  "payable": [
+    "À payer",
+    "Payable"
+  ],
+  "receivable": [
+    "À recevoir",
+    "Receivable"
+  ],
+  "profile": [
+    "Profil",
+    "Profile"
+  ],
+  "tab0": [
+    "Diagnostic",
+    "Overview"
+  ],
+  "tab1": [
+    "Secteur",
+    "Industry"
+  ],
+  "tab2": [
+    "Financement",
+    "Financing"
+  ],
+  "tab3": [
+    "Simulateur",
+    "Scenarios"
+  ],
+  "tab4": [
+    "Partenaires 360",
+    "Partners 360"
+  ],
+  "cV partial": [
+    "Engagements exclus",
+    "Excludes commitments"
+  ],
+  "none": [
+    "Aucune sur la période",
+    "None in period"
+  ],
+  "baseline": [
+    "Clôtures documentées en bleu, réserve en orange si renseignée.",
+    "Blue shows documented closes. Orange shows reserve if supplied."
+  ],
+  "dG missingCount": [
+    "Incomplètes (n)",
+    "Incomplete (n)"
+  ],
+  "dd trace": [
+    "Sélectionnez une date pour voir les pièces",
+    "Select a date to see source records"
+  ],
+  "cP daily": [
+    "Solde prévu",
+    "Projected close"
+  ],
+  "cQ several": [
+    "Plusieurs flux",
+    "Multiple flows"
+  ],
+  "stockNeeded": [
+    "Renseigner le stock, la demande quotidienne et le délai en jours",
+    "Enter stock, daily demand and lead time in days"
+  ],
+  "duplicate": [
+    "Identifiant déjà utilisé",
+    "Duplicate ID"
+  ],
+  "currencyLock": [
+    "Devise verrouillée après saisie",
+    "Currency locked after entry"
+  ],
+  "ag jsonNotice": [
+    "JSON confidentiel non chiffré. Registre seul v2, avec plan v4, avec CRM v5, avec données commerciales étendues v6. Conservez séparément votre sauvegarde antérieure. CSV et registre de 500 ko maximum, 500 fiches. Sauvegarde complète jusqu’à 1 Mo. UTF-8, séparateur point-virgule, décimales , ou . Le CSV du rapport ne restaure pas un profil. Aucune donnée réelle.",
+    "Unencrypted confidential JSON. Ledger only v2, with plan v4, with CRM v5, with extended sales data v6. Keep your prior backup separately. CSV and ledger up to 500 KB, 500 records. Full backup up to 1 MB. UTF-8, semicolon delimiter, decimal comma or point. Report CSV cannot restore a profile. No real data."
+  ],
+  "ai backup": [
+    "Sauvegarde confidentielle",
+    "Confidential backup"
+  ],
+  "aj exportCsv": [
+    "Flux confidentiels CSV",
+    "Confidential cash CSV"
+  ],
+  "am clearPrompt": [
+    "Effacer cet espace local ?",
+    "Clear this workspace?"
+  ],
+  "an importFile": [
+    "Importer CSV ou restaurer JSON",
+    "Import CSV or restore JSON"
+  ],
+  "demo": [
+    "CAS FICTIF",
+    "FICTIONAL CASE"
+  ],
+  "privacy": [
+    "Données fictives en mémoire uniquement. Sauvegardez avant de quitter.",
+    "Fictional data in memory only. Back up before leaving."
+  ],
+  "co preview": [
+    "Aperçu du remplacement",
+    "Replacement preview"
+  ],
+  "sample": [
+    "Exemple fictif",
+    "Fictional sample"
+  ],
+  "ac replacePrompt": [
+    "Remplacer tout cet espace ?",
+    "Replace this entire workspace?"
+  ],
+  "cx required": [
+    "* Obligatoire. Vide = inconnu. Montants en unités, 2 décimales. Un seul enregistrement par engagement, jamais un flux indépendant pour une facture liée.",
+    "* Required. Blank means unknown. Amounts in units, two decimals. Enter each commitment once. Do not duplicate linked invoices in separate cash flows."
+  ],
+  "cA removePrompt": [
+    "Retirer cette fiche ?",
+    "Remove this record?"
+  ],
+  "cU creditTerms": [
+    "Demandé / autorisé / disponible sous hypothèse",
+    "Requested / approved / assumed remaining"
+  ],
+  "aa noInterest": [
+    "Avant intérêts et remboursement",
+    "Before interest and repayment"
+  ],
+  "gap": [
+    "Besoin maximal",
+    "Peak funding gap"
+  ],
+  "c1 deficit": [
+    "Premier déficit",
+    "First deficit"
+  ],
+  "ad funding": [
+    "Explorer le financement",
+    "Explore financing"
+  ],
+  "c2 weekly": [
+    "Point bas des semaines complètes, même en vue mensuelle. Minimum journalier inconnu.",
+    "Low across complete weeks, including in monthly view. Daily minimum unknown."
+  ],
+  "c3 dailyLimit": [
+    "Minimum de fin de journée. Les creux intrajournaliers restent inconnus.",
+    "End-of-day minimum. Intraday lows are unknown."
+  ],
+  "c4 horizonNote": [
+    "Après la dernière période documentée, les soldes restent inconnus.",
+    "Balances are unknown after the documented horizon."
+  ],
+  "cO skipped": [
+    "Prévision partielle. Vérifiez le solde et les dates des engagements exclus",
+    "Partial forecast. Check the balance and dates of excluded commitments"
+  ],
+  "legend": [
+    "Encaisse · base en pointillé, sélection en bleu et seuil en orange",
+    "Cash · dashed base, selected in blue and floor in orange"
+  ],
+  "bridge": [
+    "Tester un règlement le ",
+    "Test payment on "
+  ],
+  "schedule": [
+    "Échéancier et pièces liées",
+    "Schedule and linked records"
+  ],
+  "dg statements": [
+    "Ratios et états",
+    "Financial statements and ratios"
+  ],
+  "dh balanced": [
+    "Bilan équilibré",
+    "Balanced statement"
+  ],
+  "di unverifiedBS": [
+    "Équilibre non vérifiable",
+    "Balance not verifiable"
+  ],
+  "dk noRatio": [
+    "N/D si base absente ou dénominateur non positif.",
+    "N/A for missing inputs or a non-positive denominator."
+  ],
+  "cZ addPeriod": [
+    "Saisissez un exercice pour calculer les ratios.",
+    "Enter a financial period to calculate ratios."
+  ],
+  "do vintage": [
     "Sélection publique du 25 décembre 2026. Couverture pilote de 16 codes. Effectif et cote de qualité par cellule non fournis. Les quartiles sont des groupes de revenus.",
     "Public extract dated Dec 25, 2026. Pilot coverage of 16 codes. No per-cell count or quality grade. Quartiles group businesses by revenue."
   ],
-  "business_group_gap": [
-    "Entreprise / groupe. Écart",
-    "Business / group. Gap"
+  "dr spread": [
+    "Entreprise en bleu / groupe en gris. Écart",
+    "Business in blue / cohort in grey. Gap"
   ],
-  "incompatible_or_missing": [
+  "ds noPeer": [
     "Groupe incompatible ou absent du pilote. Vérifiez le code, le territoire, le statut et l’exercice civil 2024.",
     "Incompatible or missing pilot cohort. Check code, region, status and calendar year 2024."
   ],
-  "compare_explicitly_with": [
+  "dt canada": [
     "Comparer explicitement au Canada",
     "Compare explicitly with Canada"
   ],
-  "ised_source_open": [
+  "du ised": [
     "Source ISDE · licence ouverte",
     "ISED source · Open Government Licence"
   ],
-  "peak_need_base": [
-    "Besoin maximal, base / hypothèse",
-    "Peak need, base / scenario"
+  "dv baseGap": [
+    "Besoin maximal documenté · base / hypothèse",
+    "Documented peak need · baseline / scenario"
   ],
-  "july_directory_check": [
+  "dw directory": [
     "Guide historique de juillet 2025. Statut, admissibilité, cumul, dépenses et échéances à vérifier auprès de chaque organisme. Aucune promesse d’aide ou demande transmise.",
     "July 2025 directory. Check status, eligibility, stacking, expenses and deadlines with each agency. No funding guarantee or application sent."
   ],
-  "check_official_page": [
+  "dA official": [
     "Vérifier la fiche",
     "Check official page"
   ],
-  "if_no_option": [
+  "dB noMatch": [
     "Si aucune piste ne correspond, élargissez les filtres. À préparer : budget, plan et états financiers.",
     "If no option appears, broaden filters. Prepare a budget, plan and financials."
   ],
-  "private_identities_independent": [
+  "dE identities": [
     "Identités privées sans lien boursier. Seul le solde daté entre au plan. Saisir zéro si aucun acompte. Les quantités ne déclenchent aucun paiement.",
     "Private identities independent of public listings. Only dated balances enter the plan. Enter zero for no deposit. Quantities never trigger payments."
   ],
-  "accepted_ordered": [
+  "accepted": [
     "Accepté / commandé",
     "Accepted / ordered"
   ],
-  "missing_rejected": [
+  "dK losses": [
     "Manquants / refusés",
     "Missing / rejected"
   ],
-  "potential_gross_need": [
+  "dL reorder": [
     "Besoin brut à étudier",
     "Potential gross need"
   ],
-  "demand_lead_time": [
+  "reorderRule": [
     "Demande × délai − stock, avant arrivages",
     "Demand × lead time − stock, before arrivals"
   ],
-  "exploration_only_no": [
+  "dM disclaimer": [
     "Outil exploratoire sans conseil financier, accès bancaire, commande ni transmission à un tiers.",
     "Exploration only. No financial advice, banking access, order placement or third-party submission."
+  ],
+  "ae exampleBook": [
+    "Démo",
+    "Demo"
+  ],
+  "af files": [
+    "Fichiers",
+    "Files"
+  ],
+  "ah template": [
+    "Modèle CSV",
+    "CSV template"
+  ],
+  "cq validFile": [
+    "Fichier vérifié",
+    "Validated file"
+  ],
+  "cK tryDemo": [
+    "Explorer la démo",
+    "Explore demo"
+  ],
+  "newProfile": [
+    "Créer le profil",
+    "Create profile"
+  ],
+  "outside": [
+    "Hors province",
+    "Outside province"
+  ],
+  "delivery": [
+    "À suivre",
+    "Track delivery"
+  ],
+  "duplicateRef": [
+    "Référence déjà utilisée. Modifiez la commande liée ou vérifiez le numéro de facture, même si les majuscules diffèrent.",
+    "Reference already used. Edit the linked order or check the invoice number. Letter case does not distinguish references."
+  ],
+  "duplicateCash": [
+    "Solde déjà prévu par la commande. Vérifiez le flux et sa référence.",
+    "The order already includes this balance. Review the cash entry and its reference."
+  ],
+  "size": [
+    "La sauvegarde complète dépasse 500 Ko. Réduisez le volume avant de valider.",
+    "The full backup exceeds 500 KB. Reduce the data before saving."
+  ],
+  "da noDue": [
+    "Échéance inconnue",
+    "Due date unknown"
+  ],
+  "db enterDue": [
+    "Ajouter l’échéance pour prévoir le solde",
+    "Enter a due date to forecast the balance"
+  ],
+  "dc enterPaid": [
+    "Indiquer le montant réglé (0 si aucun) et l’échéance",
+    "Enter the amount paid (0 if none) and the due date"
+  ],
+  "orderHint": [
+    "Un seul ID par commande. Liez la facture ici et indiquez 0 si aucun acompte n’a été payé. Ne créez pas de flux séparé.",
+    "Use one ID per order. Link its invoice here and enter 0 if no deposit was paid. Do not add a separate cash entry."
+  ],
+  "flowHint": [
+    "Ne ressaisissez pas le solde d’une commande déjà prévue.",
+    "Do not repeat a balance already scheduled through an order."
+  ],
+  "target": [
+    "Choisissez un flux ou une commande avec échéance. Le report doit respecter la date de commande et ne pas répéter le même scénario.",
+    "Select a cash entry or order with a due date. Do not move it before its order date or repeat it in one scenario."
+  ],
+  "due": [
+    "Précisez le montant déjà réglé (0 si aucun) et une échéance à partir de la commande.",
+    "Enter the amount already paid (0 if none) and a due date on or after the order."
+  ],
+  "paid": [
+    "Vérifiez l’acompte et la date de commande par rapport à l’ouverture.",
+    "Check the deposit and the order date against the opening date."
+  ],
+  "id": [
+    "Vérifiez les identifiants uniques, sans espaces, sur 48 caractères au plus.",
+    "Check for unique IDs without spaces, up to 48 characters."
+  ],
+  "today": [
+    "Aujourd’hui",
+    "Today"
+  ],
+  "cH tryDay": [
+    "Essayer la démo",
+    "Try the demo"
+  ],
+  "guide": [
+    "Testez le cas d’un studio qui doit payer son fournisseur avant d’être payé.",
+    "Try a studio’s cash squeeze when a vendor must be paid before a customer pays."
+  ],
+  "ca explain": [
+    "Solde de fin de journée, hors décalages intrajournaliers.",
+    "Daily closes only. Intraday shortfalls may differ."
+  ],
+  "review": [
+    "Comparer les options",
+    "Compare options"
+  ],
+  "cl rule": [
+    "Priorité au meilleur point bas, puis au solde à la première rupture et à la dette la plus faible. Un levier par type. Frais inconnus exclus.",
+    "Ranked by highest low, then balance at first shortfall, then lowest debt. One lever per type. Unknown fees excluded."
+  ],
+  "lag": [
+    "Si le paiement arrive un jour après",
+    "If payment arrives one day late"
+  ],
+  "defer": [
+    "Reporter le règlement",
+    "Defer payment"
+  ],
+  "draw": [
+    "Simuler le tirage",
+    "Model a draw"
+  ],
+  "bp collectNow": [
+    "Avancer l’encaissement",
+    "Collect earlier"
+  ],
+  "bU checkProof": [
+    "Preuve requise",
+    "Evidence needed"
+  ],
+  "win": [
+    "Premier au classement",
+    "Top ranked"
+  ],
+  "cg minClose": [
+    "Creux",
+    "Low"
+  ],
+  "ce cashOnly": [
+    "Un report ne crée pas de bénéfice. Un tirage augmente la dette.",
+    "Timing changes do not create profit. A draw adds debt."
+  ],
+  "bX nextAct": [
+    "Suivre",
+    "Track"
+  ],
+  "track": [
+    "Renseignez l’action, le statut, le responsable et la date du contrôle.",
+    "Enter a task, status, owner and review date."
+  ],
+  "evidence": [
+    "Justificatif requis aux stades documenté et terminé uniquement. Date et effet constatés à la clôture de l’action uniquement.",
+    "Evidence required only for documented and done. Observed date and amount only for done."
+  ],
+  "cu tracking": [
+    "Suivi privé",
+    "Private follow-up"
+  ],
+  "cm noLever": [
+    "Dans le simulateur, indiquez une preuve requise pour un décalage ou un tirage disponible qui couvre cette date. Aucun accord présumé.",
+    "In the simulator, enter an evidence requirement for a date shift or available draw covering this date. No agreement assumed."
+  ],
+  "bW released": [
+    "Prévu / constaté hors registre",
+    "Planned / reported off ledger"
+  ],
+  "bV atRisk": [
+    "Après la rupture",
+    "After the breach"
+  ],
+  "watch": [
+    "À contrôler",
+    "Verify"
+  ],
+  "off": [
+    "Suivi local, sans envoi ni règlement.",
+    "Local tracking only. No instructions or payments."
+  ],
+  "bS missingDay": [
+    "Clôture journalière N/D. Vérifiez le solde, les dates, les acomptes et la précision du plan.",
+    "Daily close unavailable. Check opening cash, dates, deposits and plan frequency."
+  ],
+  "cf pickRow": [
+    "Choisissez un scénario.",
+    "Choose a scenario."
+  ],
+  "cv docNeed": [
+    "Fixez un contrôle avant le déficit. Sans preuve, gardez la référence.",
+    "Set a review before the shortfall. Without evidence, use the baseline."
+  ],
+  "cd planB": [
+    "Sans accord, sécuriser",
+    "Without agreement, secure"
+  ],
+  "b5 openingCash": [
+    "Encaisse initiale",
+    "Opening cash"
+  ],
+  "ch Aleg": [
+    "Client",
+    "Client"
+  ],
+  "ci Bleg": [
+    "Report",
+    "Defer"
+  ],
+  "cj Cleg": [
+    "Dette +",
+    "Debt +"
+  ],
+  "cw inert": [
+    "Suivi déclaratif. Aucune opération sur la trésorerie.",
+    "Self-reported tracking. No cash transaction."
+  ],
+  "b1 unmet": [
+    "Hypothèse non réalisée à temps. Revoir la couverture.",
+    "Assumption not met on time. Recheck cover."
+  ],
+  "ck frozen": [
+    "Scénario initial uniquement",
+    "Original scenario only"
+  ],
+  "bQ noBreach": [
+    "Aucun découvert prévu aux clôtures documentées.",
+    "No overdraft projected at documented closes."
+  ],
+  "cc dayTask": [
+    "À confirmer d’ici le",
+    "Confirm by"
+  ],
+  "dC fundingSource": [
+    "Outil de recherche d’aide aux entreprises · LGO",
+    "Business Benefits Finder · OGL"
+  ],
+  "desk": [
+    "Prévision de trésorerie",
+    "Cash forecast"
+  ],
+  "b4 secure": [
+    "à sécuriser",
+    "to secure"
+  ],
+  "bT levels": [
+    "Soldes aux dates de mouvement, en paliers",
+    "Stepped balances on transaction dates"
+  ],
+  "cb journal": [
+    "Décisions du jour",
+    "Today’s decisions"
+  ],
+  "b7 under": [
+    "Il manquerait",
+    "Shortfall of"
+  ],
+  "b8 onDay": [
+    "le",
+    "on"
+  ],
+  "b9 captionDue": [
+    "Opérations de référence",
+    "Baseline transactions"
+  ],
+  "cp planPreview": [
+    "Remplacement complet • objectifs / missions / profils",
+    "Full replacement • goals / tasks / profiles"
+  ],
+  "cG tryStudio": [
+    "Essayer Studio Ardoise",
+    "Try Studio Ardoise"
+  ],
+  "cB welcomeQuestion": [
+    "Par quoi commencer ce matin ?",
+    "Where should I start today?"
+  ],
+  "welcomeHint": [
+    "Créez une entreprise fictive avec une date, une devise et un solde de départ si vous le connaissez.",
+    "Start a fictional company with a date, a currency and an opening balance if known."
+  ],
+  "cC takeStock": [
+    "Faire le point",
+    "Review my cash"
+  ],
+  "teamDemo": [
+    "Objectifs & Exécution",
+    "Goals & Execution"
+  ],
+  "studioHint": [
+    "Suivez les ventes et répartissez le travail de l’équipe.",
+    "Track sales and plan the team’s work."
+  ],
+  "cI otherExample": [
+    "Exemple avancé sur 13 semaines",
+    "Advanced 13-week example"
+  ],
+  "bk cashOnHand": [
+    "Argent disponible",
+    "Available cash"
+  ],
+  "bY nextRisk": [
+    "Premier solde négatif prévu à la clôture",
+    "First projected negative closing balance"
+  ],
+  "bZ consider": [
+    "À examiner sous conditions",
+    "Options to check"
+  ],
+  "b0 reviewDue": [
+    "Vérifiez les paiements à cette date avant de tester un report.",
+    "Review payments on that date before testing a deferral."
+  ],
+  "b3 solutions": [
+    "Voir mes solutions",
+    "See my options"
+  ],
+  "bo reviewPlan": [
+    "Examiner mes prévisions",
+    "Review forecast"
+  ],
+  "bR coveredUntil": [
+    "Jusqu’au",
+    "Through"
+  ],
+  "aq reportDetail": [
+    "Diagnostic complet · Prévisions, factures et indicateurs",
+    "Full overview · Forecasts, invoices and indicators"
+  ],
+  "b2 closeSolutions": [
+    "Fermer mes solutions",
+    "Close my options"
+  ],
+  "relations": [
+    "Mes relations",
+    "My relationships"
+  ],
+  "a7 opps": [
+    "Mes opportunités",
+    "My opportunities"
+  ],
+  "bz followUps": [
+    "À suivre",
+    "Follow-ups"
+  ],
+  "bJ findContact": [
+    "Chercher par nom ou alias",
+    "Search by name or alias"
+  ],
+  "byRole": [
+    "Rôle",
+    "Role"
+  ],
+  "bC newContact": [
+    "Ajouter une relation",
+    "Add a relationship"
+  ],
+  "bD newOffer": [
+    "Ajouter une opportunité",
+    "Add an opportunity"
+  ],
+  "aU createOrder": [
+    "Préparer la commande",
+    "Prepare order"
+  ],
+  "bF addNote": [
+    "Noter un échange",
+    "Log an interaction"
+  ],
+  "bG touches": [
+    "Historique des échanges",
+    "Interaction history"
+  ],
+  "bM crmDue": [
+    "Échéances classées de la plus proche à la plus lointaine",
+    "Ordered by due date, earliest first"
+  ],
+  "aM notAssigned": [
+    "Sans responsable",
+    "Unassigned"
+  ],
+  "bL crmPrivacy": [
+    "Alias fictifs uniquement. Aucune prise de contact.",
+    "Fictional aliases only. No outreach."
+  ],
+  "ownContact": [
+    "Ajouter le rôle à la fiche existante, ou préciser le nom si les deux organisations sont distinctes.",
+    "Add this role to the existing record or distinguish the two organizations by name."
+  ],
+  "crmLink": [
+    "Vérifiez la relation, la devise et le devis gagné. Un devis ne peut être lié qu’à une commande sortante.",
+    "Check the relationship, currency and won quote. A quote can link to only one outbound order."
+  ],
+  "crmAction": [
+    "Indiquez la prochaine action avec son échéance. La raison de perte est réservée aux opportunités perdues.",
+    "Enter a next step and its due date together. Loss reasons only apply to lost opportunities."
+  ],
+  "aN crmData": [
+    "Informations complémentaires",
+    "Additional information"
+  ],
+  "bK crmEmpty": [
+    "Aucun résultat pour cette sélection.",
+    "No results for this selection."
+  ],
+  "bB crmCreate": [
+    "Commencez par une fiche. Vous pourrez ensuite y ajouter un devis et planifier une relance.",
+    "Start with one record. Then add a quote and plan a follow-up."
+  ],
+  "a3 crmPotential": [
+    "Potentiel brut ouvert",
+    "Open pipeline"
+  ],
+  "bi crmSeparate": [
+    "Montants connus par devise, sans conversion. Une vente gagnée ne crée ni revenu ni encaissement.",
+    "Known amounts by currency, no conversion. Winning a deal records neither revenue nor cash."
+  ],
+  "a4 crmUnknown": [
+    "Montants inconnus",
+    "Unknown amounts"
+  ],
+  "a2 crmNone": [
+    "Aucune relance planifiée. Ajoutez une prochaine action à une fiche ou à une opportunité.",
+    "No scheduled follow-ups. Add a next step to a relationship or opportunity."
+  ],
+  "bO crmLater": [
+    "Plus tard",
+    "Later"
+  ],
+  "bN crmWeek": [
+    "Cette semaine",
+    "This week"
+  ],
+  "crmFollow": [
+    "Prochaine relance",
+    "Next follow-up"
+  ],
+  "au crmPlan": [
+    "Préparer une mission de relance",
+    "Prepare a follow-up task"
+  ],
+  "aK crmNoGoal": [
+    "Créez un objectif et déclarez les compétences de votre équipe dans Objectifs et exécution.",
+    "Create a goal and declare team skills in Goals & execution."
+  ],
+  "av crmGoal": [
+    "Objectif",
+    "Goal"
+  ],
+  "aw crmSkill": [
+    "Compétence nécessaire",
+    "Required skill"
+  ],
+  "ax crmHours": [
+    "Effort en heures",
+    "Effort in hours"
+  ],
+  "aH crmPropose": [
+    "Créer une mission non attribuée",
+    "Create unassigned task"
+  ],
+  "aA crmCheck": [
+    "Vérifier les disponibilités",
+    "Check availability"
+  ],
+  "bA crmStudy": [
+    "Date d’étude",
+    "Study date"
+  ],
+  "aG crmManual": [
+    "Confirmez le responsable dans Objectifs et exécution. Aucune heure réservée ici.",
+    "Confirm the assignee in Goals & execution. No hours reserved here."
+  ],
+  "aJ crmBlocked": [
+    "Vérifiez les heures, les jours ouvrés, la période de l’objectif et les compétences déclarées.",
+    "Check hours, working days, goal period and declared skills."
+  ],
+  "aC crmFree": [
+    "h disponibles",
+    "h available"
+  ],
+  "aB crmNoSkill": [
+    "Compétence non déclarée",
+    "Skill not declared"
+  ],
+  "aE crmShort": [
+    "Capacité insuffisante",
+    "Insufficient time"
+  ],
+  "aF crmMismatch": [
+    "Vérification nécessaire",
+    "Review needed"
+  ],
+  "ar crmCommitted": [
+    "Mission liée • Gestion et attribution dans Objectifs et exécution",
+    "Linked task • Review and assign in Goals & execution"
+  ],
+  "aT crmFx": [
+    "La devise du devis diffère de celle du profil. Conversion indisponible.",
+    "Quote currency differs from workspace currency. Conversion unavailable."
+  ],
+  "dD crmCommitment": [
+    "Commandes et soldes à l’ouverture",
+    "Orders and opening balances"
+  ],
+  "dealHint": [
+    "Précisez une action et sa date ensemble. La valeur reste potentielle, même après signature.",
+    "Enter a next step and date together. A signed quote still does not record cash."
+  ],
+  "touchHint": [
+    "Consignez un échange fictif déjà effectué. N’ajoutez aucune coordonnée réelle.",
+    "Log a completed fictional interaction. Do not enter real contact information."
+  ],
+  "aliasConsent": [
+    "Confirmez le consentement fictif pour conserver cet alias ou retirez les deux champs.",
+    "Confirm fictional consent to retain this alias or clear both fields."
+  ],
+  "crmDate": [
+    "Vérifiez l’étape et la date effective. Ni clôture ni échange après la date d’étude.",
+    "Check the stage and actual date. No closes or interactions after the study date."
+  ],
+  "crmDuplicate": [
+    "La fiche comporte déjà ce devis, cet échange ou ce contrat.",
+    "This quote, interaction or contract is already on file."
+  ],
+  "bI crmOrders": [
+    "Commandes et livraisons",
+    "Orders and deliveries"
+  ],
+  "bE crmNeeds": [
+    "Besoin déclaré",
+    "Stated need"
+  ],
+  "aQ crmLost": [
+    "Motif",
+    "Reason"
+  ],
+  "crmFuture": [
+    "Clôture prévue",
+    "Expected close"
+  ],
+  "as crmTaskDone": [
+    "Vérifiez aussi la mission liée. La clôture ne la modifie pas.",
+    "Review the linked task too. Closing the deal leaves it unchanged."
+  ],
+  "at crmTeam": [
+    "Objectifs et exécution",
+    "Goals & execution"
+  ],
+  "aP crmHistory": [
+    "Relance prévue avant clôture",
+    "Follow-up planned before close"
+  ],
+  "aV crmKnown": [
+    "Aucune opportunité ouverte",
+    "No open opportunities"
+  ],
+  "aD crmMatch": [
+    "Disponible sur cette période",
+    "Available in this window"
+  ],
+  "aI crmNoMatch": [
+    "Aucune disponibilité confirmée. Révisez la charge ou l’échéance.",
+    "No confirmed capacity. Review hours or due date."
+  ],
+  "crmLinked": [
+    "Ce lien est conservé. Vérifiez la commande et la relation déjà associées.",
+    "This link is retained. Check the existing order and relationship."
+  ],
+  "partnerHint": [
+    "Un nom fictif et un ou plusieurs rôles. Ajoutez un alias uniquement avec consentement. Pour un besoin, précisez la date et la source.",
+    "One fictional name with one or more roles. Add an alias only with consent. Include date and source for any stated need."
+  ],
+  "bP crmSchedule": [
+    "Cette échéance vient du solde à l’ouverture. Vérifiez le règlement avant de relancer.",
+    "Based on opening balances. Check payment before following up."
+  ],
+  "cF trySales": [
+    "Essayer le cockpit commercial",
+    "Try the sales cockpit"
+  ],
+  "renew": [
+    "Renouvellement",
+    "Renewal"
+  ],
+  "ba addContract": [
+    "+ Contrat",
+    "+ Contract"
+  ],
+  "contractHint": [
+    "Une référence fictive par contrat et par relation. Saisissez la date limite de décision prévue au contrat.",
+    "One fictional reference per relationship and contract. Use the decision deadline in the agreement."
+  ],
+  "basis": [
+    "Pour une vente, associez coût direct total et justificatif. Laissez les deux vides si inconnus.",
+    "For a sale enter total direct cost with its reference. Leave both blank if unknown."
+  ],
+  "urgent": [
+    "à traiter au plus tard aujourd’hui",
+    "due or overdue"
+  ],
+  "a8 reviewDeal": [
+    "Examiner le contrat",
+    "Review contract"
+  ],
+  "a9 noContract": [
+    "Aucune décision de renouvellement en attente.",
+    "No pending renewal decision."
+  ],
+  "bb unpaid": [
+    "Vente à suivre · solde à l’ouverture",
+    "Order in focus · opening balance due"
+  ],
+  "left": [
+    "Reste à livrer",
+    "Left to deliver"
+  ],
+  "bd grossDeal": [
+    "Marge brute sur commande",
+    "Order gross margin"
+  ],
+  "tie": [
+    "Vérifier le solde et la marge",
+    "Check balance and margin"
+  ],
+  "aX deposit": [
+    "Acompte affecté",
+    "Applied deposit"
+  ],
+  "direct": [
+    "Coût direct",
+    "Direct cost"
+  ],
+  "aZ marginRule": [
+    "Montant total moins coût direct documenté de la commande entière. Hors frais généraux. Confirmer le règlement avant toute relance.",
+    "Full order value less documented direct cost, before overhead. Verify payment before any follow-up."
+  ],
+  "be noSale": [
+    "Aucune commande client saisie.",
+    "No sales order recorded."
+  ],
+  "bg bookings": [
+    "Devis gagnés",
+    "Won quotes"
+  ],
+  "bh noDate": [
+    "Clôtures sans date exclues",
+    "Undated closes excluded"
+  ],
+  "ay labor": [
+    "Coût direct prévu de la mission",
+    "Planned direct task cost"
+  ],
+  "az sourceCost": [
+    "Justificatif du coût (si saisi)",
+    "Cost reference (if provided)"
+  ],
+  "a6 noneOpen": [
+    "Aucune échéance de vente connue à traiter aujourd’hui.",
+    "No known sales deadlines due today."
+  ],
+  "reviewJob": [
+    "Vérifier le suivi",
+    "Review follow-up"
+  ],
+  "reviewWhy": [
+    "Devis clôturé, mission encore active. Vérifiez son objet avant toute relance. Les réservations restent inchangées.",
+    "Quote closed, task still open. Review before following up. Reservation unchanged."
+  ],
+  "aS partLeft": [
+    "Non commandé",
+    "Not ordered"
+  ],
+  "aW winValue": [
+    "Devis initial",
+    "Original quote"
+  ],
+  "bc orderDue": [
+    "Solde exigible",
+    "Payment due"
+  ],
+  "aL checkValue": [
+    "Vérifier l’écart",
+    "Check variance"
+  ],
+  "a0 salesDesk": [
+    "Cockpit commercial",
+    "Sales cockpit"
+  ],
+  "bf salesCohort": [
+    "Conversion · gagnées / clôturées par canal et équipe",
+    "Win rate · won / closed by channel and team"
+  ],
+  "a5 afterClose": [
+    "Relance prévue après la clôture. Revoir le délai.",
+    "Follow-up scheduled after close. Review the deadline."
+  ],
+  "a1 checkClose": [
+    "Vérifier la clôture",
+    "Check expected close"
+  ],
+  "tryPath": [
+    "Du devis au solde à récupérer.",
+    "From quote to outstanding balance."
+  ],
+  "aY expectedCash": [
+    "Règlement prévu",
+    "Expected payment"
+  ],
+  "bH clientGross": [
+    "Marge brute sur l’ensemble des commandes client",
+    "Gross margin across all sales orders"
+  ],
+  "costRule": [
+    "Coût direct et justificatif requis ensemble. Aucun règlement automatique.",
+    "Provide both cost and reference. No automatic payment."
+  ],
+  "aO term": [
+    "Canal et équipe",
+    "Channel and team"
+  ],
+  "cD tryDesk": [
+    "Ouvrir le bureau fictif",
+    "Open the sample desk"
+  ],
+  "deskHint": [
+    "Studio Ardoise doit protéger sa réserve. Quelle facture peut faire la différence ?",
+    "Studio Ardoise needs to protect its cash reserve. Which invoice could help?"
+  ],
+  "cE otherStart": [
+    "Autres parcours",
+    "Other tours"
+  ],
+  "bm below": [
+    "Il manque",
+    "Short by"
+  ],
+  "bq caveat": [
+    "Le client doit accepter et payer à temps. Seule la date prévue change. Aucun message envoyé ni paiement enregistré.",
+    "Requires agreement and timely payment. Only the forecast date changes. No message sent or receipt recorded."
+  ],
+  "br applyDate": [
+    "Retenir cette prévision",
+    "Use this forecast"
+  ],
+  "bx deskRules": [
+    "Échéances les plus proches. À date égale, priorité au test de réserve, puis aux blocages et encaissements replanifiés. Un seul solde client est testé à la fois, à la première alerte. Les autres suivis restent dans leurs dossiers.",
+    "Earliest dates first. Ties favour the cash test, then blockers and rescheduled receipts. One customer balance at a time at the first reserve warning. Other follow-ups remain in their records."
+  ],
+  "bw teamRoom": [
+    "Temps libre cette semaine",
+    "Free this week"
+  ],
+  "bs noCash": [
+    "Potentiel uniquement · hors trésorerie",
+    "Potential only · excluded from cash"
+  ],
+  "bt noEffect": [
+    "Effet financier inconnu",
+    "Financial effect unknown"
+  ],
+  "readOrder": [
+    "Revoir la commande",
+    "Review order"
+  ],
+  "bu reviewSale": [
+    "Revoir la relance",
+    "Review follow-up"
+  ],
+  "cy shortStart": [
+    "Saisie hebdomadaire par défaut · options du profil",
+    "Weekly by default · profile options"
+  ],
+  "by planLimit": [
+    "Fin de journée uniquement · prévision jusqu’au",
+    "End of day only · forecast through"
+  ],
+  "bv emptyOffice": [
+    "Aucun suivi daté. Ajoutez une relation ou une échéance pour commencer.",
+    "No dated follow-ups. Add a relationship or due date to get started."
+  ],
+  "linkTest": [
+    "Tester un règlement anticipé · ",
+    "Test earlier payment · "
+  ],
+  "inbound": [
+    "Reste à recevoir",
+    "Left to receive"
+  ],
+  "lateRisk": [
+    "Un jour de retard",
+    "One day late"
   ]
 }
