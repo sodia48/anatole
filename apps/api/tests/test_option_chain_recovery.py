@@ -246,3 +246,65 @@ async def test_unavailable_inventory_never_reported_as_zero_to_assistant(harness
     assert ("indisponible" if language == "fr" else "unavailable") in answer
     assert "0 contrats" not in answer and "0 contracts" not in answer
     assert harness.requests == ["MDA*"]
+
+
+def _catalog(monkeypatch, rows):
+    items = opt._parse_mx_universe("<table>" + "".join(
+        f"<tr><td>Fixture {asset}</td><td>{root}</td><td>{asset}</td></tr>"
+        for root, asset in rows
+    ) + "</table>")
+    monkeypatch.setattr(opt.options_service, "_tsx_universe", AsyncMock(return_value=(items, None)))
+
+
+@pytest.mark.parametrize("asset,root", [("AD.UN", "AD"), ("MDA", "MDA"), ("XSP", "XSP")])
+async def test_exchange_class_and_underlying_share_exact_snapshot(harness, monkeypatch, asset, root):
+    _catalog(monkeypatch, [(root, asset)])
+    harness.page = f"<p>Underlying symbol: {asset}.TO</p>" + mx(root)
+    aliases = [asset, asset + ".TO", root]
+    snapshots = await asyncio.gather(*(query(key) for key in aliases))
+    assert harness.requests == [root + "*"]
+    assert len(harness.cache._entries) == 1 and not harness.cache._inflight
+    assert all(snapshot == snapshots[0] for snapshot in snapshots)
+    assert snapshots[0]["symbol"] == asset and snapshots[0]["provider_symbol"] == root
+    assert {row["underlying"] for row in snapshots[0]["contracts"]} == {asset}
+    assert {row["symbol"].split("|")[0] for row in snapshots[0]["contracts"]} == {root}
+    harness.seconds = 25
+    harness.page = TimeoutError()
+    fallback = await query(root)
+    assert fallback["stale"] and fallback["contracts"] == snapshots[0]["contracts"]
+    unavailable(await query(root, JAN))
+    # Neither a different suffix nor a new catalog binding inherits this chain.
+    unavailable(await query("UNKNOWN"))
+    _catalog(monkeypatch, [(root + "2", asset)])
+    unavailable(await query(asset))
+
+
+async def test_unknown_or_ambiguous_class_never_borrows_a_listing(harness, monkeypatch):
+    _catalog(monkeypatch, [("AD", "AD.UN")])
+    harness.page = "<p>Underlying symbol: AD.UN</p>" + mx("AD")
+    unavailable(await query("OTHER.UN"))
+    assert "OTHER*" not in harness.requests
+    _catalog(monkeypatch, [("AD", "AD.UN"), ("AD", "OTHER.UN")])
+    harness.requests.clear()
+    await query("AD", expected=400)
+    await query("AD.UN", expected=400)
+    assert not harness.requests
+
+
+async def test_open_interest_with_zero_bid_and_ask_is_inventory_not_a_price(harness, monkeypatch):
+    _catalog(monkeypatch, [("AD", "AD.UN")])
+    harness.page = mx("AD").replace(
+        "<td>1</td><td>2</td><td>1.5</td><td>0</td><td>0</td>",
+        "<td>0</td><td>0</td><td>0</td><td>0</td><td>87</td>",
+    )
+    result = await query("AD.UN.TO")
+    assert result["analytics"]["contract_count"] == 4
+    call = next(row for row in result["contracts"] if row["side"] == "call")
+    assert (call["bid"], call["ask"], call["open_interest"]) == (0, 0, 87)
+    assert opt._option_mark(opt.OptionContract(**call)) is None
+    assert call["implied_volatility"] is None and call["delta"] is None
+    # A one-sided ask alone cannot establish a midpoint. A distinct last sale is preserved.
+    one_side = opt.OptionContract(**call).model_copy(update={"ask": 2})
+    assert opt._option_mark(one_side) is None
+    assert opt._option_mark(one_side.model_copy(update={"last": 1.5})) == 1.5
+    assert opt._option_mark(one_side.model_copy(update={"bid": 2})) == 2

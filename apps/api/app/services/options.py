@@ -396,9 +396,8 @@ def _option_mark(contract: OptionContract) -> float | None:
     if (
         bid is not None
         and ask is not None
-        and bid >= 0
+        and bid > 0
         and ask >= bid
-        and ask > 0
     ):
         return (bid + ask) / 2.0
     if contract.last is not None and contract.last > 0:
@@ -862,10 +861,13 @@ class OptionsService:
     async def _find_tsx_item(self, symbol: str) -> OptionUniverseItem:
         items, _ = await self._tsx_universe()
         normalized = symbol.upper()
-        exact = [item for item in items if item.symbol.upper() == normalized]
-        matches = exact or [item for item in items if item.provider_symbol.upper() == normalized]
+        matches = [item for item in items if normalized in (item.symbol.upper(), item.provider_symbol.upper())]
         if len(matches) == 1:
             candidate = matches[0]
+            # A shared class cannot prove which underlying the returned table describes.
+            if any(other.provider_symbol.upper() == candidate.provider_symbol.upper()
+                   and other.symbol.upper() != candidate.symbol.upper() for other in items):
+                raise ValueError("Racine ambiguë pour ce sous-jacent.")
             if not _TSX_ROOT.fullmatch(candidate.symbol.upper()):
                 raise ValueError("Identité de sous-jacent incompatible.")
             return candidate
@@ -1189,16 +1191,19 @@ class OptionsService:
         normalized_symbol = normalized_symbol.removesuffix(".TO")
         if not _TSX_ROOT.fullmatch(normalized_symbol):
             raise ValueError("Symbole TSX ou terminaison .TO requis.")
+        # Resolve against the cached catalog before single-flight. Never infer a
+        # class by trimming a share/unit suffix, or reuse a changed binding.
+        item = await self._find_tsx_item(normalized_symbol)
         key = (
             normalized_market,
-            normalized_symbol,
+            item.symbol,
+            item.provider_symbol,
             expiration or "",
             (contract or "").upper(),
             bool(settings.barchart_api_key),
         )
 
         async def load() -> OptionChainSnapshot:
-            item = await self._find_tsx_item(normalized_symbol)
             contracts, expirations, price, statuses = await self._tsx_chain(item, expiration)
             contracts = [row for row in contracts if row.market == "tsx" and row.underlying == item.symbol
                          and row.expiration and (not expiration or row.expiration == expiration)]
@@ -1241,7 +1246,7 @@ class OptionsService:
         if (result and result.contracts and result.market == "tsx" and result.status != "unavailable"
                 and all(row.market == "tsx" and row.underlying == result.symbol
                         and (not expiration or row.expiration == expiration) for row in result.contracts)
-                and normalized_symbol in (result.symbol, result.provider_symbol)
+                and (result.symbol, result.provider_symbol) == (item.symbol, item.provider_symbol)
                 and result.requested_expiration == expiration
                 and 0 <= (now - result.generated_at).total_seconds() <= 900):
             if not result.stale and (now - result.generated_at).total_seconds() > 20:
@@ -1250,8 +1255,8 @@ class OptionsService:
                 })
             return result
         return OptionChainSnapshot(
-            market="tsx", symbol=normalized_symbol, provider_symbol=normalized_symbol,
-            name=normalized_symbol, category="Canadian option", exchange="Montréal Exchange",
+            market="tsx", symbol=item.symbol, provider_symbol=item.provider_symbol,
+            name=item.name, category=item.category, exchange=item.exchange,
             requested_expiration=expiration, generated_at=now, checked_at=now, status="unavailable",
         )
 

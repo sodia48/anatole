@@ -188,3 +188,51 @@ for (const language of ["fr", "en"]) {
     expect(requests).toHaveLength(6);
   });
 }
+
+test("a listed unit and its distinct MX class keep open interest without inventing a two-sided price", async ({ page }, info) => {
+  const issued = "2026-12-27T16:44:00Z";
+  const expiry = "2027-01-15";
+  const item = {
+    market: "tsx", symbol: "AD.UN", provider_symbol: "AD", name: "Synthetic units",
+    category: "Canadian option", exchange: "TEST", source_url: null,
+  };
+  const requests: string[] = [];
+  await page.clock.install({ time: new Date(issued) });
+  await page.route("**/api/anatole/api/v1/options/universe?**", route => route.fulfill({ json: {
+    market: "tsx", items: [item], source_statuses: [], generated_at: issued,
+  } }));
+  await page.route("**/api/anatole/api/v1/options/chain?**", route => {
+    const key = new URL(route.request().url()).searchParams.get("symbol") ?? "";
+    requests.push(key);
+    if (!["AD.UN", "AD"].includes(key)) return route.fulfill({ status: 400, json: {} });
+    return route.fulfill({ json: {
+      ...item, underlying_price: 100, status: "partial", stale: false, checked_at: issued,
+      generated_at: issued, requested_expiration: null, expirations: [expiry], source_statuses: [],
+      analytics: { contract_count: 1 }, contracts: [{
+        market: "tsx", symbol: "AD|" + expiry + "|100C", underlying: item.symbol, contract: null,
+        side: "call", strike: 100, expiration: expiry, last: null, volume: 0, open_interest: 87,
+        bid: 0, ask: 0, source: "Fixture", delayed: true,
+      }],
+    } });
+  });
+  const listed = page.getByRole("button", { name: /CALL 100/ });
+  for (const input of ["AD.UN", "AD.UN.TO", "AD"]) {
+    await page.goto("/options?symbol=" + input, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "AD.UN · Synthetic units" })).toBeVisible();
+    await expect(listed).toContainText("OI 87");
+  }
+  const toggle = page.locator(".op-mobileFilterToggle");
+  if (await toggle.isVisible()) await toggle.click();
+  await page.locator(".op-symbolForm input").fill("AD.");
+  await page.locator(".op-symbolResults button").filter({ hasText: item.name }).click();
+  await expect.poll(() => requests).toEqual(["AD.UN", "AD.UN", "AD", "AD.UN"]);
+  await expect(listed).toContainText("OI 87");
+  await page.locator(".op-chain summary").click();
+  const availability = page.locator(".op-chain select:has(option[value=quoted])");
+  await availability.selectOption("quoted");
+  await expect(listed).toHaveCount(0);
+  await expect(page.locator(".op-chainMeta strong")).toHaveText("1");
+  await availability.selectOption("missing");
+  await expect(listed).toContainText("OI 87");
+  await page.locator(".op-chain").screenshot({ path: info.outputPath("listed-without-quote.png") });
+});

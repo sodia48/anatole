@@ -62,7 +62,7 @@ export function filterOptions(items: OptionContract[], filters: OptionFilters, s
       return Number.isFinite(target) && actual != null && Number.isFinite(actual) &&
         (minimum ? actual >= target : actual <= target);
     };
-    const spread = item.bid != null && item.ask != null && Number.isFinite(item.bid) && Number.isFinite(item.ask) && item.ask >= item.bid
+    const spread = item.bid != null && item.ask != null && Number.isFinite(item.bid) && Number.isFinite(item.ask) && item.bid > 0 && item.ask >= item.bid
       ? item.ask - item.bid : null;
     if ((filters.availability === "quoted" && spread == null) || (filters.availability === "missing" && spread != null)) return false;
     if (!compare(item.volume, filters.volume, true) || !compare(item.open_interest, filters.oi, true) ||

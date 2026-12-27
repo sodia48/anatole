@@ -65,7 +65,7 @@ export function PremiumChain({ contracts, underlying, stale, language, display, 
     const compare = (actual: number | null, target: string | undefined, minimum: boolean) =>
       !target || (actual != null && Number.isFinite(actual) &&
         (minimum ? actual >= Number(target) : actual <= Number(target)));
-    const spread = item.bid != null && item.ask != null && item.ask >= item.bid ? item.ask - item.bid : null;
+    const spread = item.bid != null && item.ask != null && item.bid > 0 && item.ask >= item.bid ? item.ask - item.bid : null;
     if (availability === "quoted" && spread == null) return false;
     if (availability === "missing" && spread != null) return false;
     if (!compare(item.volume, filters.volume, true) || !compare(item.open_interest, filters.oi, true) ||
