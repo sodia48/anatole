@@ -6,6 +6,7 @@ import {amount} from "./Amount";
 import styles from "./Markets.module.css";
 
 type Security = {
+  code?:string; currency?:string; kind?:string;
   cusip?:string; issuer: string; ticker: string; exchanges: string[]; isin?: string; source: string;
 };
 type Position = {
@@ -17,10 +18,10 @@ type Disclosure = {
   stale?:boolean; kind: string; manager: string; observed: string; weight?:number;rank?:number;cad_millions?:number; shares?: number;
   change?: number; source: string; security: Security;
 };
-type Result = { series?:number; suggestions?:Security[];funds?:{stale?:boolean;series:string; manager:string;observed:string;filed:string;source:string;shares:string;usd:string;issuer:string;cusip:string}[]; periods: string[]; period: string; results: Position[]; more: boolean; disclosures: Disclosure[] };
-type Props = {query:string;choose:(q:string)=>void; language: "fr" | "en"; managers: { cik: string; name: string }[] };
+type Result = { identity_state?:"linked"|"identifier"|"unknown"|"choose"|"unlinked"; quarter_stale?:boolean; nport_state?:string; series?:number; suggestions?:Security[];funds?:{stale?:boolean;series:string; manager:string;observed:string;filed:string;source:string;shares:string;usd:string;issuer:string;cusip:string}[]; periods: string[]; period: string; results: Position[]; more: boolean; disclosures: Disclosure[] };
+type Props = {refresh:number;query:string;choose:(q:string)=>void; language: "fr" | "en"; managers: { cik: string; name: string }[] };
 
-export default function Markets({ language, managers, query, choose }: Props) {
+export default function Markets({ language, managers, query, choose, refresh }: Props) {
   const tr=useCopy(language);
   const n = (value:number|string,unit="",sign=false)=>amount(value,language,unit,sign);
   const shares=tr.shares;
@@ -28,10 +29,14 @@ export default function Markets({ language, managers, query, choose }: Props) {
   const [page,setPage]=useState({query,offset:0});
   const offset=page.query===query?page.offset:0;
   const setOffset=(offset:number)=>setPage({query,offset});
-  const [data, setData] = useState<{ key: string; result?: Result }>({ key: "-" });
+  const [data, setData] = useState<{ key: string; refresh?: number; result?: Result; failed?: boolean }>({ key: "-" });
   const params = new URLSearchParams({ ...filters, q:query, offset: String(offset) }).toString();
-  const loading = params !== data.key;
-  const result = data.result;
+  const loading = params !== data.key || data.refresh !== refresh;
+  const result = params === data.key ? data.result : undefined;
+  const state = result?.identity_state;
+  const directoryOnly = state === "unknown" && !!result?.suggestions?.length && !result.suggestions.some(s=>s.cusip);
+  const unresolved = state === "unlinked" || state === "choose" || state === "unknown" && !result?.results.length;
+
   const update = (key: string, value: string) => {
     const next = { ...filters, [key]: value };
     if (!value) delete next[key];
@@ -47,14 +52,15 @@ export default function Markets({ language, managers, query, choose }: Props) {
         const response = await fetch("/api/anatole/api/v1/discovery/institutions/markets?" + params, { signal: controller.signal });
         if (!response.ok) throw new Error();
         const body = await response.json();
+        if(response.headers.get("X-Anatole-Stale")==="true") body.quarter_stale=true;
         if (!Array.isArray(body.results) || !Array.isArray(body.periods) || !Array.isArray(body.disclosures)) throw new Error();
-        if (!controller.signal.aborted) setData({ key: params, result: body });
+        if (!controller.signal.aborted) setData({ key: params, refresh, result: body });
       } catch {
-        if (!controller.signal.aborted) setData({ key: params });
+        if (!controller.signal.aborted) setData(old => ({key: params, refresh, failed: true, result: old.key === params ? old.result : undefined}));
       }
     }, 240);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [params]);
+  }, [params, refresh]);
 
   const movements: Record<string, string> = {
     new: tr.new, increased: tr.increased,
@@ -89,22 +95,29 @@ export default function Markets({ language, managers, query, choose }: Props) {
     </details>
     <div className={styles.tabs}>
       <button type="button" onClick={() => { choose(''); setFilters({}); setOffset(0); }}>{tr.reset}</button>
-      <span role="status">{loading ? tr.loading : !result ? tr.indexunavailable :
-        result.results.length ? "13F · " + result.period : tr.noverified13Fposition}</span>
+      <span role="status">{!result ? loading ? tr.loading : tr.indexunavailable : <>
+        {loading ? tr.rechecking : data.failed ? tr.prior : ""} 13F · {result.period}
+        {result.quarter_stale && " · " + tr.archived}
+        {unresolved ? " · "+(directoryOnly ? tr.noID : tr[state]) : state==="unknown" ? " · "+tr.issuerMatch : !result.results.length && " · " + tr.noverified13Fposition}
+      </>}</span>
     </div>
-    {result && !loading && <>
+    {result && <>
       <div className={styles.tabs}>{result.suggestions?.map(s=>{
-        const id=s.ticker+(s.exchanges.includes("TSXV")?".V":s.exchanges.includes("TSX")?".TO":"");
-        return <button key={id} onClick={()=>choose(id)}>{id} · {s.issuer} · {s.exchanges.join(" / ")}</button>
+        const id=s.code ?? s.ticker+(s.exchanges.includes("TSXV")?".V":s.exchanges.includes("TSX")?".TO":"");
+        return <button key={id} onClick={()=>choose(id)}>{id} · {s.issuer} · {s.exchanges.join(" / ")} {s.currency} {s.kind}</button>
       })}</div>
-      {query&&!offset&&!result.results.length&&!result.disclosures.length&&!result.funds?.length&&
+      {!unresolved&&query&&!offset&&!result.results.length&&!result.disclosures.length&&!result.funds?.length&&
         <small>{result.suggestions?.length?result.suggestions.some(s=>s.cusip)?null:tr.noID:tr.unknown}</small>}
-      {query && <aside className={styles.coverage}>
+      {unresolved && result.nport_state==="unavailable" && <small>{tr.noFundData}</small>}
+      {query && !unresolved && <aside className={styles.coverage}>
         <strong>{tr.breakdown}</strong>
         <div className={styles.tabs}>
           <span>13F · {new Set(result.results.map(row => row.cik)).size}</span>
           {!offset && !filters.manager && !filters.status && !filters.filed_at && <>
-            <span>N-PORT · {new Set(result.funds?.map(row => row.series)).size} / {result.series ?? "—"}</span>
+            {result.nport_state==="unavailable" || !result.funds ? <span>{tr.noFundData}</span> : <>
+              <span>N-PORT · {new Set(result.funds?.map(row => row.series)).size} / {result.series ?? "—"}</span>
+              {result.nport_state==="bundle" && <small>{tr.seed}</small>}
+            </>}
             {Object.entries({fund:tr.funds, pension:tr.pensions, ownership:tr.ownership}).map(([kind,title]) =>
               <span key={kind}>{title} · {new Set(result.disclosures.filter(row => row.kind === kind).map(row => row.manager)).size}</span>)}
           </>}

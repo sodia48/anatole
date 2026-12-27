@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import type { Quote } from "@/src/lib/api/types";
 import { useLocale } from "@/src/lib/i18n";
 import { colors, radius, spacing, typography } from "@/src/theme/tokens";
-import { compactSessionVolume, liveQuoteStatus, type LiveQuoteState } from "./liveStatus";
+import { compactSessionVolume, observationStamp, quoteStatus, type LiveQuoteState } from "./liveStatus";
 import { createThemedStyles } from "@/src/theme/palettes";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 
@@ -10,12 +10,13 @@ export function MobileFocusHeader({ quote, company, followed, liveState, onFollo
   useMobileTheme();
   const { language, pick } = useLocale();
   const positive = quote.change_percent >= 0;
-  const isLive = liveState === "live" && !quote.delayed;
-  const status = liveQuoteStatus(liveState, quote.delayed, pick);
+  const status = quoteStatus(quote, liveState, pick);
+  const unknown = pick("N/D", "N/A");
   return <View style={styles.shell}>
-    <View style={styles.instrument}><View style={styles.badge}><Text style={styles.badgeText}>{quote.symbol}</Text></View><View style={styles.copy}><Text numberOfLines={1} style={styles.company}>{company}</Text><Text style={styles.meta}>{quote.exchange} · {quote.currency}</Text></View><Pressable onPress={onFollow} style={[styles.follow, followed && styles.followed]}><Text style={styles.followText}>{followed ? "★" : "☆"}</Text></Pressable></View>
-    <View style={styles.quote}><Text style={styles.price}>{quote.price.toLocaleString(language === "fr" ? "fr-CA" : "en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {quote.currency}</Text><Text style={[styles.change, { color: positive ? colors.positive : colors.negative }]}>{positive ? "+" : ""}{quote.change.toFixed(2)} ({positive ? "+" : ""}{quote.change_percent.toFixed(2)} %)</Text></View>
-    <View style={styles.status}><Text style={[styles.live, isLive ? styles.liveOn : liveState === "offline" ? styles.liveOff : undefined]}>{status}</Text><Text style={styles.meta}>{pick("Volume", "Volume")} {compactSessionVolume(quote.volume, language)} · {quote.delayed ? pick("donnée potentiellement différée", "potentially delayed data") : pick("temps réel", "real time")}</Text></View>
+    <View style={styles.instrument}><View style={styles.badge}><Text style={styles.badgeText}>{quote.symbol}</Text></View><View style={styles.copy}><Text numberOfLines={1} style={styles.company}>{company}</Text><Text style={styles.meta}>{quote.exchange || unknown} · {quote.currency || unknown}</Text></View><Pressable onPress={onFollow} style={[styles.follow, followed && styles.followed]}><Text style={styles.followText}>{followed ? "★" : "☆"}</Text></Pressable></View>
+    <View style={styles.quote}><Text style={styles.price}>{quote.price.toLocaleString(language === "fr" ? "fr-CA" : "en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {quote.currency || unknown}</Text><Text style={[styles.change, { color: positive ? colors.positive : colors.negative }]}>{positive ? "+" : ""}{quote.change.toFixed(2)} ({positive ? "+" : ""}{quote.change_percent.toFixed(2)} %)</Text></View>
+    <View style={styles.status}><Text style={[styles.live, status === "LIVE" ? styles.liveOn : liveState === "offline" ? styles.liveOff : undefined]}>{status}</Text><Text style={styles.meta}>{pick("Volume", "Volume")} {compactSessionVolume(quote.volume, language)}</Text></View>
+    {quote.quality ? <Text style={styles.meta}>{observationStamp(quote.quality, pick)}{quote.native_price != null && quote.native_currency && quote.native_currency !== quote.currency ? " · " + quote.native_price + " " + quote.native_currency : ""}</Text> : null}
   </View>;
 }
 

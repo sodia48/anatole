@@ -50,6 +50,8 @@ export class WorkspaceConflict extends Error {
   }
 }
 
+export class MissingSession extends Error {}
+
 async function accountError(response: Response): Promise<Error> {
   try {
     const body = await response.json() as {
@@ -82,6 +84,9 @@ async function accountRequest<T>(
     timeoutMs: 25_000,
     allowStale: false,
   });
+  // A session probe is terminal on HTTP 401, even without a translated body.
+  // Keep login errors, 403s and transient responses on their original paths.
+  if (path === "/me" && response.status === 401) throw new MissingSession("Connexion requise");
   if (!response.ok) throw await accountError(response);
   if (response.status === 204) return undefined as T;
   return await response.json() as T;

@@ -80,6 +80,7 @@ class InstitutionDetail(BaseModel):
 
 
 class InstitutionFlow(BaseModel):
+    shares: float | None = None
     ticker: str | None = None
     cusip: str
     issuer: str
@@ -91,6 +92,28 @@ class InstitutionFlow(BaseModel):
     aggregate_share_change: float | None = None
     current_reported_value: float = Field(ge=0)
     institution_names: list[str] = Field(default_factory=list)
+
+
+class SecurityListing(BaseModel):
+    code: str
+    venue: str
+    currency: str
+    issuer: str
+    kind: str
+    cusip: str | None
+    source: str
+    underlying: str | None
+    since: str | None
+    until: str | None
+
+
+class SecurityLookup(BaseModel):
+    state: Literal["linked", "empty", "choose", "unknown", "unlinked"]
+    choices: list[SecurityListing]
+    reviewed: date
+    flow: InstitutionFlow | None = None
+    report_period: date | None = None
+    stale: bool = False
 
 
 class InstitutionSecurityPosition(BaseModel):
@@ -185,5 +208,6 @@ class InstitutionPositionHistoryPoint(BaseModel):
 
 
 class InstitutionPositionHistory(BaseModel):
+    shares_only: bool = False
     query: str
     periods: list[InstitutionPositionHistoryPoint] = Field(default_factory=list)

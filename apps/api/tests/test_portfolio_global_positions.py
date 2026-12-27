@@ -35,3 +35,39 @@ async def test_portfolio_fx_rates_support_multiple_foreign_currencies(monkeypatc
     assert converted["EUR"] == pytest.approx(1.58)
     assert converted["JPY"] == pytest.approx(0.0092)
     assert notes == []
+
+
+@pytest.mark.parametrize("suffix", [".TO", ".V", ".NE", ".CN"])
+@pytest.mark.parametrize("market", ["US", "INTL"])
+def test_foreign_listing_cannot_lose_canadian_suffix(suffix, market):
+    from app.schemas.workspace import PortfolioPerformanceWeight
+
+    with pytest.raises(ValueError):
+        PortfolioPositionInput(symbol="NA" + suffix, quantity=1, market=market, average_cost=0)
+    with pytest.raises(ValueError):
+        PortfolioPerformanceWeight(symbol="NA" + suffix.lower(), market=market, weight_percent=100)
+
+
+def test_venture_and_zero_are_retained_and_unknown_cost_stays_unknown():
+    row = PortfolioPositionInput(symbol="X.V", quantity=1, average_cost=0,
+                                 statement=dict(currency="CAD", price=0))
+    assert row.symbol == "X.V" and row.statement.price == 0
+    assert not row.statement.cost_known
+
+
+@pytest.mark.parametrize("market,raw,expected", [
+    ("CA", "CA:NA.TO", "NA"), ("US", "US:NA", "NA"),
+    ("CA", "BBD.B", "BBD.B"), ("CA", "BBD.A", "BBD.A"),
+])
+def test_explicit_route_must_match_its_listing(market, raw, expected):
+    row = PortfolioPositionInput(symbol=raw, market=market, quantity=1, average_cost=0)
+    assert row.symbol == expected
+
+
+@pytest.mark.parametrize("market,raw", [
+    ("CA", "US:NA"), ("US", "CA:NA"), ("CA", "US:NA.TO"), ("CA", "NA.V.TO"),
+    ("CA", "INTL:ABC.DE"), ("CA", "ABC.DE"), ("US", "NA.TO"),
+])
+def test_cancel_conflicting_prefix_without_inference(market, raw):
+    with pytest.raises(ValueError):
+        PortfolioPositionInput(symbol=raw, market=market, quantity=1, average_cost=0)

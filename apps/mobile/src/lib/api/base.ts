@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 
 import { handleUnauthorized, sessionStore } from "./session";
 
-type ApiOptions = RequestInit & { auth?: boolean; timeoutMs?: number };
+type ApiOptions = RequestInit & { auth?: boolean; timeoutMs?: number; rejectStale?: boolean };
 
 export class ApiError extends Error {
   constructor(
@@ -55,7 +55,7 @@ async function errorFromResponse(response: Response): Promise<ApiError> {
 }
 
 export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const { auth = false, timeoutMs = 12_000, ...init } = options;
+  const { auth = false, timeoutMs = 12_000, rejectStale = false, ...init } = options;
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
   if (init.body) headers.set("Content-Type", "application/json");
@@ -86,6 +86,9 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
       const error = await errorFromResponse(response);
       if (response.status === 401 && auth && !controller.signal.aborted) await handleUnauthorized(requestToken);
       throw error;
+    }
+    if (rejectStale && response.headers.get("X-Anatole-Stale") === "true") {
+      throw new ApiError("Données de repli / Cached fallback", response.status, response.headers.get("X-Request-ID"));
     }
     if (response.status === 204) return undefined as T;
     return await response.json() as T;

@@ -19,6 +19,7 @@ from app.schemas.institutions import (
 )
 
 from app.services.institution_store import InstitutionStore
+from app.services.institution_funds import sec_block
 
 
 logger = logging.getLogger("anatole.api.institutions.collector")
@@ -41,6 +42,8 @@ class CollectionResult:
     published_period: date | None
     reporting: int
     current_edgar: bool = False
+    blocked: str | None = None
+    pending: int = 0
 
 
 def _latest_closed_quarter(today: date) -> date:
@@ -285,6 +288,7 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
     if not await asyncio.to_thread(store.start_run, run_id, SUBMISSIONS_SOURCE):
         raise RuntimeError("An institution ingestion is already running")
     checked = failed = staged = 0
+    blocked = None
     published: date | None = None
     reporting = 0
     try:
@@ -438,6 +442,8 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                     checks[cik] = dict(status="unverified", name=check.get("name", cik))
                 logger.warning("institution_collection_cik_failed cik=%s category=%s phase=%s",
                                cik, type(error).__name__, phase)
+                if blocked := sec_block(error):
+                    break
         await asyncio.to_thread(store.record_checks, maximum, checks, run_id)
         candidates = await asyncio.to_thread(
             store.pending_periods_since, earliest,
@@ -461,7 +467,8 @@ async def collect_recent_13f(store: InstitutionStore, *, worker: object | None =
                                 institutions_count=reporting or staged,
                                 error_category="PartialSEC" if failed else None)
         return CollectionResult(checked, failed, staged, published, reporting,
-                                complete.report_period == maximum and complete.period_status == "published_edgar")
+                                complete.report_period == maximum and complete.period_status == "published_edgar",
+                                blocked, len(tracked) - checked)
     except BaseException as error:
         await asyncio.to_thread(store.finish_run, run_id, period=None,
                                 institutions_count=staged,

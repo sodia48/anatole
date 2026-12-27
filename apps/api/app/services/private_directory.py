@@ -76,7 +76,7 @@ def _read(archive: ZipFile, key: str) -> Iterator[list]:
     decode = json.JSONDecoder().decode
     with archive.open(key + ".jsonl") as raw, TextIOWrapper(raw, encoding="utf8", newline="\n") as stream:
         for line in stream:
-            yield decode(line)
+            yield decode(line.removeprefix("\ufeff"))  # json.loads(bytes) accepted a BOM per record.
 
 
 def registry_id(key: str, number: str) -> str:

@@ -118,6 +118,13 @@ test("V4 keeps one sourced analyst consensus in Explorer", async ({ page }) => {
   await expect(consensus.getByText("Révisions non vérifiables.")).toBeVisible();
 });
 
+test("Focus identifies historical CAD restatements", async ({ page }) => {
+  const rows = annual.map(row => ({ ...row, native_currency: "USD", fx_rate_to_cad: 1.35 }));
+  await page.route("**/stocks/RY/fundamentals", route => route.fulfill({ json: { ...snapshot, annual_financials: rows } }));
+  await openSummary(page);
+  await expect(page.getByText("Conversions historiques en CAD au taux disponible lors du calcul.")).toBeVisible();
+});
+
 test("V3 refuses to put two published currencies on one axis while retaining exact rows", async ({ page }) => {
   const mixed = { ...snapshot, annual_financials: annual.map((row, index) => index === 0 ? { ...row, currency: "USD" } : row) };
   await page.route("**/stocks/RY/fundamentals", route => route.fulfill({ json: mixed }));

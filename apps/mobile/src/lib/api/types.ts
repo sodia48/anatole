@@ -124,7 +124,21 @@ export type WorkspaceSnapshot = { revision: number; data: SyncedWorkspaceData; u
 export type AccountSession = { token: string; token_type: "bearer"; expires_at: string; user: AccountUser; workspace: WorkspaceSnapshot };
 export type AccountStatus = { user: AccountUser; workspace_revision: number; workspace_updated_at: string | null };
 
+export type QuoteObservation = {
+  availability: "available" | "unknown" | "unavailable";
+  session: "open" | "closed" | "unknown";
+  freshness: "fresh" | "delayed" | "stale" | "unknown";
+  as_of?: string | null;
+  checked_at: string;
+  provenance: string;
+  fallback: boolean;
+  reason?: string | null;
+  currency?: string | null;
+  fx?: { kind: string; freshness: string; eligible: boolean; source: string; as_of: string; fallback: boolean } | null;
+};
 export type Quote = {
+  quality?: QuoteObservation | null;
+  native_price?: number | null;
   ticker: string;
   symbol: string;
   name: string;
@@ -133,7 +147,7 @@ export type Quote = {
   previous_close: number;
   change: number;
   change_percent: number;
-  volume: number;
+  volume: number | null;
   day_high: number;
   day_low: number;
   currency: string;
@@ -288,7 +302,7 @@ export type PortfolioCorrelation = { symbols: string[]; values: (number | null)[
 export type PortfolioStressTest = { key: "tsx" | "wti" | "cad_usd" | "canada_10y"; label: string; shock: number; shock_unit: "percent" | "basis_points"; estimated_portfolio_change_percent: number | null; coverage: PortfolioCoverage; methodology: string };
 export type PortfolioPositionSnapshot = PortfolioPositionInput & { symbol: string; ticker: string; name: string; sector: string; market?: PortfolioMarket; currency?: string; native_currency?: string | null; native_price?: number | null; price: number; market_value: number; unrealized_pnl: number | null; unrealized_pnl_percent: number | null; day_pnl?: number; day_change_percent: number; weight_percent: number; momentum_20d?: number | null; rsi_14?: number | null; relative_volume?: number | null; score?: number | null; source?: string; delayed?: boolean };
 export type PortfolioSnapshot = { base_currency?: string; total_market_value: number; total_day_pnl: number; total_day_change_percent: number; total_unrealized_pnl: number | null; total_unrealized_pnl_percent?: number | null; portfolio_score?: number | null; sector_allocation: PortfolioAllocation[]; currency_allocation?: PortfolioAllocation[]; positions: PortfolioPositionSnapshot[]; risk?: PortfolioRisk | null; contributors?: PortfolioContributor[]; detractors?: PortfolioContributor[]; performance_horizons?: PortfolioHorizon[]; contribution_horizons?: PortfolioContributionResult[]; correlation?: PortfolioCorrelation | null; stress_tests?: PortfolioStressTest[]; risk_reading?: string[]; methodology?: string; notes?: string[]; generated_at?: string; refresh_after_seconds?: number };
-export type AlertEvaluation = { id: string; symbol: string; status: string; message: string; current_value?: number | null; triggered: boolean; name?: string; metric_label?: string; unit?: string; source?: string | null; event_type?: AlertRule["event_type"]; event_fingerprint?: string | null; event_value?: string | null; evaluated_at?: string; last_triggered_at?: string | null };
+export type AlertEvaluation = { quality?: QuoteObservation | null; id: string; symbol: string; status: string; message: string; current_value?: number | null; triggered: boolean; name?: string; metric_label?: string; unit?: string; source?: string | null; event_type?: AlertRule["event_type"]; event_fingerprint?: string | null; event_value?: string | null; evaluated_at?: string; last_triggered_at?: string | null };
 export type AlertSnapshot = { items: AlertEvaluation[]; triggered_count: number; monitored_count: number; unavailable_count: number; generated_at?: string; refresh_after_seconds?: number };
 export type NotificationItem = { id: string; kind: string; title: string; message: string; severity: "info" | "attention" | "important"; symbol: string | null; route: string | null; created_at: string; read_at: string | null };
 export type NotificationFeed = { items: NotificationItem[]; unread_count: number; generated_at: string };

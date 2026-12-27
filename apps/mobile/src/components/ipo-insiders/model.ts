@@ -88,10 +88,13 @@ export function insiderValidationLabel(value: string | undefined, language: Lang
 }
 
 export function formatIpoPrice(item: IpoItem, language: Language): string {
-  const currency = item.offer_currency || (item.country === "Canada" ? "CAD" : "USD");
+  if (item.offer_price_status === "pending") return language === "fr" ? "En attente" : "Pending";
+  if (item.offer_price_status === "not_checked") return language === "fr" ? "Non vérifié" : "Unchecked";
+  if (item.offer_price_status === "unavailable") return language === "fr" ? "Indisponible" : "Unavailable";
+  const currency = item.offer_currency;
   const format = (value: number) => new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", {
-    style: "currency", currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(value);
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(value) + " " + (currency || (language === "fr" ? "— devise non fournie" : "— currency unavailable"));
   if (item.offer_price_status === "range" && item.offer_price_low !== null && item.offer_price_high !== null) return `${format(item.offer_price_low)} – ${format(item.offer_price_high)}`;
   if (item.offer_price !== null && (item.offer_price_status === "final" || item.offer_price_status === "reference")) return `${item.offer_price_status === "reference" ? "≈ " : ""}${format(item.offer_price)}`;
   return language === "fr" ? "Non publié" : "Not published";

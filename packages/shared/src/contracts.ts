@@ -1,11 +1,19 @@
 export type MarketTile = {
+  currency?: string | null; carried?: boolean; fallback?: boolean;
   ticker: string; symbol: string; name: string; sector: string; weight: number;
   price: number; change: number; change_percent: number; volume: number;
   timestamp: string; source: string; delayed: boolean;
 };
-export type SectorSnapshot = { sector: string; change_percent: number; weight: number; advancers: number; decliners: number; unchanged: number };
+export type SectorSnapshot = { contribution_pp?: number | null; carried?: number; sector: string; change_percent: number; weight: number; advancers: number; decliners: number; unchanged: number };
 export type CockpitSnapshot = {
   universe: string; weighted_change_percent: number;
+  universe_source?: string; universe_as_of?: string;
+  coverage?: {
+    requested: number; completed: number | null; valid: number; carried: number; missing: number;
+    zero_weights: number; unknown_weights: number; used_weight: number; known_weight: number;
+    first_session: string; last_session: string; latest_weight: number; latest_change_percent: number | null;
+    method: "reported" | "unweighted";
+  } | null;
   breadth: { advancers: number; decliners: number; unchanged: number; advance_ratio: number };
   sectors: SectorSnapshot[]; constituents: MarketTile[]; top_gainers: MarketTile[]; top_losers: MarketTile[];
   generated_at: string; refresh_after_seconds: number;
@@ -150,11 +158,12 @@ export type EtfHistorySnapshot = {
 };
 
 export type IpoInstrumentType = "company" | "etf" | "cdr" | "fund" | "other";
-export type IpoPriceStatus = "final" | "range" | "reference" | "not_published";
+export type IpoPriceStatus = "final" | "range" | "reference" | "not_published" | "pending" | "not_checked" | "unavailable";
 export type DiscoverySourceStatus = {
   source: string; status: "available" | "partial" | "unavailable"; count: number; detail: string | null; url: string;
 };
 export type IpoItem = {
+  price_verified_at?: string | null;
   id: string; event_date: string | null; company: string; symbol: string; symbols: string[]; exchange: string;
   country: "Canada" | "États-Unis"; event_type: string;
   status: "Cotée" | "Dossier déposé" | "À venir" | "Reportée" | "Retirée" | "À confirmer";
@@ -163,11 +172,16 @@ export type IpoItem = {
   offer_price_low: number | null; offer_price_high: number | null; offer_currency: string;
   offer_price_status: IpoPriceStatus; offer_price_label: string; price_source_url: string | null;
 };
+export type IpoSource = DiscoverySourceStatus & {
+  stale?: boolean; verified_at?: string | null; pending?: number; price_errors?: number; priced?: number;
+};
 export type IpoSnapshot = {
+  prices_pending?: number;
+  retained?: boolean;
   items: IpoItem[];
   total_available?: number | null;
   summary: { total: number; canada: number; united_states: number; companies: number; newly_listed: number; regulatory_filings: number };
-  sources: DiscoverySourceStatus[]; generated_at: string; refresh_after_seconds: number; message: string | null;
+  sources: IpoSource[]; generated_at: string; refresh_after_seconds: number; message: string | null;
 };
 
 export type InsiderTransactionType = "buy" | "sell" | "grant" | "exercise" | "tax" | "other";

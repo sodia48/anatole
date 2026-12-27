@@ -35,11 +35,13 @@ for (const language of ['fr', 'en']) {
     // project's actual response so every figure is checked across states.
     let loading = true;
     let undated = false;
+    let blocked = false;
     await page.route(pattern, async route => {
       const response = await route.fetch();
       const json = await response.json();
       Object.assign(json.meta, {
         initializing: loading, index_state: loading ? 'initializing' : 'stale',
+        index_blocked: blocked ? 'sec' : undefined,
         updated_at: undated ? null : '2025-01-20T15:00:00+00:00',
       });
       loading = false;
@@ -61,6 +63,13 @@ for (const language of ['fr', 'en']) {
     await expect(status).toContainText(pending);
     await expect(status).toContainText('—');
     await expect(status).not.toContainText(/\d/);
+    blocked = true;
+    undated = false;
+    await page.reload();
+    await expect(status).toContainText(language === 'fr' ? 'Reprise bloquée' : 'Recovery blocked');
+    await expect(status).toContainText('2025');
+    await expect(status).not.toContainText(checked);
+    await expect(values).toHaveText(original);
     await page.unroute(pattern);
     await page.reload();
     await expect(status).toContainText(checked);

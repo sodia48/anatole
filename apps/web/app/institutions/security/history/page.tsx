@@ -13,8 +13,11 @@ export default async function SecurityHistoryPage({ searchParams }: { searchPara
   const periods = history?.periods ?? [];
   const maximum = Math.max(1, ...periods.map((period) => period.value));
   return <main data-institutions="" className={styles.page}>
-    <Link className={styles.back} href="/institutions">← <L fr="Retour aux institutions" en="Back to institutions"/></Link>
-    <header className={styles.intro}><span className={styles.eyebrow}>SEC EDGAR · Form 13F</span><h1><L fr="Historique d’une position" en="Position history"/> · {periods[0]?.ticker ?? query}</h1><p><L fr="Valeur et nombre de gestionnaires déclarants, par trimestre réellement publié. Ces données ne constituent pas un historique de transactions." en="Reported value and manager counts by published quarter. These figures do not represent a trade history."/></p></header>
+    <Link className={styles.back} href={query ? "/institutions?security="+encodeURIComponent(query) : "/institutions"}>← <L fr="Retour aux institutions" en="Back to institutions"/></Link>
+    <header className={styles.intro}><span className={styles.eyebrow}>SEC EDGAR · Form 13F</span><h1><L fr="Historique d’une position" en="Position history"/> · {query}</h1><p><L fr="Valeur et nombre de gestionnaires déclarants, par trimestre réellement publié. Ces données ne constituent pas un historique de transactions." en="Reported value and manager counts by published quarter. These figures do not represent a trade history."/></p></header>
+    {history && <p className={styles.notice}>{history.shares_only
+      ? <L fr="Titres déclarés en actions, hors options et principal. Couverture 13F partielle." en="Reported shares only. Options and principal excluded. Partial 13F coverage."/>
+      : <L fr="Toutes catégories, options potentiellement incluses." en="All types. May include options."/>}</p>}
     {query && !history && <p className={styles.notice}><L fr="Historique momentanément indisponible ou symbole non vérifié. Essayez le CUSIP officiel." en="History unavailable or ticker unverified. Try the official CUSIP."/></p>}
     {query && history && periods.length === 0 && <p className={styles.notice}><L fr="Aucune période publiée pour ce titre." en="No published period for this security."/></p>}
     <form className={styles.search} action="/institutions/security/history" method="get"><label htmlFor="history-query"><L fr="Ticker vérifié ou CUSIP" en="Verified ticker or CUSIP"/></label><input id="history-query" name="q" defaultValue={query} maxLength={80} required /><button type="submit"><L fr="Rechercher" en="Search"/></button></form>

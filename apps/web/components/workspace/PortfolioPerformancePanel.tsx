@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "./PageCopy";
+
 import { RefreshCw } from "@/components/layout/AppIcons";
 import { useRef, useState } from "react";
 
@@ -195,6 +197,7 @@ function PerformanceChart({
   onRetry: () => void;
   proxy: boolean;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   const width = 980;
   const height = 330;
   const portfolio = points.map((point) => ({
@@ -229,11 +232,7 @@ function PerformanceChart({
     return (
       <div
         aria-busy="true"
-        aria-label={pick(
-          language,
-          "Chargement de l’historique",
-          "Loading history",
-        )}
+        aria-label={copy.loadingHistory}
         className={`${"anatole-ws_chartWrap__"} ${"anatole-ws_chartState__"}`}
       >
         <div className={"anatole-ws_skeleton__"} />
@@ -248,11 +247,7 @@ function PerformanceChart({
         role={error ? "alert" : "status"}
       >
         <strong>
-          {pick(
-            language,
-            "Historique du portefeuille temporairement indisponible.",
-            "Portfolio history is temporarily unavailable.",
-          )}
+          {copy.portfolioHistoryIs}
         </strong>
         <button
           className={"anatole-ws_secondaryButton__"}
@@ -260,7 +255,7 @@ function PerformanceChart({
           type="button"
         >
           <RefreshCw aria-hidden="true" size={15} />
-          {pick(language, "Réessayer", "Retry")}
+          {copy.retry}
         </button>
       </div>
     );
@@ -275,11 +270,7 @@ function PerformanceChart({
           role="img"
           aria-label={
             benchmarkName === "S&P/TSX Composite"
-              ? pick(
-                  language,
-                  "Performance du portefeuille et du TSX Composite",
-                  "Portfolio and TSX Composite performance",
-                )
+              ? copy.portfolioAndTsx
               : pick(
                   language,
                   `Performance du portefeuille et de ${benchmarkName}`,
@@ -353,11 +344,7 @@ function PerformanceChart({
       ) : benchmark.length === 0 ? (
         <div className={"anatole-ws_chartNotice__"}>
           {benchmarkName === "S&P/TSX Composite"
-            ? pick(
-                language,
-                "La courbe du portefeuille reste disponible; l’historique du TSX Composite est temporairement indisponible.",
-                "The portfolio curve remains available; TSX Composite history is temporarily unavailable.",
-              )
+            ? copy.thePortfolioCurve
             : pick(
                 language,
                 `La courbe du portefeuille reste disponible; l’historique de ${benchmarkName} est temporairement indisponible.`,
@@ -376,6 +363,7 @@ export function PortfolioPerformancePanel({
   snapshot: PortfolioSnapshot;
   language: AnatoleLanguage;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   const [range, setRange] = useState<PortfolioPerformanceRange>("1y");
   const [benchmarkChoice, setBenchmarkChoice] = useState("^GSPTSE");
   const [customBenchmark, setCustomBenchmark] = useState("");
@@ -427,7 +415,7 @@ export function PortfolioPerformancePanel({
           ? BENCHMARKS.find(
               (item) => item.value === currentBenchmark,
             )?.label ?? currentBenchmark
-          : pick(language, "Benchmark personnalisé", "Custom benchmark")
+          : copy.customBenchmark
     );
 
   async function loadRemote(
@@ -473,11 +461,7 @@ export function PortfolioPerformancePanel({
       setError(
         reason instanceof Error
           ? reason.message
-          : pick(
-              language,
-              "Performance comparative indisponible.",
-              "Comparative performance is unavailable.",
-            ),
+          : copy.comparativePerformanceIs,
       );
     } finally {
       if (sequence === requestSequence.current) setLoading(false);
@@ -549,23 +533,15 @@ export function PortfolioPerformancePanel({
             )}
           </h2>
           <p>
-            {pick(
-              language,
-              "Base 100 reconstituée avec les poids actuels. Les flux réels seront intégrés à la prochaine phase.",
-              "Base-100 reconstruction using current weights. Actual cash flows are coming in the next phase.",
-            )}
+            {copy.baseReconstructionUsing}
           </p>
         </div>
 
         <div className={"anatole-ws_performanceBenchmarkControls__"}>
           <label>
-            <span>{pick(language, "Benchmark", "Benchmark")}</span>
+            <span>{"Benchmark"}</span>
             <select
-              aria-label={pick(
-                language,
-                "Benchmark de performance",
-                "Performance benchmark",
-              )}
+              aria-label={copy.performanceBenchmark}
               value={benchmarkChoice}
               onChange={(event) => selectBenchmark(event.target.value)}
             >
@@ -580,11 +556,7 @@ export function PortfolioPerformancePanel({
           {benchmarkChoice === "custom" ? (
             <div className={"anatole-ws_performanceCustomBenchmark__"}>
               <input
-                aria-label={pick(
-                  language,
-                  "Ticker du benchmark",
-                  "Benchmark ticker",
-                )}
+                aria-label={copy.benchmarkTicker}
                 placeholder="VFV, XIC, XIU…"
                 value={customBenchmark}
                 onChange={(event) => setCustomBenchmark(event.target.value)}
@@ -595,7 +567,7 @@ export function PortfolioPerformancePanel({
                 disabled={!customBenchmark.trim() || loading}
                 onClick={applyCustom}
               >
-                {pick(language, "Appliquer", "Apply")}
+                {copy.apply}
               </button>
             </div>
           ) : null}
@@ -605,11 +577,7 @@ export function PortfolioPerformancePanel({
       <div
         className={"anatole-ws_performanceRanges__"}
         role="group"
-        aria-label={pick(
-          language,
-          "Période de performance",
-          "Performance period",
-        )}
+        aria-label={copy.performancePeriod}
       >
         {RANGE_OPTIONS.map((item) => (
           <button
@@ -635,16 +603,8 @@ export function PortfolioPerformancePanel({
                   `${RANGE_OPTIONS.find((item) => item.value === range)?.label} requested · ${proxyActive ? "proxy available" : "strict history available"} since ${historyStartYear}`,
                 )
               : loading
-                ? pick(
-                    language,
-                    "Recherche de l’historique…",
-                    "Finding available history…",
-                  )
-                : pick(
-                    language,
-                    "Historique indisponible",
-                    "History unavailable",
-                  )}
+                ? copy.findingAvailableHistory
+                : copy.historyUnavailable}
           </span>
         ) : null}
         {activeRemote?.history_status === "partial" && !proxyActive ? (
@@ -659,7 +619,7 @@ export function PortfolioPerformancePanel({
 
       <div className={"anatole-ws_performanceSummary__"}>
         <div>
-          <span>{pick(language, "Portefeuille", "Portfolio")}</span>
+          <span>{copy.portfolio}</span>
           <strong>{percent(portfolioReturn)}</strong>
         </div>
         <div>
@@ -668,12 +628,12 @@ export function PortfolioPerformancePanel({
         </div>
         <div>
           <span>
-            {pick(language, "Écart vs benchmark", "Excess vs benchmark")}
+            {copy.excessVsBenchmark}
           </span>
           <strong>{percent(excessReturn)}</strong>
         </div>
         <div>
-          <span>{pick(language, "Couverture de la série affichée", "Displayed series coverage")}</span>
+          <span>{copy.displayedSeriesCoverage}</span>
           <strong>{coverage.toFixed(0)} %</strong>
         </div>
       </div>
@@ -685,7 +645,7 @@ export function PortfolioPerformancePanel({
 
       <div className={"anatole-ws_legend__"}>
         <span style={{ color: "var(--accent-text)" }}>
-          <i /> {pick(language, "Portefeuille", "Portfolio")}
+          <i /> {copy.portfolio}
         </span>
         <span style={{ color: "var(--positive-text)" }}>
           <i /> {benchmarkName}
@@ -705,11 +665,7 @@ export function PortfolioPerformancePanel({
 
       <div className={"anatole-ws_performanceMethodology__"}>
         {activeRemote?.methodology
-          ?? pick(
-            language,
-            "Les périodes jusqu’à 1 an réutilisent le snapshot déjà chargé : aucun appel réseau supplémentaire avec le TSX. MAX et les benchmarks alternatifs sont chargés à la demande puis mis en cache.",
-            "Periods up to 1 year reuse the loaded snapshot: no extra network request with the TSX. MAX and alternate benchmarks load on demand and are then cached.",
-          )}
+          ?? copy.periodsUpTo}
       </div>
     </section>
   );

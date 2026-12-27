@@ -133,3 +133,48 @@ class Reconciliation(unittest.TestCase):
                         self.assertEqual(Markets(db,f).execute("deals")["total"],r["count"],r["name"])
             finally:
                 db.close()
+
+
+    def test_overview_rechecks_reference_permission_even_on_cache_hit(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from app.api.routes import private_markets as route
+        from app.services import pm_reference as ref
+        from starlette.requests import Request
+
+        row = dict(provider="Fixture", indicator="capital", area="QC", sector="test", segment="test",
+                   start="2026-01-01", end="2026-09-30", period="ytd", unit="CAD",
+                   url="https://example.invalid/series", edition="1", revision=1, published="2026-10-01",
+                   checked="2026-10-02", rights="synthetic", precision="dollar", exclusion="",
+                   amount=123, count=1)
+        grant = {tuple(row[k] for k in ref.KEY[:5]): "synthetic"}
+        request = Request({"type": "http", "query_string": b"period=YTD&until=2026-09-30"})
+
+        def read():
+            return json.loads(route.public("overview", request).body)
+
+        self.addCleanup(route._aggregate.cache_clear)
+        with TemporaryDirectory() as root:
+            target = Path(root) / "index.sqlite"
+            with sqlite3.connect(target) as disk:
+                self.db.commit()
+                self.db.backup(disk)
+            disk.close()
+            path = Path(root) / "references.json"
+            path.write_text(json.dumps([row]), encoding="utf8")
+            day = date(2026, 12, 21)
+            with (patch.object(route.idx, "INDEX", target), patch.object(route.idx, "_pending", False),
+                  patch.object(ref, "SNAPSHOT", path), patch.object(ref, "GRANTS", grant),
+                  patch.object(ref, "today", return_value=day), patch.object(route.idx, "today", return_value=day),
+                  patch("app.services.pm_queries.today", return_value=day)):
+                valid = read()
+                self.assertEqual(valid["references"][0]["amount"], 123)
+                hits = route._aggregate.cache_info().hits
+                self.assertEqual(read(), valid)
+                self.assertEqual(route._aggregate.cache_info().hits, hits + 1)
+                grant.clear()
+                withdrawn = read()
+                self.assertEqual(withdrawn["references"], [])
+                self.assertEqual(withdrawn["count"], 3)
+                self.assertEqual(withdrawn["amount"], 30)
+                self.assertNotIn("manifest", withdrawn["meta"])

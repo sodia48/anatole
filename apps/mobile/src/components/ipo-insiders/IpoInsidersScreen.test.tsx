@@ -11,13 +11,16 @@ const mockInsiders = jest.fn();
 let appStateHandler: ((state: string) => void) | undefined;
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
-jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: "fr", pick: (fr: string) => fr, t: (key: string) => key }) }));
+let mockEnglish = false;
+jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({
+  language: mockEnglish ? "en" : "fr", pick: (fr: string, en: string) => mockEnglish ? en : fr, t: (key: string) => key,
+}) }));
 jest.mock("@/src/lib/api/market", () => ({ marketApi: { ipo: (...args: unknown[]) => mockIpo(...args), insiders: (...args: unknown[]) => mockInsiders(...args) } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => mockUseQuery(options), useQueryClient: () => ({ cancelQueries: mockCancelQueries }) }));
 
 const ipoSnapshot = {
   items: [{ id: "ipo-1", event_date: "2026-09-15T12:00:00Z", company: "Maple Corp", symbol: "MAP", symbols: ["MAP"], exchange: "TSX", country: "Canada", event_type: "Nouvelle inscription", status: "À venir", instrument_type: "company", instrument_label: "Société", source_name: "TSX", source_url: "https://tsx.example/map", official: true, confidence_score: 100, focus_available: true, offer_price: 12, offer_price_low: null, offer_price_high: null, offer_currency: "CAD", offer_price_status: "final", offer_price_label: "Prix IPO final", price_source_url: null }],
-  summary: { total: 1, canada: 1, united_states: 0, companies: 1, newly_listed: 1, regulatory_filings: 0 }, sources: [{ source: "TSX", status: "available", count: 1, detail: null, url: "https://tsx.example" }], generated_at: "2026-08-31T12:00:00Z", refresh_after_seconds: 1800, message: null,
+  summary: { total: 1, canada: 1, united_states: 0, companies: 1, newly_listed: 1, regulatory_filings: 0 }, sources: [{ source: "TSX", status: "available", count: 1, detail: null, url: "https://tsx.example" }], generated_at: new Date().toISOString(), refresh_after_seconds: 1800, message: null,
 };
 
 const insiderSnapshot = {
@@ -61,7 +64,66 @@ describe("mobile IPO and insider radar", () => {
   });
 
   afterEach(() => {
+    mockEnglish = false;
     jest.restoreAllMocks();
+  });
+
+  it("distinguishes an English partial source from a verified zero", async () => {
+    mockEnglish = true;
+    let incomplete = true;
+    const stamp = new Date().toISOString();
+    mockUseQuery.mockImplementation(options => {
+      const state = resultFor(options);
+      if (options.queryKey[0] !== "ipo") return state;
+      return { ...state, data: { ...ipoSnapshot, generated_at: stamp, items: [],
+        summary: { total: 0, canada: 0, united_states: 0, newly_listed: 0, regulatory_filings: 0, companies: 0 },
+        sources: ["TMX", "SEC S-1", "SEC F-1"].map((source, i) => ({
+          source, count: 0, status: "available", verified_at: incomplete && i === 1 ? null : stamp,
+        })),
+      }};
+    });
+    const view = await render(<IpoInsidersScreen />);
+    expect(view.getByText("Sources unavailable")).toBeTruthy();
+    expect(view.getByText(/SEC S-1 · Unavailable/)).toBeTruthy();
+    expect(view.queryByText("0")).toBeNull();
+    await fireEvent.changeText(view.getByPlaceholderText("Symbol or company"), "Maple");
+    incomplete = false;
+    await view.rerender(<IpoInsidersScreen />);
+    expect(view.getByText(/Snapshot ·/)).toBeTruthy();
+    expect(view.getAllByText("0")).toHaveLength(6);
+    expect(view.getByDisplayValue("Maple")).toBeTruthy();
+  });
+
+  it.each([true, false])("expires old query data without a false zero and preserves search (retained=%s)", async wasRetained => {
+    jest.useFakeTimers();
+    try {
+      const start = Date.now();
+      const stamp = new Date(start).toISOString();
+      jest.setSystemTime(start + 359 * 60000);
+      let retained = true;
+      mockUseQuery.mockImplementation(options => {
+        const state = resultFor(options);
+        if (options.queryKey[0] !== "ipo") return state;
+        const checked = retained ? stamp : new Date(Date.now()).toISOString();
+        return { ...state, data: { ...ipoSnapshot, generated_at: checked, retained: wasRetained && retained,
+          sources: [{ source: "TMX", status: "available", count: 1, verified_at: checked }],
+          prices_pending: wasRetained && retained ? 2 : 0,
+        }};
+      });
+      const view = await render(<IpoInsidersScreen />);
+      if (wasRetained) expect(view.getByText(/Dernière liste complète/)).toBeTruthy();
+      expect(view.queryByText(/Prix en vérification/)).toBeNull();
+      await fireEvent.changeText(view.getByPlaceholderText("Symbole ou société"), "Maple");
+      expect(view.getByText("Maple Corp")).toBeTruthy();
+      await act(async () => { jest.advanceTimersByTime(61000); });
+      expect(view.queryByText("Maple Corp")).toBeNull();
+      expect(view.getByText("Sources indisponibles")).toBeTruthy();
+      expect(view.queryByText("0")).toBeNull();
+      retained = false;
+      await view.rerender(<IpoInsidersScreen />);
+      expect(view.getByText("Maple Corp")).toBeTruthy();
+      expect(view.getByDisplayValue("Maple")).toBeTruthy();
+    } finally { jest.useRealTimers(); }
   });
 
   it("renders IPOs, then applies the complete progressive insider flow", async () => {

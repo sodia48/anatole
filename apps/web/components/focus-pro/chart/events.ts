@@ -5,7 +5,7 @@ import {nativeHistory} from "./native";
 
 // No marker is a proxy for publication. Without a filing date a 13F
 // appears as a position at quarter end, identified as such in the detail.
-export function loadEvents(symbol:string,company:string,lang:"fr"|"en",signal:AbortSignal,receive:(rows:FundamentalMarker[])=>void){
+export function loadEvents(symbol:string,company:string,lang:"fr"|"en",signal:AbortSignal,receive:(rows:FundamentalMarker[])=>void,security:string){
   const us=symbol.startsWith("US:");
   const code=symbol.replace(/^US:/,"");
   const t=(fr:string,en:string)=>lang==="fr"?fr:en;
@@ -30,8 +30,11 @@ export function loadEvents(symbol:string,company:string,lang:"fr"|"en",signal:Ab
     for(const r of h.trades)if(r.ticker.replace(/\.TO$/,"")===code)
       add(r.filing_date||r.trade_date||"","I",(r.filing_date?t("Dépôt d’initié · opération du ","Insider filing · transaction on ")+(r.trade_date||"—"):t("Opération · dépôt non daté","Trade · filing date unknown"))+" · "+r.insider_name,r.source_name,r.source_url);
   }).then(done,done);
-  getInstitutionSecurityHoldings(code,10,0,signal).then(h=>{
-    for(const p of h.results)if(p.ticker===code&&(us||p.issuer.toUpperCase().includes(company.toUpperCase().slice(0,8))))
+  // The chart route can be shortened for quotes. 13F needs the original
+  // listing, including its market. Never attach a marker by name alone.
+  getInstitutionSecurityHoldings(security,10,0,signal).then(h=>{
+    if(h.query!==security.trim().toUpperCase())return;
+    for(const p of h.results)if(!p.put_call)
       add(h.report_period,"13F",t("Position en fin de période · dépôt non daté","Period-end position · filing date unknown")+" · "+p.institution_name,"SEC EDGAR",p.filing_url);
   }).then(done,done);
 }

@@ -76,7 +76,7 @@ export function WatchlistTable({ words,snapshot, details, dates, onRemove }: {
                   <small>{words.change}</small><strong>{positive ? "+" : ""}{price.format(item.change_percent)}%</strong><span>{positive ? "+" : ""}{price.format(item.change)}</span>
                 </div>
                 <div className="watchlist-cell"><small>{words.day}</small><strong>{price.format(item.day_low)} – {price.format(item.day_high)}</strong></div>
-                <div className="watchlist-cell"><small>Volume</small><strong title={item.volume.toLocaleString(localeFor(language))}>{compact.format(item.volume)}</strong></div>
+                <div className="watchlist-cell"><small>Volume</small><strong title={item.volume?.toLocaleString(localeFor(language))}>{item.volume == null ? "—" : compact.format(item.volume)}</strong></div>
               </Link>
               <button type="button" className="watchlist-remove" onClick={() => onRemove(item.ticker)} aria-label={pick(language, `Retirer ${item.symbol}`, `Remove ${item.symbol}`)} title={words.remove}>
                 <Trash2 size={17} />

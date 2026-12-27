@@ -13,7 +13,7 @@ import { MobileFocusNavigation } from "./MobileFocusNavigation";
 import { MobileFocusFundamentalTabs } from "./MobileFocusFundamentalTabs";
 import { MobileFocusPro } from "./MobileFocusPro";
 import { focusPeriods } from "./MobileFocusOverview";
-import { liveQuoteStatus } from "./liveStatus";
+import { compactSessionVolume, liveQuoteStatus, observationStamp, quoteStatus } from "./liveStatus";
 import type { FinancialPeriod, FundamentalMetrics, FundamentalSnapshot } from "@/src/lib/api/types";
 import { selectOverviewMeasures, type FundamentalDiagnostic, type PeerComparison } from "@anatole/shared/fundamental-intelligence";
 import { defaultScenarioRequest, type ScenarioSimulation } from "@anatole/shared/fundamental-scenarios";
@@ -57,6 +57,26 @@ describe("mobile Focus parity", () => {
   it("keeps LIVE as the first mobile Focus period", () => {
     expect(focusPeriods[0]).toEqual({ label: "LIVE", range: "1d", interval: "1m" });
   });
+  it("distinguishes connection, listing and both valuation clocks", () => {
+    const fr = (s: string) => s;
+    const en = (_: string, s: string) => s;
+    const at = "2026-12-22T16:00:00Z";
+    const q = { availability: "available", session: "open", freshness: "fresh", currency: "CAD",
+      as_of: at, checked_at: at, provenance: "provider", fallback: false } as const;
+    const quote = { quality: q, currency: "CAD", exchange: "TOR", delayed: false };
+    expect(quoteStatus(quote, "live", en)).toBe("LIVE");
+    expect(quoteStatus({ ...quote, currency: "" }, "live", fr)).toBe("Devise inconnue");
+    expect(quoteStatus({ ...quote, exchange: "" }, "live", en)).toBe("Venue unknown");
+    expect(quoteStatus({ ...quote, quality: { ...q, fallback: true } }, "live", en)).toBe("Cached fallback");
+    expect(quoteStatus({ ...quote, quality: { ...q, session: "closed" } }, "live", fr)).toBe("Marché fermé");
+    expect(quoteStatus({ ...quote, quality: { ...q, freshness: "stale" } }, "live", fr)).toBe("Périmée");
+    const fx = { source: "BoC", kind: "reference", freshness: "unknown", as_of: "2026-12-21", eligible: false, fallback: false };
+    expect(quoteStatus({ ...quote, quality: { ...q, fx } }, "live", en)).toBe("Indicative FX");
+    expect(observationStamp({ ...q, fx }, fr)).toContain("Observation " + at + " · Change indicatif BoC 2026-12-21");
+    expect(compactSessionVolume(null, "en")).toBe("N/A");
+    expect(compactSessionVolume(0, "fr")).toBe("0");
+  });
+
   it("never labels delayed or disconnected quotes as LIVE", () => {
     const pick = (fr: string) => fr;
     expect(liveQuoteStatus("live", false, pick)).toBe("LIVE");

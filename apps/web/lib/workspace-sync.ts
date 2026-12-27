@@ -122,8 +122,9 @@ function portfolio(value: unknown): PortfolioPositionInput[] {
   for (const raw of value) {
     if (!raw || typeof raw !== "object") continue;
     const item = raw as Partial<PortfolioPositionInput>;
-    const symbol = String(item.symbol ?? "").trim().toUpperCase().replace(/\.TO$/, "");
     const market = item.market === "US" || item.market === "INTL" ? item.market : "CA";
+    const rawSymbol = String(item.symbol ?? "").trim().toUpperCase();
+    const symbol = market === "CA" ? rawSymbol.replace(/\.TO$/, "") : rawSymbol;
     const quantity = Number(item.quantity);
     const averageCost = Number(item.average_cost);
     const key = portfolioIdentity({ ...item, market, symbol, quantity, average_cost: averageCost });

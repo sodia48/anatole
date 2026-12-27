@@ -65,12 +65,14 @@ BUILD = threading.Lock()
 # Process-local acknowledgement of a checked checkpoint. A scratch lease or a
 # valid SQLite file alone cannot attest to the freshness of its inputs.
 verified = None
+blocked = None
 generation = 0
 
 
-def acknowledge(manifest):
-    global verified, generation
+def acknowledge(manifest, *, review=None):
+    global verified, generation, blocked
     verified = manifest
+    blocked = review
     generation += 1
 
 
@@ -81,6 +83,8 @@ def describe(meta, day):
     if (meta.get("initializing") is False and verified and manifest == verified
             and verified["day"] == day.isoformat()):
         return "complete"
+    if blocked:
+        meta["index_blocked"] = blocked
     return "stale"
 
 
@@ -408,11 +412,11 @@ def audit(db):
 def load_index(conn, companies, events, support, rates, sources, production=None, manifest=None):
     fx = FX(rates)
     conn.executescript(SCHEMA)
-    # Only join approved, unique (legal name or confirmed alias, jurisdiction)
-    # keys. A collision within a registry retains its own legal identifier.
-    keys = {}
-
     def rows():
+        # Keep the priority map only during directory insertion. Only join
+        # approved, unique (legal name or confirmed alias, jurisdiction) keys.
+        # A collision within a registry retains its own legal identifier.
+        keys = {}
         for item in intelligence.companies(companies):
             folded = norm(item["name"])
             province = item.get("province")

@@ -28,8 +28,10 @@ async def ipo_directory(
     limit: int = Query(default=180, ge=1, le=300),
     offset: int = Query(default=0, ge=0),
     refresh: bool = Query(default=False),
+    progressive: bool = False,
 ) -> IpoSnapshot:
-    snapshot = await ipo_service.snapshot(force_refresh=refresh)
+    read = ipo_service.snapshot if progressive else ipo_service.settled_snapshot
+    snapshot = await read(force_refresh=refresh)
     items = snapshot.items
     if country == "canada":
         items = [item for item in items if item.country == "Canada"]

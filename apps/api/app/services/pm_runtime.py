@@ -57,19 +57,23 @@ def save(engine, cache):
         )
 
 
+def _payload(item):
+    binary = base64.b64decode(item["data"], validate=True)
+    if hashlib.sha256(binary).hexdigest() != item["hash"]:
+        raise ValueError("Invalid public checkpoint")
+    return binary
+
+
 def unpack(item, default):
-    if item and item.get("base") == hashlib.sha256(default.read_bytes()).hexdigest():
-        binary = base64.b64decode(item["data"], validate=True)
-        if hashlib.sha256(binary).hexdigest() != item["hash"]:
-            raise ValueError("Invalid public checkpoint")
-        return binary
+    if item and item.get("base") == pm_manifest.file_digest(default):
+        return _payload(item)
     return default.read_bytes()
 
 
 def pack(path, default):
     binary = path.read_bytes()
     return {
-        "base": hashlib.sha256(default.read_bytes()).hexdigest(),
+        "base": pm_manifest.file_digest(default),
         "data": base64.b64encode(binary).decode("ascii"),
         "hash": hashlib.sha256(binary).hexdigest(),
     }
@@ -149,7 +153,45 @@ def audit_monthly(engine, cache, now):
     LOG.info("pm_monthly_audit linked=%s priced=%s", metrics["linked"], metrics["priced"])
 
 
-def _checkpoint(cache, prior):
+# Only a reviewed code change can authorize replacing a previously published
+# overlay with a different seed. Never accept approvals from the checkpoint.
+# (feed, previous seed SHA256, verified overlay SHA256, replacement seed SHA256)
+REVIEWED_EDITIONS: frozenset[tuple[str, str, str, str]] = frozenset()
+
+
+class EditionReview(ValueError):
+    """Keep serving the dated index while the publisher reconciles editions."""
+
+
+def _edition(key, item, path, published):
+    if not item:
+        return path.read_bytes()
+    current = pm_manifest.file_digest(path)
+    if item["base"] == current and (published is None or item.get("hash") != current):
+        # An actual, validated override for the current seed can resume normal publication.
+        return _payload(item)
+    try:
+        _payload(item)  # Validate even if the bytes will be superseded.
+    except (KeyError, TypeError, ValueError) as exc:
+        raise EditionReview(key) from exc
+    origin, effective = item["base"], item["hash"]
+    if published is not None:
+        prev = published.get("bundle", {}).get(key), published.get("inputs", {}).get(key)
+        if not all(prev) or (origin != current and prev != (origin, effective)):
+            raise EditionReview(key)
+        # Repacking the seed as a checkpoint cannot authorize dropping an overlay.
+        origin, effective = prev
+    if (effective not in (origin, current)
+            and (key, origin, effective, current) not in REVIEWED_EDITIONS):
+        raise EditionReview(key)
+    replacement = path.read_bytes()
+    if hashlib.sha256(replacement).hexdigest() != current:
+        raise EditionReview(key)
+    LOG.info("pm_checkpoint_revalidated source=%s identical=%s", key, effective == current)
+    return replacement
+
+
+def _checkpoint(cache, prior, published=None):
     if not isinstance(cache, dict) or ("sec" in cache) != ("fx" in cache):
         raise ValueError("Incomplete private market checkpoint")
     for key in ("sec", "fx", "culture", "nsff"):
@@ -159,16 +201,18 @@ def _checkpoint(cache, prior):
         raise ValueError("Missing SODEC sources")
     if "nsff" in cache and not cache["nsff"].get("years"):
         raise ValueError("Missing NSFF records")
-    for key, path in (("sec", private_deals.BUNDLE), ("fx", pm_fx.OUT)):
-        if key in cache and not re.fullmatch("[0-9a-f]{64}", str(cache[key].get("base"))):
-            raise ValueError("Invalid checkpoint base")
-        # A different bundled edition invalidates its overrides. Never silently
-        # downgrade a restored, checkpoint-backed snapshot to a missing feed.
-        if key in prior and (key not in cache or cache[key]["base"] != pm_manifest.file_digest(path)):
-            raise ValueError("Lost private market checkpoint")
     if not set(prior).issubset(cache):
         raise ValueError("Missing previously published source")
-    return unpack(cache.get("sec"), private_deals.BUNDLE), unpack(cache.get("fx"), pm_fx.OUT), archive(cache)
+    if published is None:
+        published = {}
+    for key in ("sec", "fx"):
+        if key in cache and not re.fullmatch("[0-9a-f]{64}", str(cache[key].get("base"))):
+            raise ValueError("Invalid checkpoint base")
+    return (
+        _edition("sec", cache.get("sec"), private_deals.BUNDLE, published if "sec" in prior else None),
+        _edition("fx", cache.get("fx"), pm_fx.OUT, published if "fx" in prior else None),
+        archive(cache),
+    )
 
 
 def bootstrap(engine):
@@ -191,9 +235,14 @@ def bootstrap(engine):
     if not isinstance(external, list) or not all(k in ("sec", "fx", "culture", "nsff") for k in external):
         external = []
     try:
-        sec, rates, production = _checkpoint(read(engine), external)
+        sec, rates, production = _checkpoint(read(engine), external, old)
     except Exception as exc:
-        LOG.warning("pm_checkpoint_unavailable reason=%s", type(exc).__name__)
+        review = exc.args[0] if isinstance(exc, EditionReview) else None
+        if review:
+            idx.acknowledge(None, review=review)
+            LOG.warning("pm_checkpoint_blocked source=%s reason=edition_change", review)
+        else:
+            LOG.warning("pm_checkpoint_unavailable reason=%s", type(exc).__name__)
         if previous and not previous.get("initializing"):
             return False
         # A brand new instance may still expose the labelled, dated bundle.
@@ -203,9 +252,12 @@ def bootstrap(engine):
         if not idx.INDEX.exists():
             publish(SOURCE, RATES, initial=True)
         publish(SOURCE, RATES, production=archive({}), trusted=False)
+        if review:
+            idx.acknowledge(None, review=review)
         return False
     SOURCE.write_bytes(sec)
     RATES.write_bytes(rates)
+    del sec, rates  # The builds and manifest now use the staged files.
     if not idx.INDEX.exists():
         publish(SOURCE, RATES, initial=True)
     manifest = pm_manifest.create(SOURCE, RATES, production)

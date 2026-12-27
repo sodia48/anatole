@@ -29,6 +29,10 @@ describe("IPO and insider mobile model", () => {
     expect(formatIpoPrice(ipo({ offer_price_low: 10, offer_price_high: 14, offer_price_status: "range" }), "fr")).toContain("–");
     expect(formatIpoPrice(ipo({ offer_price: 11, offer_price_status: "reference" }), "fr")).toContain("≈");
     expect(formatIpoPrice(ipo({ offer_price_status: "not_published" }), "fr")).toBe("Non publié");
+    expect(formatIpoPrice(ipo({ offer_price_status: "unavailable" }), "fr")).toBe("Indisponible");
+    expect(formatIpoPrice(ipo({ offer_price_status: "pending" }), "en")).toBe("Pending");
+    expect(formatIpoPrice(ipo({ offer_price_status: "not_checked" }), "en")).toBe("Unchecked");
+    expect(formatIpoPrice(ipo({ offer_price_status: "final", offer_price: 10, offer_currency: "" }), "en")).toContain("currency unavailable");
   });
 
   it("enforces preview limits independently from filters and distinguishes unavailable coverage from zero", () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import type { QualityCopy } from "@/app/parametres/quality-copy";
 import {
   ChevronRight,
   Cloud,
@@ -17,7 +18,7 @@ import { AccountClient } from "@/components/account/AccountClient";
 import { useAccount } from "@/components/providers/AccountProvider";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { PreferencesForm } from "@/components/settings/PreferencesForm";
-import { pick } from "@/lib/i18n";
+import { usePageCopy } from "@/components/workspace/PageCopy";
 import { ANATOLE_VERSION_LABEL } from "@/lib/version";
 import { DataQualityClient } from "@/components/workspace/DataQualityClient";
 
@@ -34,64 +35,28 @@ type SectionDefinition = {
 };
 
 function settingsSections(
-  language: "fr" | "en",
+  words: ReturnType<typeof usePageCopy<"SettingsHub">>,
 ): SectionDefinition[] {
   return [
     {
       id: "account",
-      label: pick(
-        language,
-        "Compte & synchronisation",
-        "Account & sync",
-      ),
-      title: pick(
-        language,
-        "Compte et sécurité",
-        "Account & security",
-      ),
-      description: pick(
-        language,
-        "Gère ton profil, tes sessions, l’export de tes données et la synchronisation multiappareil.",
-        "Manage your profile, sessions, data export and multi-device synchronization.",
-      ),
+      label: words.account,
+      title: words.account_title,
+      description: words.account_info,
       icon: UserRound,
     },
     {
       id: "preferences",
-      label: pick(
-        language,
-        "Préférences",
-        "Preferences",
-      ),
-      title: pick(
-        language,
-        "Expérience Anatole",
-        "Anatole experience",
-      ),
-      description: pick(
-        language,
-        "Personnalise l’apparence, la densité, l’univers de marché, la langue et les réglages d’affichage.",
-        "Customize appearance, density, market universe, language and display settings.",
-      ),
+      label: words.preferences,
+      title: words.preferences_title,
+      description: words.preferences_info,
       icon: SlidersHorizontal,
     },
     {
       id: "quality",
-      label: pick(
-        language,
-        "Qualité des données",
-        "Data quality",
-      ),
-      title: pick(
-        language,
-        "Données et fiabilité",
-        "Data & reliability",
-      ),
-      description: pick(
-        language,
-        "Contrôle la fraîcheur des sources, la couverture, les erreurs et la santé du pipeline Anatole.",
-        "Review source freshness, coverage, errors and the health of the Anatole data pipeline.",
-      ),
+      label: words.quality,
+      title: words.quality_title,
+      description: words.quality_info,
       icon: ShieldCheck,
     },
   ];
@@ -106,29 +71,29 @@ function normalizeSection(value: string | null): SettingsSection {
   return "account";
 }
 
-export function SettingsHubClient() {
+export function SettingsHubClient({ qualityCopy }: { qualityCopy: QualityCopy }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const account = useAccount();
   const { preferences } = usePreferences();
-  const language = preferences.language;
+  const words = usePageCopy("SettingsHub", preferences.language);
   const sections = useMemo(
-    () => settingsSections(language),
-    [language],
+    () => settingsSections(words),
+    [words],
   );
   const activeSection = normalizeSection(searchParams.get("section"));
   const activeDefinition = sections.find((item) => item.id === activeSection) ?? sections[0];
 
   const accountStatus = useMemo(() => {
-    if (!account.hydrated) return pick(language, "Chargement", "Loading");
-    if (!account.user) return pick(language, "Mode local", "Local mode");
-    if (account.syncState === "offline") return pick(language, "Hors ligne", "Offline");
-    if (account.syncState === "error") return pick(language, "À vérifier", "Check required");
+    if (!account.hydrated) return words.loading;
+    if (!account.user) return words.local;
+    if (account.syncState === "offline") return words.offline;
+    if (account.syncState === "error") return words.check;
     if (account.syncState === "syncing" || account.syncState === "connecting") {
-      return pick(language, "Synchronisation", "Synchronizing");
+      return words.syncing;
     }
-    return pick(language, "Synchronisé", "Synced");
-  }, [account.hydrated, account.syncState, account.user, language]);
+    return words.synced;
+  }, [account.hydrated, account.syncState, account.user, words]);
 
   function selectSection(section: SettingsSection): void {
     router.replace(`/parametres?section=${section}`, { scroll: false });
@@ -144,14 +109,10 @@ export function SettingsHubClient() {
     <div className={styles.page}>
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
-          <span className={styles.eyebrow}>{pick(language, "CENTRE DE CONTRÔLE", "CONTROL CENTER")} · {ANATOLE_VERSION_LABEL}</span>
-          <h1>{pick(language, "Compte et paramètres", "Account & settings")}</h1>
+          <span className={styles.eyebrow}>{words.center} · {ANATOLE_VERSION_LABEL}</span>
+          <h1>{words.title}</h1>
           <p>
-            {pick(
-              language,
-              "Un espace unique pour ton compte, la synchronisation, les préférences et la qualité des données Anatole.",
-              "One place for your account, synchronization, preferences and Anatole data quality.",
-            )}
+            {words.intro}
           </p>
         </div>
         <div className={styles.heroStatus}>
@@ -159,22 +120,22 @@ export function SettingsHubClient() {
             <SyncIcon size={22} />
           </span>
           <div>
-            <small>{pick(language, "État du compte", "Account status")}</small>
+            <small>{words.account_status}</small>
             <strong>{accountStatus}</strong>
-            <span>{account.user?.email ?? pick(language, "Données conservées sur cet appareil", "Data stored on this device")}</span>
+            <span>{account.user?.email ?? words.device}</span>
           </div>
         </div>
       </header>
 
       <div className={styles.shell}>
-        <aside className={styles.navigation} aria-label={pick(language, "Paramètres Anatole", "Anatole settings")}>
+        <aside className={styles.navigation} aria-label={words.settings_label}>
           <div className={styles.navigationHeading}>
             <span className={styles.navigationMark}>
               <Settings2 size={20} />
             </span>
             <div>
-              <strong>{pick(language, "Paramètres", "Settings")}</strong>
-              <small>{pick(language, "Gestion centralisée", "Centralized management")}</small>
+              <strong>{words.settings}</strong>
+              <small>{words.management}</small>
             </div>
           </div>
 
@@ -209,7 +170,7 @@ export function SettingsHubClient() {
             <div>
               <strong>{preferences.defaultUniverse === "composite" ? "TSX Composite" : preferences.defaultUniverse === "tsxv" ? "TSX Venture" : "TSX 60"}</strong>
               <span>
-                {preferences.theme === "blue" ? pick(language, "Thème bleu", "Blue theme") : pick(language, "Thème sombre", "Dark theme")} · {preferences.density === "compact" ? "Compact" : pick(language, "Confortable", "Comfortable")} · {language === "en" ? "EN" : "FR"}
+                {preferences.theme === "blue" ? words.blue : words.dark} · {preferences.density === "compact" ? "Compact" : words.comfortable} · {preferences.language === "en" ? "EN" : "FR"}
               </span>
             </div>
           </div>
@@ -230,7 +191,7 @@ export function SettingsHubClient() {
           <div className={styles.contentBody}>
             {activeSection === "account" ? <AccountClient embedded /> : null}
             {activeSection === "preferences" ? <PreferencesForm /> : null}
-            {activeSection === "quality" ? <DataQualityClient embedded /> : null}
+            {activeSection === "quality" ? <DataQualityClient embedded copy={qualityCopy} /> : null}
           </div>
         </main>
       </div>
