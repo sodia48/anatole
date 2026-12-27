@@ -111,7 +111,10 @@ def test_alert_evaluation_demo() -> None:
         assert response.status_code == 200
         payload = response.json()
         assert len(payload["items"]) == 2
-        assert payload["triggered_count"] == 2
+        assert payload["triggered_count"] == 0
+        assert payload["unavailable_count"] == 2
+        assert all(not item["triggered"] and item["current_value"] is None for item in payload["items"])
+        assert all(item["quality"]["provenance"] == "demo" for item in payload["items"])
     finally:
         settings.market_data_provider = original
 
@@ -150,8 +153,19 @@ def test_data_quality_route() -> None:
     assert sources["tsx-composite-universe"]["status"] in {
         "idle", "healthy", "degraded", "stale"
     }
-    assert sources["news"]["status"] in {"idle", "healthy", "degraded", "stale"}
-    assert sources["calendar"]["status"] in {"idle", "healthy", "degraded", "stale"}
+    for key in ("news", "calendar"):
+        feed = sources[key]
+        if key == "news" or feed["coverage_total"] is None:
+            assert feed["coverage_percent"] is None
+        else:
+            assert feed["coverage_unit"] == "feeds"
+            assert feed["coverage_percent"] == 100 * feed["coverage_count"] / feed["coverage_total"]
+        if feed["status"] == "unavailable":
+            assert feed["quality"]["availability"] == "unavailable"
+            assert feed["technical_status"] == "unavailable"
+            assert feed["item_count"] is None
+        else:
+            assert feed["status"] in {"idle", "healthy", "degraded", "stale"}
     assert isinstance(news_service._cached, dict)
     assert isinstance(calendar_service._cached, dict)
 

@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.stocks import Observation
+
 
 class MarketTile(BaseModel):
     ticker: str
@@ -16,8 +18,10 @@ class MarketTile(BaseModel):
     timestamp: datetime
     source: str
     delayed: bool
+    currency: str | None = None
     weight_status: str = "reported"
     carried: bool = False
+    fallback: bool = False
 
 
 class BasketCoverage(BaseModel):
@@ -57,6 +61,7 @@ class MarketBreadth(BaseModel):
 
 class CockpitSnapshot(BaseModel):
     coverage: BasketCoverage | None = None
+    quality: Observation | None = None
     universe: str
     universe_as_of: str
     universe_source: str

@@ -17,6 +17,7 @@ from app.schemas.market import (
 )
 from app.services.market_data import market_data_service
 from app.services.session_quotes import QuoteTrace, quote_trace
+from app.services.observations import market_observation, usable_cad
 from app.services.tsx60 import (
     TSX60,
     TSX60_AS_OF,
@@ -49,6 +50,13 @@ def _canonical_symbol(value: str) -> str:
         .removesuffix(".TO")
         .replace("-", ".")
     )
+
+
+def _fallback(snapshot: CockpitSnapshot) -> CockpitSnapshot:
+    if not snapshot.quality:
+        return snapshot
+    quality = snapshot.quality.model_copy(update={"fallback": True, "reason": "cache_fallback"})
+    return snapshot.model_copy(update={"quality": quality})
 
 
 class CockpitService:
@@ -155,7 +163,7 @@ class CockpitService:
         quote_by_symbol = {
             _canonical_symbol(q.symbol): q for q in quotes
             if all(v is not None and isfinite(v) for v in (q.price, q.change, q.change_percent))
-            and q.price > 0 and q.timestamp is not None
+            and q.price > 0 and q.timestamp is not None and usable_cad(q)
         }
         def basis(weight: float | None):
             if weight is None or not isfinite(weight) or weight < 0:
@@ -170,6 +178,7 @@ class CockpitService:
             quote = quote_by_symbol.get(key)
 
             if quote is not None:
+                carried_quote = quote.symbol in trace.carried or bool(quote.quality and quote.quality.fallback)
                 tiles.append(
                     MarketTile(
                         ticker=quote.ticker,
@@ -177,14 +186,16 @@ class CockpitService:
                         name=item.name,
                         sector=item.sector,
                         weight=weight, weight_status=status,
-                        carried=quote.symbol in trace.carried,
+                        carried=carried_quote,
                         price=quote.price,
+                        currency=quote.currency,
                         change=quote.change,
                         change_percent=quote.change_percent,
                         volume=quote.volume,
                         timestamp=quote.timestamp,
                         source=quote.source,
                         delayed=quote.delayed,
+                        fallback=carried_quote,
                     )
                 )
                 continue
@@ -194,6 +205,7 @@ class CockpitService:
                 tiles.append(
                     previous_tile.model_copy(
                         update={
+                            "fallback": True,
                             "name": item.name,
                             "sector": item.sector,
                             "weight": weight, "weight_status": status, "carried": True,
@@ -285,6 +297,12 @@ class CockpitService:
         ranked_tiles = priced_tiles
 
         return CockpitSnapshot(
+            quality=market_observation(
+                min(tile.timestamp for tile in tiles), datetime.now(UTC), currency="CAD",
+                delayed=any(tile.delayed for tile in tiles), exchange="TSX",
+                demo=any(tile.source.startswith("demo") for tile in tiles),
+                fallback=any(tile.fallback for tile in tiles) or "repli" in universe,
+            ),
             universe=universe,
             universe_as_of=universe_as_of,
             universe_source=universe_source,
@@ -374,7 +392,7 @@ class CockpitService:
             return self._cached
         if self._cached is not None:
             self._schedule_tsx60_refresh()
-            return self._cached
+            return _fallback(self._cached)
         return await self._refresh_tsx60()
 
     def _schedule_composite_refresh(self) -> None:
@@ -425,7 +443,7 @@ class CockpitService:
                         type(error).__name__,
                         error,
                     )
-                    return self._composite_cached
+                    return _fallback(self._composite_cached)
                 logger.warning(
                     "composite_cockpit_tsx60_fallback error=%s detail=%s",
                     type(error).__name__,
@@ -460,7 +478,7 @@ class CockpitService:
             return self._composite_cached
         if self._composite_cached is not None:
             self._schedule_composite_refresh()
-            return self._composite_cached
+            return _fallback(self._composite_cached)
         return await self._refresh_composite()
 
     def _schedule_venture_refresh(self) -> None:
@@ -499,7 +517,7 @@ class CockpitService:
                         type(error).__name__,
                         error,
                     )
-                    return self._venture_cached
+                    return _fallback(self._venture_cached)
                 raise
 
             self._venture_cached = snapshot
@@ -515,7 +533,7 @@ class CockpitService:
             return self._venture_cached
         if self._venture_cached is not None:
             self._schedule_venture_refresh()
-            return self._venture_cached
+            return _fallback(self._venture_cached)
         return await self._refresh_venture()
 
 

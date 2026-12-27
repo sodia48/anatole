@@ -290,12 +290,18 @@ class _CacheEntry(Generic[T]):
 class RemoteCacheEntry(Generic[T]):
     value: T
     age_seconds: float
+    sampled_at: float | None = None
 
 
 @dataclass(slots=True)
 class _CacheLoadResult(Generic[T]):
     value: T
     age_seconds: float = 0.0
+    sampled_at: float | None = None
+
+    def age(self) -> float:
+        elapsed = 0.0 if self.sampled_at is None else max(0.0, monotonic() - self.sampled_at)
+        return self.age_seconds + elapsed
 
 
 class RemoteCacheBackend(Protocol[K, T]):
@@ -437,6 +443,7 @@ class AsyncStaleCache(Generic[K, T]):
                 )
                 return _CacheLoadResult(
                     value=coordinated.value,
+                    sampled_at=getattr(coordinated, "sampled_at", None),
                     age_seconds=max(
                         0.0,
                         float(coordinated.age_seconds),
@@ -453,16 +460,22 @@ class AsyncStaleCache(Generic[K, T]):
                 remote = None
 
             if remote is not None:
+                sampled_at = monotonic()
+                origin = getattr(remote, "sampled_at", None)
                 remote_age = max(0.0, float(remote.age_seconds))
+                if origin is not None:
+                    remote_age += max(0.0, sampled_at - origin)
                 if remote_age <= fresh_seconds:
                     return _CacheLoadResult(
                         value=remote.value,
                         age_seconds=remote_age,
+                        sampled_at=sampled_at,
                     )
                 if remote_age <= stale_seconds:
                     remote_stale = RemoteCacheEntry(
                         value=remote.value,
                         age_seconds=remote_age,
+                        sampled_at=sampled_at,
                     )
                     # Public series loaders compare the incoming batch with
                     # the last verified one even on a process's first request.
@@ -480,6 +493,7 @@ class AsyncStaleCache(Generic[K, T]):
                 return _CacheLoadResult(
                     value=remote_stale.value,
                     age_seconds=remote_stale.age_seconds,
+                    sampled_at=remote_stale.sampled_at,
                 )
             raise
 
@@ -508,7 +522,7 @@ class AsyncStaleCache(Generic[K, T]):
         if current is not None and current.stored_at > started_at:
             return  # A newer local write won the race.
         loaded = task.result()
-        self.store(key, loaded.value, age_seconds=loaded.age_seconds)
+        self.store(key, loaded.value, age_seconds=loaded.age())
 
     async def get_or_load(
         self,
@@ -517,6 +531,7 @@ class AsyncStaleCache(Generic[K, T]):
         *,
         fresh_seconds: float,
         stale_seconds: float,
+        on_stale: Callable[[T], T] | None = None,
     ) -> T:
         current_loop = asyncio.get_running_loop()
         if self._loop is not current_loop:
@@ -576,6 +591,13 @@ class AsyncStaleCache(Generic[K, T]):
 
         wait_started = monotonic()
         try:
+            if joined_inflight and task.done():
+                # shield() returns immediately for a done task. Wait behind the
+                # owner's already registered _finish_load before readers peek
+                # at freshness. Cancellation only affects this reader.
+                published = asyncio.Event()
+                task.add_done_callback(lambda _: published.set())
+                await published.wait()
             loaded = await asyncio.shield(task)
             if joined_inflight:
                 performance_monitor.record(
@@ -584,7 +606,9 @@ class AsyncStaleCache(Generic[K, T]):
                     "peer_hit",
                     duration_ms=(monotonic() - wait_started) * 1000,
                 )
-            return loaded.value
+            age = loaded.age()
+            if loaded.sampled_at is not None and age > max(fresh_seconds, stale_seconds):
+                raise TimeoutError("Remote snapshot expired while waiting")
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -598,8 +622,12 @@ class AsyncStaleCache(Generic[K, T]):
                     f"memory:{self._metric_namespace}",
                     "stale",
                 )
-                return entry.value
+                return on_stale(entry.value) if on_stale is not None else entry.value
             raise
+        # Transform per reader only, never in the shared callback or cache.
+        if on_stale is not None and age > fresh_seconds:
+            return on_stale(loaded.value)
+        return loaded.value
 
 
 shared_http_client = SharedHttpClient()

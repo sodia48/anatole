@@ -30,6 +30,7 @@ async def basket(patch, rows, previous=None):
         universe="S&P/TSX Composite", universe_source="XIC (fixture)", universe_as_of="2026-12-24",
         previous=previous, refresh_after_seconds=90, quote_deadline_seconds=1)
     assert len(calls) == 1
+    assert all(row.currency == "CAD" for row in result.constituents)
     return result
 
 
@@ -120,10 +121,18 @@ async def test_fresh_cache_of_last_close_vs_fallback_on_failure(monkeypatch):
     token = quote_trace.set(recorder)
     try:
         service._cache.store(key, close)
-        assert await service.get_quote("A") is close
+        result = await service.get_quote("A")
+        assert result.model_dump(exclude={"quality"}) == close.model_dump(exclude={"quality"})
+        assert service._cache.peek(key) is close
+        assert result.quality.as_of == close.timestamp
+        assert result.quality.fallback is bool(calls)
         assert not recorder.carried and not calls
         service._cache.store(key, close, age_seconds=120)
-        assert await service.get_quote("A") is close
+        result = await service.get_quote("A")
+        assert result.model_dump(exclude={"quality"}) == close.model_dump(exclude={"quality"})
+        assert service._cache.peek(key) is close
+        assert result.quality.as_of == close.timestamp
+        assert result.quality.fallback is bool(calls)
         assert recorder.carried == {"A"} and calls == ["A"]
         assert close.timestamp.date().isoformat() == "2026-12-24"
     finally:
@@ -160,7 +169,10 @@ async def test_join_at_completion_does_not_label_a_fresh_quote_as_carried(monkey
     first, (second, trace) = await asyncio.wait_for(
         asyncio.gather(service.get_quote("A"), second_reader()), timeout=2
     )
-    assert first is second is close
+    for reader in (first, second):
+        assert reader.model_dump(exclude={"quality"}) == close.model_dump(exclude={"quality"})
+        assert reader.quality.as_of == close.timestamp
+        assert not reader.quality.fallback
     assert calls == ["A"]
     assert not trace.carried
     assert service._cache.peek(service.normalize_ticker("A")) is close
