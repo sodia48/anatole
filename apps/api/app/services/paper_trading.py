@@ -358,6 +358,8 @@ class PaperTradingService:
         if tickers:
             quotes = await market_data_service.get_quotes(tickers)
             for quote in quotes:
+                if not usable_cad(quote):
+                    continue
                 observed = quote.timestamp
                 if observed.tzinfo is None:
                     observed = observed.replace(tzinfo=UTC)

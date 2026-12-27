@@ -518,7 +518,7 @@ class PortfolioService:
                 continue
             technicals = market_data_service.calculate_technicals(candles)
             average_volume = _average_volume(candles)
-            relative_volume = quote.volume / average_volume if average_volume else None
+            relative_volume = quote.volume / average_volume if average_volume and quote.volume is not None else None
             momentum = _momentum(candles)
             name, sector = direct_metadata(item.symbol, item.market, quote.name)
             market_fx_rate = fx_rates.get(quote.currency)
