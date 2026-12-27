@@ -119,9 +119,11 @@ def decode_snapshot(payload: bytes) -> RemoteCacheEntry[Any]:
     if not isinstance(document, dict) or document.get("version") != _WIRE_VERSION:
         raise ValueError("Unsupported Redis snapshot version")
     stored_at = float(document["stored_at"])
+    sampled_at = monotonic()
     age_seconds = max(0.0, time() - stored_at)
     return RemoteCacheEntry(
         value=_from_wire(document["value"]),
+        sampled_at=sampled_at,
         age_seconds=age_seconds,
     )
 
@@ -436,6 +438,7 @@ class RedisSnapshotStore:
                 stale = RemoteCacheEntry(
                     value=current.value,
                     age_seconds=current_age,
+                    sampled_at=current.sampled_at if current.sampled_at is not None else monotonic(),
                 )
 
         lease_available, token = await self._acquire_fill_lease(

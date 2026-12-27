@@ -194,3 +194,89 @@ async def test_cache_hit_cannot_extend_reference_across_utc_day(fx, monkeypatch)
     clock.instant += timedelta(minutes=2)
     assert await service.rate_to_cad("USD") is None
     assert len(calls) == 3
+
+
+@pytest.mark.parametrize("age_minutes,expected", [(0, "unknown"), (40, "stale")])
+async def test_shared_quote_fallback_cancellation_and_indicative_fx(fx, monkeypatch, age_minutes, expected):
+    import asyncio
+    from app.core import resilience
+
+    calls = feed(monkeypatch, {"FXUSDCAD": reference()})
+    quote = await quotes.get_quote("US:IBM")
+    # Indicative FX prevents a live price even when the stock leg is recent.
+    trade_time = TRADE - timedelta(minutes=age_minutes)
+    quote = quote.model_copy(update={"timestamp": trade_time})
+    original = quote.model_dump()
+    clock = [100.0]
+    monkeypatch.setattr(resilience, "monotonic", lambda: clock[0])
+    remote = AsyncMock(spec=["read", "write"])
+    remote.read = AsyncMock(return_value=resilience.RemoteCacheEntry(quote, 50))
+    remote.write = AsyncMock()
+    cache = AsyncStaleCache(remote_backend=remote)
+    monkeypatch.setattr(quotes, "_cache", cache)
+    published, transformed, attempts = [], [], []
+    store = cache.store
+
+    def record(key, value, **kw):
+        published.append(value)
+        store(key, value, **kw)
+
+    monkeypatch.setattr(cache, "store", record)
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def fail(symbol):
+        attempts.append(symbol)
+        started.set()
+        await release.wait()
+        raise OSError("fixture")
+
+    monkeypatch.setattr(quotes, "_load_quote", fail)
+    key = quotes.normalize_ticker("US:IBM")
+
+    def transform(value):
+        transformed.append(value)
+        return value.model_copy(update={"name": "reader-only"})
+
+    def other():
+        return cache.get_or_load(key, lambda: fail("other"), fresh_seconds=25,
+                                 stale_seconds=1800, on_stale=transform)
+
+    owner = asyncio.create_task(other())
+    await asyncio.wait_for(started.wait(), 2)
+    survivor = asyncio.create_task(quotes.get_quote("US:IBM"))
+    await asyncio.sleep(0)
+    owner.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await owner
+    clock[0] += 3
+    release.set()
+    result = await survivor
+    assert attempts == ["other"] and remote.read.await_count == 1
+    assert not transformed and published == [quote] and not cache._inflight
+    assert result.quality.fallback and result.quality.freshness == expected
+    assert result.quality.as_of == trade_time and result.quality.fx.as_of == date(2026, 12, 22)
+    assert result.price == 135 and not result.quality.fx.eligible
+    assert cache._entries[key].stored_at == 50
+    assert cache.peek(key) is quote and quote.model_dump() == original
+    # Local fallback, two readers with distinct transformations, same failed provider.
+    remote.read.return_value = None
+    clock[0] += 5
+    left, right = await asyncio.gather(other(), quotes.get_quote("US:IBM"))
+    assert left.name == "reader-only" and right.name == quote.name
+    assert transformed == [quote] and len(attempts) == 2 and published == [quote]
+    assert cache.peek(key) is quote and cache._entries[key].stored_at == 50
+    item = await evaluate()
+    assert not item["triggered"] and item["event_fingerprint"] is None
+    assert item["quality"]["fallback"] and not item["quality"]["fx"]["eligible"]
+    assert not cache._inflight and len(calls) == 4
+    remote.write.assert_not_awaited()
+    # A subsequent provider recovery is written once, without a reader overlay.
+    refreshed = quote.model_copy(update={"name": "recovered"})
+    load = AsyncMock(return_value=refreshed)
+    monkeypatch.setattr(quotes, "_load_quote", load)
+    fresh = await quotes.get_quote("US:IBM")
+    await asyncio.sleep(0)
+    assert fresh.name == "recovered" and cache.peek(key) is refreshed
+    assert cache._entries[key].stored_at == clock[0] and not cache._inflight
+    assert published == [quote, refreshed] and transformed == [quote]
+    remote.write.assert_awaited_once()

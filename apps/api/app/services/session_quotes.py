@@ -5,6 +5,7 @@ import logging
 import math
 import os
 from collections import defaultdict
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -17,6 +18,17 @@ from app.services.currency_conversion import currency_conversion_service
 from app.services.observations import annotate, listing_conflict
 
 logger = logging.getLogger(__name__)
+
+
+class QuoteTrace:
+    """One batch only. Finishing a task does not imply a usable price."""
+
+    def __init__(self):
+        self.completed: int | None = None
+        self.carried: set[str] = set()
+
+
+quote_trace: ContextVar[QuoteTrace | None] = ContextVar("quote_trace", default=None)
 
 
 def _env_float(name: str, default: float) -> float:
@@ -276,13 +288,22 @@ class SessionQuoteService:
 
     async def get_quote(self, ticker: str) -> Quote:
         normalized = self.normalize_ticker(ticker)
+        fresh = _env_float("QUOTE_CACHE_TTL_SECONDS", 25.0)
         quote = await self._cache.get_or_load(
             normalized,
             lambda: self._load_quote(ticker),
-            fresh_seconds=_env_float("QUOTE_CACHE_TTL_SECONDS", 25.0),
+            fresh_seconds=fresh,
             stale_seconds=_env_float("QUOTE_STALE_TTL_SECONDS", 1800.0),
             on_stale=lambda value: annotate(value, fallback=True),
         )
+        trace = quote_trace.get()
+        if trace is not None and self._cache.peek(normalized, max_age_seconds=fresh) is not quote:
+            # A late joiner can read an already-completed task before its
+            # publication callback runs. Let that callback run, then check
+            # this exact observation. Never reload or refresh the cache age.
+            await asyncio.sleep(0)
+            if self._cache.peek(normalized, max_age_seconds=fresh) is not quote:
+                trace.carried.add(quote.symbol)
         return annotate(quote)
 
     async def get_quotes(
@@ -343,6 +364,9 @@ class SessionQuoteService:
             )
 
         output: list[Quote] = []
+        trace = quote_trace.get()
+        if trace is not None:
+            trace.completed = len(unique) if deadline_seconds is None else len(done)
         for normalized, result in zip(unique, results, strict=False):
             if isinstance(result, Quote):
                 output.append(result)

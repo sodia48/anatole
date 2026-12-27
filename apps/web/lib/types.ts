@@ -312,6 +312,8 @@ export type MarketTile = {
 };
 
 export type SectorSnapshot = {
+  contribution_pp?: number | null;
+  carried?: number;
   sector: string;
   weight: number;
   change_percent: number;
@@ -328,6 +330,7 @@ export type MarketBreadth = {
 };
 
 export type CockpitSnapshot = {
+  coverage?: import("@anatole/shared").CockpitSnapshot["coverage"];
   stale?: boolean;
   quality?: Observation | null;
   universe: string;
