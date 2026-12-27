@@ -358,7 +358,7 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
     const timer = window.setTimeout(() => {
       if (!active) return;
       setFundamentalsLoading(true);
-      void import("./chart/events").then(m=>{if(active)m.loadEvents(route,companyName,language,controller.signal,publications);});
+      void import("./chart/events").then(m=>{if(active)m.loadEvents(route,companyName,language,controller.signal,publications,requested);});
       void getFocusFundamentalOverlay(route, controller.signal)
         .then((value) => { if (active) setFundamentals(value); })
         .catch((reason: unknown) => {
@@ -373,7 +373,7 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [layout.fundamentals_visible, section, route,replay,language,companyName]);
+  }, [layout.fundamentals_visible, section, route,requested,replay,language,companyName]);
 
   const saveLayout = useCallback((candidate=layout,drawings=drawingState.items) => {
     const next = {

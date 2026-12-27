@@ -117,41 +117,73 @@ def save(store, key, value):
         conn.execute(store.nport.insert().values(accession=key, payload=json.dumps(value)))
 
 
+def _known(store, accessions):
+    # Read only the candidate accession keys. Never decode archived positions
+    # to find out whether an SEC document was already processed.
+    key = store.nport.c.accession
+    with store.engine.connect() as conn:
+        return {item for start in range(0, len(accessions), 400)
+                for item in conn.scalars(select(key).where(key.in_(accessions[start:start + 400])))}
+
+
+def sec_block(error):
+    status = getattr(getattr(error, "response", None), "status_code", None) or getattr(error, "code", None)
+    return {403: "access_denied", 429: "rate_limited"}.get(status)
+
+
 async def refresh(store):
-    known = await asyncio.to_thread(read, store)
-    summary = dict(checked=0, failed=0, accepted=0, skipped=0, limited=False)
-    # Keep at most 54 SEC requests per run, including seven discovery calls.
+    funds = json.loads(BUNDLE.read_text("utf8"))
+    if not funds:
+        raise ValueError("Missing N-PORT seed registry")
+    summary = dict(checked=0, failed=0, accepted=0, skipped=0, limited=False, truncated=0)
+    # At most seven discovery calls and 47 document requests, eight per fund.
     remaining = 47
     async with httpx.AsyncClient(headers={"User-Agent": settings.sec_user_agent}, timeout=35) as client:
-        for fund in json.loads(BUNDLE.read_text("utf8")):
+        for fund in funds[:7]:
+            if not remaining:
+                break
             cik = fund["cik"]
             try:
                 budget = min(8, remaining)
-                if not budget:
-                    break
-                async for key, filed, observed in discover(client, cik, fund, known.keys() | {fund["accession"]}):
+                candidates = [d async for d in discover(client, cik, fund, {fund["accession"]})]
+                known = await asyncio.to_thread(_known, store, [item[0] for item in candidates])
+                for key, filed, observed in candidates:
+                    if key in known:
+                        continue
+                    # Only a ninth *unseen* filing establishes truncation.
+                    # Looking ahead uses the same submissions response.
+                    if not budget:
+                        summary["truncated"] += 1
+                        break
                     remaining -= 1
+                    budget -= 1
                     content = await fetch(client, url(cik, key))
-                    root = ElementTree.fromstring(content) if len(content) <= 12_000_000 and b"<!DOCTYPE" not in content.upper() else None
-                    if root is None:
-                        raise ValueError("Unexpected DTD")
+                    if len(content) > 12_000_000 or b"<!DOCTYPE" in content.upper():
+                        raise ValueError("Unexpected SEC document")
+                    root = ElementTree.fromstring(content)
                     series = root.findtext(".//{*}seriesId") or str(cik)
-                    if int(root.findtext(".//{*}regCik")) != cik or root.findtext(".//{*}repPdDate") != observed:
+                    if (int(root.findtext(".//{*}regCik")) != cik
+                            or root.findtext(".//{*}repPdDate") != observed
+                            or root.findtext(".//{*}submissionType") not in ("NPORT-P", "NPORT-P/A")):
                         raise ValueError("Unverified report")
+                    del root
                     value = parse(content, cik, key, filed, observed) if series == fund["series"] else {}
                     await asyncio.to_thread(save, store, key, value)
+                    known.add(key)
                     summary["accepted" if value else "skipped"] += 1
-                    budget -= 1
-                    if not budget:
-                        break
-                summary["checked"] += 1
+                else:
+                    summary["checked"] += 1
             except Exception as error:
                 summary["failed"] += 1
                 LOG.warning("nport_unavailable cik=%s category=%s", cik, type(error).__name__)
-                if isinstance(error, httpx.HTTPStatusError) and error.response.status_code in (403, 429):
-                    summary["limited"] = True
+                if blocked := sec_block(error):
+                    summary["blocked"] = blocked
                     break
-    summary["pending"] = len(SEEDS) - summary["checked"] - summary["failed"]
+    summary["pending"] = len(funds) - summary["checked"] - summary["failed"]
+    summary["limited"] = bool(summary["pending"] or summary.get("blocked"))
+    summary["status"] = (summary.get("blocked") or
+                         ("failed" if summary["failed"] else "partial" if summary["pending"]
+                          else "success" if summary["accepted"] else "no_new"))
     return summary
 
 

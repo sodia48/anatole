@@ -10,7 +10,7 @@ import type {
   CockpitSnapshot,
   EtfDirectorySnapshot,
   InstitutionDetail,
-  InstitutionFlow,
+  InstitutionFlow, SecurityLookup,
   InstitutionSecuritySearch,
   InstitutionsSnapshot,
   FocusSnapshot,
@@ -758,10 +758,10 @@ export function getInstitutionDetail(
 export function getInstitutionSecurityActivity(
   query: string,
   signal?: AbortSignal,
-): Promise<InstitutionFlow> {
-  const params = new URLSearchParams({ q: query.trim() });
+): Promise<SecurityLookup | InstitutionFlow> {
+  const params = new URLSearchParams({ q: query.trim(), scope:"shares" });
 
-  return apiRequest<InstitutionFlow>(
+  return apiRequest<SecurityLookup | InstitutionFlow>(
     `/api/v1/discovery/institutions/security/activity?${params.toString()}`,
     {},
     signal,
@@ -776,7 +776,7 @@ export function getInstitutionSecurityHoldings(
   signal?: AbortSignal,
 ): Promise<InstitutionSecuritySearch> {
   const params = new URLSearchParams({
-    q: query.trim(), limit: String(limit), offset: String(offset),
+    q: query.trim(), scope:"shares", limit: String(limit), offset: String(offset),
   });
   return apiRequest<InstitutionSecuritySearch>(
     `/api/v1/discovery/institutions/security/holdings?${params.toString()}`,
