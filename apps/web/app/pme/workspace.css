@@ -2054,3 +2054,4 @@ body:has(.pme) :is(button[title="Anatole Assistant"], button[data-feedback-trigg
   .pme #office .ledger > div:first-child small {font-weight:650}
   .pme #office .ledger :is(h2,strong) {font-size:17px}
 }
+@container (max-width:600px) { .pme #office {scroll-margin-top:118px} }
