@@ -1,0 +1,208 @@
+#exec .cv-quick {
+  background: var(--panel);
+  margin: 0;
+  padding: 13px 16px;
+  border: var(--edge);
+}
+#exec .cv-quick strong {
+  margin-right: auto;
+}
+#exec .cv-quick button {
+  color: var(--accent-text);
+}
+#exec .cv-profile {
+  scroll-margin-top: 10px;
+  outline-offset: 3px;
+  line-height: 1.5;
+}
+#exec .cv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  background: linear-gradient(110deg, #0e2339, #144655);
+  color: #fff;
+  padding: clamp(18px, 3vw, 32px);
+  border-radius: 17px;
+}
+#exec .cv-top h3 {
+  font-size: 30px;
+  margin: 2px 0;
+}
+#exec .cv-top p,
+#exec .cv-top small {
+  color: #d2e3ef;
+  margin: 0;
+  font-size: 14px;
+}
+#exec .cv-top strong {
+  color: #81ecdd;
+  font-size: 29px;
+  letter-spacing: -0.04em;
+}
+#exec .cv-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  align-items: start;
+}
+#exec .cv-card {
+  background: var(--panel);
+  margin: 12px 0;
+  padding: clamp(14px, 2.3vw, 26px);
+  border-radius: 15px;
+}
+#exec .cv-card h4 {
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+#exec .cv-card button {
+  font-weight: 600;
+}
+#exec .cv-card small {
+  font-size: 14px;
+}
+#exec .cv-record {
+  border-top: var(--edge);
+  margin: 14px 0;
+  padding: 16px 0 0;
+}
+#exec .cv-record > b {
+  font-size: 20px;
+  color: var(--accent-text);
+}
+#exec .cv-mission {
+  width: 100%;
+  background: none;
+  display: block;
+  text-align: left;
+  padding: 13px 0;
+  border: 0;
+  border-top: var(--edge);
+  margin-top: 8px;
+  border-radius: 0;
+}
+#exec .cv-mission:hover {
+  background: var(--hover-bg);
+}
+#exec .cv-mission span {
+  display: block;
+  color: var(--accent-text);
+  font-size: 14px;
+  margin: 4px 0;
+}
+#exec .cv-notice {
+  color: var(--negative-text);
+  background: var(--negative-surface);
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 4px solid currentColor;
+}
+#exec .cv-card code {
+  font-size: 16px;
+}
+#exec .cv-card li {
+  padding: 3px 0;
+}
+#exec .cv-card ul {
+  padding-left: 20px;
+  margin: 9px 0;
+}
+#exec .cv-card label.tick {
+  font-size: 15px;
+}
+#exec #cv-review > label.tick {
+  margin-block: 12px;
+}
+#exec .cv-card fieldset {
+  min-width: 0;
+  margin: 10px 0;
+  padding: 12px;
+}
+#exec .cv-card legend {
+  font-weight: 700;
+}
+#exec .cv-import {
+  display: grid;
+  gap: 10px;
+  margin-block: 10px;
+}
+#exec .cv-import textarea {
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  width: 100%;
+  padding: 10px;
+  min-height: 72px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: var(--edge);
+  border-radius: 10px;
+}
+#exec .cv-import input::file-selector-button {
+  font: inherit;
+  min-height: 44px;
+}
+#exec .cv-card label:has(input[type="file"]) {
+  overflow: hidden;
+}
+#exec #cv-import,
+#exec #cv-review {
+  scroll-margin: 18px;
+}
+@media (max-width: 760px) {
+  #exec .cv-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  #exec .cv-quick strong {
+    width: 100%;
+  }
+  #exec .cv-quick button {
+    flex: 1 1 95px;
+  }
+  #exec .cv-card {
+    margin: 6px 0;
+  }
+  #exec .cv-card form {
+    padding: 10px;
+  }
+  #exec .cv-card input[type="file"] {
+    font-size: 14px;
+    padding: 4px;
+  }
+}
+#exec .cv-mode {
+  border-left: 4px solid var(--accent-text);
+  padding: 10px 14px;
+  background: var(--surface-raised);
+  border-radius: 6px;
+}
+#exec .cv-card .cv-choose {
+  position: relative;
+  padding: 13px 16px;
+  color: #fff;
+  background: #1454b6;
+  cursor: pointer;
+  display: block;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 650;
+  border-radius: 10px;
+}
+#exec .cv-card .cv-choose:focus-within {
+  outline: 3px solid var(--accent-text);
+  outline-offset: 3px;
+}
+#exec .cv-import .cv-choose input[type="file"] {
+  cursor: pointer;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
