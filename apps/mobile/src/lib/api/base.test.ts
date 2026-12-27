@@ -7,6 +7,11 @@ describe("mobile API client", () => {
     jest.clearAllMocks();
   });
 
+  it("rejects a proxy fallback before evaluating thresholds", async () => {
+    globalThis.fetch = jest.fn().mockResolvedValue(new Response("{}", { headers: { "X-Anatole-Stale": "true" } }));
+    await expect(apiRequest("/api/v1/workspace/alerts/evaluate", { rejectStale: true })).rejects.toThrow("Cached fallback");
+  });
+
   it("sends the bearer token to FastAPI", async () => {
     jest.mocked(SecureStore.getItemAsync).mockResolvedValue("session-token");
     globalThis.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), {
