@@ -992,7 +992,30 @@ export type PortfolioStressTest = {
   methodology: string;
 };
 
+export type RiskSample = {
+  reason: "demo" | "scope" | "history" | "fx" | "dates" | "short" | null;
+  covered: number;
+  expected: number;
+  observations: number;
+  start: string | null;
+  end: string | null;
+  fx: boolean;
+  capital: number | null;
+  daily_mean: number | null;
+  daily_sigma: number | null;
+  exposures: Array<{
+    ticker: string;
+    currency: string;
+    weight: number;
+    daily_mean: number;
+    daily_sigma: number;
+    variance_share: number | null;
+  }>;
+};
+
 export type PortfolioSnapshot = {
+  stale?: boolean;
+  risk_sample?: RiskSample | null;
   base_currency: string;
   benchmark: string;
   benchmark_name: string;

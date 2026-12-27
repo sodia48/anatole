@@ -1,5 +1,7 @@
 "use client";
 
+import { usePageCopy } from "./PageCopy";
+
 import { useMemo, useState } from "react";
 import {
   Activity,
@@ -108,6 +110,7 @@ function PerformanceView({
   items: PortfolioHorizon[];
   language: AnatoleLanguage;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   return (
     <div className={"anatole-ws_intelligenceHorizonGrid__"}>
       {HORIZONS.map((horizon) => {
@@ -121,12 +124,12 @@ function PerformanceView({
             <small>
               {item
                 ? coverageText(item.coverage, language)
-                : pick(language, "Historique insuffisant", "Insufficient history")}
+                : copy.insufficientHistory}
             </small>
             <i>
               {item?.methodology === "observed_day"
-                ? pick(language, "Observé", "Observed")
-                : pick(language, "Reconstitué", "Reconstructed")}
+                ? copy.observed
+                : copy.reconstructed}
             </i>
           </article>
         );
@@ -142,6 +145,7 @@ function ContributionView({
   items: PortfolioContributionResult[];
   language: AnatoleLanguage;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   const [horizon, setHorizon] = useState<PortfolioHorizon["horizon"]>("1d");
   const selected = items.find((item) => item.horizon === horizon);
   const maxContribution = Math.max(
@@ -168,13 +172,13 @@ function ContributionView({
       <div className={"anatole-ws_intelligenceMeta__"}>
         <strong>
           {horizon === "1d"
-            ? pick(language, "Contribution observée de la séance", "Observed session contribution")
-            : pick(language, "Contribution reconstituée", "Reconstructed contribution")}
+            ? copy.observedSessionContribution
+            : copy.reconstructedContribution}
         </strong>
         <span>
           {selected
             ? coverageText(selected.coverage, language)
-            : pick(language, "Données insuffisantes", "Insufficient data")}
+            : copy.insufficientData}
         </span>
       </div>
 
@@ -191,9 +195,9 @@ function ContributionView({
                   />
                 </span>
                 <small>
-                  {pick(language, "Rendement", "Return")} {signedPercent(item.security_return_percent)}
+                  {copy.return} {signedPercent(item.security_return_percent)}
                   {" · "}
-                  {pick(language, "Poids", "Weight")} {item.current_weight_percent.toFixed(1)} %
+                  {copy.weight} {item.current_weight_percent.toFixed(1)} %
                 </small>
               </div>
               <b className={toneClass(item.contribution_percent)}>
@@ -204,11 +208,7 @@ function ContributionView({
         </div>
       ) : (
         <div className={"anatole-ws_notice__"}>
-          {pick(
-            language,
-            "Couverture insuffisante pour calculer les contributions sur cet horizon.",
-            "Coverage is insufficient to calculate contributions for this horizon.",
-          )}
+          {copy.coverageIsInsufficient}
         </div>
       )}
     </div>
@@ -222,6 +222,7 @@ function RiskView({
   snapshot: PortfolioSnapshot;
   language: AnatoleLanguage;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   const risk = snapshot.risk;
   const rows = riskReading(snapshot, language);
 
@@ -229,24 +230,24 @@ function RiskView({
     <div className={"anatole-ws_intelligenceStack__"}>
       <div className={"anatole-ws_intelligenceSummaryGrid__"}>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
-          <span>{pick(language, "Couverture historique", "History coverage")}</span>
+          <span>{copy.historyCoverage}</span>
           <strong>{risk ? `${risk.history_coverage_percent.toFixed(0)} %` : "N/D"}</strong>
-          <small>{risk ? `${risk.history_observations} ${pick(language, "observations", "observations")}` : "—"}</small>
+          <small>{risk ? `${risk.history_observations} ${"observations"}` : "—"}</small>
         </div>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
-          <span>{pick(language, "Plus grande position", "Largest position")}</span>
+          <span>{copy.largestPosition}</span>
           <strong>{risk?.top_position_percent == null ? "N/D" : `${risk.top_position_percent.toFixed(1)} %`}</strong>
           <small>{snapshot.positions[0]?.symbol ?? "—"}</small>
         </div>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
           <span>Top 3</span>
           <strong>{risk?.top_three_percent == null ? "N/D" : `${risk.top_three_percent.toFixed(1)} %`}</strong>
-          <small>{pick(language, "Concentration", "Concentration")}</small>
+          <small>{"Concentration"}</small>
         </div>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
-          <span>{pick(language, "Corrélation moyenne", "Average correlation")}</span>
+          <span>{copy.averageCorrelation}</span>
           <strong>{number(snapshot.correlation?.average_correlation, 2)}</strong>
-          <small>{pick(language, "Rendements quotidiens", "Daily returns")}</small>
+          <small>{copy.dailyReturns}</small>
         </div>
       </div>
 
@@ -261,11 +262,7 @@ function RiskView({
         </div>
       ) : (
         <div className={"anatole-ws_notice__"}>
-          {pick(
-            language,
-            "La lecture détaillée du risque sera disponible lorsque la couverture historique sera suffisante.",
-            "The detailed risk reading will appear once historical coverage is sufficient.",
-          )}
+          {copy.theDetailedRisk}
         </div>
       )}
     </div>
@@ -279,15 +276,12 @@ function CorrelationView({
   snapshot: PortfolioSnapshot;
   language: AnatoleLanguage;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   const correlation = snapshot.correlation;
   if (!correlation?.symbols.length) {
     return (
       <div className={"anatole-ws_notice__"}>
-        {pick(
-          language,
-          "Corrélations indisponibles : au moins 40 observations partagées sont requises.",
-          "Correlations unavailable: at least 40 shared observations are required.",
-        )}
+        {copy.correlationsUnavailableAt}
       </div>
     );
   }
@@ -299,17 +293,17 @@ function CorrelationView({
     <div className={"anatole-ws_intelligenceStack__"}>
       <div className={"anatole-ws_intelligenceSummaryGrid__"}>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
-          <span>{pick(language, "Moyenne", "Average")}</span>
+          <span>{copy.average}</span>
           <strong>{number(correlation.average_correlation, 2)}</strong>
-          <small>{pick(language, "Corrélation du portefeuille", "Portfolio correlation")}</small>
+          <small>{copy.portfolioCorrelation}</small>
         </div>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
-          <span>{pick(language, "Paire la plus corrélée", "Highest pair")}</span>
+          <span>{copy.highestPair}</span>
           <strong>{correlation.highest_pair ? `${correlation.highest_pair[0]} / ${correlation.highest_pair[1]}` : "N/D"}</strong>
           <small>{correlation.highest_pair ? number(correlation.highest_pair[2], 2) : "—"}</small>
         </div>
         <div className={"anatole-ws_intelligenceSummaryMetric__"}>
-          <span>{pick(language, "Paire la moins corrélée", "Lowest pair")}</span>
+          <span>{copy.lowestPair}</span>
           <strong>{correlation.lowest_pair ? `${correlation.lowest_pair[0]} / ${correlation.lowest_pair[1]}` : "N/D"}</strong>
           <small>{correlation.lowest_pair ? number(correlation.lowest_pair[2], 2) : "—"}</small>
         </div>
@@ -377,6 +371,7 @@ function StressView({
   items: PortfolioStressTest[];
   language: AnatoleLanguage;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   return (
     <div className={"anatole-ws_stressGrid__"}>
       {items.length ? items.map((item) => (
@@ -387,16 +382,12 @@ function StressView({
           </strong>
           <small>{coverageText(item.coverage, language)}</small>
           <p>
-            {pick(
-              language,
-              "Estimation fondée sur les sensibilités historiques; ce scénario n’est pas une prévision.",
-              "Estimate based on historical sensitivities; this scenario is not a forecast.",
-            )}
+            {copy.estimateBasedOn}
           </p>
         </article>
       )) : (
         <div className={"anatole-ws_notice__"}>
-          {pick(language, "Aucun stress test exploitable pour le moment.", "No usable stress test is available yet.")}
+          {copy.noUsableStress}
         </div>
       )}
     </div>
@@ -412,6 +403,7 @@ export function PortfolioIntelligence({
   language: AnatoleLanguage;
   initialTab?: IntelligenceTab;
 }) {
+  const copy = usePageCopy("PortfolioDetails", language);
   const [tab, setTab] = useState<IntelligenceTab>(initialTab);
   const performance = snapshot.performance_horizons ?? [];
   const contributions = snapshot.contribution_horizons ?? [];
@@ -420,14 +412,14 @@ export function PortfolioIntelligence({
   const oneYear = performance.find((item) => item.horizon === "1y");
 
   const summary = useMemo(() => ([
-    [pick(language, "Séance", "Session"), signedPercent(oneDay?.return_percent)],
-    [pick(language, "1 mois", "1 month"), signedPercent(oneMonth?.return_percent)],
-    [pick(language, "1 an", "1 year"), signedPercent(oneYear?.return_percent)],
+    [copy.session, signedPercent(oneDay?.return_percent)],
+    [copy.month, signedPercent(oneMonth?.return_percent)],
+    [copy.year, signedPercent(oneYear?.return_percent)],
     [
-      pick(language, "Couverture", "Coverage"),
+      copy.coverage,
       snapshot.risk ? `${snapshot.risk.history_coverage_percent.toFixed(0)} %` : "N/D",
     ],
-  ]), [language, oneDay?.return_percent, oneMonth?.return_percent, oneYear?.return_percent, snapshot.risk]);
+  ]), [copy, oneDay?.return_percent, oneMonth?.return_percent, oneYear?.return_percent, snapshot.risk]);
 
   const tabs: Array<{
     id: IntelligenceTab;
@@ -447,13 +439,9 @@ export function PortfolioIntelligence({
       <div className={"anatole-ws_intelligenceHeader__"}>
         <div>
           <span className="eyebrow">PORTFOLIO INTELLIGENCE</span>
-          <h2>{pick(language, "Intelligence du portefeuille", "Portfolio intelligence")}</h2>
+          <h2>{copy.portfolioIntelligence}</h2>
           <p>
-            {pick(
-              language,
-              "Horizon, contribution, concentration, corrélations et scénarios historiques. Aucun appel réseau supplémentaire n’est déclenché par les onglets.",
-              "Horizon, contribution, concentration, correlations, and historical scenarios. Switching tabs triggers no additional network request.",
-            )}
+            {copy.horizonContributionConcentration}
           </p>
         </div>
       </div>
@@ -467,7 +455,7 @@ export function PortfolioIntelligence({
         ))}
       </div>
 
-      <div className={"anatole-ws_intelligenceTabs__"} role="tablist" aria-label={pick(language, "Vues d’intelligence du portefeuille", "Portfolio intelligence views")}>
+      <div className={"anatole-ws_intelligenceTabs__"} role="tablist" aria-label={copy.portfolioIntelligenceViews}>
         {tabs.map((item) => {
           const Icon = item.icon;
           return (

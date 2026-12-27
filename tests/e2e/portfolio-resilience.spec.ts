@@ -582,3 +582,72 @@ test.describe("Portfolio progressive degradation", () => {
   });
 
 });
+
+test("risk lab separates the book, CAD assumptions and original GBP preset", async ({ page }) => {
+  await page.addInitScript((saved) => {
+    localStorage.setItem("anatole:portfolio:v1", JSON.stringify(saved));
+    localStorage.setItem("anatole.appearance-choice.v1","1");
+  }, positions);
+  let requests = 0;
+  await page.route("**/api/anatole/api/v1/workspace/portfolio**", async route => {
+    requests++;
+    const fast = new URL(route.request().url()).searchParams.get("fast");
+    await route.fulfill({json: fast ? snapshot() : {
+      ...historicalSnapshot(),
+      risk_sample: {
+        capital:5200, expected:3, covered:3, observations:228, reason:null, fx:false,
+        start:new Date(Date.now()-330*86400000).toISOString().slice(0,10),
+        end:new Date(Date.now()-86400000).toISOString().slice(0,10),
+        daily_mean:0.08/252, daily_sigma:0.15/Math.sqrt(252),
+        exposures:positions.map(p=>({ticker:p.symbol+".TO",currency:"CAD",weight:1/3,
+          daily_mean:0.08/252,daily_sigma:0.15/Math.sqrt(252),variance_share:1/3})),
+      },
+    }});
+  });
+  await page.goto("/portefeuille",{waitUntil:"domcontentloaded"});
+  const lab = page.locator("#risk-lab");
+  await lab.locator(":scope > summary").click();
+  await expect(lab.locator("[data-out=coverage]")).toHaveText("3/3");
+  await expect(lab.locator("[data-show=noData]")).toBeHidden();
+  await expect(lab.locator("[data-out=cashLoss]")).toContainText("CAD");
+  const count = requests;
+  await lab.locator("[value=manual]").check();
+  await expect(lab.locator("[data-out=best]")).toHaveText("C");
+  await expect(lab.locator("[data-out=roy]")).toHaveText(/0[.,]525/);
+  await expect(lab.locator("[data-out=chance]")).toHaveText(/29[.,]99/);
+  const out = (name:string) => lab.locator("[data-out="+name+"]");
+  const key = (name:string) => lab.locator("[data-key="+name+"]");
+  await expect(key("currency")).toHaveValue("CAD");
+  await expect(out("cashLoss")).toContainText("CAD");
+  const cad = await out("cashLoss").innerText();
+  await lab.locator(".rl-inputs > summary").click();
+  for (const [amount,first,ratio] of [["67500","A",/0[.,]417/],["54000","A / C",/0[.,]500/]] as const) {
+    await key("manualDraw").fill(amount);
+    await expect(out("letter")).toHaveText("C");
+    await expect(out("best")).toHaveText(first);
+    await expect(out("roy")).toHaveText(ratio);
+    await expect(out("cashLoss")).toHaveText(cad);
+  }
+  page.once("dialog", d=>d.dismiss());
+  await key("currency").selectOption("USD");
+  await expect(key("currency")).toHaveValue("CAD");
+  page.once("dialog", d=>d.accept());
+  await key("currency").selectOption("USD");
+  await expect(out("cashLoss")).toHaveText(cad.replace("CAD","USD"));
+  await expect(out("best")).toHaveText("A / C");
+  await key("capital").fill("1");
+  await key("confidence").selectOption("99");
+  await key("days").selectOption("1");
+  await lab.locator('button[data-preset=GBP]').click();
+  await expect(key("manualDraw")).toHaveValue("50000");
+  await expect(key("capital")).toHaveValue("1350000");
+  await expect(out("best")).toHaveText("C");
+  await expect(out("cashLoss")).toHaveText(cad.replace("CAD","GBP"));
+  await lab.locator('button[data-preset=CAD]').click();
+  await expect(out("cashLoss")).toHaveText(cad);
+  await lab.locator("[data-key=manualDraw]").fill("");
+  await expect(lab.locator("[data-show=invalid]")).toBeVisible();
+  await lab.locator("[value=book]").check();
+  await expect(lab.locator("[data-out=cashLoss]")).toContainText("CAD");
+  expect(requests).toBe(count);
+});
