@@ -21,7 +21,7 @@ from app.schemas.stocks import (
 )
 from app.services.currency_conversion import currency_conversion_service
 from app.services.indicators import calculate_technicals
-from app.services.observations import annotate, listing_conflict, usable_cad
+from app.services.observations import ListingConflict, annotate, listing_conflict, usable_cad
 from app.services.session_quotes import session_quote_service
 
 logger = logging.getLogger(__name__)
@@ -324,7 +324,7 @@ class YahooProvider:
             # convert a Nasdaq USD series to CAD before labeling its range USD.
             return output
         if listing_conflict(symbol, meta.get("exchangeName") or "", meta.get("symbol") or ""):
-            raise RuntimeError("History listing conflict")
+            raise ListingConflict("History listing conflict")
         return await currency_conversion_service.candles_to_cad(
             symbol,
             native_currency,

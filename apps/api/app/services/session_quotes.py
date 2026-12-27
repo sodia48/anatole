@@ -15,7 +15,7 @@ from app.core.resilience import AsyncStaleCache, shared_http_client
 from app.data.etf_catalog import CBOE_CANADA_ETFS
 from app.schemas.stocks import Quote
 from app.services.currency_conversion import currency_conversion_service
-from app.services.observations import annotate, listing_conflict
+from app.services.observations import ListingConflict, annotate, listing_conflict
 
 logger = logging.getLogger(__name__)
 
@@ -242,7 +242,7 @@ class SessionQuoteService:
         exchange = _listing_field(meta.get("exchangeName"))
         normalized = self.normalize_ticker(ticker)
         if listing_conflict(normalized, exchange, str(meta.get("symbol") or "")):
-            raise RuntimeError("Yahoo listing conflicts with requested market")
+            raise ListingConflict("Yahoo listing conflicts with requested market")
         timestamp = self._safe_int(meta.get("regularMarketTime"))
         raw = meta.get("regularMarketPrice")
         price = float(raw) if raw is not None else None
@@ -318,7 +318,11 @@ class SessionQuoteService:
             await asyncio.sleep(0)
             if self._cache.peek(normalized, max_age_seconds=fresh) is not quote:
                 trace.carried.add(quote.symbol)
-        return annotate(quote)
+        # Recheck cached observations written before the venue guard.
+        value = annotate(quote)
+        if value.quality and value.quality.reason == "market_conflict":
+            raise ListingConflict("Cached listing conflicts with requested market")
+        return value
 
     async def get_quotes(
         self,

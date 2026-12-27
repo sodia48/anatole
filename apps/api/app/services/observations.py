@@ -8,8 +8,14 @@ from app.schemas.stocks import FxObservation, Observation, Quote
 from app.services.equity_sessions import EASTERN as _EASTERN, equity_window
 from app.services.fx_observations import currency_unit, review_fx
 
-_CA = {"TOR", "TORONTO STOCK EXCHANGE", "TSX", "TSXV", "VAN", "CNQ", "NEO", "NEO-L", "CBOE CANADA"}
+_TSX = {"TOR", "TORONTO STOCK EXCHANGE", "TSX"}
+_TSXV = {"VAN", "TSXV"}
+_CA = _TSX | _TSXV | {"CNQ", "NEO", "NEO-L", "CBOE CANADA"}
 _US = {"NYQ", "NYSE", "NMS", "NGM", "NCM", "NASDAQ", "PCX", "ASE", "AMEX", "NYSEARCA", "NASDAQGS", "NASDAQGM", "NASDAQCM"}
+
+
+class ListingConflict(RuntimeError):
+    """The provider returned a different listing from the requested one."""
 
 
 def listing_conflict(symbol: str, exchange: str, returned: str = "") -> bool:
@@ -20,6 +26,9 @@ def listing_conflict(symbol: str, exchange: str, returned: str = "") -> bool:
     venue = exchange.strip().upper()
     canadian = symbol.endswith((".TO", ".V", ".NE", ".CN"))
     if canadian:
+        # Shared trading hours do not make the two Canadian listings interchangeable.
+        if (symbol.endswith(".TO") and venue in _TSXV) or (symbol.endswith(".V") and venue in _TSX):
+            return True
         return venue in _US or venue in {"LSE", "GER", "FRA", "PAR", "TYO", "HKG", "ASX", "AMS"}
     return venue in _CA or (venue in _US and symbol.endswith(
         (".L", ".DE", ".PA", ".T", ".HK", ".AX", ".AS")
