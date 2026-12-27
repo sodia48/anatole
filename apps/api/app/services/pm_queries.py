@@ -251,7 +251,9 @@ class Markets:
             if getattr(f, name) is not None:
                 add(col + ">=?", getattr(f, name))
         if f.aid in ("yes", "no"):
-            where.append("c.aid IS " + ("NOT " if f.aid == "yes" else "") + "NULL")
+            # An award may have no disclosed amount or no verified CAD equivalent.
+            exists = "EXISTS (SELECT 1 FROM support s WHERE s.company_id=c.id)"
+            where.append(exists if f.aid == "yes" else "NOT " + exists)
         if f.radar:
             add("c.radar=?", f.radar)
         if entity and f.investor:
@@ -340,7 +342,12 @@ class Markets:
             out["items"].sort(key=lambda item: args.index(item["id"]))
         return out
 
-    def enrich(self, items):
+    def enrich(self, items, *, support=False):
+        # Participant IDs belong to the events table, never the support table.
+        if support:
+            for item in items:
+                item["participants"] = []
+            return items
         if items:
             by_id = {x["id"]: x for x in items}
             for x in items:
@@ -378,7 +385,8 @@ class Markets:
                     + " ORDER BY e.date DESC LIMIT 100",
                     [cid],
                 )
-            ]
+            ],
+            support=aid,
         )
 
     def event_fields(self):
@@ -672,7 +680,7 @@ class Markets:
 
             return out
         out = self.page(base, args, order, self.event_fields())
-        self.enrich(out["items"])
+        self.enrich(out["items"], support=aid)
         if aid:
             out["ranking"] = self.all(
                 "SELECT c.id,c.name,sum(e.cad) amount,count(*) count "
