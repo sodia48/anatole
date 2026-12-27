@@ -1,0 +1,588 @@
+{
+  "programs": [
+    {
+      "id": "bbf-202507-18",
+      "name": [
+        "Programme de financement des petites entreprises du Canada",
+        "Canada Small Business Financing Program"
+      ],
+      "owner": [
+        "Gouvernement du Canada, Innovation, Sciences et Développement économique Canada",
+        "Government of Canada, Innovation, Science and Economic Development Canada"
+      ],
+      "summary": [
+        "Prêts à terme et marges de crédit pour petites entreprises",
+        "Term loans and lines of credit for small businesses"
+      ],
+      "url": [
+        "https://ised-isde.canada.ca/site/programme-financement-petites-entreprises-canada/fr",
+        "https://ised-isde.canada.ca/site/canada-small-business-financing-program/en"
+      ],
+      "purpose": "cash equipment",
+      "kind": "loan",
+      "region": "CA"
+    },
+    {
+      "id": "bbf-202507-45",
+      "name": [
+        "Programme Emplois d'été Canada",
+        "Canada Summer Jobs Program"
+      ],
+      "owner": [
+        "Gouvernement du Canada, Emploi et Développement social Canada, Service Canada",
+        "Government of Canada, Employment and Social Development Canada, Service Canada"
+      ],
+      "summary": [
+        "Financement visant à créer des emplois d'été pour les jeunes",
+        "Funding to create summer jobs for youth."
+      ],
+      "url": [
+        "https://www.canada.ca/fr/emploi-developpement-social/services/financement/emplois-ete-canada.html",
+        "https://www.canada.ca/en/employment-social-development/services/funding/canada-summer-jobs.html"
+      ],
+      "purpose": "hiring",
+      "kind": "wage",
+      "region": "CA"
+    },
+    {
+      "id": "bbf-202507-8",
+      "name": [
+        "Programme emploi jeunesse du PARI CNRC",
+        "NRC IRAP Youth Employment Program"
+      ],
+      "owner": [
+        "Gouvernement du Canada, Conseil national de recherches Canada",
+        "Government of Canada, National Research Council Canada"
+      ],
+      "summary": [
+        "Soutien financier pour embaucher de jeunes diplômés",
+        "Financial assistance to hire young graduates"
+      ],
+      "url": [
+        "https://nrc.canada.ca/fr/soutien-linnovation-technologique/largent-pari-cnrc-embaucher-jeunes-diplomes",
+        "https://nrc.canada.ca/en/support-technology-innovation/nrc-irap-funding-hire-young-graduates"
+      ],
+      "purpose": "hiring",
+      "kind": "wage",
+      "region": "CA"
+    },
+    {
+      "id": "bbf-202507-3",
+      "name": [
+        "Subventions Alliance",
+        "Alliance grants"
+      ],
+      "owner": [
+        "Gouvernement du Canada, Conseil de recherches en sciences naturelles et en génie du Canada",
+        "Government of Canada, Natural Sciences and Engineering Research Council of Canada"
+      ],
+      "summary": [
+        "Partenariat de soutien aux projets de R-D",
+        "Partnering support for R&D projects"
+      ],
+      "url": [
+        "https://www.nserc-crsng.gc.ca/Innovate-Innover/alliance-alliance/index_fra.asp",
+        "https://www.nserc-crsng.gc.ca/Innovate-Innover/alliance-alliance/index_eng.asp"
+      ],
+      "purpose": "growth",
+      "kind": "grant",
+      "region": "CA"
+    },
+    {
+      "id": "bbf-202507-24",
+      "name": [
+        "Service des délégués commerciaux — CanExport  PME",
+        "Trade Commissioner Service — CanExport SMEs"
+      ],
+      "owner": [
+        "Gouvernement du Canada, Affaires mondiales Canada, Service des délégués commerciaux",
+        "Government of Canada, Global Affairs Canada, Trade Commissioner Service"
+      ],
+      "summary": [
+        "Financez votre croissance sur les marchés mondiaux",
+        "Fund your growth in global markets"
+      ],
+      "url": [
+        "https://www.deleguescommerciaux.gc.ca/fr/nos-solutions/soutien-financier-expansion-commerciale-international/canexport-pme.html",
+        "https://www.tradecommissioner.gc.ca/en/our-solutions/funding-financing-international-business/canexport-smes.html"
+      ],
+      "purpose": "growth",
+      "kind": "support",
+      "region": "CA"
+    },
+    {
+      "id": "bbf-202507-264",
+      "name": [
+        "Crédit d'impôt pour le design au Québec — Consultant externe",
+        "Tax credit for design in Quebec — External consultant"
+      ],
+      "owner": [
+        "Gouvernement du Québec, Revenu Québec",
+        "Gouvernement du Québec, Revenu Québec"
+      ],
+      "summary": [
+        "Crédit d'impôt pour la réalisation d'une activité de design à l'externe",
+        "Tax credit for a design activity carried out by an outside consultant"
+      ],
+      "url": [
+        "https://www.revenuquebec.ca/fr/entreprises/impots/impot-des-societes/credits-dimpot-des-societes/credits-auxquels-une-societe-peut-avoir-droit/credit-dimpot-pour-la-realisation-dune-activite-de-design-a-lexterne/",
+        "https://www.revenuquebec.ca/fr/entreprises/impots/impot-des-societes/credits-dimpot-des-societes/credits-auxquels-une-societe-peut-avoir-droit/credit-dimpot-pour-la-realisation-dune-activite-de-design-a-lexterne/"
+      ],
+      "purpose": "growth",
+      "kind": "tax",
+      "region": "QC"
+    }
+  ],
+  "names": {
+    "11": [
+      "Agriculture, foresterie, pêche et chasse",
+      "Agriculture, forestry, fishing and hunting"
+    ],
+    "23": [
+      "Construction",
+      "Construction"
+    ],
+    "54": [
+      "Services professionnels, scientifiques et techniques",
+      "Professional, scientific and technical services"
+    ],
+    "72": [
+      "Services d'hébergement et de restauration",
+      "Accommodation and food services"
+    ],
+    "236": [
+      "Construction de bâtiments",
+      "Construction of buildings"
+    ],
+    "238": [
+      "Entrepreneurs spécialisés",
+      "Specialty trade contractors"
+    ],
+    "311": [
+      "Fabrication d'aliments",
+      "Food manufacturing"
+    ],
+    "332": [
+      "Fabrication de produits métalliques",
+      "Fabricated metal product manufacturing"
+    ],
+    "333": [
+      "Fabrication de machines",
+      "Machinery manufacturing"
+    ],
+    "2361": [
+      "Construction résidentielle",
+      "Residential building construction"
+    ],
+    "3118": [
+      "Boulangeries et fabrication de tortillas",
+      "Bakeries and tortilla manufacturing"
+    ],
+    "5415": [
+      "Conception de systèmes informatiques et services connexes",
+      "Computer systems design and related services"
+    ],
+    "7225": [
+      "Restaurants à service complet et établissements de restauration à service restreint",
+      "Full-service restaurants and limited-service eating places"
+    ],
+    "31181": [
+      "Fabrication de pain et de produits de boulangerie",
+      "Bread and bakery product manufacturing"
+    ],
+    "54151": [
+      "Conception de systèmes informatiques et services connexes",
+      "Computer systems design and related services"
+    ],
+    "722511": [
+      "Restaurants à service complet",
+      "Full-service restaurants"
+    ]
+  },
+  "stats": [
+    {
+      "code": "11",
+      "zone": "CA",
+      "current": 1.8,
+      "gross": 90.4
+    },
+    {
+      "code": "11",
+      "zone": "QC",
+      "current": 1.3,
+      "gross": 94.3
+    },
+    {
+      "code": "11",
+      "zone": "ON",
+      "current": 1.4,
+      "gross": 94.0
+    },
+    {
+      "code": "11",
+      "zone": "BC",
+      "current": 1.3,
+      "gross": 81.6
+    },
+    {
+      "code": "23",
+      "zone": "CA",
+      "current": 1.7,
+      "gross": 43.2
+    },
+    {
+      "code": "23",
+      "zone": "QC",
+      "current": 1.6,
+      "gross": 36.8
+    },
+    {
+      "code": "23",
+      "zone": "ON",
+      "current": 1.6,
+      "gross": 43.5
+    },
+    {
+      "code": "23",
+      "zone": "BC",
+      "current": 2.0,
+      "gross": 42.2
+    },
+    {
+      "code": "236",
+      "zone": "CA",
+      "current": 1.6,
+      "gross": 35.8
+    },
+    {
+      "code": "236",
+      "zone": "QC",
+      "current": 1.4,
+      "gross": 30.0
+    },
+    {
+      "code": "236",
+      "zone": "ON",
+      "current": 1.6,
+      "gross": 39.3
+    },
+    {
+      "code": "236",
+      "zone": "BC",
+      "current": 1.8,
+      "gross": 32.8
+    },
+    {
+      "code": "2361",
+      "zone": "CA",
+      "current": 1.7,
+      "gross": 34.9
+    },
+    {
+      "code": "2361",
+      "zone": "QC",
+      "current": 1.4,
+      "gross": 30.2
+    },
+    {
+      "code": "2361",
+      "zone": "ON",
+      "current": 1.7,
+      "gross": 38.9
+    },
+    {
+      "code": "2361",
+      "zone": "BC",
+      "current": 1.8,
+      "gross": 31.4
+    },
+    {
+      "code": "238",
+      "zone": "CA",
+      "current": 2.0,
+      "gross": 46.1
+    },
+    {
+      "code": "238",
+      "zone": "QC",
+      "current": 1.8,
+      "gross": 39.9
+    },
+    {
+      "code": "238",
+      "zone": "ON",
+      "current": 2.0,
+      "gross": 45.0
+    },
+    {
+      "code": "238",
+      "zone": "BC",
+      "current": 2.2,
+      "gross": 46.3
+    },
+    {
+      "code": "311",
+      "zone": "CA",
+      "current": 1.3,
+      "gross": 43.7
+    },
+    {
+      "code": "311",
+      "zone": "QC",
+      "current": 1.6,
+      "gross": 39.1
+    },
+    {
+      "code": "311",
+      "zone": "ON",
+      "current": 1.3,
+      "gross": 44.6
+    },
+    {
+      "code": "311",
+      "zone": "BC",
+      "current": 1.5,
+      "gross": 45.9
+    },
+    {
+      "code": "3118",
+      "zone": "CA",
+      "current": 1.3,
+      "gross": 48.8
+    },
+    {
+      "code": "3118",
+      "zone": "QC",
+      "current": 1.5,
+      "gross": 40.6
+    },
+    {
+      "code": "3118",
+      "zone": "ON",
+      "current": 1.2,
+      "gross": 50.0
+    },
+    {
+      "code": "3118",
+      "zone": "BC",
+      "current": 1.4,
+      "gross": 53.1
+    },
+    {
+      "code": "31181",
+      "zone": "CA",
+      "current": 1.3,
+      "gross": 49.1
+    },
+    {
+      "code": "31181",
+      "zone": "QC",
+      "current": 1.6,
+      "gross": 40.9
+    },
+    {
+      "code": "31181",
+      "zone": "ON",
+      "current": 1.1,
+      "gross": 50.1
+    },
+    {
+      "code": "31181",
+      "zone": "BC",
+      "current": 1.3,
+      "gross": 53.2
+    },
+    {
+      "code": "332",
+      "zone": "CA",
+      "current": 2.0,
+      "gross": 42.4
+    },
+    {
+      "code": "332",
+      "zone": "QC",
+      "current": 1.9,
+      "gross": 36.4
+    },
+    {
+      "code": "332",
+      "zone": "ON",
+      "current": 2.1,
+      "gross": 42.2
+    },
+    {
+      "code": "332",
+      "zone": "BC",
+      "current": 2.5,
+      "gross": 44.5
+    },
+    {
+      "code": "333",
+      "zone": "CA",
+      "current": 1.8,
+      "gross": 41.4
+    },
+    {
+      "code": "333",
+      "zone": "QC",
+      "current": 1.5,
+      "gross": 38.7
+    },
+    {
+      "code": "333",
+      "zone": "ON",
+      "current": 1.7,
+      "gross": 40.0
+    },
+    {
+      "code": "333",
+      "zone": "BC",
+      "current": 2.5,
+      "gross": 44.6
+    },
+    {
+      "code": "54",
+      "zone": "CA",
+      "current": 2.7,
+      "gross": 81.5
+    },
+    {
+      "code": "54",
+      "zone": "QC",
+      "current": 2.2,
+      "gross": 77.0
+    },
+    {
+      "code": "54",
+      "zone": "ON",
+      "current": 2.7,
+      "gross": 82.0
+    },
+    {
+      "code": "54",
+      "zone": "BC",
+      "current": 3.1,
+      "gross": 82.4
+    },
+    {
+      "code": "5415",
+      "zone": "CA",
+      "current": 2.5,
+      "gross": 81.3
+    },
+    {
+      "code": "5415",
+      "zone": "QC",
+      "current": 1.9,
+      "gross": 76.1
+    },
+    {
+      "code": "5415",
+      "zone": "ON",
+      "current": 2.7,
+      "gross": 83.7
+    },
+    {
+      "code": "5415",
+      "zone": "BC",
+      "current": 2.6,
+      "gross": 80.5
+    },
+    {
+      "code": "54151",
+      "zone": "CA",
+      "current": 2.5,
+      "gross": 81.3
+    },
+    {
+      "code": "54151",
+      "zone": "QC",
+      "current": 1.9,
+      "gross": 76.1
+    },
+    {
+      "code": "54151",
+      "zone": "ON",
+      "current": 2.7,
+      "gross": 83.7
+    },
+    {
+      "code": "54151",
+      "zone": "BC",
+      "current": 2.6,
+      "gross": 80.5
+    },
+    {
+      "code": "72",
+      "zone": "CA",
+      "current": 1.0,
+      "gross": 57.4
+    },
+    {
+      "code": "72",
+      "zone": "QC",
+      "current": 1.0,
+      "gross": 55.2
+    },
+    {
+      "code": "72",
+      "zone": "ON",
+      "current": 1.0,
+      "gross": 56.8
+    },
+    {
+      "code": "72",
+      "zone": "BC",
+      "current": 1.0,
+      "gross": 59.2
+    },
+    {
+      "code": "7225",
+      "zone": "CA",
+      "current": 1.0,
+      "gross": 54.3
+    },
+    {
+      "code": "7225",
+      "zone": "QC",
+      "current": 1.1,
+      "gross": 52.2
+    },
+    {
+      "code": "7225",
+      "zone": "ON",
+      "current": 1.0,
+      "gross": 54.2
+    },
+    {
+      "code": "7225",
+      "zone": "BC",
+      "current": 1.2,
+      "gross": 55.6
+    },
+    {
+      "code": "722511",
+      "zone": "CA",
+      "current": 1.0,
+      "gross": 54.6
+    },
+    {
+      "code": "722511",
+      "zone": "QC",
+      "current": 1.1,
+      "gross": 51.7
+    },
+    {
+      "code": "722511",
+      "zone": "ON",
+      "current": 0.9,
+      "gross": 54.4
+    },
+    {
+      "code": "722511",
+      "zone": "BC",
+      "current": 1.1,
+      "gross": 55.9
+    }
+  ]
+}
