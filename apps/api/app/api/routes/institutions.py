@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from app.schemas.institutions import (
     InstitutionDetail,
     InstitutionFlow,
+    SecurityLookup,
     InstitutionHistory,
     InstitutionPositionHistory,
     InstitutionSecuritySearch,
@@ -80,9 +81,10 @@ async def institution_periods() -> list[date]:
 @router.get("/institutions/security/history", response_model=InstitutionPositionHistory)
 async def institution_security_history(
     q: str = Query(min_length=1, max_length=80),
+    scope: Literal["shares"] | None = None,
 ) -> InstitutionPositionHistory:
     try:
-        return await institution_service.position_history(q)
+        return await institution_service.position_history(q, shares_only=scope == "shares")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except InstitutionsUnavailable as exc:
@@ -106,11 +108,12 @@ async def institution_manager_history(cik: str) -> InstitutionHistory:
 )
 async def institution_security_holdings(
     q: str = Query(min_length=1, max_length=80),
+    scope: Literal["shares"] | None = None,
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ) -> InstitutionSecuritySearch:
     try:
-        return await institution_service.search_holdings(q, limit=limit, offset=offset)
+        return await institution_service.search_holdings(q, limit=limit, offset=offset, shares_only=scope == "shares")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except InstitutionsUnavailable as exc:
@@ -119,13 +122,16 @@ async def institution_security_holdings(
 
 @router.get(
     "/institutions/security/activity",
-    response_model=InstitutionFlow,
+    response_model=InstitutionFlow | SecurityLookup,
     summary="Activité 13F agrégée pour un titre ou un CUSIP",
 )
 async def institution_security_activity(
     q: str = Query(min_length=1, max_length=80),
-) -> InstitutionFlow:
+    scope: Literal["shares"] | None = None,
+) -> InstitutionFlow | SecurityLookup:
     try:
+        if scope == "shares":
+            return await institution_service.lookup_shares(q)
         return await institution_service.ticker_institution_activity(q)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

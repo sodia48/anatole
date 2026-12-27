@@ -1,6 +1,6 @@
 import asyncio
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import settings
 from app.main import app
 from app.schemas.stocks import StockNewsItem
+from app.services import stock_news
 from app.services.stock_news import (
     StockNewsService,
     _classification,
@@ -48,6 +49,34 @@ def test_company_aliases_do_not_confuse_same_base_ticker() -> None:
     assert "CNR" not in aliases
 
 
+@pytest.fixture
+def news_now(monkeypatch) -> datetime:
+    """Keep the August and October article fixtures in the same 120-day window."""
+    now = datetime(2026, 10, 21, 14, tzinfo=UTC)
+
+    class NewsClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromtimestamp(now.timestamp(), tz)
+
+    monkeypatch.setattr(stock_news, "datetime", NewsClock)
+    return now
+
+
+@pytest.mark.parametrize(("offset_seconds", "accepted"), [(-1, False), (0, True), (1, True)])
+def test_recent_window_includes_exactly_120_days(news_now, offset_seconds, accepted) -> None:
+    article = StockNewsItem(
+        id="cutoff", title="Quarterly results", summary="", publisher="Wire",
+        url="https://example.com/results",
+        published_at=news_now - timedelta(days=120) + timedelta(seconds=offset_seconds),
+    )
+    rejected = Counter()
+    selected = StockNewsService._rank_and_select([article], rejected)
+    assert selected == ([article] if accepted else [])
+    assert rejected["outside_recent_window"] == int(not accepted)
+
+
+@pytest.mark.usefixtures("news_now")
 def test_news_parser_keeps_only_company_related_articles() -> None:
     service = StockNewsService()
     timestamp = int(datetime(2026, 8, 29, 14, tzinfo=UTC).timestamp())
@@ -172,6 +201,7 @@ def test_article_description_is_cleaned_without_inventing_a_summary() -> None:
     )
 
 
+@pytest.mark.usefixtures("news_now")
 def test_french_empty_feed_falls_back_to_canadian_english(monkeypatch) -> None:
     service = StockNewsService()
     calls: list[tuple[str, str]] = []
@@ -224,6 +254,7 @@ def test_french_empty_feed_falls_back_to_canadian_english(monkeypatch) -> None:
     assert all(item.summary.startswith("Résumé ") for item in snapshot.items)
 
 
+@pytest.mark.usefixtures("news_now")
 def test_short_canadian_feed_is_completed_with_us_news(monkeypatch) -> None:
     service = StockNewsService()
     calls: list[tuple[str, str]] = []
@@ -327,6 +358,7 @@ def test_direct_release_and_sector_story_have_distinct_levels() -> None:
     assert [(item.publisher, item.relevance) for item in items] == [("Newswire", "direct"), ("Energy Wire", "sector")]
 
 
+@pytest.mark.usefixtures("news_now")
 def test_selection_balances_publishers_without_demoting_direct_news() -> None:
     payload = {"news": [
         *[_news_row(f"Canadian Natural announces production update {index}", "Dominant Wire", index) for index in range(8)],
@@ -340,6 +372,7 @@ def test_selection_balances_publishers_without_demoting_direct_news() -> None:
     assert all(item.relevance == "direct" for item in selected)
 
 
+@pytest.mark.usefixtures("news_now")
 def test_same_announcement_from_two_publishers_is_grouped() -> None:
     payload = {"news": [
         _news_row("Canadian Natural reports quarterly earnings", "First Wire", 1),
@@ -354,6 +387,7 @@ def test_same_announcement_from_two_publishers_is_grouped() -> None:
     assert selected[0].event_published_at == max(item.published_at for item in candidates)
 
 
+@pytest.mark.usefixtures("news_now")
 def test_distinct_announcements_and_market_context_are_not_grouped() -> None:
     payload = {"news": [
         _news_row("TD Bank Group reports first quarter 2026 results", "Wire A", 1, ticker="TD.TO"),
@@ -444,6 +478,7 @@ def test_company_release_parser_uses_verified_public_pdf_dates(monkeypatch) -> N
     assert releases[0].url == "https://www.cnrl.com/wp-content/uploads/results.pdf"
 
 
+@pytest.mark.usefixtures("news_now")
 def test_secondary_source_failure_keeps_yahoo_direct_news(monkeypatch) -> None:
     service = StockNewsService()
     async def search(*, query: str, language: str, region: str = "CA"):
@@ -519,6 +554,7 @@ def test_enbridge_index_structure_change_is_reported() -> None:
         _parse_enbridge_releases("<html><h1>News Releases</h1></html>", "ENB.TO")
 
 
+@pytest.mark.usefixtures("news_now")
 def test_enbridge_aggregates_official_events_beyond_three_yahoo_results(monkeypatch) -> None:
     service = StockNewsService()
     yahoo = [

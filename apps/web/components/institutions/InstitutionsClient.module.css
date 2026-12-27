@@ -996,3 +996,33 @@
 .page .activity form div{flex-wrap:wrap;min-width:0}
 .page .activity input{min-width:0}
 }
+
+.identity {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  margin-block: 4px 12px;
+  border-inline-start: 3px solid currentColor;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.identity > div {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.page .identity button {
+  min-height:44px;
+  padding:10px 14px;
+  font-size:14px;
+  line-height:1.45;
+  text-align:start;
+  height:auto;
+  white-space:normal;
+}
+.identity a {color:inherit; text-decoration:underline; text-underline-offset:3px; padding-block:6px}
+.identity :focus-visible {outline:2px solid currentColor;outline-offset:3px}
+.activityResult, .activityResult dd {min-width:0; overflow-wrap:anywhere}

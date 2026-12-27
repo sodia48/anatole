@@ -217,6 +217,11 @@ async def test_tmx_price_cache_keeps_securities_separate():
             assert (await service.tmx_price(client, item)).price == expected
 
 
+EMPTY_ATOM = """<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Latest filings</title><id>urn:synthetic:edgar</id>
+<updated>2026-07-20T16:15:00-04:00</updated></feed>"""
+
+
 class Listings:
     """Mock the wire only. A blocked prospectus must not hold up listing pages."""
 
@@ -234,7 +239,7 @@ class Listings:
         self.calls.append(url)
         if "browse-edgar" in url:
             if request.url.params["type"] == "F-1":
-                return httpx.Response(200, text='<feed xmlns="http://www.w3.org/2005/Atom"/>')
+                return httpx.Response(200, text=EMPTY_ATOM)
             return httpx.Response(200, text=self.sec)
         if "new-company-listings" in url:
             return httpx.Response(503) if self.html is None else httpx.Response(200, text=self.html)
@@ -324,13 +329,15 @@ async def test_verified_empty_replaces_history_but_bad_structure_does_not():
     assert all(s.status == "partial" and s.stale for s in broken.sources[:2])
     assert broken.summary.total == 3
     wire.html = "<p>No new listings available</p>"
-    wire.sec = '<feed xmlns="http://www.w3.org/2005/Atom"/>'
+    wire.sec = EMPTY_ATOM
     empty = await service.settled_snapshot(True)
     assert empty.summary.total == 0 and not empty.items
     assert all(s.status == "available" and s.verified_at and not s.stale for s in empty.sources)
 
 
-async def test_document_failure_is_not_a_negative_cache_or_a_zero():
+async def test_document_failure_is_not_a_negative_cache_or_a_zero(monkeypatch):
+    clock = [1000.]
+    monkeypatch.setattr("app.services.ipo.monotonic", lambda: clock[0])
     wire = Listings()
     wire.document = None
     service = wire.service()
@@ -340,7 +347,7 @@ async def test_document_failure_is_not_a_negative_cache_or_a_zero():
     assert row.price_verified_at is None and row.source_url not in service._price_cache
     assert failed.sources[1].price_errors == 1
     wire.document = SEC_FINAL_HTML
-    service._cached_at -= failed.refresh_after_seconds + 1
+    clock[0] += failed.refresh_after_seconds + 1
     recovered = await service.settled_snapshot()
     assert recovered.sources[1].priced == 1
     assert sum("browse-edgar" in url for url in wire.calls) == 2
@@ -371,3 +378,86 @@ def test_undocumented_price_currency_and_date_are_not_filled_in():
     assert parse_tmx_issue_price("Issue price per security: 8.50").currency == ""
     assert parse_sec_offer_price("Public offering price is 8.50 per share").currency == ""
     assert parse_sec_atom(SEC_ATOM.replace("2026-07-20T16:15:00-04:00", ""), "S-1")[0].event_date is None
+
+@pytest.mark.parametrize("bare", ['<feed xmlns="http://www.w3.org/2005/Atom"/>',
+                                  "<feed/>", "<feed><title>Filings</title></feed>"])
+async def test_unproven_emptiness_retains_only_verified_records(monkeypatch, bare):
+    clock = [1000.]
+    monkeypatch.setattr("app.services.ipo.monotonic", lambda: clock[0])
+    wire = Listings()
+    service = wire.service()
+    good = await service.settled_snapshot()
+    wire.sec = bare
+    clock[0] += 6 * 3600 - 1
+    held = await service.settled_snapshot(True)
+    item = held.sources[1]
+    assert item.stale and item.status == "partial" and item.count == 1
+    assert item.verified_at == good.sources[1].verified_at
+    assert held.sources[0].count == 2 and held.sources[2].status == "available"
+    clock[0] += 2
+    lost = await service.settled_snapshot()
+    assert not lost.sources[1].stale and lost.sources[1].status == "partial"
+    assert not lost.sources[1].verified_at and lost.summary.canada == 2
+    wire.sec = SEC_ATOM
+    clock[0] += 60
+    recovered = await service.settled_snapshot()
+    assert recovered.sources[1].count == 1 and not recovered.sources[1].stale
+    assert recovered.sources[1].status == "available" and recovered.sources[1].verified_at
+
+
+async def test_slow_failure_retries_from_failure_not_list_start(monkeypatch):
+    clock = [1000.]
+    monkeypatch.setattr("app.services.ipo.monotonic", lambda: clock[0])
+    wire = Listings()
+    service = wire.service()
+    wire.hold.clear()
+    wire.document = None
+    initial = await service.snapshot()
+    await asyncio.wait_for(wire.started.wait(), 2)
+    clock[0] += 70
+    wire.hold.set()
+    await service._enrichment
+    failed = service._cached
+    calls = list(wire.calls)
+    assert failed.sources[1].price_errors == 1 and failed.prices_pending == 0
+    assert len(service._retry_prices) == 1
+    wire.document = SEC_FINAL_HTML
+    for elapsed in (71, 129.999):
+        clock[0] = 1000 + elapsed
+        assert await service.settled_snapshot() is failed
+        assert wire.calls == calls
+    clock[0] = 1130
+    left, right = await asyncio.gather(service.settled_snapshot(), service.settled_snapshot())
+    assert left.sources[1].priced == right.sources[1].priced == 1
+    assert not service._retry_prices
+    assert sum("-index" in url for url in wire.calls) == 2
+    assert sum("browse-edgar" in url for url in wire.calls) == 2
+    assert left.sources[1].verified_at == initial.sources[1].verified_at
+
+
+async def test_stale_source_expires_during_slow_price_work(monkeypatch):
+    clock = [1000.]
+    monkeypatch.setattr("app.services.ipo.monotonic", lambda: clock[0])
+    wire = Listings()
+    wire.sec = EMPTY_ATOM
+    service = wire.service()
+    await service.settled_snapshot()
+    clock[0] += 6 * 3600 - 1
+    wire.html = None
+    wire.sec = SEC_ATOM
+    wire.hold.clear()
+    view = await service.snapshot()
+    try:
+        await asyncio.wait_for(wire.started.wait(), 2)
+        assert view.sources[0].stale and view.summary.canada == 2
+        calls = list(wire.calls)
+        clock[0] += 1
+        expired = await service.snapshot()
+        assert expired.summary.canada == 0 and expired.summary.united_states == 1
+        assert not expired.sources[0].verified_at and not expired.sources[0].stale
+        assert expired.sources[0].status == "unavailable" and expired.sources[1].pending == 1
+        assert wire.calls == calls and view.summary.canada == 2
+    finally:
+        wire.hold.set()
+        await service._enrichment
+    assert service._cached.summary.canada == 0 and service._cached.sources[1].priced == 1

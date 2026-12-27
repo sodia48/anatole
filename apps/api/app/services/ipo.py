@@ -627,10 +627,14 @@ class IpoService:
         self._verified: dict[str, tuple[float, list[IpoItem], IpoSourceStatus]] = {}
         self._refresh: asyncio.Task[IpoSnapshot] | None = None
         self._enrichment: asyncio.Task[None] | None = None
+        self._active_groups = None
         self._lock = asyncio.Lock()
         # All three feeds refresh together. Keep a single budget for detail documents.
         self._price_slots = asyncio.Semaphore(PRICE_CONCURRENCY)
         self._price_cache: dict[str, tuple[float, PriceData]] = {}
+        # No price is inferred from a transport failure. Only hold a retry
+        # deadline, scoped to this generation's eligible document identities.
+        self._retry_prices: dict[str, float] = {}
 
     @staticmethod
     def headers(sec: bool = False) -> dict[str, str]:
@@ -783,8 +787,17 @@ class IpoService:
             items = parse_sec_atom(response.text, form)
             atom = "{http://www.w3.org/2005/Atom}"
             entries = root.findall(f"{atom}entry") or root.findall("entry")
+            ns = atom if root.tag == atom + "feed" else ""
+            # A bare Atom envelope is not positive evidence of zero filings.
+            # Accept either of the existing namespaces for populated feeds.
+            empty_confirmed = (
+                (root.findtext(ns + "title") or "").strip()
+                and (root.findtext(ns + "id") or "").strip()
+                and parse_datetime(root.findtext(ns + "updated") or "")
+                and not any(child.tag.rsplit("}", 1)[-1] == "entry" for child in root.iter())
+            )
             if (root.tag not in (f"{atom}feed", "feed") or len(entries) != len(items)
-                    or (not entries and root.tag == "feed" and not root.findtext("title"))):
+                    or (not entries and not empty_confirmed)):
                 return [], IpoSourceStatus(
                     source=source, url=url, status="partial", count=0, detail="Structure Atom non reconnue.",
                 )
@@ -804,11 +817,22 @@ class IpoService:
     def _key(item):
         return f"{item.source_url}#{item.symbol}" if item.country == "Canada" else item.source_url
 
+    def _expired(self, source):
+        if not source.stale:
+            return False
+        previous = self._verified.get(source.source)
+        return not previous or monotonic() - previous[0] >= STALE_SECONDS
+
     def _publish(self, groups):
         # Always replace the immutable view, never mutate a previously paged response.
         sources = []
         rows = []
         for items, source in groups:
+            # A prospectus may finish after a retained listing has expired.
+            # Filter each publication without mutating any previously returned page.
+            if self._expired(source):
+                items = []
+                source = source.model_copy(update={"stale": False, "count": 0, "verified_at": None})
             priced = sum(item.offer_price_status in PUBLISHED for item in items)
             pending = sum(item.offer_price_status == "pending" for item in items)
             failed = sum(item.offer_price_status == "unavailable" for item in items)
@@ -858,6 +882,7 @@ class IpoService:
         self._price_cache = {k: v for k, v in self._price_cache.items() if now - v[0] < CACHE_SECONDS * 4}
         groups = []
         jobs = {}
+        retries = {}
         for items, status in results:
             prepared = []
             candidates = 0
@@ -870,7 +895,10 @@ class IpoService:
                     eligible = (item.instrument_type == "company" and candidates <= PRICE_ENRICHMENT_LIMIT
                                 and item.source_url and item.source_url.rstrip("/") not in (
                                     TMX_URL.rstrip("/"), "https://www.sec.gov/search-filings"))
-                    if eligible:
+                    if eligible and self._retry_prices.get(key, 0) > now:
+                        retries[key] = self._retry_prices[key]
+                        price = unavailable(item.source_url)
+                    elif eligible:
                         # One document per listing (TMX includes the security symbol).
                         jobs.setdefault(key, item)
                         price = PriceData(status="pending", label="Vérification en cours")
@@ -879,8 +907,10 @@ class IpoService:
                 prepared.append(apply_price(item, price))
             groups.append((prepared, status))
         self._cached_at = monotonic()
+        self._retry_prices = retries
         initial = self._publish(groups)
         if jobs:
+            self._active_groups = groups
             self._enrichment = asyncio.create_task(self._prices(groups, list(jobs.values())))
         return initial
 
@@ -898,6 +928,8 @@ class IpoService:
         async def worker(client):
             for item in waiting:
                 price = await self._quote(client, item)
+                if price.status == "unavailable":
+                    self._retry_prices[self._key(item)] = monotonic() + RETRY_SECONDS
                 for rows, pos in positions.pop(self._key(item)):
                     rows[pos] = apply_price(rows[pos], price)
 
@@ -920,17 +952,29 @@ class IpoService:
                 for rows, pos in occurrences:
                     rows[pos] = apply_price(rows[pos], unavailable(rows[pos].source_url))
             self._publish(groups)
+            self._active_groups = None
 
     async def snapshot(self, force_refresh: bool = False) -> IpoSnapshot:
         # All callers, including simultaneous manual refreshes, share a single
         # list request and price pass. A disconnected reader owns neither task.
         async with self._lock:
             if self._enrichment and not self._enrichment.done():
+                if self._active_groups and any(self._expired(s) for s in self._cached.sources):
+                    return self._publish(self._active_groups)
                 return self._cached
             if self._refresh is None or self._refresh.done():
-                if (not force_refresh and self._cached and not self._cached.prices_pending
-                        and monotonic() - self._cached_at < self._cached.refresh_after_seconds):
-                    return self._cached
+                if not force_refresh and self._cached and not self._cached.prices_pending:
+                    deadline = self._cached_at + self._cached.refresh_after_seconds
+                    if self._retry_prices:
+                        # Keep the list clock independent of each document.
+                        if not self._failed_lists:
+                            deadline = self._cached_at + CACHE_SECONDS
+                        deadline = min(deadline, min(self._retry_prices.values()))
+                    for name in self._failed_lists:
+                        if name in self._verified:
+                            deadline = min(deadline, self._verified[name][0] + STALE_SECONDS)
+                    if monotonic() < deadline:
+                        return self._cached
                 self._refresh = asyncio.create_task(self._lists(force_refresh))
             task = self._refresh
         return await asyncio.shield(task)

@@ -96,12 +96,15 @@ test('Unsafe external URLs, query strings, names and descriptions are escaped or
 test('Overview omits missing prices, with accessible monthly deal counts instead',async()=>{
  const ctx=c('overview','fr',{period:'YTD'});
  assert.equal(plot(ctx,[{date:'2025-01',amount:null}]),'');
- const result=await visual(ctx,{meta,count:2,amount:null,history:[{date:'2025-01',amount:null,count:2}]});
+ const result=await visual(ctx,{meta,count:2,amount:null,combinations:[],history:[{date:'2025-01',amount:null,count:2}]});
  assert.match(result,/aria-label="2025-01/);
  assert.doesNotMatch(result,/0 CAD|Infinity|NaN|undefined/);
  assert.match(result,/period=1Y/);
- const none=await visual(ctx,{meta,history:[]});
- assert.match(none,/Aucune donnée/);
+ const data={meta,history:[],count:0,combinations:[]};
+ const none=await visual(ctx,data);
+ assert.match(none,/Aucun financement recensé/);
+ for(const bad of [{count:null},{count:-1},{history:null},{combinations:null}])
+  assert.throws(()=>visual(ctx,{...data,...bad}));
  assert.doesNotMatch(none,/class="pm-bars"/);
 });
 
@@ -197,7 +200,7 @@ test('Overview distinguishes unknown sector from Other and identifies its denomi
  for(const lang of ['fr','en']){
   const ctx=c('overview',lang,{period:'YTD'});
   const sectors=[null,'Autre','IA','B','C','D','E'].map((name,i)=>({name,amount:7-i}));
-  const html=visual(ctx,{meta,count:301,priced:288,amount:28,average:28/288,median:1,sectors,top:[round],history:[{date:'2026-01',amount:28,count:301}]});
+  const html=visual(ctx,{meta,count:301,combinations:[],priced:288,amount:28,average:28/288,median:1,sectors,top:[round],history:[{date:'2026-01',amount:28,count:301}]});
   assert.match(html,lang==='fr'?/Secteur non renseigné/:/Unclassified sector/);
   assert.match(html,lang==='fr'?/13 sans montant en CAD/:/13 without CAD amount/);
   assert.match(html,/288 \/ 301/);

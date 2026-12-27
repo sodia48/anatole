@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { completeIpoList, missingIpoSource } from "@anatole/shared/ipo";
+import { completeIpoList, ipoDeadline, missingIpoSource, retainedList } from "@anatole/shared/ipo";
 import { useRouter } from "next/navigation";
 
 import {
@@ -157,12 +157,6 @@ function sourceClass(
 
 const IPO_CACHE_KEY =
   "anatole:ipo-insiders:ipo:v2";
-
-function recentIpo(snapshot: IpoSnapshot) {
-  const oldest = Date.now() - 6 * 3600_000;
-  return Date.parse(snapshot.generated_at) >= oldest &&
-    snapshot.sources.every(s => !s.verified_at || Date.parse(s.verified_at) >= oldest);
-}
 
 function lostCoverage(snapshot: InsiderSnapshot) {
   const providers = snapshot.sources.filter(s => !s.source.startsWith("SEDI"));
@@ -338,7 +332,22 @@ export function IpoInsidersClient({
   ] =
     useState<InsiderTypeFilter>("all");
 
-  const [previousList, setPreviousList] = useState(false);
+  const previousList = ipo.retained;
+  useEffect(() => {
+    if (!ipo.generated_at) return;
+    const until = ipoDeadline(ipo);
+    const expire = () => {
+      if (Date.now() >= until) setIpo(value => value === ipo ? EMPTY_IPO : value);
+    };
+    const timer = window.setTimeout(expire, Math.max(0, until - Date.now()));
+    window.addEventListener("pageshow", expire);
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", expire);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  }, [ipo]);
   const lastComplete = useRef<IpoSnapshot | null>(null);
   const loadIpo = useCallback(
     async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
@@ -348,15 +357,12 @@ export function IpoInsidersClient({
       ipoAbortRef.current = controller;
       let current = lastComplete.current ?? readCachedSnapshot<IpoSnapshot>(IPO_CACHE_KEY);
       if (current && (!Array.isArray(current.items) || !Array.isArray(current.sources)
-          || !completeIpoList(current) || !recentIpo(current))) {
+          || !completeIpoList(current) || missingIpoSource(current) || ipoDeadline(current) <= Date.now())) {
         current = lastComplete.current = null;
       }
-      if (current) {
-        setIpo(current);
-        lastComplete.current = current;
-      }
+      setIpo(current ?? EMPTY_IPO);
+      lastComplete.current = current;
       setIpoLoading(!current);
-      setPreviousList(false);
       setIpoError(false);
 
       let attempts = 0;
@@ -368,34 +374,29 @@ export function IpoInsidersClient({
         try {
           const snapshot = await getIpoSnapshot(signal, forceRefresh, current ?? undefined);
           if (signal.aborted) return;
+          if (ipoDeadline(snapshot) <= Date.now()) throw new Error("Expired IPO snapshot");
           const incomplete = !completeIpoList(snapshot);
           const failed = incomplete || missingIpoSource(snapshot);
-          const prior = lastComplete.current;
-          const keep = failed && prior && prior.items.length > 0 && recentIpo(prior);
-          setPreviousList(Boolean(keep));
+          const prior = failed && retainedList(lastComplete.current);
           setIpoError(false);
-          setIpo(keep ? prior : snapshot);
+          setIpo(prior || snapshot);
           if (!failed && current !== snapshot) {
             lastComplete.current = snapshot;
             writeCachedSnapshot(IPO_CACHE_KEY, snapshot);
           }
-          current = incomplete ? null : snapshot;
-          if (incomplete || snapshot.prices_pending) {
-            delay = Math.min(12, 2 + attempts * 2);
-            attempts++;
-          } else {
+          current = failed ? null : snapshot;
+          if (!prior && incomplete) delay = Math.min(60, 2 ** Math.min(6, ++attempts));
+          else if (!failed) {
             attempts = 0;
-            delay = Math.max(30, snapshot.refresh_after_seconds || 1800);
+            delay = snapshot.prices_pending ? 5 : Math.max(30, snapshot.refresh_after_seconds || 1800);
           }
         } catch (caught) {
           if (signal.aborted || isAbortError(caught)) return;
           setIpoError(true);
-          if (lastComplete.current && !recentIpo(lastComplete.current)) {
-            lastComplete.current = current = null;
-            setIpo(EMPTY_IPO);
-          }
-          setPreviousList(Boolean(lastComplete.current?.items.length));
-          delay = Math.min(60, 3 * 2 ** Math.min(5, attempts++));
+          current = null;
+          const prior = retainedList(lastComplete.current);
+          setIpo(prior ?? EMPTY_IPO);
+          if (!prior) delay = Math.min(60, 3 * 2 ** Math.min(5, attempts++));
         } finally {
           forceRefresh = false;
           if (!signal.aborted) {
@@ -660,7 +661,7 @@ export function IpoInsidersClient({
   const noFlow = insidersAwaitingFirstResult || insiderCoverageUnavailable;
   const ipoUnavailable = !ipo.items.length && (Boolean(ipoError) ||
     missingIpoSource(ipo));
-  const ipoPartial = Boolean(ipo.message) || ipo.items.length < (ipo.total_available ?? 0) ||
+  const ipoPartial = missingIpoSource(ipo) || Boolean(ipo.message) || ipo.items.length < (ipo.total_available ?? 0) ||
     ipo.sources.some(s => s.status !== "available");
   // Reuse formatters for all cards and each in-place price update. A TMX
   // calendar date must not shift to the preceding day in Toronto.

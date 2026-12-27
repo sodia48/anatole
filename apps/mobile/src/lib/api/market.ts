@@ -1,4 +1,5 @@
-import { completeIpoList, missingIpoSource, readIpoPages } from "@anatole/shared/ipo";
+import { retainedList, retainUntil } from "./ipo-recovery";
+import { completeIpoList, ipoDeadline, missingIpoSource, readIpoPages } from "@anatole/shared/ipo";
 import { apiRequest } from "./base";
 import type { FundamentalDiagnostic, PeerComparison } from "@anatole/shared/fundamental-intelligence";
 import type { ScenarioRequest, ScenarioSimulation } from "@anatole/shared/fundamental-scenarios";
@@ -112,18 +113,21 @@ export const marketApi = {
       `/api/v1/discovery/ipo?country=all&instrument=all&progressive=true&limit=${limit}&offset=${offset}${refresh && !offset ? "&refresh=true" : ""}`,
       { timeoutMs: 20_000, signal },
     );
-    if (!refresh && previous?.prices_pending && completeIpoList(previous)) {
-      const probe = await read(0, 1);
-      if (probe.generated_at === previous.generated_at) return previous;
+    try {
+      if (!refresh && previous?.prices_pending && retainUntil(previous) > Date.now()) {
+        const probe = await read(0, 1);
+        if (probe.generated_at === previous.generated_at && probe.total_available === previous.total_available
+            && !missingIpoSource(probe) && retainUntil(previous) > Date.now()) return previous;
+      }
+      const snapshot = await readIpoPages(read, signal);
+      if (ipoDeadline(snapshot) <= Date.now()) throw new Error('Expired IPO snapshot');
+      if (!completeIpoList(snapshot) || missingIpoSource(snapshot)) return retainedList(previous) ?? snapshot;
+      return snapshot;
+    } catch (error) {
+      const retained = !signal?.aborted && retainedList(previous);
+      if (retained) return retained;
+      throw error;
     }
-    const snapshot = await readIpoPages(read, signal);
-    if ((!completeIpoList(snapshot) || missingIpoSource(snapshot)) && previous?.items.length &&
-        completeIpoList(previous) && !missingIpoSource(previous) &&
-        Date.now() - Date.parse(previous.generated_at) < 6 * 3600_000 &&
-        previous.sources.every(source => !source.verified_at || Date.now() - Date.parse(source.verified_at) < 6 * 3600_000)) {
-      return { ...previous, retained: true, refresh_after_seconds: 60 };
-    }
-    return snapshot;
   },
   insiders: ({ market, ticker, days, scanLimit, refresh = false }: { market: "canada" | "us"; ticker?: string; days: number; scanLimit: number; refresh?: boolean }, signal?: AbortSignal) => {
     const query = new URLSearchParams({ market, days: String(days), scan_limit: String(scanLimit), limit: "220" });

@@ -1,6 +1,6 @@
 "use client";
 
-import { quotedLine } from "@anatole/shared/portfolio";
+import { portfolioSymbol, quotedLine } from "@anatole/shared/portfolio";
 import { usePageCopy } from "@/components/workspace/PageCopy";
 
 import Link from "next/link";
@@ -41,6 +41,7 @@ import {
   type PortfolioObservation,
   type PortfolioObservationHandle,
 } from "@/lib/portfolio-observatory";
+import { RiskLab } from "./RiskLab";
 import { PortfolioIntelligence } from "./PortfolioIntelligence";
 import { PortfolioPerformancePanel } from "./PortfolioPerformancePanel";
 
@@ -238,10 +239,6 @@ function visiblePortfolioNotes(snapshot: PortfolioSnapshot): string[] {
   return snapshot.notes.filter((note) => !historyIsUsable || !/couverture historique/i.test(note));
 }
 
-function normalizePortfolioSymbol(value: string, market: PortfolioMarket): string {
-  const clean = value.trim().toUpperCase();
-  return market === "CA" ? clean.replace(/\.TO$/, "") : clean;
-}
 
 function portfolioMarketLabel(market: PortfolioMarket, language: AnatoleLanguage): string {
   if (market === "US") return pick(language, "États-Unis", "United States");
@@ -269,6 +266,7 @@ function loadPositions(): PortfolioPositionInput[] {
 }
 
 type PortfolioClientProps = {
+  children?: React.ReactNode;
   initialIntelligenceTab?:
     | "performance"
     | "contribution"
@@ -278,11 +276,13 @@ type PortfolioClientProps = {
 };
 
 export function PortfolioClient({
+  children,
   initialIntelligenceTab = "performance",
 }: PortfolioClientProps = {}) {
   const { user, lastSyncedAt } = useAccount();
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const copy = usePageCopy("PortfolioDetails", language);
   const words = usePageCopy("PortfolioClient", language);
   const labels = usePageCopy("PortfolioPanel", language);
   const sectors: Record<string, string> = usePageCopy("PortfolioSectors", language);
@@ -300,7 +300,7 @@ export function PortfolioClient({
   const [snapshot, setSnapshot] = useState<PortfolioSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [, setHistoryError] = useState<string | null>(null);
+  const [validated, setValidated] = useState<PortfolioPositionInput[] | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(true);
   const [snapshotFromCache, setSnapshotFromCache] = useState(false);
@@ -321,10 +321,7 @@ export function PortfolioClient({
     if (!observationRef.current) observationRef.current = beginPortfolioObservation();
     const saved = loadPositions();
     const add = searchParams.get("add")?.toUpperCase().replace(/\.TO$/, "");
-    const nextRows = saved.length < 100 && add && !saved.some((item) => item.symbol === add)
-      ? [...saved, { symbol: add, quantity: 1, average_cost: 0 }]
-      : saved;
-    const nextPositions = nextRows.filter(quotedLine);
+    const nextPositions = saved.filter(quotedLine);
     const cached = loadCachedPortfolioSnapshot(nextPositions);
     let cancelled = false;
 
@@ -335,9 +332,13 @@ export function PortfolioClient({
       if (cancelled) return;
 
       setOwner(localStorage.getItem("anatole:portfolio:owner") || "");
-      setAll(nextRows);
-      if (add && nextRows === saved && saved.length >= 100) setError("100 positions maximum");
-      setBuilderOpen(nextRows.length === 0 || Boolean(add));
+      setAll(saved);
+      // A deep link cannot supply a verified acquisition cost.
+      if (add) {
+        if (saved.length >= 100) setError("100 positions maximum");
+        else { setSymbol(add); setQuantity("1"); setAverageCost(""); }
+      }
+      setBuilderOpen(saved.length === 0 || Boolean(add));
       if (cached) {
         const fingerprint = positionsFingerprint(nextPositions);
         snapshotRef.current = cached;
@@ -446,7 +447,6 @@ export function PortfolioClient({
       setSnapshotFromCache(false);
       setLoading(false);
       setError(null);
-      setHistoryError(null);
       try {
         window.localStorage.removeItem(SNAPSHOT_CACHE_KEY);
         window.localStorage.removeItem(HISTORY_SNAPSHOT_CACHE_KEY);
@@ -464,6 +464,7 @@ export function PortfolioClient({
       return;
     }
     refreshControllerRef.current?.abort();
+    setValidated(null);
     const controller = new AbortController();
     const sequence = refreshSequenceRef.current + 1;
     refreshSequenceRef.current = sequence;
@@ -482,6 +483,7 @@ export function PortfolioClient({
     const applyFullSnapshot = (fullSnapshot: PortfolioSnapshot) => {
       logPortfolioSnapshot("full", fullSnapshot);
       applySnapshot(fullSnapshot);
+      setValidated(current);
       saveHistoricalPortfolioSnapshot(targetPositions, fullSnapshot);
       const historyIsUsable = hasCompleteHistory(fullSnapshot);
       if (observationRef.current) {
@@ -490,21 +492,14 @@ export function PortfolioClient({
         }));
       }
       if (!historyIsUsable) {
-        const message = pick(
-          language,
-          "Certaines données historiques du portefeuille sont temporairement indisponibles.",
-          "Some historical portfolio data is temporarily unavailable.",
-        );
+        const message = labels.historyUnavailable;
         setError(message);
-        setHistoryError(message);
       } else {
         setError(null);
-        setHistoryError(null);
       }
     };
     setLoading(true);
     setError(null);
-    setHistoryError(null);
     try {
       if (options.fullOnly) {
         const fullSnapshot = await analyzePortfolio(current, controller.signal);
@@ -580,13 +575,8 @@ export function PortfolioClient({
           snapshotPositionsRef.current === targetPositions
           && hasCompleteHistory(snapshotRef.current)
         ) return;
-        const message = pick(
-          language,
-          "Certaines données historiques du portefeuille sont temporairement indisponibles.",
-          "Some historical portfolio data is temporarily unavailable.",
-        );
+        const message = labels.historyUnavailable;
         setError(message);
-        setHistoryError(message);
       }
     } catch (reason) {
       if (controller.signal.aborted) return;
@@ -596,21 +586,12 @@ export function PortfolioClient({
           snapshotPositionsRef.current === targetPositions
           && hasCompleteHistory(snapshotRef.current)
         ) return;
-        const message = pick(
-          language,
-          "Certaines données historiques du portefeuille sont temporairement indisponibles.",
-          "Some historical portfolio data is temporarily unavailable.",
-        );
+        const message = labels.historyUnavailable;
         setError(message);
-        setHistoryError(message);
         return;
       }
       console.error("portfolio_valuation_failed", reason);
-      setError(pick(
-        language,
-        "Certaines données du portefeuille sont temporairement indisponibles.",
-        "Some portfolio data is temporarily unavailable.",
-      ));
+      setError(labels.valuationUnavailable);
     } finally {
       if (refreshControllerRef.current === controller) {
         refreshPositionsRef.current = "";
@@ -640,9 +621,10 @@ export function PortfolioClient({
   }, [hydrated, positions]);
 
   const addPosition = () => {
-    const clean = normalizePortfolioSymbol(symbol, market);
+    const clean = portfolioSymbol(symbol, market);
     const qty = Number(quantity.replace(",", "."));
-    const cost = Number(averageCost.replace(",", ".") || 0);
+    if (!averageCost.trim()) { setError(labels.missingCost); return; }
+    const cost = Number(averageCost.replace(",", "."));
     if (!clean || clean.length > 24 || qty > 1_000_000_000 || cost > 10_000_000 || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) {
       setError(words.enter_a_symbol);
       return;
@@ -697,7 +679,7 @@ export function PortfolioClient({
     if (!host || !hydrated || owner !== (localStorage.getItem("anatole:portfolio:owner") || "")) return;
     let disposed = false;
     let release: (() => void) | undefined;
-    const url = "/portfolio-view.mjs?v=3";
+    const url = "/portfolio-view.mjs?v=4";
     import(/* webpackIgnore: true */ url).then(({ mount }) => {
       if (disposed) return;
       const view = mount(host, language, labels, owner, (next: PortfolioPositionInput[]) => {
@@ -733,10 +715,10 @@ export function PortfolioClient({
   const analyticsPending = Boolean(loading && snapshot && !hasCompleteHistory(snapshot));
   const pendingValue = loading && !snapshot
     ? words.loading
-    : pick(language, "N/D", "N/A");
+    : copy.nA;
   const analyticsValue = analyticsPending
     ? words.analyzing
-    : pick(language, "N/D", "N/A");
+    : copy.nA;
   const partial = liveCount < new Set(positions.map(listingKey)).size;
   const imported = all.some(x => x.statement);
   // Old quote servers can still echo a missing cost as zero during a rolling release.
@@ -754,32 +736,39 @@ export function PortfolioClient({
         </div>
         <div className="pf-balance" aria-live="polite" />
         <div className={"anatole-ws_heroMetric__"}>
-          <strong>{snapshot?.portfolio_score?.toFixed(1) ?? (analyticsPending ? "…" : pick(language, "N/D", "N/A"))}</strong>
+          <strong>{snapshot?.portfolio_score?.toFixed(1) ?? (analyticsPending ? "…" : copy.nA)}</strong>
           <span>{words.portfolio_score}</span>
           <small>{all.length} {pick(language, `position${all.length > 1 ? "s" : ""}`, `position${all.length === 1 ? "" : "s"}`)} · {liveCount} {pick(language, `cotation${liveCount > 1 ? "s" : ""} publique${liveCount > 1 ? "s" : ""}`, `public quote${liveCount === 1 ? "" : "s"}`)}</small>
         </div>
       </section>
 
+      {children && <RiskLab language={language}
+        excluded={all.length !== positions.length}
+        snapshot={!snapshotFromCache && !partial && !loading && !snapshot?.stale &&
+          validated === positions
+            ? snapshot : null}>
+        {children}
+      </RiskLab>}
       {imported && <p>{labels.marketScope}</p>}
       {positions.length > 0 ? (
           <section id="pf-live" className={"anatole-ws_kpiGrid__"}>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{partial ? pick(language,"Valeur partielle","Partial value") : imported ? labels.marketValue : words.current_value}</span><strong>{snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue}</strong><small>CAD</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{partial ? copy.partialValue : imported ? labels.marketValue : words.current_value}</span><strong>{snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.base_currency ?? "—"}</small></article>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.unrealized_p_l}</span><strong className={gain == null ? "" : tone(gain)}>{gain != null && snapshot?.positions.length ? money(gain, snapshot.base_currency, language) : pendingValue}</strong><small>{gain != null && snapshot?.positions.length ? percent(snapshot.total_unrealized_pnl_percent) : pendingValue}</small></article>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.session}</span><strong className={snapshot ? tone(snapshot.total_day_pnl) : ""}>{snapshot?.positions.length ? money(snapshot.total_day_pnl, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.positions.length ? percent(snapshot.total_day_change_percent) : pendingValue}</small></article>
             <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{labels.year}</span><strong className={performanceReturn === null ? "" : tone(performanceReturn)}>{snapshot ? (performanceReturn === null ? analyticsValue : percent(performanceReturn)) : pendingValue}</strong><small>{analyticsPending ? words.historical_analysis_in : words.portfolio_reconstructed_using}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.risk}</span><strong>{snapshot ? (snapshot.risk?.risk_level ? riskLabel(snapshot.risk.risk_level, language) : analyticsValue) : pendingValue}</strong><small>{snapshot ? `${words.diversification} ${snapshot.risk?.diversification_score == null ? pick(language, "N/D", "N/A") : `${snapshot.risk.diversification_score.toFixed(1)}/100`}` : pendingValue}</small></article>
+            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.risk}</span><strong>{snapshot ? (snapshot.risk?.risk_level ? riskLabel(snapshot.risk.risk_level, language) : analyticsValue) : pendingValue}</strong><small>{snapshot ? `${words.diversification} ${snapshot.risk?.diversification_score == null ? copy.nA : `${snapshot.risk.diversification_score.toFixed(1)}/100`}` : pendingValue}</small></article>
           </section>
       ) : null}
       <div className="pf" ref={panel} />
-      {user && lastSyncedAt && <small>{pick(language,"Synchronisation Anatole","Anatole sync")} · {new Date(lastSyncedAt).toLocaleString(localeFor(language))}</small>}
+      {user && lastSyncedAt && <small>{copy.anatoleSync} · {new Date(lastSyncedAt).toLocaleString(localeFor(language))}</small>}
       {positions.length ? (
         <>
           <div className={"anatole-ws_portfolioStatus__"} role="status">
             <span className={loading ? "anatole-ws_statusDotBusy__" : "anatole-ws_statusDot__"} />
             <strong>
-              {loading ? words.refreshing_data_in : !snapshot ? words.data_temporarily_unavailable : snapshotFromCache ? words.showing_the_latest : hasCompleteHistory(snapshot) ? pick(language,"Analyse prête","Analysis ready") : pick(language,"Analyse partielle","Partial analysis")}
+              {loading ? words.refreshing_data_in : !snapshot ? words.data_temporarily_unavailable : snapshotFromCache ? words.showing_the_latest : hasCompleteHistory(snapshot) ? copy.analysisReady : copy.partialAnalysis}
               {snapshot && " · " + new Date(snapshot.generated_at).toLocaleString(localeFor(language))}
-              {partial && pick(language, " · Couverture partielle", " · Partial coverage")}
+              {partial && copy.partialCoverage}
             </strong>
             {analyticsPending ? <small>{words.valuation_available_historical}</small> : null}
           </div>
@@ -802,7 +791,7 @@ export function PortfolioClient({
             <select id="portfolio-market" value={market} onChange={(event) => { setMarket(event.target.value as PortfolioMarket); setSymbol(""); setSuggestions([]); }}>
               <option value="CA">{words.canada_tsx_tsxv}</option>
               <option value="US">{words.united_states_nyse}</option>
-              <option value="INTL">{pick(language, "International", "International")}</option>
+              <option value="INTL">{"International"}</option>
             </select>
           </div>
           <div className={"anatole-ws_searchField__"}>
@@ -840,7 +829,7 @@ export function PortfolioClient({
                     const quote = snapshotBySymbol.get(listingKey(position));
                     // Analytics consolidate listings. The editor still describes one account.
                     const share = quote ? position.quantity / quote.quantity : 0;
-                    const basis = quote && position.statement?.cost_known !== false &&
+                    const basis = quote && (!position.statement || position.statement.cost_known) &&
                       (!position.statement || position.statement.currency === (quote.native_currency || quote.currency))
                       ? position.average_cost * position.quantity * quote.fx_rate : null;
                     const pnl = quote && basis != null ? quote.market_value * share - basis : null;
@@ -875,12 +864,21 @@ export function PortfolioClient({
                 <section className={`panel ${"anatole-ws_panel__"}`}>
                   <div className={"anatole-ws_cardHeader__"}><div><span className="eyebrow">{words.risk_3}</span><h3>{words.assessment}</h3><p>{words.concentration_volatility_and}</p></div><span className={`${"anatole-ws_statusPill__"} ${snapshot.risk?.risk_level === "Faible" ? "anatole-ws_statusHealthy__" : snapshot.risk?.risk_level === "Modéré" ? "anatole-ws_statusMonitoring__" : snapshot.risk?.risk_level ? "anatole-ws_statusDegraded__" : ""}`}>{riskLabel(snapshot.risk?.risk_level ?? null, language)}</span></div>
                   {snapshot.risk ? <div className={"anatole-ws_riskGrid__"}>
-                    <div className={"anatole-ws_riskMetric__"}><span>{words.volatility}</span><strong>{optionalFixed(snapshot.risk.volatility_percent, 1, language, " %")}</strong></div>
-                    <div className={"anatole-ws_riskMetric__"}><span>{words.tsx_beta}</span><strong>{optionalFixed(snapshot.risk.beta, 2, language)}</strong></div>
-                    <div className={"anatole-ws_riskMetric__"}><span>{words.max_drawdown}</span><strong className={snapshot.risk.max_drawdown_percent === null ? "" : "anatole-ws_negative__"}>{optionalFixed(snapshot.risk.max_drawdown_percent, 1, language, " %")}</strong></div>
-                    <div className={"anatole-ws_riskMetric__"}><span>Sharpe</span><strong>{optionalFixed(snapshot.risk.sharpe_ratio, 2, language)}</strong></div>
-                    <div className={"anatole-ws_riskMetric__"}><span>{words.largest_position}</span><strong>{optionalFixed(snapshot.risk.top_position_percent, 1, language, " %")}</strong></div>
-                    <div className={"anatole-ws_riskMetric__"}><span>Top 3</span><strong>{optionalFixed(snapshot.risk.top_three_percent, 1, language, " %")}</strong></div>
+                    {([
+                      [words.volatility, snapshot.risk.volatility_percent, true],
+                      [words.tsx_beta, snapshot.risk.beta, false],
+                      [words.max_drawdown, snapshot.risk.max_drawdown_percent, true, true],
+                      ["Sharpe", snapshot.risk.sharpe_ratio, false],
+                      [words.largest_position, snapshot.risk.top_position_percent, true],
+                      ["Top 3", snapshot.risk.top_three_percent, true],
+                    ] as const).map(([label, value, pct, loss]) => (
+                      <div className="anatole-ws_riskMetric__" key={label}>
+                        <span>{label}</span>
+                        <strong className={loss && value !== null ? "anatole-ws_negative__" : ""}>
+                          {optionalFixed(value, pct ? 1 : 2, language, pct ? " %" : "")}
+                        </strong>
+                      </div>
+                    ))}
                   </div> : <div className={"anatole-ws_notice__"}>{words.risk_assessment_is}</div>}
                   {visiblePortfolioNotes(snapshot).map((note, index) => <div className={"anatole-ws_notice__"} style={{ marginTop: 10 }} key={note}>{language === "fr" ? note : pick(language, "", [
                     "This portfolio risk note is based on the current positions and available market history.",
@@ -900,8 +898,24 @@ export function PortfolioClient({
 
 
               <div className={"anatole-ws_gridEqual__"}>
-                <section className={`panel ${"anatole-ws_panel__"}`}><div className={"anatole-ws_cardHeader__"}><div><span className="eyebrow">{words.contributors}</span><h3>{words.session_drivers}</h3></div></div><div className={"anatole-ws_compactList__"} style={{ marginTop: 14 }}>{snapshot.contributors.length ? snapshot.contributors.map((item) => <div className={"anatole-ws_contributorRow__"} key={item.symbol}><span><strong>{item.symbol}</strong><small>{item.name}</small></span><strong className={"anatole-ws_positive__"}>{money(item.value, snapshot.base_currency, language)} · {percent(item.value_percent)}</strong></div>) : <div className={"anatole-ws_notice__"}>{words.no_positive_contributor}</div>}</div></section>
-                <section className={`panel ${"anatole-ws_panel__"}`}><div className={"anatole-ws_cardHeader__"}><div><span className="eyebrow">{words.detractors}</span><h3>{words.session_pressures}</h3></div></div><div className={"anatole-ws_compactList__"} style={{ marginTop: 14 }}>{snapshot.detractors.length ? snapshot.detractors.map((item) => <div className={"anatole-ws_contributorRow__"} key={item.symbol}><span><strong>{item.symbol}</strong><small>{item.name}</small></span><strong className={"anatole-ws_negative__"}>{money(item.value, snapshot.base_currency, language)} · {percent(item.value_percent)}</strong></div>) : <div className={"anatole-ws_notice__"}>{words.no_negative_detractor}</div>}</div></section>
+                {([
+                  [words.contributors, words.session_drivers, snapshot.contributors, words.no_positive_contributor, "anatole-ws_positive__"],
+                  [words.detractors, words.session_pressures, snapshot.detractors, words.no_negative_detractor, "anatole-ws_negative__"],
+                ] as const).map(([label, title, items, empty, tone]) => (
+                  <section key={label} className="panel anatole-ws_panel__">
+                    <div className="anatole-ws_cardHeader__">
+                      <div><span className="eyebrow">{label}</span><h3>{title}</h3></div>
+                    </div>
+                    <div className="anatole-ws_compactList__" style={{ marginTop: 14 }}>
+                      {items.length ? items.map((item) => (
+                        <div className="anatole-ws_contributorRow__" key={item.symbol}>
+                          <span><strong>{item.symbol}</strong><small>{item.name}</small></span>
+                          <strong className={tone}>{money(item.value, snapshot.base_currency, language)} · {percent(item.value_percent)}</strong>
+                        </div>
+                      )) : <div className="anatole-ws_notice__">{empty}</div>}
+                    </div>
+                  </section>
+                ))}
               </div>
             </>
           ) : loading ? <div className={"anatole-ws_skeleton__"} /> : null}

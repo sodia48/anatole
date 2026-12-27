@@ -10,10 +10,14 @@ import { Change } from "./ui";
 import { createThemedStyles } from "@/src/theme/palettes";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 
+import { qualityLabel } from "./focus/liveStatus";
+
 export function StockRow({ quote }: { quote: Quote | MarketTile }) {
   useMobileTheme();
   const { language, pick } = useLocale();
   const ticker = normalizeTicker(quote.ticker || quote.symbol);
+  const note = "exchange" in quote ? qualityLabel(quote.quality, pick)
+    : quote.carried || quote.fallback ? pick("Repli sur cache", "Cached fallback") : null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,7 +26,7 @@ export function StockRow({ quote }: { quote: Quote | MarketTile }) {
       style={({ pressed }) => [styles.stockRow, pressed && styles.pressed]}
     >
       <View style={styles.tickerBadge}><Text style={styles.ticker}>{ticker}</Text></View>
-      <View style={styles.stockCopy}><Text numberOfLines={1} style={styles.name}>{quote.name}</Text><Text style={styles.meta}>{"currency" in quote ? quote.currency : "CAD"} · {quote.delayed ? pick("différé", "delayed") : pick("marché", "market")}</Text></View>
+      <View style={styles.stockCopy}><Text numberOfLines={1} style={styles.name}>{quote.name}</Text><Text style={styles.meta}>{quote.currency || pick("N/D", "N/A")} · {note ?? (quote.delayed ? pick("différé", "delayed") : pick("marché", "market"))}</Text></View>
       <View style={styles.price}><Text style={styles.priceText}>{quote.price.toLocaleString(language === "fr" ? "fr-CA" : "en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text><Change value={quote.change_percent} /></View>
     </Pressable>
   );

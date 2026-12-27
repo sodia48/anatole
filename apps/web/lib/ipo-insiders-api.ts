@@ -1,7 +1,7 @@
 import { resilientFetch } from "./resilient-fetch";
 
 import type { IpoSnapshot } from "@anatole/shared";
-import { completeIpoList, readIpoPages } from "@anatole/shared/ipo";
+import { completeIpoList, missingIpoSource, readIpoPages } from "@anatole/shared/ipo";
 export type { IpoItem, IpoInstrumentType, IpoSnapshot } from "@anatole/shared";
 
 export type InsiderTransactionType =
@@ -109,7 +109,7 @@ async function apiGet<T>(
       // The UI handles stale snapshots per query and marks them explicitly.
       allowStale: false,
       signal,
-      retries: 1,
+      retries: path.startsWith("/api/v1/discovery/ipo?") ? 0 : 1,
       timeoutMs,
     },
   );
@@ -147,7 +147,8 @@ export async function getIpoSnapshot(
   // documents are still being checked. Never retry a manual refresh per page.
   if (!forceRefresh && current && completeIpoList(current)) {
     const probe = await read(0, 1);
-    if (probe.generated_at === current.generated_at) return current;
+    if (probe.generated_at === current.generated_at && probe.total_available === current.total_available
+        && !missingIpoSource(probe)) return current;
   }
   return readIpoPages(read, signal);
 }

@@ -1,0 +1,206 @@
+{
+  "duplicate_id": [
+    "Identifiant déjà utilisé",
+    "Duplicate ID"
+  ],
+  "currency_locked_after": [
+    "Devise verrouillée après saisie",
+    "Currency locked after entry"
+  ],
+  "full_unencrypted_json": [
+    "Sauvegarde JSON complète, non chiffrée. Le CSV du rapport ne restaure pas le profil. Import UTF-8, 500 Ko, 500 fiches. Séparateur ; et décimales , ou .",
+    "Full unencrypted JSON backup. Report CSV cannot restore a profile. UTF-8 import, 500 KB, 500 records. Semicolon delimiter, decimal comma or point."
+  ],
+  "confidential_backup": [
+    "Sauvegarde confidentielle",
+    "Confidential backup"
+  ],
+  "confidential_cash_csv": [
+    "Flux confidentiels CSV",
+    "Confidential cash CSV"
+  ],
+  "clear_this_workspace": [
+    "Effacer cet espace local ?",
+    "Clear this workspace?"
+  ],
+  "import_csv_or": [
+    "Importer CSV ou restaurer JSON",
+    "Import CSV or restore JSON"
+  ],
+  "synthetic_demo": [
+    "DÉMO SYNTHÉTIQUE",
+    "SYNTHETIC DEMO"
+  ],
+  "prototype_fictional_data": [
+    "Prototype · Données fictives uniquement. Mémoire de cet onglet, sans synchronisation. Sauvegardez avant de quitter.",
+    "Prototype · Fictional data only. Held in this tab, no sync. Back up before leaving."
+  ],
+  "replacement_preview": [
+    "Aperçu du remplacement",
+    "Replacement preview"
+  ],
+  "fictional_sample": [
+    "Exemple fictif",
+    "Fictional sample"
+  ],
+  "replace_this_entire": [
+    "Remplacer tout cet espace ?",
+    "Replace this entire workspace?"
+  ],
+  "hiring_uses_the": [
+    "Embauche : montant par personne à cette échéance. Équipement : l’amortissement ne modifie pas l’encaisse. ",
+    "Hiring uses the amount per person on this date. Depreciation does not change cash. "
+  ],
+  "required_blank_means": [
+    "* Obligatoire. Vide = inconnu. Montants en unités, 2 décimales. Un seul enregistrement par engagement, jamais un flux indépendant pour une facture liée.",
+    "* Required. Blank means unknown. Amounts in units, two decimals. Enter each commitment once. Do not duplicate linked invoices in separate cash flows."
+  ],
+  "remove_this_record": [
+    "Retirer cette fiche ?",
+    "Remove this record?"
+  ],
+  "build_a_week": [
+    "Construisez votre échéancier à 13 semaines. Un seul profil relie vos chiffres, votre marché et vos partenaires.",
+    "Build a 13-week cash plan. One profile connects financials, market and trading partners."
+  ],
+  "requested_approved_assumed": [
+    "Demandé / autorisé / disponible sous hypothèse",
+    "Requested / approved / assumed remaining"
+  ],
+  "before_interest_and": [
+    "Avant intérêts et remboursement",
+    "Before interest and repayment"
+  ],
+  "only_the_draw": [
+    "Seul le tirage change l’encaisse. Charges et investissements ponctuels à leur date. Aucun revenu ou coût induit automatiquement.",
+    "Only the draw changes cash. One-time costs and investments on their dates. No inferred sales or costs."
+  ],
+  "at_documented_closes": [
+    "Aux clôtures documentées",
+    "At documented closes"
+  ],
+  "peak_funding_gap": [
+    "Besoin maximal",
+    "Peak funding gap"
+  ],
+  "first_negative_period": [
+    "Première période négative",
+    "First negative period"
+  ],
+  "explore_financing": [
+    "Explorer le financement",
+    "Explore financing"
+  ],
+  "weekly_flows_the": [
+    "Point bas des semaines complètes, même en vue mensuelle. Minimum journalier inconnu.",
+    "Low across complete weeks, including in monthly view. Daily minimum unknown."
+  ],
+  "endofday_minimum_intraday": [
+    "Minimum de fin de journée. Les creux intrajournaliers restent inconnus.",
+    "End-of-day minimum. Intraday lows are unknown."
+  ],
+  "balances_are_unknown": [
+    "Après la dernière période documentée, les soldes restent inconnus.",
+    "Balances are unknown after the documented horizon."
+  ],
+  "undated_or_incomplete": [
+    "Engagements non datés ou incomplets",
+    "Undated or incomplete commitments"
+  ],
+  "cash_dashed_base": [
+    "Encaisse · base en pointillé, sélection en bleu et seuil en orange",
+    "Cash · dashed base, selected in blue and floor in orange"
+  ],
+  "close_opening_receipts": [
+    "Clôture = ouverture + entrées − sorties. Encaisse initiale",
+    "Close = opening + receipts − payments. Opening cash"
+  ],
+  "schedule_and_linked": [
+    "Échéancier et pièces liées",
+    "Schedule and linked records"
+  ],
+  "financial_statements_and": [
+    "Ratios et états",
+    "Financial statements and ratios"
+  ],
+  "balanced_statement": [
+    "Bilan équilibré",
+    "Balanced statement"
+  ],
+  "balance_not_verifiable": [
+    "Équilibre non vérifiable",
+    "Balance not verifiable"
+  ],
+  "na_for_missing": [
+    "N/D si base absente ou dénominateur non positif.",
+    "N/A for missing inputs or a non-positive denominator."
+  ],
+  "enter_a_financial": [
+    "Saisissez un exercice pour calculer les ratios.",
+    "Enter a financial period to calculate ratios."
+  ],
+  "ised_fiscal_incorporated": [
+    "ISDE · Exercice 2024 · sociétés T2 · 30 000 à 5 000 000 CAD · taille mesurée par revenus. Pas de comparaison T1, de percentile ni de conversion interannuelle.",
+    "ISED · Fiscal 2024 · incorporated T2 · CAD 30,000 to 5,000,000 · size by revenue. No T1 comparison, percentile or year conversion."
+  ],
+  "public_extract_dated": [
+    "Sélection publique du 25 décembre 2026. Couverture pilote de 16 codes. Effectif et cote de qualité par cellule non fournis. Les quartiles sont des groupes de revenus.",
+    "Public extract dated Dec 25, 2026. Pilot coverage of 16 codes. No per-cell count or quality grade. Quartiles group businesses by revenue."
+  ],
+  "business_group_gap": [
+    "Entreprise / groupe. Écart",
+    "Business / group. Gap"
+  ],
+  "incompatible_or_missing": [
+    "Groupe incompatible ou absent du pilote. Vérifiez le code, le territoire, le statut et l’exercice civil 2024.",
+    "Incompatible or missing pilot cohort. Check code, region, status and calendar year 2024."
+  ],
+  "compare_explicitly_with": [
+    "Comparer explicitement au Canada",
+    "Compare explicitly with Canada"
+  ],
+  "ised_source_open": [
+    "Source ISDE · licence ouverte",
+    "ISED source · Open Government Licence"
+  ],
+  "peak_need_base": [
+    "Besoin maximal, base / hypothèse",
+    "Peak need, base / scenario"
+  ],
+  "july_directory_check": [
+    "Guide historique de juillet 2025. Statut, admissibilité, cumul, dépenses et échéances à vérifier auprès de chaque organisme. Aucune promesse d’aide ou demande transmise.",
+    "July 2025 directory. Check status, eligibility, stacking, expenses and deadlines with each agency. No funding guarantee or application sent."
+  ],
+  "check_official_page": [
+    "Vérifier la fiche",
+    "Check official page"
+  ],
+  "if_no_option": [
+    "Si aucune piste ne correspond, élargissez les filtres. À préparer : budget, plan et états financiers.",
+    "If no option appears, broaden filters. Prepare a budget, plan and financials."
+  ],
+  "private_identities_independent": [
+    "Identités privées sans lien boursier. Seul le solde daté entre au plan. Saisir zéro si aucun acompte. Les quantités ne déclenchent aucun paiement.",
+    "Private identities independent of public listings. Only dated balances enter the plan. Enter zero for no deposit. Quantities never trigger payments."
+  ],
+  "accepted_ordered": [
+    "Accepté / commandé",
+    "Accepted / ordered"
+  ],
+  "missing_rejected": [
+    "Manquants / refusés",
+    "Missing / rejected"
+  ],
+  "potential_gross_need": [
+    "Besoin brut à étudier",
+    "Potential gross need"
+  ],
+  "demand_lead_time": [
+    "Demande × délai − stock, avant arrivages",
+    "Demand × lead time − stock, before arrivals"
+  ],
+  "exploration_only_no": [
+    "Outil exploratoire sans conseil financier, accès bancaire, commande ni transmission à un tiers.",
+    "Exploration only. No financial advice, banking access, order placement or third-party submission."
+  ]
+}

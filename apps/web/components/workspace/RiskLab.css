@@ -1,0 +1,99 @@
+#risk-lab {
+  --rl-blue: var(--accent-text);
+  --rl-stroke: color-mix(in srgb, currentColor 18%, transparent);
+  --rl-tint: color-mix(in srgb, var(--rl-blue) 7%, transparent);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.45;
+  padding: 0;
+}
+#risk-lab[lang=fr] [lang=en],#risk-lab[lang=en] [lang=fr],
+#risk-lab:not([data-mode=manual]) .rl-manual,#risk-lab[data-mode=manual] .rl-book,
+#risk-lab[data-mode=book][data-available=false] .rl-main,
+#risk-lab [data-show][hidden] { display:none }
+#risk-lab summary {
+  cursor:pointer; padding:12px 0; font-size:16px; font-weight:650;
+}
+#risk-lab > summary {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:18px clamp(14px,2vw,25px);
+}
+#risk-lab > summary::-webkit-details-marker { display:none }
+#risk-lab > summary strong {font-size:clamp(18px,2vw,23px);letter-spacing:-.03em}
+#risk-lab .rl-action {display:flex;align-items:center;gap:10px;color:var(--rl-blue)}
+#risk-lab .rl-action:after {content:"+";font-size:22px}
+#risk-lab[open] .rl-action:after {content:"−"}
+#risk-lab :is(.rl-body,.rl-main,.rl-report,.rl-fields,.rl-feature,.rl-values,.rl-row) {
+  display:grid; gap:16px; grid-template-columns:minmax(0,1fr);align-items:center;
+}
+#risk-lab .rl-body {padding:0 clamp(14px,2vw,25px) 22px}
+#risk-lab .rl-options {display:flex;gap:10px;flex-wrap:wrap}
+#risk-lab label {font-size:14px;font-weight:600;display:grid;gap:6px;min-width:0}
+#risk-lab label:has([type=radio]) {
+  display:flex;gap:8px;align-items:center;background:var(--surface-raised);
+  padding:7px 12px;border:1px solid var(--rl-stroke);border-radius:12px;cursor:pointer;
+}
+#risk-lab label:has(:checked) {border-color:var(--rl-blue);background:var(--rl-tint)}
+#risk-lab input[type=radio] {accent-color:var(--rl-blue);width:17px;min-height:26px;margin:0}
+#risk-lab :is(select,input[type=number]) {
+  border:1px solid var(--rl-stroke);border-radius:10px;padding:9px 10px;width:100%;min-width:0;
+  color:inherit;background:var(--surface-raised);font: inherit;font-size:16px;min-height:44px;
+}
+#risk-lab input:invalid {border-color:var(--negative-text)}
+#risk-lab h3,#risk-lab p {margin:0}
+#risk-lab p,#risk-lab small {font-size:14px;color:var(--text-secondary);font-weight:400}
+#risk-lab small {display:block}
+#risk-lab .rl-report {border-radius:16px;background:linear-gradient(120deg,var(--rl-tint),transparent);
+  padding:clamp(12px,2vw,24px);border:1px solid var(--rl-stroke)}
+#risk-lab .rl-feature {grid-template-columns:1fr 1fr}
+#risk-lab .rl-feature strong {display:block; font-size:clamp(31px,4vw,52px);letter-spacing:-.04em;color:var(--rl-blue)}
+#risk-lab svg {display:block;width:100%;color:var(--rl-blue);max-height:140px}
+#risk-lab svg #rl-bell {fill-opacity:.22}
+#risk-lab svg use {color:#e88320}
+#risk-lab .rl-inputs {border:1px solid var(--rl-stroke);border-radius:14px;padding:0 12px}
+#risk-lab .rl-inputs summary {color:var(--rl-blue)}
+#risk-lab .rl-inputs[open] {padding-bottom:12px}
+#risk-lab .rl-inputs small {margin-top:4px}
+#risk-lab label:has(select) {background:transparent}
+#risk-lab [data-marker] {stroke:#ed882c}
+#risk-lab :is(.rl-values,.rl-fields) {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));align-items:end;
+}
+#risk-lab .rl-values {align-items:start;border-top:1px solid var(--rl-stroke);padding-top:14px}
+#risk-lab .rl-fields {margin-top:8px}
+#risk-lab .rl-values div > b:not([data-out=confidence]),#risk-lab .rl-fields b {
+  display:block; font-size:clamp(18px,1.8vw,23px);letter-spacing:-.02em;
+}
+#risk-lab .rl-row {grid-template-columns:80px repeat(4,minmax(0,1fr));padding:12px 0;border-top:1px solid var(--rl-stroke)}
+#risk-lab .rl-row:has(:checked) {background:var(--rl-tint);box-shadow:inset 3px 0 var(--rl-blue)}
+#risk-lab .rl-row label:first-child {margin-left:6px}
+#risk-lab .rl-factors {white-space:pre-line;line-height:1.9;font-variant-numeric:tabular-nums}
+#risk-lab details {border-top:1px solid var(--rl-stroke)}
+#risk-lab details p+p {margin-top:10px}
+@media(max-width:850px){
+  #risk-lab .rl-feature {grid-template-columns:minmax(0,1fr)}
+  #risk-lab .rl-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #risk-lab .rl-row label:first-child {grid-column:1/-1;justify-self:start}
+  #risk-lab :is(input,select,summary) {scroll-margin-block:100px 140px}
+}
+@media(max-width:500px){
+  #risk-lab .rl-action {font-size:0;gap:0}
+  #risk-lab .rl-values {grid-template-columns:repeat(2,minmax(0,1fr));font-size:14px;gap:12px}
+  #risk-lab .rl-values div:last-child {grid-column:1/-1}
+  #risk-lab .rl-values div:last-child b:last-child {font-size:16px}
+}
+
+#risk-lab .rl-shared {display:contents}
+#risk-lab .rl-presets {display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+#risk-lab .rl-presets label {flex:1 1 135px;max-width:230px}
+#risk-lab .rl-presets button {
+  background:var(--surface-raised);border:1px solid var(--rl-stroke);border-radius:10px;
+  color:var(--rl-blue);cursor:pointer;min-height:44px;max-width:100%;padding:7px 12px;font:inherit;font-weight:600
+}
+#risk-lab .rl-presets button:hover {background:var(--rl-tint)}
+@media(max-width:500px){
+  #risk-lab .rl-presets button {font-size:14px;flex:1 1 125px}
+  #risk-lab .rl-presets label {max-width:none;flex-basis:100%}
+}

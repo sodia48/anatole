@@ -17,6 +17,8 @@ from app.core.config import settings
 from app.core.resilience import shared_http_client
 from app.services.accounts import account_service
 from app.services.institution_store import InstitutionStore
+from app.services.institution_identity import REVIEW
+from app.services.institution_markets import identity
 from app.services.institution_metrics import institution_runtime_metrics
 from app.schemas.institutions import (
     InstitutionDetail,
@@ -25,6 +27,8 @@ from app.schemas.institutions import (
     InstitutionHistory,
     InstitutionPositionHistory,
     InstitutionSecurityPosition,
+    SecurityListing,
+    SecurityLookup,
     InstitutionSecuritySearch,
     InstitutionSourceStatus,
     InstitutionSummary,
@@ -1337,6 +1341,39 @@ class InstitutionService:
             self._detail_cache[normalized] = CacheEntry(detail, monotonic())
             return detail
 
+    async def lookup_shares(self, query: str) -> SecurityLookup:
+        """Explicit equity contract. Missing identity, unavailable and empty are disjoint."""
+        needle = query.strip().upper()
+        match = identity(needle)
+        choices = [SecurityListing.model_validate(item, from_attributes=True) for item in match.listings]
+        if match.state in {"choose", "unlinked"}:
+            return SecurityLookup(state=match.state, choices=choices, reviewed=REVIEW)
+        if self._store is None:
+            raise InstitutionsUnavailable("Index indisponible")
+        try:
+            if not await asyncio.to_thread(self._store.verified_ticker_exists, needle):
+                return SecurityLookup(state="unknown", choices=[], reviewed=REVIEW)
+        except ValueError:
+            return SecurityLookup(state="unknown", choices=[], reviewed=REVIEW)
+        except Exception as exc:
+            raise InstitutionsUnavailable("Index indisponible") from exc
+        try:
+            snapshot = await asyncio.to_thread(self._store.latest_snapshot)
+            if not snapshot or not snapshot.report_period:
+                raise InstitutionsUnavailable("Index indisponible")
+            period = snapshot.report_period
+            flow = await asyncio.to_thread(self._store.activity, needle, period, shares_only=True)
+        except Exception as exc:
+            raise InstitutionsUnavailable("Index indisponible") from exc
+        # A structurally valid identifier without a confirmed security or
+        # observation is not evidence that nobody holds that security.
+        due = latest_due_13f_period(datetime.now(UTC).date())
+        return SecurityLookup(
+            state="linked" if flow else "empty" if choices else "unknown",
+            choices=choices, reviewed=REVIEW, flow=flow, report_period=period,
+            stale=snapshot.stale or bool(due and period < due) or bool(snapshot.collection_error),
+        )
+
     async def ticker_institution_activity(
         self,
         query: str,
@@ -1351,7 +1388,7 @@ class InstitutionService:
                 raise InstitutionsUnavailable("L'index institutionnel est indisponible.") from exc
             if prepared is None or prepared.report_period is None:
                 raise InstitutionsUnavailable("L'index institutionnel n'est pas encore préparé.")
-            if not re.fullmatch(r"[A-Z0-9]{9}", needle):
+            if not identity(needle).cusip:
                 try:
                     verified = await asyncio.to_thread(self._store.verified_ticker_exists, needle)
                 except Exception as exc:
@@ -1360,7 +1397,7 @@ class InstitutionService:
                     raise ValueError("Symbole non vérifié dans l'index 13F ; recherchez par CUSIP.")
             try:
                 activity = await asyncio.to_thread(
-                    self._store.activity, needle, prepared.report_period
+                    self._store.activity, needle, prepared.report_period, shares_only=":" in needle
                 )
             except ValueError:
                 raise
@@ -1368,7 +1405,7 @@ class InstitutionService:
                 raise InstitutionsUnavailable("L'index des titres institutionnels est indisponible.") from exc
             if activity is None:
                 return InstitutionFlow(
-                    ticker=None, cusip=needle if re.fullmatch(r"[A-Z0-9]{9}", needle) else "",
+                    ticker=None, cusip=identity(needle).cusip or "",
                     issuer="", institutions_holding=0, institutions_increased=0,
                     institutions_reduced=0, institutions_new=0, institutions_closed=0,
                     aggregate_share_change=0, current_reported_value=0,
@@ -1468,7 +1505,7 @@ class InstitutionService:
             raise InstitutionsUnavailable("Index indisponible") from exc
 
     async def search_holdings(
-        self, query: str, *, limit: int = 20, offset: int = 0,
+        self, query: str, *, limit: int = 20, offset: int = 0, shares_only: bool = False,
     ) -> InstitutionSecuritySearch:
         if self._store is None:
             raise InstitutionsUnavailable("L'index institutionnel n'est pas configuré.")
@@ -1481,7 +1518,7 @@ class InstitutionService:
             raise InstitutionsUnavailable("L'index institutionnel est indisponible.") from exc
         if snapshot is None or snapshot.report_period is None:
             raise InstitutionsUnavailable("Aucune période institutionnelle validée.")
-        if not re.fullmatch(r"[A-Z0-9]{9}", needle):
+        if not identity(needle).cusip:
             try:
                 verified = await asyncio.to_thread(self._store.verified_ticker_exists, needle)
             except Exception as exc:
@@ -1491,6 +1528,7 @@ class InstitutionService:
         try:
             rows, total = await asyncio.to_thread(
                 self._store.holdings_page, needle, snapshot.report_period,
+                shares_only=shares_only or ":" in needle,
                 limit=limit, offset=offset,
             )
         except Exception as exc:
@@ -1530,17 +1568,19 @@ class InstitutionService:
         except Exception as exc:
             raise InstitutionsUnavailable("L'historique institutionnel est indisponible.") from exc
 
-    async def position_history(self, query: str) -> InstitutionPositionHistory:
+    async def position_history(self, query: str, *, shares_only: bool = False) -> InstitutionPositionHistory:
         needle = query.strip().upper()
-        if not re.fullmatch(r"[A-Z0-9.\-]{1,32}", needle):
+        if not needle or len(needle) > 80:
             raise ValueError("Titre ou CUSIP invalide")
         if self._store is None:
             raise InstitutionsUnavailable("L'historique institutionnel n'est pas configuré.")
-        if not re.fullmatch(r"[A-Z0-9]{9}", needle):
-            if not await asyncio.to_thread(self._store.verified_ticker_exists, needle):
-                raise ValueError("Symbole non vérifié dans l'index 13F ; recherchez par CUSIP.")
         try:
-            return await asyncio.to_thread(self._store.position_history, needle)
+            if not identity(needle).cusip:
+                if not await asyncio.to_thread(self._store.verified_ticker_exists, needle):
+                    raise ValueError("Symbole non vérifié dans l'index 13F ; recherchez par CUSIP.")
+            history = await asyncio.to_thread(self._store.position_history, needle, shares_only=shares_only or ":" in needle)
+            history.shares_only = shares_only or ":" in needle
+            return history
         except ValueError:
             raise
         except Exception as exc:
