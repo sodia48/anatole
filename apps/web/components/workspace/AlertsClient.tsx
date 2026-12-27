@@ -220,10 +220,10 @@ export function AlertsClient({ copy }: { copy: AlertsCopy }) {
       const recent = (s: string) => s === "fresh" || s === "delayed";
       const items = result.items.map((item): AlertEvaluation => {
         const q = item.quality, fx = q?.fx;
-        if (item.triggered && q && (q.session !== "open" || q.fallback || q.reason ||
+        if (item.triggered && q && (q.session !== "open" || q.currency !== "CAD" || !q.as_of || q.fallback || q.reason ||
             q.provenance === "demo" || q.availability !== "available" || !recent(q.freshness) ||
             (q.provenance === "derived" && !fx) ||
-            (fx && (!fx.eligible || fx.kind !== "spot" || fx.fallback || !recent(fx.freshness))))) {
+            (fx && (!fx.eligible || !fx.as_of || fx.kind !== "spot" || fx.fallback || !recent(fx.freshness))))) {
           blocked++;
           return { ...item, triggered: false, status: "unavailable", current_value: null,
             event_fingerprint: null, message: strings.statusLabels[2] };

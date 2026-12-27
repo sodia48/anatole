@@ -105,6 +105,27 @@ for (const language of ["fr", "en"] as const) {
     await capture(page, info, "closed-session");
   });
 
+  for (const currency of ["USD", null, "CAD"]) {
+    test("threshold checks the unit before notifying · " + currency + " · " + language, async ({ page }) => {
+      await setup(page, language);
+      await page.route("**/api/v1/workspace/alerts/evaluate", r => r.fulfill({ json: {
+        items: [{ ...rule, name: "Fixture", source: "fixture", triggered: true, status: "triggered",
+          message: "Fixture", unit: "$", current_value: 100, evaluated_at: checked,
+          quality: { ...quality, currency } }],
+        generated_at: checked, triggered_count: 1, monitored_count: 0, unavailable_count: 0,
+        refresh_after_seconds: 30,
+      } }));
+      await page.goto("/alertes", { waitUntil: "domcontentloaded" });
+      await expect(page.locator("article:visible [data-observation]")).toContainText(en ? "Observed" : "Observation");
+      if (currency === "CAD") {
+        await expect(page.locator("body")).toHaveAttribute("data-notified", "true");
+      } else {
+        await expect(page.locator("body")).not.toHaveAttribute("data-notified", "true");
+        await expect(page.locator("article:visible[class*=alertCardTriggered]")).toHaveCount(0);
+      }
+    });
+  }
+
   test(`indicative FX cannot notify even on a contradictory trigger · ${language}`, async ({ page }, info) => {
     const usdRule = { ...rule, symbol: "US:IBM", threshold: 130 };
     await setup(page, language, usdRule);
