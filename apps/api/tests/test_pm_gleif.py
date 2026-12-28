@@ -235,3 +235,82 @@ def test_no_redirect_unique_keys_and_exact_request(db, monkeypatch):
     g.scheduled(db)
     assert calls == [(g.URL,10)]
     assert g.current(db).status == "unavailable"
+
+
+def test_real_http_boundary_using_an_in_memory_response(db, monkeypatch):
+    from email.message import Message
+    from io import BytesIO
+    data, _ = fixture()
+    raw = json.dumps(data).encode()
+    headers = Message()
+    headers["Content-Type"] = g.MEDIA + "; charset=UTF-8"
+
+    class Response(BytesIO):
+        length = None
+        status = 200
+
+        def geturl(self):
+            return g.URL
+
+    class Client:
+        def open(self, req, timeout):
+            assert req.full_url == g.URL and timeout == 10
+            res = Response(raw)
+            res.headers = headers
+            return res
+
+    monkeypatch.setattr(g, "build_opener", lambda _: Client())
+    parsed, receipt = g.acquire()
+    assert receipt["sha256"] == g.hashlib.sha256(raw).hexdigest()
+    assert receipt["bytes"] == len(raw)
+    assert len(g.project(parsed, receipt)[1]) == 9
+    monkeypatch.setattr(g, "LIMIT", 50)
+    with pytest.raises(ValueError):
+        g.acquire()
+    monkeypatch.setenv("PM_GLEIF_LEGAL","0")
+    with pytest.raises(PermissionError):
+        g.acquire()
+
+
+def test_no_partial_publication_or_rollback(db, monkeypatch):
+    before = g.current(db)
+    def race():
+        separate = before.model_copy(update={"status": "blocked"})
+        with db.begin() as tx:
+            pm_watch.upsert(tx, pm_watch.imports, {"source": g.KEY}, {"payload": g.pack(separate), "stamp": "test"})
+        return revised()
+
+    monkeypatch.setattr(g, "acquire", race)
+    with pytest.raises(ValueError, match="concurrent"):
+        g.scheduled(db)
+    assert g.current(db).status == "blocked"
+    assert g.current(db).entries == before.entries
+
+
+def test_unavailable_authority_and_corrupt_seed_fail_closed(db, tmp_path, monkeypatch):
+    copy = tmp_path/"corrupt.json"
+    changed = json.loads(g.SEED.read_bytes())
+    changed["ledger"]["watermark"] = "1999-01-01T00:00:00Z"
+    copy.write_text(json.dumps(changed),encoding="utf8")
+    monkeypatch.setattr(g,"SEED",copy)
+    with pytest.raises(ValueError):
+        g.public(db, "", 1, "")
+
+
+def test_deterministic_pagination_and_foreign_cursor(db, monkeypatch):
+    data, receipt = revised()
+    groups = data["data"][0]["attributes"]["entity"]["eventGroups"]
+    for offset in (3,5,9):
+        e = groups[1]["events"][0].copy()
+        e["effectiveDate"] = clock(e["effectiveDate"], -86400 * offset)
+        groups.append({"events": [e]})
+    monkeypatch.setattr(g, "acquire", lambda: (data, receipt))
+    g.scheduled(db)
+    first = g.public(db, "", 1, "")
+    tail = g.public(db, "", 2, first["version"])
+    assert first["more"] and not tail["more"]
+    assert len({r["id"] for r in first["items"]+tail["items"]}) == first["total"] == 12
+    with pytest.raises(g.EditionChanged):
+        g.public(db, first["items"][0]["lei"], 2, first["version"])
+    with pytest.raises(g.EditionChanged):
+        g.public(db, "", 3, first["version"])

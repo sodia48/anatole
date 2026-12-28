@@ -53,7 +53,9 @@ def unique(pairs):
 
 
 def acquire():
-    """One, five-record page. No other path, pagination or retry."""
+    """One five-record page. No other path, pagination or retry."""
+    if not enabled():
+        raise PermissionError("legal feed disabled")
     req = Request(URL, headers={"Accept": MEDIA, "Accept-Encoding": "identity", "User-Agent": "Anatole-Open-Data/1.0"})
     with build_opener(NoRedirect).open(req, timeout=10) as response:
         if (response.status != 200 or response.geturl() != URL or response.headers.get_content_type() != MEDIA
@@ -213,8 +215,16 @@ def stage(previous, edition, rows):
                      or instant(edition.received_at) < instant(previous.edition.received_at)):
         raise ValueError("obsolete snapshot")
     entries = dict(previous.entries) if previous else {}
+    if not rows:
+        raise ValueError("no eligible observations")
+    latest = {}
+    for revision in entries.values():
+        old_event = revision.event
+        latest[old_event.lei] = max(instant(old_event.updated), latest.get(old_event.lei, instant(old_event.updated)))
     changed = 0
     for key, event in rows.items():
+        if event.lei in latest and instant(event.updated) < latest[event.lei]:
+            raise ValueError("older entity version")
         event.check(edition)
         digest = fingerprint(event.model_dump())
         old = entries.get(key)
@@ -268,10 +278,17 @@ def scheduled(engine):
         result = prior.model_copy(update={"status": "unavailable"})
     except (ValueError, KeyError, TypeError, IndexError, AttributeError):
         result = prior.model_copy(update={"status": "review"})
+    if not enabled():
+        return
     result.checked = datetime.now(UTC).isoformat()
     encoded = pack(result)
     unpack(encoded)
     with engine.begin() as tx:
+        # The caller holds the PostgreSQL writer lock. Refuse a stale candidate
+        # if a separately reviewed change has advanced this key meanwhile.
+        observed = tx.execute(select(pm_watch.imports.c.payload).where(pm_watch.imports.c.source == KEY)).first()
+        if observed is not None and unpack(observed[0]) != prior:
+            raise ValueError("concurrent GLEIF revision")
         pm_watch.upsert(tx, pm_watch.imports, {"source": KEY}, {"payload": encoded, "stamp": result.checked})
     LOG.info("pm_gleif status=%s changed=%d active=%d", result.status, count,
              sum(row.event.status == "COMPLETED" for row in result.entries.values()))
