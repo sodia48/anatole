@@ -84,3 +84,106 @@ for (const language of ["fr","en"] as const) {
     });
   }
 }
+
+for (const language of ["fr","en"] as const) {
+  for (const theme of ["blue","dark"] as const) {
+    test('market header and quarterly revenue · '+language+' · '+theme, async ({page,isMobile,baseURL},info)=>{
+      const fr=language==="fr";
+      const narrow=info.project.name==="mobile-iphone-14";
+      const width=!isMobile?1440:narrow?(theme==="blue"?320:375):(theme==="blue"?390:430);
+      await page.setViewportSize({width,height:844});
+      await page.addInitScript(({language,theme})=>{
+        localStorage.setItem("anatole.preferences.v0.4",JSON.stringify({language,theme}));
+        localStorage.setItem("anatole-cockpit-universe","composite");
+      },{language,theme});
+      const names={composite:"S&P/TSX Composite",tsx60:"S&P/TSX 60",tsxv:"TSX Venture"};
+      const calls:string[]=[];
+      let facts=0;
+      await page.routeWebSocket("**/*", ws=>ws.close());
+      await page.route("**/*",route=>{
+        const url=new URL(route.request().url());
+        if (url.origin!==new URL(baseURL!).origin) return route.abort();
+        if (url.pathname.endsWith("/api/v1/market/cockpit")) {
+          const key=url.searchParams.get("universe") as keyof typeof names;
+          calls.push(key);
+          return route.fulfill({json:{
+            ...snapshot,universe:names[key],
+            quality:{...quality,fallback:false,freshness:"delayed",session:"closed",
+              as_of:"2026-12-24T17:59:59Z",checked_at:"2026-12-28T16:38:34Z"},
+            coverage:{...snapshot.coverage,first_session:"2026-12-24",last_session:"2026-12-24"},
+          }});
+        }
+        if (url.pathname.endsWith("/fundamentals")) {
+          facts++;
+          return route.fulfill({json:{ticker:"F0.TO",source:"Synthetic example "+"X".repeat(140),
+            quarterly_financials:["2024-07-31","2024-04-30","2024-01-31","2023-10-31","2023-07-31"]
+              .map((d,i)=>({period_end:d+"T00:00:00Z",total_revenue:[14631000000,14154000000,null,0,11000000000][i],currency:"CAD"})),
+          }});
+        }
+        return url.pathname.startsWith("/api/")?route.fulfill({status:401,json:{}}):route.continue();
+      });
+      await page.goto("/cockpit",{waitUntil:"domcontentloaded"});
+      const header=page.locator(".cockpit-header:visible");
+      const dates=header.locator("[data-observation]");
+      await expect(dates).toContainText(fr?"Marché fermé":"Market closed");
+      await expect(dates).toContainText(fr?"Différé":"Delayed");
+      await expect(dates.locator("time")).toHaveCount(2);
+      await expect(dates.locator("time").first()).toContainText(/24.*12.*59/);
+      await expect(dates.locator("time").last()).toContainText(/28.*11.*38/);
+      await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+      const fit=(el:Element)=>{
+        const rect=el.getBoundingClientRect();
+        return rect.left>=-1 && rect.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1;
+      };
+      const heading=header.locator("h1");
+      for (const key of ["composite","tsxv","tsx60"] as const) {
+        if(key!=="composite") await header.locator('input[value="'+key+'"]').check();
+        await expect(heading).toHaveText(names[key]);
+        await expect(header.locator("[data-observation]")).toBeVisible();
+        expect(await heading.evaluate(el=>{
+          const range=document.createRange();
+          const node=el.firstChild!;
+          const lines=new Set<number>();
+          for(const word of (node.textContent || "").matchAll(/\S+/g)){
+            range.setStart(node,word.index!);
+            range.setEnd(node,word.index!+word[0].length);
+            const rects=Array.from(range.getClientRects()).filter(r=>r.width>0);
+            if (!rects.length || rects.some(r=>Math.abs(r.top-rects[0].top)>1))return false;
+            lines.add(Math.round(rects[0].top));
+          }
+          return lines.size>0 && lines.size<=2;
+        })).toBe(true);
+        for(const item of [header, heading, header.locator(".cockpit-market-score"),header.locator(".cockpit-universe-options")])
+          expect(await item.evaluate(fit)).toBe(true);
+        expect(await header.locator(".cockpit-universe-option").evaluateAll(items=>items.length===3 &&
+          items.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().height>=40))).toBe(true);
+        if(key==="composite"){
+          if(isMobile) expect(await header.evaluate(el=>{
+            const controls=el.querySelector(".cockpit-universe-options")!.getBoundingClientRect();
+            const dock=document.querySelector(".mobile-bottom-nav")?.getBoundingClientRect();
+            return !dock?.height || controls.bottom<=dock.top;
+          })).toBe(true);
+          await info.attach('header-'+width+'-'+language+'-'+theme,{body:await header.screenshot(),contentType:"image/png"});
+        }
+      }
+      await page.locator("[data-layout]:visible").selectOption("3");
+      const card=page.locator('[data-block="reports"]:visible');
+      await expect(card.locator(".pro-revenue time")).toHaveCount(4);
+      await expect(card.locator(".pro-revenue time").first()).toHaveAttribute("datetime","2024-07-31");
+      await expect(card).not.toContainText(/T00:00:00Z/);
+      await expect(card.locator(".pro-revenue strong")).toHaveText(fr?
+        ["14,63 G$ CA","14,15 G$ CA","N/D","0 $ CA"]:["CA$14.63B","CA$14.15B","N/A","CA$0"]);
+      await expect(card.locator("details small").first()).toBeHidden();
+      await card.evaluate(el=>el.scrollIntoView({block:"center"}));
+      expect(await card.evaluate(fit)).toBe(true);
+      await info.attach('revenues-'+width+'-'+language+'-'+theme,{body:await card.screenshot(),contentType:"image/png"});
+      await card.locator("summary").press("Enter");
+      await expect(card.locator("details small").first()).toBeVisible();
+      await expect(card.locator("details small").nth(1)).toContainText(/14[,\s]631[,\s]000[,\s]000 CAD/);
+      expect(await card.evaluate(fit)).toBe(true);
+      await card.locator("summary").press("Enter");
+      expect(calls).toEqual(["composite","tsxv","tsx60"]);
+      expect(facts).toBe(1);
+    });
+  }
+}

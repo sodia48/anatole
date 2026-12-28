@@ -1,6 +1,6 @@
 "use client";
 
-import { ObservationLine } from "@/components/ObservationLine";
+import { dayLabel, stamp } from "./presentation";
 import {
   useCallback,
   useEffect,
@@ -21,7 +21,7 @@ import type { CockpitSnapshot } from "@/lib/types";
 import { REFRESH_INTERVALS } from "@/lib/refresh";
 import { WORKSPACE_SYNC_EVENT } from "@/lib/workspace-sync";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
-import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
+import { localeFor, observationText, pick, type AnatoleLanguage } from "@/lib/i18n";
 
 const STORAGE_KEY = "anatole-cockpit-universe";
 
@@ -256,7 +256,10 @@ export function CockpitClient(copy: WorkspaceCopy & {
     );
   }
 
-  const basket = basketView(snapshot, language === "fr", copy.sectors);
+  const fr = language === "fr";
+  const basket = basketView(snapshot, fr, copy.sectors);
+  const q = snapshot.quality;
+  const status = observationText({ value:q, language, stale:snapshot.stale || !!error, timestamps:false });
 
   return (
     <div className="cockpit-page">
@@ -264,7 +267,11 @@ export function CockpitClient(copy: WorkspaceCopy & {
         <div className="cockpit-header-copy">
           <span className="eyebrow">ANATOLE COCKPIT</span>
           <h1>{snapshot.universe}</h1>
-          <ObservationLine value={snapshot.quality} language={language} stale={snapshot.stale || !!error} />
+          <div data-observation>
+            {status && <strong>{status}</strong>}
+            <span>{fr ? "Observation" : "Observed"} <time dateTime={q?.as_of || undefined}>{stamp(q?.as_of,fr)}</time></span>
+            <span>{fr ? "Contrôle" : "Checked"} <time dateTime={q?.checked_at}>{stamp(q?.checked_at,fr)}</time></span>
+          </div>
           <p>
             {words.automatedCanadianMarket} · {refreshDescription(snapshot.refresh_after_seconds, language)}
           </p>
@@ -275,7 +282,7 @@ export function CockpitClient(copy: WorkspaceCopy & {
             {basket.score}
           </strong>
           <small className={refreshing ? "is-refreshing" : ""}>
-            {refreshing ? words.refreshing : basket.mixed ? pick(language,"Séances mixtes","Mixed sessions") : snapshot.coverage?.last_session || words.liveFeed}
+            {refreshing ? words.refreshing : basket.mixed ? pick(language,"Séances mixtes","Mixed sessions") : snapshot.coverage?.last_session ? dayLabel(snapshot.coverage.last_session, fr) : fr ? "Séance N/D" : "Session N/A"}
           </small>
         </div>
         {universeSelector}
@@ -333,7 +340,7 @@ export function CockpitClient(copy: WorkspaceCopy & {
       }} />
 
       <footer className="status-footer">
-        {words.updated} {new Date(snapshot.generated_at).toLocaleTimeString(localeFor(language))} · {snapshot.constituents.length} {words.securities} · {words.universeAsOf} {snapshot.universe_as_of} ({snapshot.universe_source}) · {words.publicQuotesMay}
+        {words.updated} {new Date(snapshot.generated_at).toLocaleTimeString(localeFor(language))} · {snapshot.constituents.length} {words.securities} · {words.universeAsOf} {dayLabel(snapshot.universe_as_of, fr)} ({snapshot.universe_source}) · {words.publicQuotesMay}
       </footer>
     </div>
   );

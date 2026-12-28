@@ -260,7 +260,8 @@ const observationLabels = {
   official: ["Officiel", "Official"], provider: ["Fournisseur", "Provider"], derived: ["Calcul", "Derived"], estimate: ["Estimation", "Estimate"],
 };
 
-export function observationText({ value, language, stale, source }: {
+export function observationText({ value, language, stale, source, timestamps = true }: {
+  timestamps?: boolean;
   value?: Observation | null; language: "fr" | "en"; stale?: boolean; source?: boolean;
 }) {
   const en = language === "en";
@@ -276,8 +277,8 @@ export function observationText({ value, language, stale, source }: {
     q?.reason && !["demo", "cache_fallback"].includes(q.reason) && label(q.reason),
     q && q.session !== "unknown" && label(q.session),
     q && (q.freshness === "unknown" ? (en ? "Freshness unknown" : "Fraîcheur inconnue") : label(q.freshness)),
-    q?.as_of && (en ? "Observed " : "Observation ") + date(q.as_of),
-    q && (en ? "Checked " : "Contrôle ") + date(q.checked_at),
+    timestamps && q?.as_of && (en ? "Observed " : "Observation ") + date(q.as_of),
+    timestamps && q && (en ? "Checked " : "Contrôle ") + date(q.checked_at),
     fx && [
       fx.eligible ? "FX" : en ? "Indicative FX" : "Change indicatif",
       fx.source === "BoC" ? (en ? "Bank of Canada" : "Banque du Canada") : "Yahoo",
