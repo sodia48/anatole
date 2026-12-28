@@ -69,18 +69,14 @@ describe("critical native screens", () => {
     const view = await render(<MarketsScreen />);
     expect(view.getByTestId("cockpit-heatmap")).toBeTruthy();
     expect(view.getByTestId("cockpit-contributions")).toBeTruthy();
-    expect(view.getByText(/Panier indicatif · Contribution en points de pourcentage · Couverture inconnue/)).toBeTruthy();
-    expect(view.queryByText("Panier indicatif, hors indice officiel")).toBeNull();
-    const user = userEvent.setup();
-    await user.press(view.getByRole("button", { name: "Détails du calcul", expanded: false }));
-    expect(view.getByText("Panier indicatif, hors indice officiel")).toBeTruthy();
-    await user.press(view.getByRole("button", { name: "Détails du calcul", expanded: true }));
+    expect(view.getByText("Panier indicatif · Couverture inconnue")).toBeTruthy();
+    expect(view.queryByText("Détails du calcul")).toBeNull();
     expect(view.queryByText("Panier indicatif, hors indice officiel")).toBeNull();
     expect(view.getByTestId("market-heatmap-svg")).toBeTruthy();
     await view.unmount();
   }, 30_000);
 
-  it.each(["fr","en"])("keeps basket units and a collapsible explanation in %s", async language => {
+  it.each(["fr","en"])("keeps basket units and only a short coverage warning in %s", async language => {
     const original = mockQueryData.cockpit;
     mockLanguage = language;
     mockQueryData.cockpit = {
@@ -100,12 +96,12 @@ describe("critical native screens", () => {
       expect(view.getByText(fr ? /Finance · \+0,21 %/ : /Financials · \+0\.21 %/)).toBeTruthy();
       expect(view.getByText(fr ? /Énergie · -0,01 %/ : /Energy · -0\.01 %/)).toBeTruthy();
       expect(view.getByText(fr ? /Poids 33,28 % · Variation \+0,60 % · 21 ↑/ : /Weight 33\.28 % · Change \+0\.60 % · 21 ↑/)).toBeTruthy();
-      expect(view.getByText(fr ? /Séances mixtes · Couverture partielle/ : /Mixed sessions · Partial coverage/)).toBeTruthy();
-      const user=userEvent.setup();
-      await user.press(view.getByRole("button", {name,expanded:false}));
-      expect(view.getByText(/2026-12-23 → 2026-12-24/)).toBeTruthy();
-      await user.press(view.getByRole("button", {name,expanded:true}));
-      expect(view.queryByText(/2026-12-23 → 2026-12-24/)).toBeNull();
+      expect(view.getByText(fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage")).toBeTruthy();
+      expect(view.getByLabelText(fr ? /Séances mixtes · Cotations reprises/ : /Mixed sessions · Carried quotes/)).toBeTruthy();
+      expect(view.getByLabelText(fr ? "Finance · Contribution en points de pourcentage · +0,21 %" : "Financials · Contribution in percentage points · +0.21 %")).toBeTruthy();
+      expect(view.queryByRole("button", { name })).toBeNull();
+      expect(view.queryByText(name)).toBeNull();
+      expect(view.queryByText(/2026-12-23 → 2026-12-24|Poids retenu|Included . known/)).toBeNull();
       await view.unmount();
     } finally {
       mockLanguage = "fr";

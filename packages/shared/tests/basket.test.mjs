@@ -32,14 +32,17 @@ test("contributions keep sign, distinguish tiny values, zero and unavailable fro
   }
 });
 
-test("coverage warnings stay visible when the calculation details are collapsed", () => {
+test("no subtitle for a full basket, one short warning for a limited basket", () => {
   for (const fr of [true, false]) {
     const full = view(.2, fr);
-    assert.equal(full.notice, fr ? "Panier indicatif · Contribution en points de pourcentage" : "Indicative basket · Contribution in percentage points");
+    assert.equal(full.notice, null);
+    assert.equal(full.unit, fr ? "Contribution en points de pourcentage" : "Contribution in percentage points");
+    assert.equal(view(.2, fr, { ...coverage, carried: 1 }).notice, fr ? "Panier indicatif · Cotations reprises" : "Indicative basket · Carried quotes");
     const partial = view(.2, fr, { ...coverage, missing: 1, carried: 1, unknown_weights: 1,
       used_weight: 75, first_session: "2026-12-23" });
+    assert.equal(partial.notice, fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage");
     for (const risk of fr ? ["Séances mixtes", "Couverture partielle", "Cotations reprises"]
-      : ["Mixed sessions", "Partial coverage", "Carried quotes"]) assert.ok(partial.notice.includes(risk));
+      : ["Mixed sessions", "Partial coverage", "Carried quotes"]) assert.ok(partial.warningLabel.includes(risk));
     assert.ok(partial.note.some(line => line.includes("2026-12-23") && line.includes("2026-12-24")));
     assert.ok(partial.note.some(line => line.includes("BlackRock XIC holdings")));
     assert.ok(partial.note.some(line => line.includes(fr ? "points de pourcentage" : "percentage points")));
@@ -72,10 +75,11 @@ test("round display only, without changing weights, counts, or the server total"
     assert.equal(b.rows[1].change,fr ? "Variation −<0,01 %" : "Change −<0.01 %");
     assert.equal(b.rows[2].sign,0);
     assert.equal(b.score,fr ? "+0,25 %" : "+0.25 %");
-    assert.ok(b.notice.includes(fr ? "points de pourcentage" : "percentage points"));
+    assert.ok(b.unit.includes(fr ? "points de pourcentage" : "percentage points"));
     const mixed = basketView({ ...raw, weighted_change_percent: 1.4, coverage: {
       ...coverage, first_session: "2026-12-23", latest_weight: 25, latest_change_percent: -.4,
     } },fr,sectorNames);
+    assert.equal(mixed.notice,fr ? "Panier indicatif · Séances mixtes" : "Indicative basket · Mixed sessions");
     assert.equal(mixed.score,fr ? "+1,40 %" : "+1.40 %");
     assert.ok(mixed.note.some(s=>s.endsWith(fr ? "(25 %) -0,40 %" : "(25 %) -0.40 %")));
     for(const v of [-0,0,null,NaN]) {

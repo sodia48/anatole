@@ -54,12 +54,15 @@ for (const language of ["fr","en"] as const) {
 
       await page.goto("/cockpit",{waitUntil:"domcontentloaded"});
       const panel = page.locator(".sectors-panel:visible");
-      const toggle = panel.locator("summary");
-      await expect(toggle).toHaveText(fr ? "Détails du calcul" : "Calculation details");
+      const unit = fr ? "Contribution en points de pourcentage" : "Contribution in percentage points";
+      await expect(panel).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
-      await expect(panel.locator("small")).toContainText(fr
-        ? "points de pourcentage · Séances mixtes · Couverture partielle · Cotations reprises"
-        : "percentage points · Mixed sessions · Partial coverage · Carried quotes");
+      await expect(panel.locator("details,summary,button")).toHaveCount(0);
+      await expect(panel).not.toContainText(/Détails du calcul|Calculation details|Poids retenu|Included \/ known|2026-12-03 → 2026-12-04|Fixture · 2026-10-06/);
+      await expect(panel.locator("small")).toHaveText(fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage");
+      await expect(panel.locator("small")).toHaveAttribute("title",fr ? /Séances mixtes · Cotations reprises/ : /Mixed sessions · Carried quotes/);
+      await expect(panel.getByRole("heading",{name:new RegExp(unit)})).toBeVisible();
+      await expect(panel.locator("b").first()).toHaveAttribute("title",unit);
       await expect(panel.locator("b")).toHaveText(fr
         ? ["+0,21 %","+0,05 %","+0,06 %","-0,10 %","0,00 %","N/D"]
         : ["+0.21 %","+0.05 %","+0.06 %","-0.10 %","0.00 %","N/A"]);
@@ -67,18 +70,11 @@ for (const language of ["fr","en"] as const) {
       await expect(panel.getByText(fr?"Variation +0,62 %":"Change +0.62 %",{exact:true})).toBeVisible();
       await expect(panel.locator("b.positive")).toHaveCount(3);
       await expect(panel.locator("b.negative")).toHaveCount(1);
-      const sessions = panel.getByText(/2026-12-03 → 2026-12-04/);
-      await expect(sessions).toBeHidden();
-      const select = () => isMobile ? toggle.tap() : toggle.press("Enter");
-      await select();
-      await expect(sessions).toBeVisible();
-      await expect(panel.getByText("Fixture · 2026-10-06")).toBeVisible();
+      await expect(page.locator(".cockpit-market-score strong:visible")).toHaveText(fr ? "+0,22 %" : "+0.22 %");
       expect(await panel.evaluate(el => {
         const box = el.getBoundingClientRect();
         return box.left >= -1 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
       })).toBe(true);
-      await select();
-      await expect(sessions).toBeHidden();
       expect(calls).toBe(1);
       await info.attach(`basket-${width}-${language}-${theme}`, {body:await panel.screenshot(), contentType:"image/png"});
     });

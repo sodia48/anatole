@@ -92,7 +92,6 @@ export default function MarketsScreen() {
   const [hub, setHub] = useState<Hub>(isHub(requestedHub) ? requestedHub : "cockpit");
   const [universe, setUniverse] = useState<CockpitUniverse>(requestedUniverse === "tsx60" || requestedUniverse === "composite" || requestedUniverse === "tsxv" ? requestedUniverse : workspace.data.cockpit_universe);
   const [constituentsOpen, setConstituentsOpen] = useState(false);
-  const [calculationOpen, setCalculationOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -155,13 +154,9 @@ export default function MarketsScreen() {
         <Card action={<Pressable onPress={() => setConstituentsOpen(true)} style={styles.link}><Text style={styles.linkText}>{pick("Voir les constituants", "View constituents")}</Text></Pressable>} title={pick("Carte du marché", "Market map")} testID="cockpit-heatmap"><MarketHeatmap initialSector={requestedSector ?? null} onAlert={() => router.push("/alerts")} onOpen={(ticker) => router.push({ pathname: "/focus/[ticker]", params: { ticker } })} onOpenSector={(selectedSector) => router.push({ pathname: "/screener", params: { universe, sector: selectedSector } } as Href)} onWatchlist={(ticker) => void addWatchlist(ticker)} isRefreshing={cockpit.isFetching} tiles={cockpit.data.constituents} /></Card>
         <Card title={pick("Largeur du marché", "Market breadth")}><View style={styles.breadth}><View><Text style={styles.breadthValue}>{cockpit.data.breadth.advancers}</Text><Text style={styles.positive}>{pick("Hausses", "Advancers")}</Text></View><View><Text style={styles.breadthValue}>{cockpit.data.breadth.unchanged}</Text><Text style={styles.neutral}>{pick("Inchangés", "Unchanged")}</Text></View><View><Text style={styles.breadthValue}>{cockpit.data.breadth.decliners}</Text><Text style={styles.negative}>{pick("Baisses", "Decliners")}</Text></View>{basket && <Text style={[styles.breadthValue, basket.scoreSign > 0 ? styles.gain : basket.scoreSign < 0 ? styles.loss : undefined]}>{basket.score}</Text>}</View></Card>
         {basket && <Card title={pick("Contribution sectorielle","Sector contribution")} testID="cockpit-contributions">
-          <Text style={styles.neutral}>{basket.notice}</Text>
-          <Pressable accessibilityRole="button" accessibilityState={{ expanded: calculationOpen }} onPress={() => setCalculationOpen(open => !open)} style={styles.link}>
-            <Text style={styles.calculationLabel}>{basket.detailsLabel}</Text>
-          </Pressable>
-          {calculationOpen && basket.note.map(line => <Text style={styles.coming} key={line}>{line}</Text>)}
+          {basket.notice && <Text style={styles.neutral} accessibilityLabel={basket.warningLabel}>{basket.notice}</Text>}
           {basket.rows.map((row,i) => <View key={i} style={{marginTop:12}}>
-            <Text style={styles.breadthValue}>{row.name} · <Text style={row.sign > 0 ? styles.gain : row.sign < 0 ? styles.loss : undefined}>{row.contribution}</Text></Text>
+            <Text style={styles.breadthValue} accessibilityLabel={row.name + " · " + basket.unit + " · " + row.contribution}>{row.name} · <Text style={row.sign > 0 ? styles.gain : row.sign < 0 ? styles.loss : undefined}>{row.contribution}</Text></Text>
             <Text style={styles.coming}>{row.weight} · {row.change} · {row.breadth}</Text>
           </View>)}
         </Card>}
@@ -188,7 +183,6 @@ const styles = createThemedStyles((colors) => ({
   marketViewHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xs },
   marketViewLabel: { ...typography.caption, color: colors.textMuted, fontWeight: "800", textTransform: "uppercase" },
   marketViewLive: { ...typography.caption, color: colors.positive, fontWeight: "800" },
-  calculationLabel: { ...typography.caption, color: colors.text, fontWeight: "700", textDecorationLine: "underline" },
   gain: { color: colors === skyPalette ? "#006853" : colors.positive },
   loss: { color: colors === skyPalette ? "#A92342" : "#FF9BAD" },
   hubs: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }, hub: { minHeight: 44, flexGrow: 1, justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceRaised }, hubActive: { borderColor: colors.primary, backgroundColor: "rgba(44,156,255,.18)" }, hubText: { ...typography.caption, color: colors.textMuted, textAlign: "center" }, hubTextActive: { color: colors.text, fontWeight: "800" },

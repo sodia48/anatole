@@ -27,15 +27,17 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
   const sign = (v: number | null | undefined) =>
     v != null && Number.isFinite(v) && v !== 0 ? Math.sign(v) : 0;
   const mixed = c && c.first_session !== c.last_session;
-  const notice = [t("Panier indicatif · Contribution en points de pourcentage", "Indicative basket · Contribution in percentage points")];
-  if (!c) notice.push(t("Couverture inconnue", "Unknown coverage"));
+  const warnings: string[] = [];
+  if (!c) warnings.push(t("Couverture inconnue", "Unknown coverage"));
   else {
-    if (mixed) notice.push(t("Séances mixtes", "Mixed sessions"));
-    if (c.method === "unweighted") notice.push(t("Poids indisponibles", "Weights unavailable"));
+    if (c.method === "unweighted") warnings.push(t("Poids indisponibles", "Weights unavailable"));
     if (c.missing || c.unknown_weights || c.zero_weights || c.used_weight < c.known_weight - .0001)
-      notice.push(t("Couverture partielle", "Partial coverage"));
-    if (c.carried) notice.push(t("Cotations reprises", "Carried quotes"));
+      warnings.push(t("Couverture partielle", "Partial coverage"));
+    if (mixed) warnings.push(t("Séances mixtes", "Mixed sessions"));
+    if (c.carried) warnings.push(t("Cotations reprises", "Carried quotes"));
   }
+  const basket = t("Panier indicatif", "Indicative basket");
+  // Preserve the diagnostic metadata separately from the short visible warning.
   const note = [t("Panier indicatif, hors indice officiel", "Basket proxy, not the official index")];
   if (c) {
     note.push(c.method === "unweighted" ? t("Moyenne simple, poids indisponibles", "Simple mean, weights unavailable")
@@ -52,7 +54,9 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
   note.push(t("Les contributions en % indiquent des points de pourcentage du rendement du panier. Le total est arrondi après addition.",
     "Contributions in % show percentage points of basket return. The total is rounded after summation."));
   return {
-    notice: notice.join(" · "), detailsLabel: t("Détails du calcul", "Calculation details"),
+    unit: t("Contribution en points de pourcentage", "Contribution in percentage points"),
+    notice: warnings.length ? basket + " · " + warnings[0] : null,
+    warningLabel: [basket, ...warnings].join(" · "),
     note, mixed, score: percent(s.weighted_change_percent), scoreSign: sign(s.weighted_change_percent),
     rows:s.sectors.map(x=>{
       const v = c?.method === "unweighted" ? null : x.contribution_pp;
