@@ -1,0 +1,57 @@
+[
+  {
+    "item": "27654",
+    "revision": 1,
+    "published_on": "2005-04-21",
+    "effective_on": null,
+    "kind": "asset_agreement",
+    "province": "MB",
+    "parties": [
+      "Hydra House"
+    ],
+    "keys": [
+      "source:openmb:27654:hydra-house-facilities"
+    ],
+    "buyer": "St. Amant Centre",
+    "facilities": 14,
+    "scope": 15
+  },
+  {
+    "item": "26164",
+    "revision": 1,
+    "published_on": "2002-10-22",
+    "effective_on": null,
+    "kind": "investment_links",
+    "province": "MB",
+    "parties": [
+      "AutoLITT Inc.",
+      "Cardiovascular Solutions Inc.",
+      "TransAxis Life Sciences Inc.",
+      "Contrimmune Biotechnology Inc."
+    ],
+    "keys": [
+      "source:openmb:26164:autolitt",
+      "source:openmb:26164:cardiovascular-solutions",
+      "source:openmb:26164:transaxis-life-sciences",
+      "source:openmb:26164:contrimmune-biotechnology"
+    ],
+    "fund": "Western Life Sciences Venture Fund"
+  },
+  {
+    "item": "24642",
+    "revision": 1,
+    "published_on": "2000-07-25",
+    "effective_on": null,
+    "kind": "bond_offer",
+    "province": "MB",
+    "parties": [
+      "Phiber Manufacturing Inc."
+    ],
+    "keys": [
+      "source:openmb:24642:phiber-grow-bond"
+    ],
+    "city": "Crystal City",
+    "nominal": 400000,
+    "symbol": "$"
+  }
+]
