@@ -721,7 +721,7 @@ class AnatoleAssistantOrchestrator:
             from app.services.funds import explain_series
 
             code = view.removeprefix("fund:")
-            title, answer, source = explain_series(code, context.language, request.message)
+            title, answer, source = await asyncio.to_thread(explain_series, code, context.language, request.message)
             base = self._simple("fund_analysis", title, answer, sources=[
                 AssistantSource(label=title, detail=source, status="internal")
             ] if source else [])

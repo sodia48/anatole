@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import EtfMap from "./EtfMap";
 import { Workspace } from "./Tools";
-import { AnalysisView, Compare, loadComparison, ManagedPortfolios, Source } from "./Views";
+import { AnalysisView, Compare, CoveragePanel, FieldDate, Gaps, loadComparison, ManagedPortfolios, Source } from "./Views";
 import { load, local, pathFor, type Directory, type Query } from "./research";
 import s from "./funds.module.css";
 
@@ -84,10 +84,11 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
       {link(open(r.code),r.name,false,s.title)}
       <small>{r.series?t("Série ","Series ")+r.series:"ETF"} · {r.currency} · {label(r.category)}</small>
     </div>
-    <div className={s.summary}>{r.series?<><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
-      <span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
-      {r.nav_date&&<small>{t("VL au ","NAV as of ")+r.nav_date}</small>}
-      <Source fund={r} en={en}/></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
+    <div className={s.summary}>{r.series?<><div><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
+      <FieldDate fund={r} field="nav" en={en}/></div>
+      <div><span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
+      <FieldDate fund={r} field="mer_pct" en={en}/></div>
+      <Source fund={r} en={en}/><Gaps fund={r} en={en}/></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
     <div className={s.actions}>{compare(r.code)}{link(open(r.code),t("Analyser","Analyze"))}</div>
   </article>);
   return <Workspace en={en}>
@@ -108,7 +109,8 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
       </nav>
     </div>
     {!data&&<div role="alert" className={s.notice}>{t("Répertoire indisponible. Vérifiez les filtres ou réessayez.","Directory unavailable. Check the filters or retry.")} {link(pathFor(base,{}),t("Revenir à l’accueil","Overview"))}</div>}
-    {data?.stale&&<p role="status" className={s.notice}>{t("Mise à jour indisponible. Dernier lot valide conservé.","Update unavailable. Last verified data retained.")}</p>}
+    {data?.stale&&<p role="status" className={s.notice}>{t("Source inaccessible. Chiffres des fonds communs masqués.","Source unavailable. Mutual fund figures hidden.")}</p>}
+    {data?.coverage&&view==="home"&&<CoveragePanel data={data.coverage} en={en}/>}
     {!!ids.length&&view!=="compare"&&<div className={s.tray}>
       {ids.map(id=><span key={id}>{link(go({selected:ids.filter(x=>x!==id).join(",")}),id+" ×",false,s.choice)}</span>)}
       {link(go({view:"compare"}),t("Comparer","Compare")+" · "+ids.length+"/5",false,s.primary)}
