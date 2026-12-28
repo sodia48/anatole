@@ -51,3 +51,54 @@
   .cockpit-page .pro-grid { grid-template-columns:minmax(0,1fr); }
   .pro-toolbar > button { width:100%; }
 }
+
+.cockpit-page .cockpit-header h1 {
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+  hyphens: none;
+  text-wrap: balance;
+}
+.cockpit-header [data-observation] {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.cockpit-header [data-observation] strong { color: var(--text); font-size: 13px; }
+.cockpit-header [data-observation] span { display:flex; flex-wrap:wrap; gap:0 8px; justify-content:space-between; }
+.cockpit-header [data-observation] time { color:var(--text); }
+.cockpit-page .cockpit-market-score small::before { content: none; }
+.cockpit-universe-option:focus-within, .pro-revenue summary:focus-visible {
+  outline: 2px solid var(--accent-text); outline-offset: 2px;
+}
+.cockpit-page :is(.cockpit-universe-option, .pro-revenue summary, [data-block="reports"] a) {
+  scroll-margin-block: 100px 125px;
+}
+@media (min-width:821px) {
+  .cockpit-page .cockpit-header {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: 18px;
+  }
+  .cockpit-page .cockpit-universe-switcher { margin:0; grid-column:1/-1; }
+  .cockpit-header [data-observation] { max-width: 350px; margin: 8px 0; }
+  .cockpit-page .cockpit-universe-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .cockpit-page .cockpit-universe-option { min-width:0; }
+  .cockpit-page .cockpit-universe-option small { max-width:100%; }
+}
+.pro-revenue { min-width:0; display:grid; gap:0; }
+.pro-revenue > small { margin-bottom:6px; }
+.pro-revenue > div {
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between;
+  gap:4px 8px; padding:11px 0; border-bottom:1px solid var(--border);
+}
+.pro-revenue time { color:var(--muted); font-size:13px; }
+.pro-revenue strong { font-size:15px; color:var(--text); margin-left:auto; overflow-wrap:anywhere; }
+.pro-revenue > div:first-of-type strong { font-size:18px; }
+.pro-revenue summary { cursor:pointer; color:var(--accent-text); font-size:13px; padding:13px 0; }
+.pro-revenue details small { display:block; margin:5px 0; overflow-wrap:anywhere; }
+.cockpit-page [data-block="reports"] .pro-data { grid-template-columns:minmax(0,1fr); gap:8px; }
+.cockpit-page [data-block="reports"] h2 { overflow-wrap:normal; word-break:normal; line-height:1.25; }
+.cockpit-page [data-block="reports"] a { min-height: 44px; display:inline-flex; align-items:center; }

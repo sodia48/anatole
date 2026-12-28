@@ -5,12 +5,13 @@ import { readLocalWorkspace, type WatchAnnotation } from "@/lib/workspace-sync";
 import { localeFor, type AnatoleLanguage } from "@/lib/i18n";
 import type { FocusFundamentalOverlaySnapshot, FocusSnapshot, MarketTile, Quote } from "@/lib/types";
 import { Sparkline } from "../watchlist/Sparkline";
+import { revenueRows } from "./presentation";
 import { research } from "./useCockpit";
 
 type Props = {words: typeof import("./labels").words.fr; visible: string[]; tiles:MarketTile[]; symbol:string; notes:Record<string,WatchAnnotation>; language:AnatoleLanguage};
 
 export function useResearchWidgets({visible, tiles, symbol, notes, language, words}: Props):Record<string,ReactNode> {
-  const [data, set] = useState<{symbol:string; facts?:FocusFundamentalOverlaySnapshot; chart?:FocusSnapshot}>();
+  const [data, set] = useState<{symbol:string; received:number; facts?:FocusFundamentalOverlaySnapshot; chart?:FocusSnapshot}>();
   const [tracked, watch] = useState<Quote[]>([]);
   const [positions, portfolio] = useState<string[]>([]);
   const showLists=visible.includes("watch");
@@ -47,7 +48,7 @@ export function useResearchWidgets({visible, tiles, symbol, notes, language, wor
         facts?getFocusFundamentalOverlay(symbol,signal).catch(()=>undefined):undefined,
         chart?getFocusSnapshot(symbol,signal).catch(()=>undefined):undefined,
       ]);
-      if(!signal.aborted)set({symbol,facts:report,chart:quote});
+      if(!signal.aborted)set({symbol,received:Date.now(),facts:report,chart:quote});
     },180);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[symbol,chart,facts]);
@@ -56,6 +57,9 @@ export function useResearchWidgets({visible, tiles, symbol, notes, language, wor
   const current=data?.symbol===symbol?data:null;
   const report=current?.facts;
   const metrics=report?.metrics;
+  const fr=language==="fr";
+  const revenue=current && report?.quarterly_financials?.some(row=>Number.isFinite(row.total_revenue))
+    ? revenueRows(report.quarterly_financials,report.financial_currency,fr,current.received) : null;
   const quote=current?.chart;
   const price=(items:(Quote|MarketTile)[])=>items.map(item=><button key={item.ticker} aria-pressed={item.symbol===symbol} onClick={()=>research(item.symbol,item.name,"sector" in item ? item.sector : undefined)}>
     <b>{item.symbol}</b> {item.price>0?number(item.price)+" "+("currency" in item?item.currency:"CAD"):"—"}
@@ -91,10 +95,22 @@ export function useResearchWidgets({visible, tiles, symbol, notes, language, wor
       {report?.events?.ex_dividend_date&&<p>Ex-div. · {report.events.ex_dividend_date.slice(0,10)}</p>}
       <small>{report?.source}</small>
     </div>:empty,link),
-    reports:panel(symbol+" · "+words.quarterlyRevenue,report?.quarterly_financials?.length?<div>
-      {report.quarterly_financials.filter(row=>row.total_revenue!=null).slice(-4).map(row=>
-        <p key={row.period_end}>{row.period_end} · <strong>{number(row.total_revenue!)} {row.currency||report.financial_currency}</strong></p>)}
-      <small>{report.source}</small>
+    reports:panel(symbol+" · "+words.quarterlyRevenue,revenue?<div className="pro-revenue">
+      <small>{revenue.old ? (fr ? "Historique · plus d’un an" : "Historical · over a year old") :
+        (fr ? "Fin de période" : "Period end")}
+        {report?.stale && (fr ? " · Repli sur cache" : " · Cached fallback")}
+        {report?.refresh_in_progress && (fr ? " · Actualisation" : " · Refreshing")}
+      </small>
+      {revenue.rows.map(({day,date,amount,exact},i)=>
+        <div key={i}>
+          <time dateTime={day || undefined}>{date}</time>
+          <strong title={exact} aria-label={exact}>{amount}</strong>
+        </div>)}
+      <details>
+        <summary>{fr ? "Source et montants exacts" : "Source and exact amounts"}</summary>
+        <small>{report?.source || (fr ? "N/D" : "N/A")}</small>
+        {revenue.rows.map(({date,exact},i)=><small key={i}>{date} · {exact}</small>)}
+      </details>
     </div>:empty,link),
   };
 }

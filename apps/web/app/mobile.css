@@ -3970,34 +3970,23 @@
     gap: 7px !important;
   }
 
+  /* The title, the score and the selector each own the entire row. */
   body[data-anatole-section="cockpit"] .cockpit-header {
-    width: 100% !important;
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto !important;
-    grid-template-areas:
-      "identity score"
-      "universe universe" !important;
-    align-items: center !important;
-    gap: 8px 10px !important;
-    padding: 12px !important;
-    overflow: hidden !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    gap: 12px !important;
+    padding: 14px !important;
     border-radius: 16px !important;
   }
 
-  body[data-anatole-section="cockpit"] .cockpit-header-copy {
-    grid-area: identity;
-    min-width: 0 !important;
-    align-self: center;
-  }
-
   body[data-anatole-section="cockpit"] .cockpit-header .eyebrow {
-    font-size: 7px !important;
+    font-size: 10px !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-header h1 {
-    margin: 6px 0 0 !important;
-    font-size: clamp(27px, 8vw, 34px) !important;
-    line-height: .95 !important;
+    margin: 5px 0 9px !important;
+    font-size: clamp(23px, 6.6vw, 30px) !important;
+    line-height: 1.3 !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-header p {
@@ -4005,31 +3994,42 @@
   }
 
   body[data-anatole-section="cockpit"] .cockpit-market-score {
-    grid-area: score;
-    min-width: 94px !important;
-    padding: 7px 9px !important;
-    border: 1px solid var(--light-border, rgba(46, 91, 118, .62));
+    min-width: 0 !important;
+    grid-template-columns: minmax(0,1fr) auto !important;
+    align-items: center;
+    justify-items: start;
+    text-align: left !important;
+    gap: 3px 8px !important;
+    padding: 10px 12px !important;
     border-radius: 12px;
+    border: 1px solid var(--border);
     background: var(--panel);
   }
 
   body[data-anatole-section="cockpit"] .cockpit-market-score > span {
-    font-size: 6px !important;
-    text-transform: uppercase;
+    color: var(--text);
+    font-size: 12px !important;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: normal;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-market-score strong {
-    margin-top: 3px !important;
+    grid-area: 1 / 2 / 3 / 3;
+    margin: 0 !important;
     font-size: clamp(21px, 6vw, 27px) !important;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-market-score small {
-    margin-top: 4px !important;
-    font-size: 6px !important;
+    margin: 0 !important;
+    max-width: none !important;
+    font-size: 11px !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-switcher {
-    grid-area: universe;
     width: 100% !important;
     min-width: 0 !important;
     margin: 0 !important;
@@ -4038,66 +4038,49 @@
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-switcher legend {
-    width: 100%;
-    margin: 0 0 5px !important;
+    margin-bottom: 6px !important;
+    font-size: 11px !important;
     color: var(--muted);
-    font-size: 7px !important;
-    font-weight: 850;
-    letter-spacing: .09em;
-    text-transform: uppercase;
-  }
-
-  body[data-anatole-section="cockpit"] .cockpit-universe-help {
-    width: 16px !important;
-    height: 16px !important;
-    margin-left: 4px !important;
-    font-size: 8px !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-options {
-    width: 100% !important;
-    min-width: 0 !important;
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 5px !important;
+    grid-template-columns: 1fr 1.2fr 1fr !important;
+    gap: 4px !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-option {
-    width: 100% !important;
+    position: relative;
     min-width: 0 !important;
-    min-height: 40px !important;
     display: grid !important;
-    grid-template-columns: 16px minmax(0, 1fr) !important;
-    align-items: center !important;
-    gap: 7px !important;
-    padding: 7px 8px !important;
-    border-radius: 11px !important;
-    overflow: hidden !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    place-items: center;
+    padding: 0 !important;
+    min-height: 44px !important;
+    border-radius: 10px !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-option input {
-    width: 14px !important;
-    height: 14px !important;
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
     margin: 0 !important;
-  }
-
-  body[data-anatole-section="cockpit"] .cockpit-universe-option > span {
-    min-width: 0 !important;
-    display: block !important;
-    overflow: hidden !important;
-    writing-mode: horizontal-tb !important;
+    cursor: pointer;
+    opacity: 0;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-option strong {
-    display: block !important;
-    min-width: 0 !important;
-    overflow: hidden !important;
-    font-size: 10px !important;
-    line-height: 1.15 !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-    word-break: normal !important;
-    writing-mode: horizontal-tb !important;
+    display: block;
+    font-size: clamp(12px,3.2vw,14px) !important;
+    white-space: nowrap;
+    line-height: 1.4;
+  }
+
+  body[data-anatole-section="cockpit"] .cockpit-universe-option.is-selected {
+    color: var(--accent-text);
+    border-color: currentColor;
+    box-shadow: inset 0 -3px currentColor;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-option small {
@@ -4145,10 +4128,6 @@
 }
 
 @media (max-width: 380px) {
-  body[data-anatole-section="cockpit"] .cockpit-header {
-    grid-template-columns: minmax(0, 1fr) 86px !important;
-  }
-
   body[data-anatole-section="cockpit"] .cockpit-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
