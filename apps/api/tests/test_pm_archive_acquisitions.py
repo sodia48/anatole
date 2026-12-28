@@ -28,8 +28,8 @@ def write(path, obj):
 
 @pytest.fixture
 def reader(tmp_path, monkeypatch):
-    monkeypatch.setenv("PM_DOCUMENTED_ARCHIVES", "1")
-    monkeypatch.setenv("PM_HISTORICAL_TRANSFERS", "1")
+    monkeypatch.delenv("PM_DOCUMENTED_ARCHIVES", raising=False)
+    monkeypatch.delenv("PM_HISTORICAL_TRANSFERS", raising=False)
     monkeypatch.setattr(archive, "today", lambda: DAY)
     monkeypatch.setattr(idx, "today", lambda: DAY)
     for name in ("TRANSFERS", "GRANTS"):
@@ -79,7 +79,7 @@ def test_closed_share_transfer_independent_of_disclosures_and_funding(reader):
     assert idx.INDEX.read_bytes() == before
 
 
-def test_idempotent_replay_withdrawal_and_no_fallback(reader):
+def test_idempotent_replay_withdrawal_and_no_fallback(reader, monkeypatch):
     rows, policy = load(history.TRANSFERS), load(history.GRANTS)
     version = reader.get(URL).json()["version"]
     write(history.TRANSFERS, rows * 2)
@@ -93,6 +93,8 @@ def test_idempotent_replay_withdrawal_and_no_fallback(reader):
     assert reader.get(URL).json()["items"] == []
     policy[ITEM].update(revision=2, sha256=archive.digest(updated))
     write(history.GRANTS, policy)
+    assert reader.get(URL).status_code == 503
+    monkeypatch.setitem(archive.APPROVED, (ITEM, 2), archive.digest(updated))
     assert reader.get(URL).json()["items"][0]["revision"] == 2
     policy[ITEM]["expires_on"] = DAY.isoformat()
     write(history.GRANTS, policy)
@@ -136,9 +138,9 @@ def test_dynamic_index_collisions_block_only_new_projection(reader, event):
 
 
 def test_default_no_rights_future_review_and_index_unavailability(reader, monkeypatch):
-    monkeypatch.delenv("PM_HISTORICAL_TRANSFERS")
+    monkeypatch.setenv("PM_HISTORICAL_TRANSFERS", "0")
     assert reader.get(URL).status_code == 404
-    monkeypatch.setenv("PM_HISTORICAL_TRANSFERS", "1")
+    monkeypatch.delenv("PM_HISTORICAL_TRANSFERS", raising=False)
     monkeypatch.setattr(idx, "verified", None)
     assert reader.get(URL).status_code == 503
     monkeypatch.setattr(archive, "today", lambda: date(2026, 12, 27))
@@ -166,3 +168,28 @@ def test_index_cannot_change_under_read(reader, monkeypatch, reason):
     result = reader.get(URL)
     assert result.status_code == 503 and "Complete" not in result.text
     assert reader.get(DOCS).status_code == 200
+
+
+def test_warm_collision_decision_rechecks_version_and_grants(reader, monkeypatch):
+    before = reader.get(URL).json()
+    hits = history.disjoint.cache_info().hits
+    assert reader.get(URL).json() == before
+    assert history.disjoint.cache_info().hits > hits
+    monkeypatch.setenv("PM_HISTORICAL_TRANSFERS", "")
+    assert reader.get(URL).status_code == 404
+    monkeypatch.delenv("PM_HISTORICAL_TRANSFERS")
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        db.execute("UPDATE meta SET value=?", (json.dumps(dict(initializing=False, manifest={
+            "day": DAY.isoformat(), "revision": "replacement"})),))
+        db.commit()
+    monkeypatch.setattr(idx, "generation", idx.generation + 1)
+    monkeypatch.setattr(idx, "verified", {"day": DAY.isoformat(), "revision": "replacement"})
+    assert reader.get(URL + "&version=" + before["version"]).status_code == 409
+    assert reader.get(URL).json()["total"] == 1
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        db.execute("INSERT INTO events(id,date,info) VALUES ('old','2018-04-02',?)",
+                   (json.dumps({"old_name": "Babkirk"}),))
+        db.commit()
+    monkeypatch.setattr(idx, "generation", idx.generation + 1)
+    assert reader.get(URL).status_code == 503
+    assert reader.get(DOCS).json()["total"] == 3

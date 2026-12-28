@@ -1,5 +1,6 @@
 import Link from "next/link";
 import "server-only";
+import { ArchiveHistory } from "@/components/MarketsPanel";
 import { notFound } from "next/navigation";
 import "./archives.css";
 
@@ -110,9 +111,9 @@ function Reader({ data, params, error, lang }: {
   }
   return <section className="pm-records" lang={lang}>
     <Link prefetch={false} href="/marches-prives">← {t("Marchés privés", "Private Markets")}</Link>
-    {process.env.PM_HISTORICAL_TRANSFERS === "1" && <nav className="pm-record-line"
+    {(process.env.PM_HISTORICAL_TRANSFERS ?? "1") === "1" && <nav className="pm-record-line"
       aria-label={t("Registre des archives", "Archive collection")}>
-      <Link href={base} prefetch={false} aria-current={closed ? undefined : "page"}>{t("Documents", "Documents")}</Link>
+      <Link href={base} prefetch={false} aria-current={closed ? undefined : "page"}>Documents</Link>
       <Link href={base + "?collection=acquisitions"} prefetch={false} aria-current={closed ? "page" : undefined}>
         {t("Acquisitions conclues", "Closed acquisitions")}
       </Link>
@@ -161,7 +162,7 @@ function Reader({ data, params, error, lang }: {
     </> : <div role="status">
       <p>{error === 409 ? t("Les archives ont changé. Reprenez la recherche.", "The archive has changed. Start your search again.") :
         error === 422 || error === 404 ? t("Vérifiez les filtres ou la page.", "Check the filters or page number.") :
-        t("Archives indisponibles pour le moment.", "Archives currently unavailable.")}</p>
+        t("Vérification des archives indisponible. Réessayez dans un instant.", "Archive verification unavailable. Try again shortly.")}</p>
       <a href={initial}>{t("Revenir aux archives", "Return to archives")}</a>
     </div>}
   </section>;
@@ -173,7 +174,7 @@ export async function Archive({ query }: { query: Params }) {
     if (typeof v === "string") params.append(k,v);
     else if (v) for (const entry of v) params.append(k,entry);
   }
-  if (params.getAll("collection").includes("acquisitions") && process.env.PM_HISTORICAL_TRANSFERS !== "1") {
+  if (params.getAll("collection").includes("acquisitions") && (process.env.PM_HISTORICAL_TRANSFERS ?? "1") !== "1") {
     notFound();
   }
   const origin = (process.env.ANATOLE_API_URL ?? process.env.NEXT_PUBLIC_API_URL ??
@@ -198,5 +199,5 @@ export async function Archive({ query }: { query: Params }) {
         data = result;
     }
   } catch { /* No cached archive on authority or transport failure. */ }
-  return <>{(["fr","en"] as const).map(lang => <Reader key={lang} {...{lang, data, params, error}}/>)}</>;
+  return <><ArchiveHistory/>{(["fr","en"] as const).map(lang => <Reader key={lang} {...{lang, data, params, error}}/>)}</>;
 }

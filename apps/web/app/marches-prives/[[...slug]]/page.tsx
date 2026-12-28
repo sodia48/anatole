@@ -10,7 +10,7 @@ export default async function PrivateMarkets({ params, searchParams }: {
 }) {
   const { slug = [] } = await params;
   const [type, id] = slug;
-  const archivesEnabled = process.env.PM_DOCUMENTED_ARCHIVES === "1";
+  const archivesEnabled = (process.env.PM_DOCUMENTED_ARCHIVES ?? "1") === "1";
   if (archivesEnabled && slug.length === 1 && type === "archives") return <Archive query={await searchParams} />;
   if (slug.length && (slug.length !== 2 || !["entreprise", "investisseur"].includes(type) || !/^[a-z0-9-]{1,150}$/.test(id))) notFound();
   return <>

@@ -23,7 +23,7 @@ def review(tmp_path, monkeypatch):
         target.write_bytes(path.read_bytes())
         monkeypatch.setattr(archive, key, target)
     monkeypatch.setattr(archive, "today", lambda: date(2026, 12, 28))
-    monkeypatch.setenv("PM_DOCUMENTED_ARCHIVES", "1")
+    monkeypatch.delenv("PM_DOCUMENTED_ARCHIVES", raising=False)
     app = FastAPI()
     app.include_router(route.router, prefix="/api/v1")
     with TestClient(app) as client:
@@ -38,8 +38,9 @@ def replace(path, data):
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-def test_archive_disabled_by_default(review, monkeypatch):
-    monkeypatch.delenv("PM_DOCUMENTED_ARCHIVES")
+@pytest.mark.parametrize("setting", ["0", "false", "", "yes"])
+def test_archive_disabled_before_read(review, monkeypatch, setting):
+    monkeypatch.setenv("PM_DOCUMENTED_ARCHIVES", setting)
     monkeypatch.setattr(archive, "read_notices", lambda _: pytest.fail("read while disabled"))
     result = review.get(URL)
     assert result.status_code == 404 and "no-store" in result.headers["cache-control"]
@@ -97,7 +98,7 @@ def test_paging_replay_and_revocation(review):
     assert "Hydra" not in blocked.text and blocked.json()["total"] == 2
 
 
-def test_conflicting_copy_and_unapproved_revision(review):
+def test_conflicting_copy_and_unapproved_revision(review, monkeypatch):
     rows = read(archive.NOTICES)
     replace(archive.NOTICES, rows + [dict(rows[0], facilities=1)])
     assert review.get(URL).status_code == 503
@@ -107,6 +108,8 @@ def test_conflicting_copy_and_unapproved_revision(review):
     policy = read(archive.RIGHTS)
     policy["27654"].update(withdrawn_through=1, revision=2, sha256=archive.digest(revised))
     replace(archive.RIGHTS, policy)
+    assert review.get(URL).status_code == 503
+    monkeypatch.setitem(archive.APPROVED, ("27654", 2), archive.digest(revised))
     assert review.get(URL).json()["items"][0]["revision"] == 2
     replace(archive.NOTICES, rows)
     assert "Hydra" not in review.get(URL).text
@@ -194,3 +197,22 @@ def test_unchanged_product_totals_and_exports(review, tmp_path, monkeypatch):
             assert idx.audit(db)["participations"] == 1
     finally:
         route._aggregate.cache_clear()
+
+
+@pytest.mark.parametrize("mutation", ["renamed", "new_source", "access_date"])
+def test_rights_file_alone_cannot_authorize_another_projection(review, mutation):
+    rows, policy = read(archive.NOTICES), read(archive.RIGHTS)
+    if mutation == "access_date":
+        policy["27654"]["accessed_on"] = "2026-12-27"
+    else:
+        rows[0]["buyer"] = "Other organization"
+        if mutation == "new_source":
+            rows[0]["item"] = "999"
+            rows[0]["keys"] = ["source:openmb:999:other"]
+            policy["999"] = policy.pop("27654")
+            policy["999"]["source"] = policy["999"]["source"].replace("27654", "999")
+        policy[rows[0]["item"]]["sha256"] = archive.digest(rows[0])
+    replace(archive.NOTICES, rows)
+    replace(archive.RIGHTS, policy)
+    result = review.get(URL)
+    assert result.status_code == 503 and "Other organization" not in result.text

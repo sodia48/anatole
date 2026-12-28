@@ -22,6 +22,19 @@ CREDIT = ("Contains information from the Government of Manitoba, licensed under 
           "OpenMB Information and Data Use License (Manitoba.ca/OpenMB)")
 HEADERS = {"Cache-Control": "private, no-store, max-age=0"}
 PAGE_SIZE = 2
+# The reviewed projection is narrower than either licence. A rights record can
+# withdraw it, but changing data and its adjacent hash cannot admit new facts.
+APPROVED = {
+    ("27654", 1): "411e2d69c231e4b9921acd26a83d46f07ded03bbaa147eb554a9dfae7d2048d7",
+    ("26164", 1): "11f90fb6e057d12ac5ebe650454d9e54c40b23e092b6916b7a8258890fd3c32c",
+    ("24642", 1): "30737d4ce6afa24cab1132246b27522e8e2e0042e7dc253862bdb678d5353f70",
+    ("ca-ma-ccs-complete-20110107", 1): "a7d0533d9e15c316b905e045b20512040bdee9aebef86e1b6be6951d986cfa1a",
+}
+
+
+def certified(record, right):
+    return (right.accessed_on == "2026-12-28"
+            and APPROVED.get((record["item"], right.revision)) == right.sha256 == digest(record))
 
 
 class Query(BaseModel):
@@ -74,7 +87,7 @@ def checked(record, right, now):
     item = record["item"]
     path = "print,index.html" if item == "26164" else "index.html"
     url = f"https://news.gov.mb.ca/news/{path}?item={item}&posted={published}"
-    if (not re.fullmatch(r"[0-9]+", item) or right.source != url or digest(record) != right.sha256
+    if (not re.fullmatch(r"[0-9]+", item) or right.source != url or not certified(record, right)
             or published.year < 1996 or accessed < published or record["province"] != "MB"
             or record["effective_on"] is not None):
         raise ValueError("Unreviewed notice")
@@ -141,7 +154,7 @@ def read_notices(now):
 
 def archives(request: Request, response: Response):
     response.headers.update(HEADERS)
-    if os.environ.get("PM_DOCUMENTED_ARCHIVES") != "1":
+    if os.environ.get("PM_DOCUMENTED_ARCHIVES", "1") != "1":
         raise HTTPException(404, "Not found", headers=HEADERS)
     now = today()
     params = request.query_params
@@ -150,7 +163,7 @@ def archives(request: Request, response: Response):
             raise ValueError("Ambiguous query")
         f = Query.model_validate(dict(params))
         transfers = f.collection == "acquisitions"
-        if transfers and os.environ.get("PM_HISTORICAL_TRANSFERS") != "1":
+        if transfers and os.environ.get("PM_HISTORICAL_TRANSFERS", "1") != "1":
             raise HTTPException(404, "Not found", headers=HEADERS)
         latest_year = 2016 if transfers else now.year
         if (f.year and not 1996 <= int(f.year) <= latest_year) or (f.q and not norm(f.q)) or (transfers and f.kind):
@@ -161,10 +174,11 @@ def archives(request: Request, response: Response):
         if transfers:
             from app.services.pm_archive_acquisitions import ORDER, read_transfers
 
-            rows = read_transfers(now)
+            rows, edition = read_transfers(now)
             credit, authority = "2015 SCC 3 · [2015] 1 RCS / SCR 161 · § 7", ORDER
         else:
             rows = read_notices(now)
+            edition = None
             credit, authority = CREDIT, LICENSE
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
         raise HTTPException(503, "Archive unavailable", headers=HEADERS) from None
@@ -176,7 +190,7 @@ def archives(request: Request, response: Response):
                             [*row["parties"], row.get("buyer"), row.get("fund"), row.get("city")]))
     ]
     page = int(f.page)
-    version = digest([f.collection, f.year, f.kind, f.q, selected])
+    version = digest([f.collection, f.year, f.kind, f.q, edition, selected])
     if (f.version or page > 1) and f.version != version:
         raise HTTPException(409, "Reopen archive", headers=HEADERS)
     start = (page - 1) * PAGE_SIZE

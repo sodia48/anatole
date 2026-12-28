@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import closing
+from functools import lru_cache
 import json
 import sqlite3
 from typing import Literal
@@ -9,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.services import pm_index as idx
-from app.services.pm_archives import DATA, day, digest, unique
+from app.services.pm_archives import DATA, certified, day, digest, unique
 
 
 TRANSFERS = DATA / "pm_archive_acquisitions.json"
@@ -49,29 +50,45 @@ class Closing(BaseModel):
     date_review: Literal["specific_closing_over_introductory_summary"]
 
 
-def check_current_index(rows, today):
-    """Reject an unverified index or a possible collision. Never match by name to enrich a company."""
-    generation = idx.generation
+def snapshot_key():
+    if idx.blocked or not idx.verified or idx._pending:
+        raise ValueError("No verified index")
+    state = idx.INDEX.stat()
+    return (idx.generation, state.st_dev, state.st_ino, state.st_size, state.st_mtime_ns,
+            state.st_ctime_ns, digest(idx.verified))
+
+
+@lru_cache(maxsize=2)
+def disjoint(snapshot, today, identity, closed):
+    # Cache a decision for an immutable edition only. Never cache data or grants.
+    # Indexed cutoff + bounded scan of event references, never the whole directory.
     with closing(idx.connect()) as db:
         meta = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
-        if idx.blocked or idx.describe(meta, today) != "complete":
+        if idx.describe(meta, today) != "complete":
             raise ValueError("Unverified index")
-        for row in rows:
-            # This initial partition must precede all recorded deals, including checkpoint additions.
-            if db.execute("SELECT 1 FROM events WHERE date<=? LIMIT 1", (row["effective_on"],)).fetchone():
-                raise ValueError("Review overlapping periods")
-            # A revised date, secondary mention or legacy ID may also refer to the transfer.
-            if db.execute("""
-                SELECT 1 FROM events e LEFT JOIN c ON c.id=e.company_id
-                WHERE e.id=? OR lower(coalesce(c.name,'') || ' ' || coalesce(e.company_id,'') || ' ' || coalesce(e.info,''))
-                LIKE '%complete%environ%' OR lower(e.info) LIKE '%babkirk%'
-                OR lower(c.name) LIKE '%babkirk%' OR lower(e.company_id) LIKE '%babkirk%' OR lower(e.info) LIKE '%/14603/%'
-                OR lower(e.info) LIKE '%2015 scc 3%' OR lower(e.info) LIKE '%2015 csc 3%'
-                LIMIT 1
-            """, (row["item"],)).fetchone():
-                raise ValueError("Review possible prior record")
-        if generation != idx.generation or idx.blocked or idx.today() != today:
-            raise ValueError("Index changed during verification")
+        if db.execute("SELECT 1 FROM events WHERE date<=? LIMIT 1", (closed,)).fetchone():
+            raise ValueError("Review overlapping periods")
+        if db.execute("""
+            SELECT 1 FROM events e LEFT JOIN c ON c.id=e.company_id
+            WHERE e.id=? OR lower(coalesce(c.name,'') || ' ' || coalesce(e.company_id,'') || ' ' || coalesce(e.info,''))
+            LIKE '%complete%environ%' OR lower(e.info) LIKE '%babkirk%'
+            OR lower(c.name) LIKE '%babkirk%' OR lower(e.company_id) LIKE '%babkirk%' OR lower(e.info) LIKE '%/14603/%'
+            OR lower(e.info) LIKE '%2015 scc 3%' OR lower(e.info) LIKE '%2015 csc 3%'
+            LIMIT 1
+        """, (identity,)).fetchone():
+            raise ValueError("Review possible prior record")
+        if snapshot != snapshot_key():
+            raise ValueError("Index changed during collision check")
+    return True
+
+
+def check_current_index(rows, today):
+    token = snapshot_key()
+    for row in rows:
+        disjoint(token, today, row["item"], row["effective_on"])
+    if token != snapshot_key() or idx.today() != today:
+        raise ValueError("Index changed during verification")
+    return token[-1]
 
 
 def read_transfers(today):
@@ -98,7 +115,7 @@ def read_transfers(today):
         if grant.expires_on is not None and day(grant.expires_on) <= today:
             continue
         accessed = day(grant.accessed_on)
-        if (grant.sha256 != digest(record) or
+        if (not certified(record, grant) or
                 not (1996 <= day(record["effective_on"]).year and
                      day(record["effective_on"]) < day("2016-12-20") and
                      day(record["effective_on"]) <= day(record["published_on"]) <= accessed)):
@@ -108,9 +125,10 @@ def read_transfers(today):
         rows.append(dict(record, source=grant.source, reviewed_on=grant.accessed_on,
                          price=None, currency=None, headquarters=None, listing_status=None,
                          funding=False, financing_amount=None, parties=[record["target"], record["included"]]))
+    edition = None
     if rows:
         try:
-            check_current_index(rows, today)
+            edition = check_current_index(rows, today)
         except sqlite3.Error as exc:
             raise ValueError("Index unavailable") from exc
-    return sorted(rows, key=lambda r: (r["effective_on"], r["item"]), reverse=True)
+    return sorted(rows, key=lambda r: (r["effective_on"], r["item"]), reverse=True), edition
