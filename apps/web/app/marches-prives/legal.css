@@ -1,0 +1,24 @@
+html[data-language="en"] :is(.pm-legal-entry a,.pm-legal):lang(fr),
+html:not([data-language="en"]) :is(.pm-legal-entry a,.pm-legal):lang(en) { display: none; }
+.pm-legal-entry { display: flex; justify-content: flex-end; font-size: 14px; margin-bottom: 6px; }
+.pm-legal-entry a,.pm-legal a { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.pm-legal-entry a, .pm-legal nav a { padding-block: 12px; }
+.pm-legal { margin-inline: auto; max-width: 960px; padding: 20px clamp(8px,3vw,24px) calc(120px + env(safe-area-inset-bottom)); color: var(--text); overflow-wrap: anywhere; line-height: 1.5; }
+.pm-legal header { margin: 30px 0 18px; }
+.pm-legal :is(h1,h2) { white-space: normal; line-height: 1.15; letter-spacing: -.025em; }
+.pm-legal h1 { margin: 8px 0 12px; font-size: clamp(26px,4vw,42px); }
+.pm-legal h2 { font-size: clamp(19px,2.7vw,25px); margin: 12px 0 4px; }
+.pm-legal p { margin: 8px 0; max-width: 72ch; }
+.pm-legal :is(strong,summary) { color: var(--positive-text); }
+.pm-legal article, .pm-legal .gl-window { padding: clamp(12px,3vw,23px); margin: 12px 0; border-radius: 15px; border: 1px solid var(--border); background: var(--panel); }
+.pm-legal .gl-window { border-inline-start: 3px solid var(--positive-text); }
+.pm-legal :is(.gl-head,form) { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 16px; }
+.pm-legal form { justify-content: flex-start; align-items: end; margin: 22px 0; }
+.pm-legal label { min-width: 0; flex: 1 1 245px; }
+.pm-legal :is(label,.gl-window,details,.gl-id,.gl-head) { font-size: 14px; }
+.pm-legal :is(input,button) { box-sizing: border-box; font: inherit; font-size:16px; min-height:44px; border-radius:9px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); padding:9px 12px; }
+.pm-legal input { display:block; width:100%; margin-top:6px; }
+.pm-legal button { background:var(--text); color:var(--input-bg); font-weight:650; cursor:pointer; }
+.pm-legal :focus-visible,.pm-legal-entry a:focus-visible { outline:2px solid var(--positive-text); outline-offset:3px; }
+.pm-legal details { border-top:1px solid var(--border); margin-top:12px; color:var(--muted); }
+.pm-legal summary { cursor:pointer; padding-top:12px; min-height:32px; font-weight:600; }

@@ -1,0 +1,282 @@
+{
+  "ledger": {
+    "schema_version": 1,
+    "edition": {
+      "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+      "license": "CC0-1.0",
+      "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+      "received_at": "2026-12-28T20:52:45.873982+00:00",
+      "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+      "bytes": 14925,
+      "golden_copy": "2026-12-28T08:00:00Z",
+      "population": 4574
+    },
+    "entries": {
+      "29a56fda0bf2e54c959d4dffe0800c9701930cd2ea6cbada759b617055de6422": {
+        "event": {
+          "lei": "549300NAHU1MHJFTMQ32",
+          "jurisdiction": "CA",
+          "organization": null,
+          "category": "FUND",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-27T14:26:17Z",
+          "kind": "DISSOLUTION",
+          "status": "COMPLETED",
+          "recorded": "2026-12-27T14:26:17Z",
+          "effective": "2026-12-23T23:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "5c626433e87e4f723037bb1cc8b501987121e1fae958ee8789b49767ea73f6d2"
+      },
+      "e8403ebb1a5509a6959a883212d190a4c5341a872712638781dabedf9d55c34b": {
+        "event": {
+          "lei": "549300NAHU1MHJFTMQ32",
+          "jurisdiction": "CA",
+          "organization": null,
+          "category": "FUND",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-27T14:26:17Z",
+          "kind": "CHANGE_LEGAL_ADDRESS",
+          "status": "COMPLETED",
+          "recorded": "2025-04-03T08:31:59Z",
+          "effective": "2024-09-08T22:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "f18af3caca4ddfbfae252c1e048f9079720b54b8955c2136bf6c68737b3f5d08"
+      },
+      "5411ad106d5b326a15a0f341f9281f28c00496b5f3f1b42ae7dc6624c840dfb4": {
+        "event": {
+          "lei": "549300NAHU1MHJFTMQ32",
+          "jurisdiction": "CA",
+          "organization": null,
+          "category": "FUND",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-27T14:26:17Z",
+          "kind": "CHANGE_HQ_ADDRESS",
+          "status": "COMPLETED",
+          "recorded": "2025-04-03T08:31:59Z",
+          "effective": "2024-09-08T22:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "5250918c47b1798b675236a8b56f85a6252d4e1e6a026ae746a1646231aeb51c"
+      },
+      "2ddd4673479317e33c0719bc1c1693f1854b1d1baf549c89d263db2b2f2e898d": {
+        "event": {
+          "lei": "549300OCGH9WTTKBCL07",
+          "jurisdiction": "CA",
+          "organization": null,
+          "category": "FUND",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-27T14:25:40Z",
+          "kind": "DISSOLUTION",
+          "status": "COMPLETED",
+          "recorded": "2026-12-27T14:25:40Z",
+          "effective": "2026-12-23T23:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "5bbf9a1ab8718c6519c0b593e08a79207df02b5a7d787283770f4f7feb934632"
+      },
+      "45d37757c2327467fadea98bc4e3aa324ad60abc9caa6212908b704d97ce2b14": {
+        "event": {
+          "lei": "549300OCGH9WTTKBCL07",
+          "jurisdiction": "CA",
+          "organization": null,
+          "category": "FUND",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-27T14:25:40Z",
+          "kind": "CHANGE_LEGAL_ADDRESS",
+          "status": "COMPLETED",
+          "recorded": "2025-04-03T08:32:06Z",
+          "effective": "2024-09-08T22:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "07a9b08e49aa6276b83f90ed1f3c26ca23ed45a9df8104a07425ddbe7684b748"
+      },
+      "e9cf6d92ab78f72270278f1175f479381c3001fb5c4c6421816e9c92c0bc17e3": {
+        "event": {
+          "lei": "549300OCGH9WTTKBCL07",
+          "jurisdiction": "CA",
+          "organization": null,
+          "category": "FUND",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-27T14:25:40Z",
+          "kind": "CHANGE_HQ_ADDRESS",
+          "status": "COMPLETED",
+          "recorded": "2025-04-03T08:32:06Z",
+          "effective": "2024-09-08T22:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "5d2618a58843e8dd1a8e1bac6dd1f15f2ec75f12b839e25c50eeb235aa7f566a"
+      },
+      "7650b93eac8771b42294f3119449a3a3860b27a2f373f60a9a275f6528a1fa87": {
+        "event": {
+          "lei": "549300U6PU98BPOEO175",
+          "jurisdiction": "CA-BC",
+          "organization": "MCGREGOR & THOMPSON HARDWARE LTD.",
+          "category": "GENERAL",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-23T17:59:04Z",
+          "kind": "DISSOLUTION",
+          "status": "COMPLETED",
+          "recorded": "2026-12-23T17:59:04Z",
+          "effective": "2019-10-01T22:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "8e90a3742ee3cf68a139b432498d8e100290e596c8a31d1d92b3d68671d2344e"
+      },
+      "a095ba70004e8303ae0c31e3d9bb2a900ca268f94721ff3b72aa050570f595f8": {
+        "event": {
+          "lei": "549300CM2JV2M2ZZAV94",
+          "jurisdiction": "CA-BC",
+          "organization": null,
+          "category": "GENERAL",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-23T17:52:05Z",
+          "kind": "DISSOLUTION",
+          "status": "COMPLETED",
+          "recorded": "2026-12-23T17:52:05Z",
+          "effective": "2022-01-31T23:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "05733986b150faa4a176751af6d4eaa945ab3f34f5cb0ec05d68776fca2c75d0"
+      },
+      "8aa47baa4540e7887b494e2dba6a75077defe316fe62000784d5bcb81370a2c4": {
+        "event": {
+          "lei": "549300FWR9RD1DO00T95",
+          "jurisdiction": "CA-ON",
+          "organization": "INDEPENDENT ELECTRIC SUPPLY INC.",
+          "category": "GENERAL",
+          "registration": "RETIRED",
+          "entity": "INACTIVE",
+          "updated": "2026-12-23T17:50:21Z",
+          "kind": "DISSOLUTION",
+          "status": "COMPLETED",
+          "recorded": "2026-12-23T17:50:21Z",
+          "effective": "2024-07-02T22:00:00Z",
+          "validation": "SUPPORTING_DOCUMENTS"
+        },
+        "edition": {
+          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
+          "license": "CC0-1.0",
+          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
+          "received_at": "2026-12-28T20:52:45.873982+00:00",
+          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
+          "bytes": 14925,
+          "golden_copy": "2026-12-28T08:00:00Z",
+          "population": 4574
+        },
+        "version": 1,
+        "previous": null,
+        "digest": "6ef2dc25d2206956e22ba5be94c30803bd78e899bf6b9a616ba7425374606c7a"
+      }
+    },
+    "status": "published",
+    "watermark": "2026-12-27T14:26:17Z",
+    "checked": "2026-12-28T20:52:45.873982+00:00"
+  },
+  "sha256": "de16e4a18c83a35efe366920f59a135065c878b9594de1c0a092d6f2993e8a3d"
+}

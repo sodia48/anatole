@@ -59,6 +59,30 @@ def cell(value):
     return result
 
 
+@router.get("/private-markets/legal-events")
+def legal_events(request: Request, response: Response):
+    from app.services import pm_gleif
+
+    headers = {"Cache-Control": "private, no-store, max-age=0"}
+    response.headers.update(headers)
+    if not pm_gleif.enabled():
+        raise HTTPException(404, headers=headers)
+    args = request.query_params
+    lei, page, version = args.get("lei", ""), args.get("page", "1"), args.get("version", "")
+    if (set(args) - {"lei", "page", "version"} or len(args.multi_items()) != len(args)
+            or (lei and not pm_gleif.valid_lei(lei))
+            or not page.isascii() or not page.isdigit() or not 1 <= len(page) <= 3 or page[0] == "0"
+            or int(page) > 200 or len(version) > 64):
+        raise HTTPException(422, "Invalid legal event filter", headers=headers)
+    try:
+        with capacity(_readers):
+            return pm_gleif.public(account_service.engine, lei, int(page), version)
+    except pm_gleif.EditionChanged:
+        raise HTTPException(409, "Reopen legal events", headers=headers) from None
+    except (SQLAlchemyError, OSError, ValueError, TypeError, KeyError):
+        raise HTTPException(503, "Legal events unavailable", headers=headers) from None
+
+
 @router.get("/private-markets/companies.csv")
 def export(request: Request):
     f = parameters(request, True)
