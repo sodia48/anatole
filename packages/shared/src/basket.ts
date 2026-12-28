@@ -12,33 +12,59 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
   const c = s.coverage;
   const t = (a: string, b: string) => fr ? a : b;
   const na = t("N/D","N/A");
-  const fmt = (v: number | null | undefined, digits = 2, signed = false) =>
+  const fmt = (v: number | null | undefined, signed = false) =>
     v == null || !Number.isFinite(v) ? na : v.toLocaleString(fr ? "fr-CA" : "en-CA", {
-      maximumFractionDigits: digits, minimumFractionDigits: signed ? 2 : 0, signDisplay: signed ? "exceptZero" : "auto",
+      maximumFractionDigits: 2, minimumFractionDigits: signed ? 2 : 0, signDisplay: signed ? "exceptZero" : "auto",
     });
-  const move = (v: number | null | undefined) => v == null ? na : fmt(v,2,true)+" %";
+  const percent = (value: number | null | undefined, signed = true) => {
+    if (value == null || !Number.isFinite(value)) return na;
+    if (value !== 0 && Math.abs(value) < .005) {
+      const sign = value < 0 ? "−" : signed ? "+" : "";
+      return sign + "<" + fmt(.01) + " %";
+    }
+    return fmt(value === 0 ? 0 : value, signed) + " %";
+  };
+  const sign = (v: number | null | undefined) =>
+    v != null && Number.isFinite(v) && v !== 0 ? Math.sign(v) : 0;
   const mixed = c && c.first_session !== c.last_session;
+  const notice = [t("Panier indicatif · Contribution en points de pourcentage", "Indicative basket · Contribution in percentage points")];
+  if (!c) notice.push(t("Couverture inconnue", "Unknown coverage"));
+  else {
+    if (mixed) notice.push(t("Séances mixtes", "Mixed sessions"));
+    if (c.method === "unweighted") notice.push(t("Poids indisponibles", "Weights unavailable"));
+    if (c.missing || c.unknown_weights || c.zero_weights || c.used_weight < c.known_weight - .0001)
+      notice.push(t("Couverture partielle", "Partial coverage"));
+    if (c.carried) notice.push(t("Cotations reprises", "Carried quotes"));
+  }
   const note = [t("Panier indicatif, hors indice officiel", "Basket proxy, not the official index")];
   if (c) {
     note.push(c.method === "unweighted" ? t("Moyenne simple, poids indisponibles", "Simple mean, weights unavailable")
-      : t("Poids retenu / connu", "Included / known weight")+" "+fmt(c.used_weight,4)+" / "+fmt(c.known_weight,4)+" %",
+      : t("Poids retenu / connu", "Included / known weight")+" "+percent(c.used_weight,false)+" / "+percent(c.known_weight,false),
       t("Demandés","Requested")+" "+c.requested+" · "+t("terminés","finished")+" "+fmt(c.completed)+
       " · "+t("valides","valid")+" "+c.valid+" · "+t("repris","carried")+" "+c.carried+" · "+t("manquants","missing")+" "+c.missing);
     if(c.zero_weights || c.unknown_weights) note.push(t("Exclus du calcul pondéré","Excluded from weighting")+" · "+
       t("zéro publié","reported zero")+" "+c.zero_weights+" · "+t("inconnus","unknown")+" "+c.unknown_weights);
     if (mixed) note.push(t("Séances mixtes","Mixed sessions")+" · "+c.first_session+" → "+c.last_session+" · "+
-      t("Dernière seule, renormalisée","Latest only, normalized")+" ("+fmt(c.latest_weight,4)+" %) "+move(c.latest_change_percent));
+      t("Dernière seule, renormalisée","Latest only, normalized")+" ("+percent(c.latest_weight,false)+") "+percent(c.latest_change_percent));
     else note.push(t("Séance","Session")+" "+c.last_session);
     if(s.universe_source) note.push(s.universe_source+" · "+s.universe_as_of);
   }
+  note.push(t("Les contributions en % indiquent des points de pourcentage du rendement du panier. Le total est arrondi après addition.",
+    "Contributions in % show percentage points of basket return. The total is rounded after summation."));
   return {
-    note, mixed, score: move(s.weighted_change_percent),
-    rows:s.sectors.map(x=>({
-      name:fr ? names[x.sector] ?? x.sector : x.sector,
-      weight:t("Poids","Weight")+" "+(c && !x.weight ? na : fmt(x.weight,4)+" %"),
-      change:t("Variation","Change")+" "+move(c && !x.weight ? null : x.change_percent),
-      contribution:x.contribution_pp == null ? na : fmt(x.contribution_pp,5,true)+t(" pt"," pp"),
-      breadth:x.advancers+" ↑  "+x.decliners+" ↓"+(x.carried ? " · "+x.carried+t(" repris"," carried"):""),
-    })),
+    notice: notice.join(" · "), detailsLabel: t("Détails du calcul", "Calculation details"),
+    note, mixed, score: percent(s.weighted_change_percent), scoreSign: sign(s.weighted_change_percent),
+    rows:s.sectors.map(x=>{
+      const v = c?.method === "unweighted" ? null : x.contribution_pp;
+      const missingWeight = c && !x.weight;
+      return {
+        name:fr ? names[x.sector] ?? x.sector : x.sector,
+        weight:t("Poids","Weight")+" "+percent(missingWeight ? null : x.weight,false),
+        change:t("Variation","Change")+" "+percent(missingWeight ? null : x.change_percent),
+        sign: sign(v),
+        contribution: percent(v),
+        breadth:x.advancers+" ↑  "+x.decliners+" ↓"+(x.carried ? " · "+x.carried+t(" repris"," carried"):""),
+      };
+    }),
   };
 }

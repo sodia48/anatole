@@ -257,7 +257,6 @@ export function CockpitClient(copy: WorkspaceCopy & {
   }
 
   const basket = basketView(snapshot, language === "fr", copy.sectors);
-  const marketPositive = snapshot.weighted_change_percent >= 0;
 
   return (
     <div className="cockpit-page">
@@ -272,7 +271,7 @@ export function CockpitClient(copy: WorkspaceCopy & {
         </div>
         <div className="cockpit-market-score">
           <span>{snapshot.coverage?.method === "unweighted" ? basket.note[1] : words.weightedChange}</span>
-          <strong className={marketPositive ? "positive" : "negative"}>
+          <strong className={basket.scoreSign > 0 ? "positive" : basket.scoreSign < 0 ? "negative" : ""}>
             {basket.score}
           </strong>
           <small className={refreshing ? "is-refreshing" : ""}>
@@ -317,12 +316,16 @@ export function CockpitClient(copy: WorkspaceCopy & {
           <div className="cockpit-section-heading">
             <h2>{words.sectorContribution}</h2>
           </div>
-          <div className={ui.note}>{basket.note.map(line => <div key={line}>{line}</div>)}</div>
+          <small className={ui.notice}>{basket.notice}</small>
+          <details>
+            <summary className={ui.summary}>{basket.detailsLabel}</summary>
+            <div className={ui.note}>{basket.note.map(line => <div key={line}>{line}</div>)}</div>
+          </details>
           <div className={ui.rows}>
             {basket.rows.map((sector,i) => (
               <div className={ui.row} key={snapshot.sectors[i]!.sector}>
                 <strong>{sector.name}</strong>
-                <b className={(snapshot.sectors[i]?.contribution_pp ?? 0) > 0 ? "positive" : (snapshot.sectors[i]?.contribution_pp ?? 0) < 0 ? "negative" : ""}>
+                <b className={sector.sign > 0 ? "positive" : sector.sign < 0 ? "negative" : ""}>
                   {sector.contribution}
                 </b>
                 <div><span>{sector.weight}</span><span>{sector.change}</span><span>{sector.breadth}</span></div>

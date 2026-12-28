@@ -1,6 +1,6 @@
 # Cockpit · lecture des contributions
 
-Dans `/cockpit` et l’écran Marchés mobile, la contribution s’exprime en points de pourcentage. La variation du secteur est un pourcentage. La largeur du panier se lit séparément avec la couverture. Le panier est indicatif.
+Dans `/cockpit` et l’écran Marchés mobile, une contribution de +0,21 % représente +0,21 point de pourcentage du rendement du panier indicatif. La variation du secteur est affichée séparément. Les poids, variations et contributions affichent au plus deux décimales. Les mouvements inférieurs à 0,005 point en valeur absolue conservent leur signe avec la mention « <0,01 % ». Le zéro et les valeurs indisponibles restent neutres. Les nombres de titres restent des entiers. Les limites de couverture restent visibles. « Détails du calcul » indique les séances, la source et les règles d’arrondi.
 
 L’API déduplique les symboles et calcule le numérateur d’un secteur avec la somme des produits de chaque poids publié positif et de sa variation observée. Elle divise ce numérateur par le poids du secteur pour sa variation et par le poids total retenu pour sa contribution. La variation du panier additionne les contributions avant arrondi. Les clients s’en tiennent au formatage.
 
