@@ -270,7 +270,7 @@ export function CockpitClient(copy: WorkspaceCopy & {
           </p>
         </div>
         <div className="cockpit-market-score">
-          <span>{snapshot.coverage?.method === "unweighted" ? basket.note[1] : words.weightedChange}</span>
+          <span>{basket.simpleLabel ?? words.weightedChange}</span>
           <strong className={basket.scoreSign > 0 ? "positive" : basket.scoreSign < 0 ? "negative" : ""}>
             {basket.score}
           </strong>
@@ -314,18 +314,14 @@ export function CockpitClient(copy: WorkspaceCopy & {
         </div>,
       sectors: <section className="panel sectors-panel">
           <div className="cockpit-section-heading">
-            <h2>{words.sectorContribution}</h2>
+            <h2 aria-label={words.sectorContribution + " · " + basket.unit}>{words.sectorContribution}</h2>
           </div>
-          <small className={ui.notice}>{basket.notice}</small>
-          <details>
-            <summary className={ui.summary}>{basket.detailsLabel}</summary>
-            <div className={ui.note}>{basket.note.map(line => <div key={line}>{line}</div>)}</div>
-          </details>
+          {basket.notice && <small className={ui.notice} title={basket.warningLabel}>{basket.notice}</small>}
           <div className={ui.rows}>
             {basket.rows.map((sector,i) => (
               <div className={ui.row} key={snapshot.sectors[i]!.sector}>
                 <strong>{sector.name}</strong>
-                <b className={sector.sign > 0 ? "positive" : sector.sign < 0 ? "negative" : ""}>
+                <b title={basket.unit} className={sector.sign > 0 ? "positive" : sector.sign < 0 ? "negative" : ""}>
                   {sector.contribution}
                 </b>
                 <div><span>{sector.weight}</span><span>{sector.change}</span><span>{sector.breadth}</span></div>

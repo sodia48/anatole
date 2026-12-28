@@ -1,8 +1,5 @@
-.notice {display:block;color:var(--text-secondary);line-height:1.5;overflow-wrap:anywhere}
-.summary {cursor:pointer;color:var(--accent-text);font-weight:600;min-height:44px;padding:12px 0;font-size:14px}
-.summary:focus-visible {outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
-.note,.rows{font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
-.note{padding:12px 14px;background:color-mix(in srgb,currentColor 5%,transparent);font-size:13px;line-height:1.55;border-radius:12px}
+.notice {display:block;color:var(--text-secondary);font-size:clamp(12px,3.2vw,14px);line-height:1.5;overflow-wrap:anywhere}
+.rows{font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
 .row{padding:14px 2px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;font-size:15px}
 .row strong{flex:1 1 110px}
 .row b{font-size:17px;margin-left:auto}
