@@ -31,15 +31,31 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
     ? t("Moyenne simple – poids indisponibles", "Simple average – weights unavailable")
     : null;
   const warnings: string[] = [];
-  if (!c) warnings.push(t("Couverture inconnue", "Unknown coverage"));
+  const compact: string[] = [];
+  const warn = (label: string, short = label) => {
+    warnings.push(label);
+    compact.push(short);
+  };
+  if (!c) warn(t("Couverture inconnue", "Unknown coverage"));
   else {
-    if (c.method === "unweighted") warnings.push(t("Poids indisponibles", "Weights unavailable"));
-    if (c.missing || c.unknown_weights || c.zero_weights || c.used_weight < c.known_weight - .0001)
-      warnings.push(t("Couverture partielle", "Partial coverage"));
-    if (mixed) warnings.push(t("Séances mixtes", "Mixed sessions"));
-    if (c.carried) warnings.push(t("Cotations reprises", "Carried quotes"));
+    if (mixed) warn(t("Séances mixtes", "Mixed sessions"));
+    if (c.carried) {
+      const count = fmt(c.carried);
+      warn(t("Cotations reprises", "Carried quotes") + " · " + count,
+        count + t(c.carried === 1 ? " reprise" : " reprises", " carried"));
+    }
+    const dated = mixed || c.carried > 0;
+    if (c.missing || c.unknown_weights || c.zero_weights || c.used_weight < c.known_weight - .0001) {
+      const partial = t("Couverture partielle", "Partial coverage");
+      warn(partial, !dated ? partial : simpleLabel ? t("Partiel", "Partial") : t("Panier partiel", "Partial basket"));
+    }
+    if (simpleLabel) {
+      const unavailable = t("Poids indisponibles", "Weights unavailable");
+      warn(unavailable, dated ? t("Sans poids", "No weights") : unavailable);
+    }
   }
   const basket = t("Panier indicatif", "Indicative basket");
+  if (compact.length === 1) compact.unshift(basket);
   // Preserve the diagnostic metadata separately from the short visible warning.
   const note = [t("Panier indicatif, hors indice officiel", "Basket proxy, not the official index")];
   if (c) {
@@ -57,7 +73,7 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
     "Contributions in % show percentage points of basket return. The total is rounded after summation."));
   return {
     unit: t("Contribution en points de pourcentage", "Contribution in percentage points"),
-    notice: warnings.length ? basket + " · " + warnings[0] : null,
+    notice: compact.join(" · ") || null,
     warningLabel: [basket, ...warnings].join(" · "),
     simpleLabel, note, mixed, score: percent(s.weighted_change_percent), scoreSign: sign(s.weighted_change_percent),
     rows:s.sectors.map(x=>{

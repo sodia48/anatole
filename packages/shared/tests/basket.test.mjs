@@ -32,21 +32,27 @@ test("contributions keep sign, distinguish tiny values, zero and unavailable fro
   }
 });
 
-test("no subtitle for a full basket, one short warning for a limited basket", () => {
+test("no subtitle for a full basket, all concurrent exceptions visible in one short line", () => {
   for (const fr of [true, false]) {
     const full = view(.2, fr);
     assert.equal(full.notice, null);
     assert.equal(full.simpleLabel, null);
     assert.equal(full.unit, fr ? "Contribution en points de pourcentage" : "Contribution in percentage points");
-    assert.equal(view(.2, fr, { ...coverage, carried: 1 }).notice, fr ? "Panier indicatif · Cotations reprises" : "Indicative basket · Carried quotes");
+    assert.equal(view(.2, fr, { ...coverage, carried: 1 }).notice, fr ? "Panier indicatif · 1 reprise" : "Indicative basket · 1 carried");
     const partial = view(.2, fr, { ...coverage, missing: 1, carried: 1, unknown_weights: 1,
       used_weight: 75, first_session: "2026-12-23" });
-    assert.equal(partial.notice, fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage");
+    assert.equal(partial.notice, fr ? "Séances mixtes · 1 reprise · Panier partiel" : "Mixed sessions · 1 carried · Partial basket");
     for (const risk of fr ? ["Séances mixtes", "Couverture partielle", "Cotations reprises"]
       : ["Mixed sessions", "Partial coverage", "Carried quotes"]) assert.ok(partial.warningLabel.includes(risk));
     assert.ok(partial.note.some(line => line.includes("2026-12-23") && line.includes("2026-12-24")));
     assert.ok(partial.note.some(line => line.includes("BlackRock XIC holdings")));
     assert.ok(partial.note.some(line => line.includes(fr ? "points de pourcentage" : "percentage points")));
+    const all = view(.2, fr, { ...coverage, method: "unweighted", carried: 12, missing: 1,
+      first_session: "2026-12-23", used_weight: 0 });
+    assert.equal(all.notice, fr ? "Séances mixtes · 12 reprises · Partiel · Sans poids" : "Mixed sessions · 12 carried · Partial · No weights");
+    assert.equal(all.rows[0].contribution, fr ? "N/D" : "N/A");
+    assert.equal(view(.2,fr,{ ...coverage, missing: 1 }).notice,
+      fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage");
     const unweighted = view(.2, fr, { ...coverage, method: "unweighted", used_weight: 0 });
     assert.equal(unweighted.simpleLabel, fr ? "Moyenne simple – poids indisponibles" : "Simple average – weights unavailable");
     assert.ok(unweighted.notice.includes(fr ? "Poids indisponibles" : "Weights unavailable"));

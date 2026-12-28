@@ -59,8 +59,12 @@ for (const language of ["fr","en"] as const) {
       await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
       await expect(panel.locator("details,summary,button")).toHaveCount(0);
       await expect(panel).not.toContainText(/Détails du calcul|Calculation details|Poids retenu|Included \/ known|2026-12-03 → 2026-12-04|Fixture · 2026-10-06/);
-      await expect(panel.locator("small")).toHaveText(fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage");
+      await expect(panel.locator("small")).toHaveText(fr ? "Séances mixtes · 1 reprise · Panier partiel" : "Mixed sessions · 1 carried · Partial basket");
       await expect(panel.locator("small")).toHaveAttribute("title",fr ? /Séances mixtes · Cotations reprises/ : /Mixed sessions · Carried quotes/);
+      expect(await panel.locator("small").evaluate(el => {
+        const line = parseFloat(getComputedStyle(el).lineHeight);
+        return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= line + 1;
+      })).toBe(true);
       await expect(panel.getByRole("heading",{name:new RegExp(unit)})).toBeVisible();
       await expect(panel.locator("b").first()).toHaveAttribute("title",unit);
       await expect(panel.locator("b")).toHaveText(fr

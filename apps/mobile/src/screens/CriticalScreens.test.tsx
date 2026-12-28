@@ -96,7 +96,7 @@ describe("critical native screens", () => {
       expect(view.getByText(fr ? /Finance · \+0,21 %/ : /Financials · \+0\.21 %/)).toBeTruthy();
       expect(view.getByText(fr ? /Énergie · -0,01 %/ : /Energy · -0\.01 %/)).toBeTruthy();
       expect(view.getByText(fr ? /Poids 33,28 % · Variation \+0,60 % · 21 ↑/ : /Weight 33\.28 % · Change \+0\.60 % · 21 ↑/)).toBeTruthy();
-      expect(view.getByText(fr ? "Panier indicatif · Couverture partielle" : "Indicative basket · Partial coverage")).toBeTruthy();
+      expect(view.getByText(fr ? "Séances mixtes · 1 reprise · Panier partiel" : "Mixed sessions · 1 carried · Partial basket")).toBeTruthy();
       expect(view.getByLabelText(fr ? /Séances mixtes · Cotations reprises/ : /Mixed sessions · Carried quotes/)).toBeTruthy();
       expect(view.getByLabelText(fr ? "Finance · Contribution en points de pourcentage · +0,21 %" : "Financials · Contribution in percentage points · +0.21 %")).toBeTruthy();
       expect(view.queryByRole("button", { name })).toBeNull();
