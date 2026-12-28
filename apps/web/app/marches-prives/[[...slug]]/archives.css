@@ -25,3 +25,4 @@ html:not([data-language="en"]) :is(.pm-records,.pm-archive-link a):lang(en) { di
 .pm-records ul { padding-inline-start: 20px; }
 @media (max-width: 1060px) { .pm-records form { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 660px) { .pm-records form { grid-template-columns: minmax(0,1fr); } }
+.pm-records nav [aria-current="page"] { font-weight: 750; text-decoration-thickness: 2px; }

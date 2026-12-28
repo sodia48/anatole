@@ -26,6 +26,7 @@ PAGE_SIZE = 2
 
 class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    collection: Literal["documents", "acquisitions"] = "documents"
     year: str = Field("", pattern=r"^(|[0-9]{4})$")
     kind: Literal["", "asset_agreement", "investment_links", "bond_offer"] = ""
     q: str = Field("", max_length=80)
@@ -148,27 +149,39 @@ def archives(request: Request, response: Response):
         if len(params.multi_items()) != len(params):
             raise ValueError("Ambiguous query")
         f = Query.model_validate(dict(params))
-        if (f.year and not 1996 <= int(f.year) <= now.year) or (f.q and not norm(f.q)):
+        transfers = f.collection == "acquisitions"
+        if transfers and os.environ.get("PM_HISTORICAL_TRANSFERS") != "1":
+            raise HTTPException(404, "Not found", headers=HEADERS)
+        latest_year = 2016 if transfers else now.year
+        if (f.year and not 1996 <= int(f.year) <= latest_year) or (f.q and not norm(f.q)) or (transfers and f.kind):
             raise ValueError("Invalid filter")
     except ValueError:
         raise HTTPException(422, "Invalid archive query", headers=HEADERS) from None
     try:
-        rows = read_notices(now)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        if transfers:
+            from app.services.pm_archive_acquisitions import ORDER, read_transfers
+
+            rows = read_transfers(now)
+            credit, authority = "2015 SCC 3 · [2015] 1 RCS / SCR 161 · § 7", ORDER
+        else:
+            rows = read_notices(now)
+            credit, authority = CREDIT, LICENSE
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
         raise HTTPException(503, "Archive unavailable", headers=HEADERS) from None
+    date_field = "effective_on" if transfers else "published_on"
     selected = [
-        row for row in rows if (not f.year or row["published_on"][:4] == f.year)
+        row for row in rows if (not f.year or row[date_field][:4] == f.year)
         and (not f.kind or row["kind"] == f.kind)
         and (not f.q or any(norm(f.q) in norm(name) for name in
                             [*row["parties"], row.get("buyer"), row.get("fund"), row.get("city")]))
     ]
     page = int(f.page)
-    version = digest([f.year, f.kind, f.q, selected])
+    version = digest([f.collection, f.year, f.kind, f.q, selected])
     if (f.version or page > 1) and f.version != version:
         raise HTTPException(409, "Reopen archive", headers=HEADERS)
     start = (page - 1) * PAGE_SIZE
     if page > 1 and start >= len(selected):
         raise HTTPException(404, "Page unavailable", headers=HEADERS)
     return dict(items=selected[start:start + PAGE_SIZE], total=len(selected), page=page,
-                more=len(selected) > start + PAGE_SIZE, version=version, latest_year=now.year,
-                attribution=CREDIT, license_url=LICENSE)
+                more=len(selected) > start + PAGE_SIZE, version=version, latest_year=latest_year, collection=f.collection,
+                attribution=credit, license_url=authority)
