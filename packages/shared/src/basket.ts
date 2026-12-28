@@ -27,6 +27,9 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
   const sign = (v: number | null | undefined) =>
     v != null && Number.isFinite(v) && v !== 0 ? Math.sign(v) : 0;
   const mixed = c && c.first_session !== c.last_session;
+  const simpleLabel = c?.method === "unweighted"
+    ? t("Moyenne simple – poids indisponibles", "Simple average – weights unavailable")
+    : null;
   const warnings: string[] = [];
   if (!c) warnings.push(t("Couverture inconnue", "Unknown coverage"));
   else {
@@ -40,8 +43,7 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
   // Preserve the diagnostic metadata separately from the short visible warning.
   const note = [t("Panier indicatif, hors indice officiel", "Basket proxy, not the official index")];
   if (c) {
-    note.push(c.method === "unweighted" ? t("Moyenne simple, poids indisponibles", "Simple mean, weights unavailable")
-      : t("Poids retenu / connu", "Included / known weight")+" "+percent(c.used_weight,false)+" / "+percent(c.known_weight,false),
+    note.push(simpleLabel ?? t("Poids retenu / connu", "Included / known weight")+" "+percent(c.used_weight,false)+" / "+percent(c.known_weight,false),
       t("Demandés","Requested")+" "+c.requested+" · "+t("terminés","finished")+" "+fmt(c.completed)+
       " · "+t("valides","valid")+" "+c.valid+" · "+t("repris","carried")+" "+c.carried+" · "+t("manquants","missing")+" "+c.missing);
     if(c.zero_weights || c.unknown_weights) note.push(t("Exclus du calcul pondéré","Excluded from weighting")+" · "+
@@ -57,7 +59,7 @@ export function basketView(s: CockpitSnapshot, fr: boolean, names: Record<string
     unit: t("Contribution en points de pourcentage", "Contribution in percentage points"),
     notice: warnings.length ? basket + " · " + warnings[0] : null,
     warningLabel: [basket, ...warnings].join(" · "),
-    note, mixed, score: percent(s.weighted_change_percent), scoreSign: sign(s.weighted_change_percent),
+    simpleLabel, note, mixed, score: percent(s.weighted_change_percent), scoreSign: sign(s.weighted_change_percent),
     rows:s.sectors.map(x=>{
       const v = c?.method === "unweighted" ? null : x.contribution_pp;
       const missingWeight = c && !x.weight;

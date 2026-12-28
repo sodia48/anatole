@@ -109,6 +109,33 @@ describe("critical native screens", () => {
     }
   }, 30000);
 
+  it.each(["fr","en"])("labels a simple average next to the score without inventing contributions in %s", async language => {
+    const original = mockQueryData.cockpit;
+    const fr = language === "fr";
+    mockLanguage = language;
+    mockQueryData.cockpit = {
+      ...original as object, weighted_change_percent: .5,
+      sectors: [
+        { sector: "Financials", weight: 0, change_percent: 2, contribution_pp: null, advancers: 1, decliners: 0 },
+        { sector: "Energy", weight: 0, change_percent: -1, contribution_pp: null, advancers: 0, decliners: 1 },
+      ],
+      coverage: { method: "unweighted", requested: 2, completed: 2, valid: 2, unknown_weights: 2,
+        missing: 0, carried: 0, zero_weights: 0, used_weight: 0, known_weight: 0,
+        first_session: "2026-12-24", last_session: "2026-12-24" },
+    };
+    try {
+      const view = await render(<MarketsScreen />);
+      const label = view.getByText(fr ? "Moyenne simple – poids indisponibles" : "Simple average – weights unavailable");
+      expect(label.parent).toHaveTextContent(fr ? "Moyenne simple – poids indisponibles+0,50 %" : "Simple average – weights unavailable+0.50 %");
+      expect(view.getByText(fr ? "Finance · N/D" : "Financials · N/A")).toBeTruthy();
+      expect(view.getByText(fr ? "Énergie · N/D" : "Energy · N/A")).toBeTruthy();
+      await view.unmount();
+    } finally {
+      mockLanguage = "fr";
+      mockQueryData.cockpit = original;
+    }
+  }, 30000);
+
   it("opens the active Screener, Terminal and Psychology routes from Markets", async () => {
     jest.mocked(router.push).mockClear();
     const view = await render(<MarketsScreen />);

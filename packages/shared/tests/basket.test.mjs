@@ -36,6 +36,7 @@ test("no subtitle for a full basket, one short warning for a limited basket", ()
   for (const fr of [true, false]) {
     const full = view(.2, fr);
     assert.equal(full.notice, null);
+    assert.equal(full.simpleLabel, null);
     assert.equal(full.unit, fr ? "Contribution en points de pourcentage" : "Contribution in percentage points");
     assert.equal(view(.2, fr, { ...coverage, carried: 1 }).notice, fr ? "Panier indicatif · Cotations reprises" : "Indicative basket · Carried quotes");
     const partial = view(.2, fr, { ...coverage, missing: 1, carried: 1, unknown_weights: 1,
@@ -47,6 +48,7 @@ test("no subtitle for a full basket, one short warning for a limited basket", ()
     assert.ok(partial.note.some(line => line.includes("BlackRock XIC holdings")));
     assert.ok(partial.note.some(line => line.includes(fr ? "points de pourcentage" : "percentage points")));
     const unweighted = view(.2, fr, { ...coverage, method: "unweighted", used_weight: 0 });
+    assert.equal(unweighted.simpleLabel, fr ? "Moyenne simple – poids indisponibles" : "Simple average – weights unavailable");
     assert.ok(unweighted.notice.includes(fr ? "Poids indisponibles" : "Weights unavailable"));
     assert.equal(unweighted.rows[0].contribution, fr ? "N/D" : "N/A");
     assert.equal(unweighted.rows[0].sign, 0);

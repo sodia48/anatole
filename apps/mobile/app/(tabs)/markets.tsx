@@ -129,7 +129,7 @@ export default function MarketsScreen() {
       </ScrollView>
       {cockpit.data ? <View style={styles.summaryGrid}>
         {[
-          { label: cockpit.data.coverage?.method === "unweighted" ? pick("Moyenne simple","Simple mean") : `${universeLabel(universe)} ${pick("indicatif", "indicative")}`, value: basket?.score },
+          { label: basket?.simpleLabel ?? `${universeLabel(universe)} ${pick("indicatif", "indicative")}`, value: basket?.score },
           { label: pick("Titres en hausse", "Advancing securities"), value: String(cockpit.data.breadth.advancers) },
           { label: pick("Titres en baisse", "Declining securities"), value: String(cockpit.data.breadth.decliners) },
           { label: pick("Meilleur secteur", "Best sector"), value: bestSector?.sector ?? "—", change: bestSector?.change_percent },

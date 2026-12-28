@@ -270,7 +270,7 @@ export function CockpitClient(copy: WorkspaceCopy & {
           </p>
         </div>
         <div className="cockpit-market-score">
-          <span>{snapshot.coverage?.method === "unweighted" ? basket.note[1] : words.weightedChange}</span>
+          <span>{basket.simpleLabel ?? words.weightedChange}</span>
           <strong className={basket.scoreSign > 0 ? "positive" : basket.scoreSign < 0 ? "negative" : ""}>
             {basket.score}
           </strong>
