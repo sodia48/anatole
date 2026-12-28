@@ -93,7 +93,7 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
         accessibilityLabel={pick("Fermer les détails", "Close details")}><Text style={styles.value}>×</Text></Pressable></View>
       {visible.map(item => { const actual = item.values[current], change = mixedCurrencies ? null : focusChartChange(item.values, indexes, current);
         return <View key={item.id} style={styles.detailRow}><Text style={styles.label}>{pick(item.fr, item.en)}</Text>
-          <Text style={styles.note}>{item.nature === "estimate" || forecast ? pick("Estimation", "Estimate") : pick("Donnée publiée", "Published data")}</Text>
+          <Text style={styles.note}>{item.nature === "estimate" || forecast ? pick("Estimation", "Estimate") : "Observation"}</Text>
           <Text style={styles.value}>{format(actual, current, unit, true)}{normalized ? ` · ${format(focusChartValue(actual, item.values[base as number]), current, "number")} Base 100` : ""}</Text>
           {item.sources?.[current] && <Text style={styles.note}>{item.sources[current]}</Text>}
           {change ? <Text style={styles.note}>{change.percent === null ? format(change.delta, current) : format(change.percent, current, "percent")} {pick("depuis", "since")} {periods[change.previous]}</Text> : null}
@@ -103,7 +103,7 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
       {!visible.some(item => item.sources) && <Text style={styles.note}>{pick("Source", "Source")}: {sources?.[current] ?? source}</Text>}
     </View> : null;
   return <Card title={title}>
-    <Text style={styles.note}>{forecast ? pick("Prévisions / consensus", "Forecasts / consensus") : pick("Observations publiées", "Published observations")}
+    <Text style={styles.note}>{forecast ? pick("Prévisions / consensus", "Forecasts / consensus") : "Observations"}
       {` · ${unknownCurrency ? pick("devise inconnue","unknown currency") : mixedCurrencies ? pick("devises multiples", "multiple currencies") : normalized ? "Base 100" : unit === "percent" ? "%" : unit === "number" ? pick("nombre", "number") : currency}`}</Text>
     <Text style={styles.label}>{pick("Type de graphique", "Chart type")}</Text>
     <View style={styles.selector}>{shapes.map(value => <Pressable key={value} onPress={() => save({ shape: value })}

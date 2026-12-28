@@ -52,19 +52,23 @@ for (const language of ["fr", "en"]) {
     const [evidence] = findChart(FinancialTable({ ...props, rows: [mixed] })).periodSources;
     assert.ok(evidence.startsWith(calculation));
     assert.match(evidence, /Issuer A .*SEC EDGAR/);
+    const inherited = { ...mixed, calculated_fields: ["gross_profit"] };
+    assert.deepEqual(findChart(FinancialTable({ ...props, rows: [inherited] })).periodSources, line.periodSources);
     mixed.field_sources.total_revenue = null;
     assert.deepEqual(findChart(FinancialTable({ ...props, rows: [mixed] })).periodSources, line.periodSources);
   });
   test(`published vs calculated, explicit null and mixed periods · ${language}`, () => {
     const summary = rows => findChart(Fundamentals({ snapshot: { annual_financials: rows, metrics: {} } }));
     assert.match(summary([row]).title, /publi/i);
-    const derived = { ...row, period_end: "2026-12-31", calculated_fields: ["free_cash_flow"],
-      field_sources: { total_revenue: null, free_cash_flow: { source_name: "Inputs A" } } };
+    const derived = { ...row, period_end: "2026-12-31", calculated_fields: ["free_cash_flow","total_debt"],
+      total_debt: 45, field_sources: { total_revenue: null, free_cash_flow: filing, total_debt: filing } };
     const mixed = summary([derived, row]);
     assert.doesNotMatch(mixed.title, /publi/i);
     const [reported, computed] = mixed.series.find(s => s.id === "fcf").sources;
     assert.match(reported, /^SEC EDGAR ·/);
-    assert.ok(computed.startsWith(calculation) && computed.endsWith("Inputs A"));
+    assert.equal(computed, calculation + " · " + unknown);
+    const balance = findChart(StatementCharts({ ...props, view: "balance", rows: [derived] }));
+    assert.deepEqual(balance.series.find(s => s.id === "total_debt").sources, [computed]);
     assert.equal(mixed.series[0].sources[1], fr ? "Source non précisée" : "Source unspecified");
     derived.field_sources.free_cash_flow = null;
     assert.equal(summary([derived]).series.find(s => s.id === "fcf").sources[0], calculation + " · " + unknown);

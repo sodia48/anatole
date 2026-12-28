@@ -32,6 +32,23 @@ describe.each(["fr", "en"])("rounded chart, exact selection in %s", language => 
   const dates = ["2023-03-31", "2023-06-30", "2023-09-30", "2023-12-31"];
   beforeEach(() => { mockLocale.language = language; });
 
+  it("labels observations neutrally while retaining forecast and estimate labels", async () => {
+    const props = { title: "Test", periods: dates.slice(0, 2), currency: "CAD", source: "Fixture",
+      series: [{ id: "a", fr: "Ratio", en: "Ratio", values: [1, 2] },
+        { id: "b", fr: "Prévu", en: "Forecast", nature: "estimate" as const, values: [3, 4] }] };
+    const estimate = fr ? "Estimation" : "Estimate";
+    const view = await render(<MobileFocusSeries {...props} />);
+    expect(view.getByText("Observations · CAD")).toBeTruthy();
+    await fireEvent.press(view.getByTestId("focus-point-a-0"));
+    expect(view.getByText("Observation")).toBeTruthy();
+    expect(view.getByText(estimate)).toBeTruthy();
+    expect(view.queryByText(/publiée|published/i)).toBeNull();
+    await view.rerender(<MobileFocusSeries {...props} forecast />);
+    expect(view.getByText(fr ? "Prévisions / consensus · CAD" : "Forecasts / consensus · CAD")).toBeTruthy();
+    expect(view.getAllByText(estimate)).toHaveLength(2);
+    expect(view.queryByText("Observation")).toBeNull();
+  });
+
   it("keeps signed tiny percentages distinct from zero and missing, and exposes precision by touch", async () => {
     const view = await render(<MobileFocusSeries title="Test" periods={dates} frequency="quarterly" currency="CAD"
       source="Fixture" unit="percent"

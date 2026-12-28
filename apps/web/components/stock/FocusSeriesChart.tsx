@@ -133,7 +133,7 @@ export function FocusSeriesChart({ title, periods, periodLabels, periodSources, 
   };
   const toggle = (id: string) => save({ ids: ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id] });
   return <section className={styles.chart} aria-label={title}>
-    <header className={styles.header}><div><h3>{title}</h3><small>{copy(forecast ? "forecast" : "observations")} · {unitLabel}</small></div></header>
+    <header className={styles.header}><div><h3>{title}</h3><small>{forecast ? copy("forecast") : "Observations"} · {unitLabel}</small></div></header>
     <div className={styles.controls}>
       <label>{copy("type")}<select value={shape} onChange={event => save({ shape: event.target.value as Shape })}>
         {shapes.map(option => <option value={option} key={option}
@@ -206,7 +206,7 @@ export function FocusSeriesChart({ title, periods, periodLabels, periodSources, 
         <div className={styles.tooltipHead}><strong>{labelFor(point.index)} · {periods[point.index]}</strong><button type="button" aria-label={copy("close")} onClick={() => setPoint(null)}>×</button></div>
         {visible.map(item => { const actual = item.values[point.index], adjusted = chartValue(item, point.index), change = layoutModule?.chartChange(item.values, indexes, point.index);
           return <div className={styles.tooltipSeries} key={item.id}><strong>{item.label}</strong>
-            <small>{copy(item.nature === "estimate" || forecast ? "estimate" : "published")}</small>
+            <small>{item.nature === "estimate" || forecast ? copy("estimate") : "Observation"}</small>
             <span>{actual === null || actual === undefined || !Number.isFinite(actual) ? "N/D" : format(actual, false, periodCurrencies ? periodCurrencies[point.index] ?? "" : currency)}
               {normalized && adjusted !== null && adjusted !== undefined ? ` · ${adjusted.toFixed(2)} Base 100` : ""}</span>
             <small>{unitLabel}{change ? ` · ${change.percent === null ? format(change.delta) : `${change.percent > 0 ? "+" : ""}${change.percent.toFixed(2)} %`} ${copy("since")} ${periods[change.previous]}` : ""}</small>

@@ -175,14 +175,15 @@ function calculationSource(row: FinancialPeriod, key: string, lang: "fr" | "en")
     net_margin:"net_income", free_cash_flow_margin:"free_cash_flow",
   };
   const top = numerator[key];
-  const evidence = top
-    ? [Number.isFinite(row[top]) && sources?.[top], Number.isFinite(row.total_revenue) && sources?.total_revenue]
-    : [!key.includes("growth") && sources?.[key]];
+  // A merged period can inherit the filing on a calculated output. Only cite named, reported operands.
+  const a = sources?.[top], b = sources?.total_revenue;
   const label = tr(lang,"Calcul Anatole","Anatole calculation");
-  if (sources?.[key] === null || evidence.some(s => !s || !s.source_name))
+  if (!top || sources?.[key] === null || !a?.source_name || !b?.source_name ||
+      calculated(row,top) || calculated(row,"total_revenue") ||
+      !Number.isFinite(row[top]) || !Number.isFinite(row.total_revenue) || row.total_revenue === 0)
     return label + tr(lang," · provenance à vérifier"," · provenance to verify");
   return label + tr(lang," · Sources des entrées · "," · Input sources · ") +
-    [...new Set(evidence.map(s => sourceSummary(s || null,lang)))].join(" / ");
+    [...new Set([sourceSummary(a,lang),sourceSummary(b,lang)])].join(" / ");
 }
 
 const seriesSources = (rows: FinancialPeriod[], field: keyof FinancialPeriod, lang: "fr" | "en") =>
