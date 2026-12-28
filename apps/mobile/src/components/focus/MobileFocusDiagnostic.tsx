@@ -1,3 +1,4 @@
+import { evidenceValue, filingDay, filingName, filingURL, formatFinancialNumber } from "@anatole/shared/financial-display";
 import { useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { selectOverviewMeasures, type FundamentalDiagnostic, type FundamentalMeasure, type FundamentalObservation } from "@anatole/shared/fundamental-intelligence";
@@ -13,15 +14,27 @@ const modes = ["table", "cards", "charts"] as const;
 
 function formatted(point: FundamentalObservation | undefined, language: "fr" | "en") {
   if (!point) return language === "fr" ? "N/D" : "N/A";
-  const number = new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", { maximumFractionDigits: 2 }).format(point.value);
-  return `${number}${point.unit === "percent" ? " %" : point.unit === "ratio" ? "×" : point.currency ? ` ${point.currency}` : ""}`;
+  return evidenceValue(point.value,point.unit === "money" ? point.currency : point.unit,language);
 }
 
 function Source({ point }: { point: FundamentalObservation }) {
-  const { pick } = useLocale();
-  const label = `${point.source_name} · ${point.period_end.slice(0, 10)}${point.filed_at ? ` · ${point.filed_at.slice(0, 10)}` : ""}`;
-  if (!point.source_url?.startsWith("https://")) return <Text style={styles.source}>{label} · {pick("URL indisponible", "URL unavailable")}</Text>;
-  return <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(point.source_url!)}><Text style={styles.link}>{label}</Text></Pressable>;
+  const { language, pick } = useLocale();
+  const [open,toggle]=useState(false);
+  const url=filingURL(point.source_url);
+  const confidence=point.source_confidence==="official" ? pick("Officielle","Official") :
+    point.source_confidence==="secondary" ? pick("Secondaire","Secondary") : pick("Non classée","Unclassified");
+  const title=filingName(point.source_name,point.source_type,language);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>toggle(!open)} style={styles.missingToggle}>
+      <Text style={styles.link}>{title} · {filingDay(point.period_end,language)} {open?"▴":"▾"}</Text>
+    </Pressable>
+    {open && <View>
+      <Text style={styles.note}>{Number.isFinite(point.value)?point.value.toLocaleString(language+"-CA",{maximumSignificantDigits:17}):pick("N/D","N/A")} {point.unit==="percent"?"%":point.unit==="ratio"?"×":point.currency??pick("N/D","N/A")}</Text>
+      <Text style={styles.note}>{confidence} · {point.source_type} · {pick("Dépôt","Filed")} · {filingDay(point.filed_at,language)}</Text>
+      {url ? <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(url)}><Text style={styles.link}>{point.source_name||title} ↗</Text></Pressable> :
+        <Text style={styles.note}>{point.source_name} · {pick("URL indisponible","URL unavailable")}</Text>}
+    </View>}
+  </>;
 }
 
 function Measure({ measure }: { measure: FundamentalMeasure }) {
@@ -33,7 +46,7 @@ function Measure({ measure }: { measure: FundamentalMeasure }) {
     {point ? <Source point={point} /> : <Text style={styles.note}>{pick(measure.reason_fr ?? "Données insuffisantes", measure.reason_en ?? "Insufficient data")}</Text>}
     <Text style={styles.note}>{pick(measure.method_fr, measure.method_en)}</Text>
     {measure.observations.slice(1).map(history => <View key={history.period_end} style={styles.history}>
-      <Text style={styles.note}>{history.period_end.slice(0, 10)} · {formatted(history, language)}</Text><Source point={history} />
+      <Text style={styles.note}>{formatted(history, language)}</Text><Source point={history} />
     </View>)}
   </View>;
 }
@@ -48,8 +61,8 @@ export function MobileFocusDiagnostic({ diagnostic, loading, error, onRetry }: {
   const [showDetails, setShowDetails] = useState(false);
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const byKey = useMemo(() => new Map(diagnostic?.measures.map(measure => [measure.key, measure]) ?? []), [diagnostic]);
-  const availableSector = diagnostic?.sector_metrics.filter(item => item.value !== null && item.status === "available") ?? [];
-  const missingSector = diagnostic?.sector_metrics.filter(item => item.value === null || item.status !== "available") ?? [];
+  const availableSector = diagnostic?.sector_metrics.filter(item => Number.isFinite(item.value) && item.status === "available") ?? [];
+  const missingSector = diagnostic?.sector_metrics.filter(item => !Number.isFinite(item.value) || item.status !== "available") ?? [];
   const essentials = diagnostic ? selectOverviewMeasures(diagnostic) : [];
   const chartMeasure = essentials.find(item => item.observations.length >= 2);
   const chartPoints = chartMeasure ? [...chartMeasure.observations].sort((a, b) => a.period_end.localeCompare(b.period_end)) : [];
@@ -63,15 +76,15 @@ export function MobileFocusDiagnostic({ diagnostic, loading, error, onRetry }: {
       {essentials.length ? <View style={styles.overviewGrid} testID="focus-diagnostic-essentials">{essentials.map(measure => <View key={measure.key} style={styles.overviewCard}>
         <Text style={styles.overviewLabel}>{pick(measure.label_fr, measure.label_en)}</Text>
         <Text style={styles.value}>{formatted(measure.observations[0], language)}</Text>
-        <Text style={styles.note}>{measure.observations[0]?.period_end.slice(0, 10)}</Text>
+        <Text style={styles.note}>{Date.parse(diagnostic.generated_at)-Date.parse(measure.observations[0]!.period_end)>732*86400000 ? pick("Historique · ","Historical · ") : ""}{filingDay(measure.observations[0]?.period_end,language)}</Text>
         <Pressable accessibilityRole="button" onPress={() => { setShowDetails(true); setExpandedGroup(["liquidity", "leverage"].includes(measure.dimension) ? "financial_strength" : ["earnings_quality", "cash_flow"].includes(measure.dimension) ? "earnings_quality" : measure.dimension); }}><Text style={styles.link}>{pick("Voir la source et la méthode", "View source and method")}</Text></Pressable>
       </View>)}</View> : <Text style={styles.note}>{pick("Données financières insuffisantes pour présenter des indicateurs.", "Insufficient financial data to show key measures.")}</Text>}
       {chartMeasure ? <MobileFocusSeries storageKey="mobile.diagnostic.overview" title={pick(chartMeasure.label_fr, chartMeasure.label_en)}
         periods={chartPoints.map(point => point.period_end.slice(0, 10))}
         series={[{ id: chartMeasure.key, fr: chartMeasure.label_fr, en: chartMeasure.label_en, values: chartPoints.map(point => point.value) }]}
-        currency={chartPoints[0]?.currency ?? diagnostic.financial_currency ?? ""} currencies={chartPoints.map(point => point.currency)}
+        currency={chartPoints[0]?.currency ?? diagnostic.financial_currency ?? ""} currencies={chartPoints.map(point => point.currency ?? "")}
         source={chartPoints[chartPoints.length - 1]?.source_name ?? ""}
-        sources={chartPoints.map(point => `${point.source_name} · ${point.filed_at?.slice(0, 10) ?? "N/D"}`)}
+        sources={chartPoints.map(point => filingName(point.source_name,point.source_type,language)+" · "+pick("Dépôt","Filed")+" "+filingDay(point.filed_at,language))}
         unit={chartMeasure.unit === "ratio" ? "number" : chartMeasure.unit} /> : null}
       {diagnostic.findings.length ? <Card title={pick("Constats fondés sur les données", "Data-backed findings")}>
         {diagnostic.findings.slice(0, 4).map((finding, index) => <View key={`${finding.kind}-${index}`} style={styles.findingCard}>
@@ -117,10 +130,10 @@ export function MobileFocusDiagnostic({ diagnostic, loading, error, onRetry }: {
         <Text style={styles.note}>{pick("Seules les valeurs explicitement publiées sont affichées.", "Only explicitly published values are shown.")}</Text>
         {availableSector.map(item => <View key={item.key} style={styles.measure}>
           <Text style={styles.label}>{pick(item.label_fr, item.label_en)}</Text>
-          <Text style={styles.value}>{item.value === null ? pick("N/D", "N/A") : `${new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", { maximumFractionDigits: 2 }).format(item.value)} ${item.unit}`}</Text>
-          {item.source_url?.startsWith("https://") ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.source_url!)}>
-            <Text style={styles.link}>{item.source_name} · {item.filed_at?.slice(0, 10) ?? pick("date N/D", "date N/A")}</Text></Pressable>
-            : <Text style={styles.note}>{pick("Publication officielle non disponible", "Official publication unavailable")}</Text>}
+          <Text style={styles.value}>{evidenceValue(item.value,item.unit,language)}</Text>
+          {filingURL(item.source_url) ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.source_url!)}>
+            <Text style={styles.link}>{item.source_name} · {pick("Dépôt","Filed")} · {filingDay(item.filed_at,language)}</Text></Pressable>
+            : <Text style={styles.note}>{(item.source_name ?? pick("Source non précisée","Source unspecified")) + pick(" · URL indisponible"," · URL unavailable")}</Text>}
         </View>)}
         {missingSector.length ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMissingSector }}
           onPress={() => setShowMissingSector(!showMissingSector)} style={styles.missingToggle}>
@@ -139,24 +152,31 @@ export function MobileFocusDiagnostic({ diagnostic, loading, error, onRetry }: {
           {dimension.score !== null ? <Text style={styles.score}>{pick("Direction historique", "Historical direction")} : {dimension.score.toFixed(0)} / 100</Text>
             : <Text style={styles.note}>{pick("Score directionnel indisponible", "Directional score unavailable")}</Text>}
           {dimension.contributions.map(contribution => <Text key={contribution.measure_key} style={styles.note}>
-            {pick(byKey.get(contribution.measure_key)?.label_fr ?? contribution.measure_key, byKey.get(contribution.measure_key)?.label_en ?? contribution.measure_key)} · {contribution.points} / 100 · {pick(contribution.direction === "improving" ? "en amélioration" : contribution.direction === "stable" ? "stable" : "en recul", contribution.direction)}
+            {pick(byKey.get(contribution.measure_key)?.label_fr ?? contribution.measure_key, byKey.get(contribution.measure_key)?.label_en ?? contribution.measure_key)} · {formatFinancialNumber(contribution.points,{language})} / 100 · {pick(contribution.direction === "improving" ? "en amélioration" : contribution.direction === "stable" ? "stable" : "en recul", contribution.direction)}
           </Text>)}
           {mode === "cards" ? members.map(measure => <Measure key={measure.key} measure={measure} />) : null}
           {mode === "table" ? <ScrollView horizontal showsHorizontalScrollIndicator><View>
             <View style={styles.tableRow}><Text style={styles.tableLabel}>{pick("Indicateur", "Metric")}</Text><Text style={styles.tableCell}>{pick("Dernière valeur", "Latest value")}</Text><Text style={styles.tableCell}>{pick("Période", "Period")}</Text><Text style={styles.tableCell}>{pick("Source", "Source")}</Text></View>
-            {members.map(measure => <View key={measure.key} style={styles.tableRow}><Text style={styles.tableLabel}>{pick(measure.label_fr, measure.label_en)}</Text><Text style={styles.tableCell}>{formatted(measure.observations[0], language)}</Text><Text style={styles.tableCell}>{measure.observations[0]?.period_end.slice(0, 10) ?? "N/D"}</Text><Text style={styles.tableCell}>{measure.observations[0]?.source_name ?? "N/D"}</Text></View>)}
+            {members.map(measure => <View key={measure.key} style={styles.tableRow}><Text style={styles.tableLabel}>{pick(measure.label_fr, measure.label_en)}</Text><Text style={styles.tableCell}>{formatted(measure.observations[0], language)}</Text><Text style={styles.tableCell}>{filingDay(measure.observations[0]?.period_end,language)}</Text><Text style={styles.tableCell}>{measure.observations[0] ? filingName(measure.observations[0].source_name,measure.observations[0].source_type,language) : pick("N/D","N/A")}</Text></View>)}
           </View></ScrollView> : null}
           {mode === "charts" ? <>{(["money", "percent", "ratio"] as const).map(unit => {
             const group = members.filter(measure => measure.unit === unit && measure.observations.length);
             if (!group.length) return null;
             const periods = [...new Set(group.flatMap(measure => measure.observations.map(point => point.period_end.slice(0, 10))))].sort();
             const pointAt = (measure: FundamentalMeasure, period: string) => measure.observations.find(point => point.period_end.startsWith(period));
-            const periodPoints = periods.map(period => group.flatMap(measure => measure.observations).find(point => point.period_end.startsWith(period)));
+            const currencies = periods.map(period => {
+              const codes = new Set(group.map(measure=>pointAt(measure,period)?.currency).filter(c=>c!==undefined));
+              return codes.size === 1 ? [...codes][0] ?? null : null;
+            });
             return <MobileFocusSeries key={unit} storageKey={`mobile.diagnostic.${dimension.key}.${unit}`}
               title={pick(`Historique · ${unit === "money" ? "montants" : unit === "percent" ? "pourcentages" : "ratios"}`, `History · ${unit === "money" ? "amounts" : unit === "percent" ? "percentages" : "ratios"}`)}
-              periods={periods} series={group.map(measure => ({ id: measure.key, fr: measure.label_fr, en: measure.label_en, values: periods.map(period => pointAt(measure, period)?.value ?? null) }))}
-              currency={periodPoints[0]?.currency ?? diagnostic.financial_currency ?? ""} currencies={periodPoints.map(point => point?.currency ?? null)}
-              source={pick("Sources détaillées ci-dessous", "Detailed sources below")} sources={periodPoints.map(point => point ? `${point.source_name} · ${point.filed_at?.slice(0, 10) ?? "N/D"}` : null)} unit={unit === "ratio" ? "number" : unit} />;
+              periods={periods} series={group.map(measure => ({ id: measure.key, fr: measure.label_fr, en: measure.label_en, values: periods.map(period => pointAt(measure, period)?.value ?? null),
+                sources: periods.map(period=>{
+                  const point=pointAt(measure,period);
+                  return point ? filingName(point.source_name,point.source_type,language)+" · "+pick("Dépôt","Filed")+" "+filingDay(point.filed_at,language) : null;
+                }) }))}
+              currency={currencies[0] ?? ""} currencies={currencies}
+              source={pick("Sources détaillées ci-dessous", "Detailed sources below")} unit={unit === "ratio" ? "number" : unit} />;
           })}{members.map(measure => <Measure key={measure.key} measure={measure} />)}</> : null}
         </Card>;
       })}

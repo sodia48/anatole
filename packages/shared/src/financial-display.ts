@@ -52,3 +52,37 @@ export function comparableDelta(a: number | null | undefined, b: number | null |
     ? ` · ${formatFinancialNumber((a - b) / Math.abs(b) * 100, { language, unit: "percent" })}` : "";
   return `${absolute}${relative}`;
 }
+
+/** Signed changes are already expressed in the supplied unit. No scaling of rates or FX. */
+export function evidenceValue(v: number | null | undefined, u: string | null, language: FinancialLanguage, signed = false): string {
+  const fr = language === "fr";
+  const na = fr ? "N/D" : "N/A";
+  if (v == null || !Number.isFinite(v)) return na;
+  const currency = !!u && /^[A-Z]{3}$/.test(u);
+  const sign = v < 0 ? "−" : v > 0 && signed ? "+" : "";
+  const raw = formatFinancialNumber(Math.abs(v), {language, unit:currency ? "money" : "plain"});
+  const n = raw.startsWith("<") && sign ? "(" + raw + ")" : raw;
+  if (u === "CAD") return sign + (fr ? n + (/\d$/.test(n) || n.endsWith(")") ? " " : "") + "$ CA" : "CA$" + n.replace(" ",""));
+  return sign + n + (u === "ratio" ? "×" : " " + (u === "percent" ? "%" : u || na));
+}
+
+export function filingDay(value: string | null | undefined, language: FinancialLanguage) {
+  const day = value?.slice(0,10);
+  const date = new Date(day || "");
+  return day && Number.isFinite(+date) && date.toISOString().slice(0,10) === day
+    ? date.toLocaleDateString(language + "-CA",{timeZone:"UTC",year:"numeric",month:"short",day:"numeric"})
+    : language === "fr" ? "N/D" : "N/A";
+}
+
+export function filingName(name: string | null, type: string | null, language: FinancialLanguage) {
+  return type === "sec_edgar_xbrl" && name === "SEC EDGAR CompanyFacts XBRL"
+    ? "SEC EDGAR" : name || (language === "fr" ? "Source non précisée" : "Source unspecified");
+}
+
+export function filingURL(url?: string | null) {
+  if (!url?.startsWith("https://")) return;
+  try {
+    const u = new URL(url);
+    if (u.hostname && !u.username && !u.password) return u.href;
+  } catch { /* Source text remains accessible when the link is invalid. */ }
+}

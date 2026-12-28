@@ -3,7 +3,7 @@ import { Card, QueryState, uiStyles } from "@/src/components/ui";
 import type { FundamentalMetrics, FundamentalSnapshot } from "@/src/lib/api/types";
 import { useLocale } from "@/src/lib/i18n";
 import { spacing, typography } from "@/src/theme/tokens";
-import { moneyOrNd, percentOrNd, valueOrNd } from "./format";
+import { evidenceValue, filingName, filingDay, formatFinancialNumber } from "@anatole/shared/financial-display";
 import { createThemedStyles } from "@/src/theme/palettes";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
 import { MobileFocusSeries } from "./MobileFocusSeries";
@@ -26,30 +26,37 @@ const groups: { fr: string; en: string; items: Metric[] }[] = [
 ];
 
 function display(value: number | null, format: Metric["format"], currency: string, language: "fr" | "en"): string {
-  if (format === "money") return moneyOrNd(value, currency, true, language);
-  if (format === "percent") return percentOrNd(value, language);
-  return valueOrNd(value, 2, language);
+  if (format === "money") return evidenceValue(value, currency, language);
+  if (format === "percent") return evidenceValue(value, "%", language);
+  return formatFinancialNumber(value, {language});
 }
 
 export function MobileFocusFundamentals({ snapshot, loading, error, onRetry }: { snapshot?: FundamentalSnapshot; loading: boolean; error: Error | null; onRetry: () => void }) {
   useMobileTheme();
   const { language, pick } = useLocale();
   const [mode, chooseMode] = useMobileFocusMode("anatole.focus.mobile.summary.view.v2", modes);
-  const currency = snapshot?.financial_currency ?? snapshot?.currency ?? "CAD";
+  const na = pick("N/D", "N/A");
+  const currency = snapshot?.financial_currency || na;
+  const quoteCurrency = snapshot?.currency || na;
   const annual = [...(snapshot?.annual_financials ?? [])].sort((a, b) => a.period_end.localeCompare(b.period_end));
+  const sources = (key:string) => annual.map(row=>{
+    const fields = (row as typeof row & { field_sources?: Record<string,typeof row.source> }).field_sources;
+    const source = fields && key in fields ? fields[key] : row.source;
+    return filingName(source?.source_name ?? null, source?.source_type ?? null, language)
+      + (source?.filed_at ? " · " + pick("Dépôt ", "Filed ") + filingDay(source.filed_at, language) : "");
+  });
   return <View style={styles.stack} testID="focus-fundamentals-section"><QueryState error={!snapshot ? error : null} loading={loading} onRetry={onRetry} />{snapshot ? <>
     <MobileFocusViewMode mode={mode} choose={chooseMode} modes={modes} />
     {mode === "charts" ? <MobileFocusSeries storageKey="mobile.summary" title={pick("Historique annuel publié", "Published annual history")}
       periods={annual.map(row => row.period_end)} series={[
-        { id: "revenue", fr: "Revenus", en: "Revenue", values: annual.map(row => row.total_revenue) },
-        { id: "ebitda", fr: "BAIIA", en: "EBITDA", values: annual.map(row => row.ebitda) },
-        { id: "operating", fr: "Résultat opérationnel", en: "Operating income", values: annual.map(row => row.operating_income) },
-        { id: "income", fr: "Bénéfice net", en: "Net income", values: annual.map(row => row.net_income) },
-        { id: "fcf", fr: "Flux disponible", en: "Free cash flow", values: annual.map(row => row.free_cash_flow) },
-      ]} currency={currency} currencies={annual.map(row => row.currency ?? currency)} source={snapshot.source}
-      sources={annual.map(row => row.source?.source_name ?? snapshot.source)} /> : null}
-    {groups.map((group) => <Card key={group.en} title={pick(group.fr, group.en)}>{group.items.map((item) => <View key={item.key} style={[uiStyles.row, mode === "table" && styles.tableRow]}><Text style={uiStyles.label}>{pick(item.fr, item.en)}</Text><Text style={styles.value}>{display(snapshot.metrics[item.key], item.format, currency, language)}</Text></View>)}</Card>)}
-    <Card title="TTM"><View style={uiStyles.row}><Text style={uiStyles.label}>{pick("Revenus", "Revenue")}</Text><Text style={styles.value}>{moneyOrNd(snapshot.ttm.total_revenue, snapshot.ttm.currency ?? currency, true, language)}</Text></View><View style={uiStyles.row}><Text style={uiStyles.label}>BAIIA / EBITDA</Text><Text style={styles.value}>{moneyOrNd(snapshot.ttm.ebitda, snapshot.ttm.currency ?? currency, true, language)}</Text></View><View style={uiStyles.row}><Text style={uiStyles.label}>{pick("Bénéfice net", "Net income")}</Text><Text style={styles.value}>{moneyOrNd(snapshot.ttm.net_income, snapshot.ttm.currency ?? currency, true, language)}</Text></View><View style={uiStyles.row}><Text style={uiStyles.label}>FCF</Text><Text style={styles.value}>{moneyOrNd(snapshot.ttm.free_cash_flow, snapshot.ttm.currency ?? currency, true, language)}</Text></View></Card>
+        { id: "revenue", fr: "Revenus", en: "Revenue", values: annual.map(row => row.total_revenue), sources: sources("total_revenue") },
+        { id: "ebitda", fr: "BAIIA", en: "EBITDA", values: annual.map(row => row.ebitda), sources: sources("ebitda") },
+        { id: "operating", fr: "Résultat opérationnel", en: "Operating income", values: annual.map(row => row.operating_income), sources: sources("operating_income") },
+        { id: "income", fr: "Bénéfice net", en: "Net income", values: annual.map(row => row.net_income), sources: sources("net_income") },
+        { id: "fcf", fr: "Flux disponible", en: "Free cash flow", values: annual.map(row => row.free_cash_flow), sources: sources("free_cash_flow") },
+      ]} currency={currency} currencies={annual.map(row => row.currency || "")} source={snapshot.source} /> : null}
+    {groups.map((group) => <Card key={group.en} title={pick(group.fr, group.en)}>{group.items.map((item) => <View key={item.key} style={[uiStyles.row, mode === "table" && styles.tableRow]}><Text style={uiStyles.label}>{pick(item.fr, item.en)}</Text><Text style={styles.value}>{display(snapshot.metrics[item.key], item.format, ["fifty_two_week_high", "fifty_two_week_low", "dividend_rate"].includes(item.key) ? quoteCurrency : currency, language)}</Text></View>)}</Card>)}
+    <Card title="TTM"><View style={uiStyles.row}><Text style={uiStyles.label}>{pick("Revenus", "Revenue")}</Text><Text style={styles.value}>{evidenceValue(snapshot.ttm.total_revenue, snapshot.ttm.currency || currency, language)}</Text></View><View style={uiStyles.row}><Text style={uiStyles.label}>BAIIA / EBITDA</Text><Text style={styles.value}>{evidenceValue(snapshot.ttm.ebitda, snapshot.ttm.currency || currency, language)}</Text></View><View style={uiStyles.row}><Text style={uiStyles.label}>{pick("Bénéfice net", "Net income")}</Text><Text style={styles.value}>{evidenceValue(snapshot.ttm.net_income, snapshot.ttm.currency || currency, language)}</Text></View><View style={uiStyles.row}><Text style={uiStyles.label}>FCF</Text><Text style={styles.value}>{evidenceValue(snapshot.ttm.free_cash_flow, snapshot.ttm.currency || currency, language)}</Text></View></Card>
     <Card title={pick("Couverture et provenance", "Coverage and provenance")}><Text style={styles.status}>{snapshot.status.toUpperCase()} · {snapshot.official_coverage.status.toUpperCase()}</Text><Text style={styles.source}>{snapshot.source}</Text>{snapshot.official_coverage.message || snapshot.message ? <Text style={styles.source}>{snapshot.official_coverage.message ?? snapshot.message}</Text> : null}<Text style={styles.source}>{pick("Périodes officielles", "Official periods")}: {snapshot.official_coverage.official_periods} · {pick("Champs officiels", "Official fields")}: {snapshot.official_coverage.official_fields}</Text></Card>
   </> : null}</View>;
 }

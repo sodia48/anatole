@@ -128,6 +128,12 @@ describe("mobile Focus parity", () => {
     expect(view.getByText("15 %")).toBeTruthy();
     await fireEvent.press(view.getByText(/Voir les analyses détaillées/));
     expect(view.getAllByText(/Issuer report/).length).toBeGreaterThan(0);
+    const source = view.getByRole("button", {name:/Issuer report/});
+    await fireEvent.press(source);
+    expect(view.getByText(/issuer_official_document/)).toBeTruthy();
+    expect(view.getByRole("link", {name:/Issuer report/})).toBeTruthy();
+    await fireEvent.press(source);
+    expect(view.queryByText(/issuer_official_document/)).toBeNull();
     await fireEvent.press(view.getByText("Tableau"));
     expect(view.getByText("Dernière valeur")).toBeTruthy();
     await fireEvent.press(view.getByText("Graphiques"));
@@ -229,6 +235,16 @@ describe("mobile Focus parity", () => {
     expect(view.getByText("Indicateur")).toBeTruthy();
     await fireEvent.press(view.getByText("Graphiques"));
     expect(view.getByText(/Flux opérationnel · 70 CAD/)).toBeTruthy();
+  });
+  it("separates trading and reporting currencies and keeps an unknown currency unknown", async () => {
+    const metrics={...snapshot.metrics,total_cash:21407000,fifty_two_week_high:175};
+    const props={error:null,loading:false,onRetry:jest.fn()};
+    const view=await render(<MobileFocusFundamentals {...props} snapshot={{...snapshot,metrics,currency:"CAD",financial_currency:"USD"}} />);
+    expect(view.getByText("175 $ CA")).toBeTruthy();
+    expect(view.getByText("21,41 M USD")).toBeTruthy();
+    await view.rerender(<MobileFocusFundamentals {...props} snapshot={{...snapshot,metrics,currency:null,financial_currency:null}} />);
+    expect(view.getByText("175 N/D")).toBeTruthy();
+    expect(view.queryByText("175 $ CA")).toBeNull();
   });
   it("renders null backend values as N/D in fundamentals", async () => {
     const view = await render(<MobileFocusFundamentals error={null} loading={false} onRetry={jest.fn()} snapshot={snapshot} />);
