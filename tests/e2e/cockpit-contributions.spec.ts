@@ -142,16 +142,30 @@ for (const language of ["fr","en"] as const) {
         const score=el.querySelector(".cockpit-market-score")!.getBoundingClientRect();
         const title=el.querySelector("h1")!.getBoundingClientRect();
         const dock=document.querySelector(".mobile-bottom-nav")?.getBoundingClientRect();
-        if (title.right>score.left+1 && title.bottom>score.top+1) return false;
+        const problems:string[]=[];
+        if (title.right>score.left+1 && title.bottom>score.top+1) problems.push("title touches score");
         const parts=el.querySelectorAll("h1,[data-observation] strong,[data-observation] span,.cockpit-market-score > *,label strong");
-        return Array.from(parts).every(node=>{
+        for(const node of parts){
           const range=document.createRange();
           range.selectNodeContents(node);
           const rects=Array.from(range.getClientRects()).filter(r=>r.width>0);
-          if (!rects.length || node.scrollWidth>node.clientWidth+1 || node.scrollHeight>node.clientHeight+1) return false;
-          return rects.every(r=>r.left>=bounds.left-1 && r.right<=bounds.right+1 &&
-            r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1 && (!dock?.height || r.bottom<=dock.top+1));
-        });
+          const label=node.tagName+" "+node.textContent;
+          if(!rects.length) problems.push(label+" missing");
+          if(node.scrollWidth>node.clientWidth+1) problems.push(label+" width "+node.scrollWidth+"/"+node.clientWidth);
+          if(node.scrollHeight>node.clientHeight+1) problems.push(label+" height "+node.scrollHeight+"/"+node.clientHeight);
+          for(const r of rects){
+            if(r.left<bounds.left-1 || r.right>bounds.right+1) problems.push(label+" outside horizontal bounds");
+            if(r.top<bounds.top-1 || r.bottom>bounds.bottom+1) problems.push(label+" outside vertical bounds");
+            if(dock?.height && r.bottom>dock.top+1) problems.push(label+" dock "+r.bottom+"/"+dock.top);
+          }
+        }
+        const value=el.querySelector(".cockpit-market-score strong")!.getBoundingClientRect();
+        for(const detail of el.querySelectorAll(".cockpit-market-score span,.cockpit-market-score small")){
+          const r=detail.getBoundingClientRect();
+          if(r.right>value.left+1 && r.left<value.right-1 && r.bottom>value.top+1 && r.top<value.bottom-1)
+            problems.push("score overlaps its label or session");
+        }
+        return problems;
       };
       const heading=header.locator("h1");
       for (const key of ["tsx60","tsxv","composite"] as const) {
@@ -175,7 +189,7 @@ for (const language of ["fr","en"] as const) {
           expect(await item.evaluate(fit)).toBe(true);
         expect(await header.locator(".cockpit-universe-option").evaluateAll(items=>items.length===3 &&
           items.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().height>=40))).toBe(true);
-        expect(await header.evaluate(textFits)).toBe(true);
+        expect(await header.evaluate(textFits),key+" at "+width+" px").toEqual([]);
         await expect(header.locator(".cockpit-market-score strong")).toHaveText(fr?"+0,22 %":"+0.22 %");
         if(key==="composite"){
           if(isMobile) expect(await header.evaluate(el=>{
@@ -204,6 +218,7 @@ for (const language of ["fr","en"] as const) {
       await expect(card.locator("details small").nth(1)).toContainText(/14[,\s]631[,\s]000[,\s]000 CAD/);
       expect(await card.evaluate(fit)).toBe(true);
       await card.locator("summary").press("Enter");
+      await expect(card.locator("details small").first()).toBeHidden();
       expect(calls).toEqual(["tsx60","tsxv","composite"]);
       expect(facts).toBe(1);
       await page.locator("[data-company]:visible").selectOption("F1");

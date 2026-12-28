@@ -3986,7 +3986,7 @@
   body[data-anatole-section="cockpit"] .cockpit-header h1 {
     margin: 5px 0 9px !important;
     font-size: clamp(23px, 6.6vw, 30px) !important;
-    line-height: 1.13 !important;
+    line-height: 1.3 !important;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-header p {
@@ -4010,6 +4010,7 @@
     color: var(--text);
     font-size: 12px !important;
     font-weight: 600;
+    line-height: 1.4;
     overflow-wrap: normal;
   }
 
@@ -4017,6 +4018,7 @@
     grid-area: 1 / 2 / 3 / 3;
     margin: 0 !important;
     font-size: clamp(21px, 6vw, 27px) !important;
+    line-height: 1.35;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -4069,9 +4071,10 @@
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-option strong {
+    display: block;
     font-size: clamp(12px,3.2vw,14px) !important;
     white-space: nowrap;
-    line-height: 1.2;
+    line-height: 1.4;
   }
 
   body[data-anatole-section="cockpit"] .cockpit-universe-option.is-selected {
