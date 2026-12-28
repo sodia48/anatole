@@ -7,7 +7,7 @@ from statistics import median
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services import pm_investors, pm_reference
+from app.services import pm_index, pm_investors, pm_reference
 from app.services.pm_index import SLUG, norm, today
 from app.services.pm_sources import methodology
 from app.services.pm_transaction_values import disclosed_value
@@ -135,7 +135,8 @@ def ids(keys):
 
 
 class Markets:
-    def __init__(self, conn, filters):
+    def __init__(self, conn, filters, *, references=None):
+        self._references = references
         self.db = conn
         self.db.create_function("fold", 1, norm, deterministic=True)
         self.f = filters
@@ -144,6 +145,7 @@ class Markets:
         anchor = min(self.now, filters.until) if filters.until else self.now
         self.end = anchor.isoformat()
         data = json.loads(conn.execute("SELECT value FROM meta").fetchone()[0])
+        data["index_state"] = pm_index.describe(data, self.now)
         self.sources = data.pop("sources")
         dates = [d for d in (start_on(filters.period, anchor), filters.since) if d]
         self.start = max(dates).isoformat() if dates else data["earliest"]
@@ -532,7 +534,7 @@ class Markets:
                 median=median(amounts) if amounts else None,
                 average=sum(amounts) / len(amounts) if amounts else None,
                 top=self.enrich([self.read(x) for x in top]),
-                references=pm_reference.current(),
+                references=json.loads(self._references or pm_reference.visible()),
                 bridge=self.rollup(bridge, values, TARGET),
                 funding_gaps=self.rollup(flow + " AND e.cad IS NULL", args, missing),
                 excluded=self.rollup(base + " AND e.funding=0 AND e.deal=1", args,

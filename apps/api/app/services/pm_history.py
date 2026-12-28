@@ -24,8 +24,8 @@ FIELDS = JSON_COLUMNS | AMOUNTS | {
 }
 
 
-def records(path=LEDGER):
-    path = Path(path)
+def records(path=None):
+    path = LEDGER if path is None else Path(path)
     with path.open(encoding="utf-8-sig", newline="") as src:
         if path.suffix == ".json":
             yield from json.load(src)
@@ -124,14 +124,25 @@ def validate(rows):
         yield r
 
 
-def publish(db, fx):
-    from app.services.pm_index import add_events, company_values
+def _ledger_digest(path):
+    """Hash the exact ledger bytes with CRLF normalized, including split CRLF."""
+    checksum = hashlib.sha256()
+    carry = b""
+    with path.open("rb") as stream:
+        while block := stream.read(64 * 1024):
+            block = carry + block
+            carry = b"\r" if block.endswith(b"\r") else b""
+            if carry:
+                block = block[:-1]
+            checksum.update(block.replace(b"\r\n", b"\n"))
+    checksum.update(carry)
+    return checksum.hexdigest()
 
-    data = LEDGER.read_bytes().replace(b"\r\n", b"\n")
-    if hashlib.sha256(data).hexdigest() != LEDGER.with_suffix(".sha256").read_text().strip():
-        raise ValueError("History snapshot checksum mismatch")
+
+def _project(db, fx, prior):
+    from app.services.pm_index import company_values
+
     registry = {}
-    events = []
     for entry in validate(records()):
         r = dict(entry)
         key, name, stamp = r["id"], r["company"], r["date"]
@@ -155,9 +166,9 @@ def publish(db, fx):
             if not issuer or (issuer[1] and issuer[1] > stamp) or registry.get(identity, cid) != cid:
                 raise ValueError("Review issuer " + name)
         registry[identity] = cid
-        if db.execute("SELECT 1 FROM events WHERE company_id=? AND deal=1 AND (date=? OR "
+        if db.execute("SELECT 1 FROM events WHERE rowid<=? AND company_id=? AND deal=1 AND (date=? OR "
                       "(json_extract(info,'$.source_license')='sec-edgar' AND abs(julianday(date)-julianday(?))<=120))",
-                      (cid, stamp, stamp)).fetchone():
+                      (prior, cid, stamp, stamp)).fetchone():
             raise ValueError("Review competing announcement " + name)
         r.pop("company")
         category = r.pop("category")
@@ -189,7 +200,35 @@ def publish(db, fx):
             del r["leads"]
         if r["status"] == "cancelled":
             r["cancelled_category"] = r["kind"]
-        events.append(r)
-    add_events(db, events, fx, {})
-    db.execute("UPDATE events SET funding=0 WHERE id LIKE 'pmh-%' AND json_extract(info,'$.secondary_included')=1")
-    return len(events)
+        yield r
+
+
+def publish(db, fx):
+    from app.services.pm_index import add_events
+
+    if _ledger_digest(LEDGER) != LEDGER.with_suffix(".sha256").read_text().strip():
+        raise ValueError("History snapshot checksum mismatch")
+
+    # Keep the caller's transaction open. A failure late in the stream must not
+    # leave an imported prefix. Index builds also discard the unpublished .part.
+    nested = db.in_transaction
+    db.execute("SAVEPOINT pm_history" if nested else "BEGIN")
+    try:
+        # The old list checked collisions against the pre-import table only.
+        # events has an implicit rowid and the private build is append-only.
+        prior = db.execute("SELECT coalesce(max(rowid),0) FROM events").fetchone()[0]
+        add_events(db, _project(db, fx, prior), fx, {})
+        db.execute("UPDATE events SET funding=0 WHERE id LIKE 'pmh-%' AND json_extract(info,'$.secondary_included')=1")
+        count = db.execute("SELECT count(*) FROM events WHERE rowid>?", (prior,)).fetchone()[0]
+        if nested:
+            db.execute("RELEASE pm_history")
+        return count
+    except BaseException:
+        # SQLite can roll back an entire transaction on a write failure.
+        if db.in_transaction:
+            if nested:
+                db.execute("ROLLBACK TO pm_history")
+                db.execute("RELEASE pm_history")
+            else:
+                db.rollback()
+        raise
