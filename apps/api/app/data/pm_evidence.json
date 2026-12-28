@@ -425,5 +425,75 @@
       "McCain Foods",
       "https://www.mccain.com/"
     ]
+  },
+  "agreement_terms": {
+    "dataset": "https://open.canada.ca/data/dataset/432527ab-7aac-45b5-81d6-7597107a7013",
+    "resource": "1d15a62f-5656-49ad-8c88-f40ce689d831",
+    "field": "agreement_end_date",
+    "license": "OGL-Canada-2.0",
+    "license_url": "https://open.canada.ca/en/open-government-licence-canada/",
+    "attribution": "Contains information licensed under the Open Government Licence – Canada.",
+    "directory_publication": "2026-12-20T06:55:27+00:00",
+    "resource_modified": "2026-12-28T06:55:02.360543",
+    "reviewed": "2026-12-28",
+    "selection_sha256": "18517342980879bebd45f4112a0fa46bb432f4936cca89b0c63fc2fc36525e4e",
+    "agreements": {
+      "gc-4bec76199b48abbf14c4": {
+        "amount_cents": 3125000000,
+        "company_id": "cc-16628419",
+        "end": "2048-12-31",
+        "kind": "contribution",
+        "reference": "033-2026-2027-Q2-820221",
+        "start": "2026-07-22"
+      },
+      "gc-7f4df8892a93fdf12ebe": {
+        "amount_cents": 500000000,
+        "company_id": "cc-8102325",
+        "end": "2028-11-01",
+        "kind": "contribution",
+        "reference": "012-2026-2027-Q1-00064",
+        "start": "2026-04-29"
+      },
+      "gc-8735eee543f972615fcd": {
+        "amount_cents": 1500000000,
+        "company_id": "cc-11755510",
+        "end": "2052-12-31",
+        "kind": "contribution",
+        "reference": "033-2026-2027-Q2-820307",
+        "start": "2026-07-22"
+      },
+      "gc-bd99febf7360718d6d50": {
+        "amount_cents": 833333300,
+        "company_id": "cc-14095103",
+        "end": "2027-09-30",
+        "kind": "grant",
+        "reference": "018-2025-2026-Q4-06-CO5003",
+        "start": "2026-03-06"
+      },
+      "gc-c9ae9baea9bd5d7738b6": {
+        "amount_cents": 2300000000,
+        "company_id": "cc-8553424",
+        "end": "2038-09-30",
+        "kind": "contribution",
+        "reference": "033-2026-2027-Q1-820149",
+        "start": "2026-04-18"
+      },
+      "gc-db3055991d6f3937af40": {
+        "amount_cents": 4500000000,
+        "company_id": "cc-12028557",
+        "end": "2039-06-30",
+        "kind": "contribution",
+        "reference": "115-2026-2027-Q2-18939",
+        "start": "2026-07-07"
+      },
+      "gc-fa8f2e4014216d0c5052": {
+        "amount_cents": 500000000,
+        "company_id": "cc-16615015",
+        "end": "2031-03-31",
+        "kind": "contribution",
+        "reference": "115-2025-2026-Q4-18433",
+        "start": "2026-03-09"
+      }
+    }
   }
 }

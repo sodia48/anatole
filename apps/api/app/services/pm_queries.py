@@ -7,7 +7,7 @@ from statistics import median
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services import pm_index, pm_investors, pm_reference
+from app.services import pm_index, pm_intelligence, pm_investors, pm_reference
 from app.services.pm_index import SLUG, norm, today
 from app.services.pm_sources import methodology
 from app.services.pm_transaction_values import disclosed_value
@@ -344,10 +344,44 @@ class Markets:
             out["items"].sort(key=lambda item: args.index(item["id"]))
         return out
 
+    def agreement_term(self, item):
+        """Display a reviewed end date only for the exact edition and award."""
+        if item.get("source_key") != "g" or item.get("title"):
+            return
+        terms = pm_intelligence.BOOK.get("agreement_terms", {})
+        row = terms.get("agreements", {}).get(item["id"])
+        if not row or self.end < terms["reviewed"]:
+            return
+        if not (
+            item.get("source_license") == terms["license"] == "OGL-Canada-2.0"
+            and item.get("source_url") == terms["dataset"]
+            and self.sources.get("g", {}).get("license_url") == terms["license_url"]
+            and item.get("published_at") == terms["directory_publication"]
+            and item.get("company_id") == row["company_id"]
+            and item.get("reference") == row["reference"]
+            and item.get("date") == row["start"] and isinstance(row["end"], str) and row["start"] <= row["end"]
+            and item.get("kind") == row["kind"] and item.get("status") == "committed"
+            and item.get("currency") == "CAD" and item.get("amount") == row["amount_cents"] / 100
+        ):
+            return
+        try:
+            end = date.fromisoformat(row["end"])
+        except (TypeError, ValueError):
+            return
+        months = ("janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc."
+                  if self.lang == "fr" else "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec")
+        month = months.split()[end.month - 1]
+        item["agreement_end_date"] = row["end"]
+        item["agreement_end_reviewed"] = terms["reviewed"]
+        item["title"] = (f"Fin prévue de l’accord le {end.day} {month} {end.year} · Versement non confirmé"
+                         if self.lang == "fr" else
+                         f"Scheduled agreement end on {month} {end.day}, {end.year} · Payment unconfirmed")
+
     def enrich(self, items, *, support=False):
         # Participant IDs belong to the events table, never the support table.
         if support:
             for item in items:
+                self.agreement_term(item)
                 item["participants"] = []
             return items
         if items:
@@ -656,6 +690,8 @@ class Markets:
                 page=self.f.page,
                 limit=self.f.limit,
             )
+            for item in out["items"]:
+                self.agreement_term(item)
             if full:
                 ranked = self.all(
                     "SELECT id,aid amount,(SELECT count(*) FROM support e WHERE e.company_id=c.id) count "
