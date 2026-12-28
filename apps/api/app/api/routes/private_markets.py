@@ -16,8 +16,10 @@ from app.api.routes.macro_alerts import _owner
 from app.services import pm_index as idx, pm_reference, pm_runtime, pm_watch
 from app.services.accounts import account_service
 from app.services.pm_queries import Filters, Markets
+from app.services.pm_archives import archives
 
 router = APIRouter(tags=["Private markets"])
+router.add_api_route("/private-markets/archives", archives, methods=["GET"])
 UNAVAILABLE = "Préparation du répertoire / Preparing the directory"
 SAFE = {"OGL-Canada-2.0", "OGL-NS-1.1", "CC-BY-4.0", "sec-edgar"}
 
