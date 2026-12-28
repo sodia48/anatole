@@ -94,7 +94,7 @@ for (const language of ["fr","en"] as const) {
       await page.setViewportSize({width,height:844});
       await page.addInitScript(({language,theme})=>{
         localStorage.setItem("anatole.preferences.v0.4",JSON.stringify({language,theme}));
-        localStorage.setItem("anatole-cockpit-universe","composite");
+        localStorage.setItem("anatole-cockpit-universe","tsx60");
       },{language,theme});
       const names={composite:"S&P/TSX Composite",tsx60:"S&P/TSX 60",tsxv:"TSX Venture"};
       const calls:string[]=[];
@@ -108,6 +108,7 @@ for (const language of ["fr","en"] as const) {
           calls.push(key);
           return route.fulfill({json:{
             ...snapshot,universe:names[key],
+            constituents:constituents.map((c,i)=>i?c:{...c,ticker:"RY.TO",symbol:"RY"}),
             quality:{...quality,fallback:false,freshness:"delayed",session:"closed",
               as_of:"2026-12-24T17:59:59Z",checked_at:"2026-12-28T16:38:34Z"},
             coverage:{...snapshot.coverage,first_session:"2026-12-24",last_session:"2026-12-24"},
@@ -115,9 +116,10 @@ for (const language of ["fr","en"] as const) {
         }
         if (url.pathname.endsWith("/fundamentals")) {
           facts++;
-          return route.fulfill({json:{ticker:"F0.TO",source:"Synthetic example "+"X".repeat(140),
+          const missing=url.pathname.includes("/F1/");
+          return route.fulfill({json:{ticker:missing?"F1.TO":"RY.TO",source:"Synthetic example "+"X".repeat(140),
             quarterly_financials:["2024-07-31","2024-04-30","2024-01-31","2023-10-31","2023-07-31"]
-              .map((d,i)=>({period_end:d+"T00:00:00Z",total_revenue:[14631000000,14154000000,null,0,11000000000][i],currency:"CAD"})),
+              .map((d,i)=>({period_end:d+"T00:00:00Z",total_revenue:missing?null:[14631000000,14154000000,null,0,11000000000][i],currency:"CAD"})),
           }});
         }
         return url.pathname.startsWith("/api/")?route.fulfill({status:401,json:{}}):route.continue();
@@ -135,9 +137,25 @@ for (const language of ["fr","en"] as const) {
         const rect=el.getBoundingClientRect();
         return rect.left>=-1 && rect.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1;
       };
+      const textFits=(el:Element)=>{
+        const bounds=el.getBoundingClientRect();
+        const score=el.querySelector(".cockpit-market-score")!.getBoundingClientRect();
+        const title=el.querySelector("h1")!.getBoundingClientRect();
+        const dock=document.querySelector(".mobile-bottom-nav")?.getBoundingClientRect();
+        if (title.right>score.left+1 && title.bottom>score.top+1) return false;
+        const parts=el.querySelectorAll("h1,[data-observation] strong,[data-observation] span,.cockpit-market-score > *,label strong");
+        return Array.from(parts).every(node=>{
+          const range=document.createRange();
+          range.selectNodeContents(node);
+          const rects=Array.from(range.getClientRects()).filter(r=>r.width>0);
+          if (!rects.length || node.scrollWidth>node.clientWidth+1 || node.scrollHeight>node.clientHeight+1) return false;
+          return rects.every(r=>r.left>=bounds.left-1 && r.right<=bounds.right+1 &&
+            r.top>=bounds.top-1 && r.bottom<=bounds.bottom+1 && (!dock?.height || r.bottom<=dock.top+1));
+        });
+      };
       const heading=header.locator("h1");
-      for (const key of ["composite","tsxv","tsx60"] as const) {
-        if(key!=="composite") await header.locator('input[value="'+key+'"]').check();
+      for (const key of ["tsx60","tsxv","composite"] as const) {
+        if(key!=="tsx60") await header.locator('input[value="'+key+'"]').check();
         await expect(heading).toHaveText(names[key]);
         await expect(header.locator("[data-observation]")).toBeVisible();
         expect(await heading.evaluate(el=>{
@@ -157,6 +175,8 @@ for (const language of ["fr","en"] as const) {
           expect(await item.evaluate(fit)).toBe(true);
         expect(await header.locator(".cockpit-universe-option").evaluateAll(items=>items.length===3 &&
           items.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().height>=40))).toBe(true);
+        expect(await header.evaluate(textFits)).toBe(true);
+        await expect(header.locator(".cockpit-market-score strong")).toHaveText(fr?"+0,22 %":"+0.22 %");
         if(key==="composite"){
           if(isMobile) expect(await header.evaluate(el=>{
             const controls=el.querySelector(".cockpit-universe-options")!.getBoundingClientRect();
@@ -168,6 +188,7 @@ for (const language of ["fr","en"] as const) {
       }
       await page.locator("[data-layout]:visible").selectOption("3");
       const card=page.locator('[data-block="reports"]:visible');
+      await expect(card.locator("h2")).toContainText("RY");
       await expect(card.locator(".pro-revenue time")).toHaveCount(4);
       await expect(card.locator(".pro-revenue time").first()).toHaveAttribute("datetime","2024-07-31");
       await expect(card).not.toContainText(/T00:00:00Z/);
@@ -177,13 +198,18 @@ for (const language of ["fr","en"] as const) {
       await card.evaluate(el=>el.scrollIntoView({block:"center"}));
       expect(await card.evaluate(fit)).toBe(true);
       await info.attach('revenues-'+width+'-'+language+'-'+theme,{body:await card.screenshot(),contentType:"image/png"});
-      await card.locator("summary").press("Enter");
+      if (isMobile) await card.locator("summary").tap();
+      else await card.locator("summary").click();
       await expect(card.locator("details small").first()).toBeVisible();
       await expect(card.locator("details small").nth(1)).toContainText(/14[,\s]631[,\s]000[,\s]000 CAD/);
       expect(await card.evaluate(fit)).toBe(true);
       await card.locator("summary").press("Enter");
-      expect(calls).toEqual(["composite","tsxv","tsx60"]);
+      expect(calls).toEqual(["tsx60","tsxv","composite"]);
       expect(facts).toBe(1);
+      await page.locator("[data-company]:visible").selectOption("F1");
+      await expect(card).toContainText(fr?"Aucune donnée disponible":"No data available");
+      await expect(card.locator("strong,details")).toHaveCount(0);
+      expect(facts).toBe(2);
     });
   }
 }

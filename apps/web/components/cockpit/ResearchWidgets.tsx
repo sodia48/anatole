@@ -58,7 +58,7 @@ export function useResearchWidgets({visible, tiles, symbol, notes, language, wor
   const report=current?.facts;
   const metrics=report?.metrics;
   const fr=language==="fr";
-  const revenue=current && report?.quarterly_financials?.length
+  const revenue=current && report?.quarterly_financials?.some(row=>Number.isFinite(row.total_revenue))
     ? revenueRows(report.quarterly_financials,report.financial_currency,fr,current.received) : null;
   const quote=current?.chart;
   const price=(items:(Quote|MarketTile)[])=>items.map(item=><button key={item.ticker} aria-pressed={item.symbol===symbol} onClick={()=>research(item.symbol,item.name,"sector" in item ? item.sector : undefined)}>

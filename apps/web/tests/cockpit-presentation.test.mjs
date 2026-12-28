@@ -44,5 +44,6 @@ for(const fr of [true,false]){
     assert.match(stamp("2026-12-28T01:05:00Z",fr),/27.*20.*05/);
     assert.match(stamp("2026-07-31T00:00:00Z",fr),/30.*20/);
     assert.match(dayLabel("2026-07-31T00:00:00Z",fr),/31/);
+    assert.equal(dayLabel("2024-10-31T00:00:00Z",fr),fr?"31 oct. 2024":"Oct 31, 2024");
   });
 }
