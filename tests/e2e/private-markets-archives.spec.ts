@@ -23,8 +23,20 @@ for (const language of ["fr", "en"] as const) {
     await expect(entry).toBeVisible();
     await entry.focus();
     await entry.press("Enter");
-    const view = page.locator(`section.pm-records[lang=${language}]`);
-    await expect(view).toBeVisible();
+    // React streams hidden fragments outside main. Fail if a second copy is actually visible.
+    const view = page.locator(`main section.pm-records[lang=${language}]:visible`);
+    async function activeView() {
+      await expect(view).toHaveCount(1);
+      await expect(page.locator("section.pm-records:visible")).toHaveCount(1);
+      await expect(view).toBeVisible();
+      const outside = page.locator("section.pm-records:not(main *)");
+      expect(await outside.evaluateAll(nodes => nodes.every(node =>
+        Boolean(node.closest("[hidden]")) && node.getClientRects().length === 0,
+      ))).toBe(true);
+      await expect(outside.getByRole("heading")).toHaveCount(0);
+      await expect(outside.getByRole("combobox")).toHaveCount(0);
+    }
+    await activeView();
     await expect(view.locator("article")).toHaveCount(2);
     await expect(view).toContainText("Hydra House");
     await expect(view).toContainText(fr ? "Clôture non confirmée" : "Closing unconfirmed");
@@ -50,14 +62,22 @@ for (const language of ["fr", "en"] as const) {
 
     await capture("documents");
     await view.getByRole("link", {name:fr ? /Suivante/ : /Next/}).click();
+    await expect(page).toHaveURL(url => url.pathname === route &&
+      url.searchParams.get("page") === "2" && /^[a-f0-9]{64}$/.test(url.searchParams.get("version") ?? ""));
+    await activeView();
     await expect(view).toContainText("Phiber");
     await expect(view).toContainText(fr ? "Devise non confirmée" : "Currency unconfirmed");
     await view.locator("select[name=year]").selectOption("1996");
     await view.getByRole("button", {name:fr ? "Rechercher" : "Search"}).click();
+    await expect(page).toHaveURL(url => url.searchParams.get("year") === "1996");
+    await activeView();
     await expect(view).toContainText(fr ? "Aucun document" : "No documents");
     await view.locator("select[name=year]").selectOption("2005");
     await view.locator("input[type=search]").fill("St Amant");
     await view.locator("input[type=search]").press("Enter");
+    await expect(page).toHaveURL(url => url.searchParams.get("year") === "2005" &&
+      url.searchParams.get("q") === "St Amant");
+    await activeView();
     await expect(view.locator("article")).toHaveCount(1);
     await expect(view).toContainText("Hydra House");
 
@@ -69,6 +89,7 @@ for (const language of ["fr", "en"] as const) {
     }, {timeout:75_000, intervals:[2000,5000,10000]}).toBe(200);
     await view.getByRole("link", {name:fr ? "Acquisitions conclues" : "Closed acquisitions"}).click();
     await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
+    await activeView();
     const card = view.locator("article");
     await expect(card).toHaveCount(1);
     await expect(card).toContainText("Complete Environmental Inc.");
@@ -82,8 +103,13 @@ for (const language of ["fr", "en"] as const) {
 
     await view.locator("select[name=year]").selectOption("2015");
     await view.getByRole("button", {name:fr ? "Rechercher" : "Search"}).click();
+    await expect(page).toHaveURL(url => url.searchParams.get("collection") === "acquisitions" &&
+      url.searchParams.get("year") === "2015");
+    await activeView();
     await expect(view).toContainText(fr ? "Aucune acquisition" : "No acquisitions");
     await page.goBack({waitUntil:"commit"});
+    await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
+    await activeView();
     await expect(card).toContainText("Complete Environmental Inc.");
     await expect(view).toBeVisible();
     await view.locator(`a[href="${root}"]`).click();
