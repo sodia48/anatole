@@ -12,7 +12,8 @@ import { marketApi } from "@/src/lib/api/market";
 import { workspaceApi } from "@/src/lib/api/workspace";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({ ticker: "RY" }) }));
-jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: "fr", pick: (fr: string) => fr, t: (key: string) => key }) }));
+let mockLanguage = "fr";
+jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: mockLanguage, pick: (fr: string,en: string) => mockLanguage === "fr" ? fr : en, t: (key: string) => key }) }));
 jest.mock("@/src/components/ChartWebView", () => {
   const { View } = jest.requireActual("react-native");
   return { ChartWebView: () => <View testID="focus-chart-webview" /> };
@@ -68,9 +69,49 @@ describe("critical native screens", () => {
     const view = await render(<MarketsScreen />);
     expect(view.getByTestId("cockpit-heatmap")).toBeTruthy();
     expect(view.getByTestId("cockpit-contributions")).toBeTruthy();
+    expect(view.getByText(/Panier indicatif · Contribution en points de pourcentage · Couverture inconnue/)).toBeTruthy();
+    expect(view.queryByText("Panier indicatif, hors indice officiel")).toBeNull();
+    const user = userEvent.setup();
+    await user.press(view.getByRole("button", { name: "Détails du calcul", expanded: false }));
+    expect(view.getByText("Panier indicatif, hors indice officiel")).toBeTruthy();
+    await user.press(view.getByRole("button", { name: "Détails du calcul", expanded: true }));
+    expect(view.queryByText("Panier indicatif, hors indice officiel")).toBeNull();
     expect(view.getByTestId("market-heatmap-svg")).toBeTruthy();
     await view.unmount();
   }, 30_000);
+
+  it.each(["fr","en"])("keeps basket units and a collapsible explanation in %s", async language => {
+    const original = mockQueryData.cockpit;
+    mockLanguage = language;
+    mockQueryData.cockpit = {
+      ...original as object,
+      sectors: [
+        { sector: "Financials", weight: 33.27654, change_percent: .6, contribution_pp: .2055, advancers: 21, decliners: 2 },
+        { sector: "Energy", weight: 3.3, change_percent: -.4, contribution_pp: -.01, advancers: 0, decliners: 1 },
+      ],
+      coverage: { requested: 3, completed: 3, valid: 2, missing: 1, carried: 1, zero_weights: 0, unknown_weights: 0,
+        used_weight: 36.57654, known_weight: 100, method: "reported", first_session: "2026-12-23",
+        last_session: "2026-12-24", latest_weight: 3.3, latest_change_percent: -.4 },
+    };
+    try {
+      const view = await render(<MarketsScreen />);
+      const fr = language === "fr";
+      const name = fr ? "Détails du calcul" : "Calculation details";
+      expect(view.getByText(fr ? /Finance · \+0,21 %/ : /Financials · \+0\.21 %/)).toBeTruthy();
+      expect(view.getByText(fr ? /Énergie · -0,01 %/ : /Energy · -0\.01 %/)).toBeTruthy();
+      expect(view.getByText(fr ? /Poids 33,28 % · Variation \+0,60 % · 21 ↑/ : /Weight 33\.28 % · Change \+0\.60 % · 21 ↑/)).toBeTruthy();
+      expect(view.getByText(fr ? /Séances mixtes · Couverture partielle/ : /Mixed sessions · Partial coverage/)).toBeTruthy();
+      const user=userEvent.setup();
+      await user.press(view.getByRole("button", {name,expanded:false}));
+      expect(view.getByText(/2026-12-23 → 2026-12-24/)).toBeTruthy();
+      await user.press(view.getByRole("button", {name,expanded:true}));
+      expect(view.queryByText(/2026-12-23 → 2026-12-24/)).toBeNull();
+      await view.unmount();
+    } finally {
+      mockLanguage = "fr";
+      mockQueryData.cockpit = original;
+    }
+  }, 30000);
 
   it("opens the active Screener, Terminal and Psychology routes from Markets", async () => {
     jest.mocked(router.push).mockClear();
