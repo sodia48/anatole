@@ -20,6 +20,10 @@ GRANTS: dict[tuple, str] = {}
 
 
 def registry(rows, now):
+    return _registry(rows, now, GRANTS)
+
+
+def _registry(rows, now, grants):
     seen, latest, versions = set(), {}, set()
     for raw in rows:
         r = dict(raw)
@@ -46,7 +50,7 @@ def registry(rows, now):
         if r["rights"] == "link-only":
             if not r["exclusion"] or r.keys() & {"amount", "count", "value"}:
                 raise ValueError("Restricted observation")
-        elif (not GRANTS.get(key[:5]) or r["rights"] != GRANTS[key[:5]]
+        elif (not grants.get(key[:5]) or r["rights"] != grants[key[:5]]
               or not r["published"] or not r["precision"] or r["exclusion"]
               or any(type(r[k]) is not int or r[k] < 0 for k in ("amount", "count"))):
             raise ValueError("Unapproved dataset or incomplete observation")
@@ -62,12 +66,28 @@ def registry(rows, now):
 
 
 @lru_cache(maxsize=2)
-def _load(stamp, day):
-    return list(registry(json.loads(SNAPSHOT.read_text("utf8")), day))
+def _load(document, day, grants):
+    # The registry is small. An unchanged mtime cannot establish permission.
+    rows = _registry(json.loads(document), day, dict(grants))
+    return json.dumps(list(rows), ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def _checked():
+    return _load(SNAPSHOT.read_bytes(), today(), tuple(sorted(GRANTS.items())))
 
 
 def current():
-    return _load(SNAPSHOT.stat().st_mtime_ns, today())
+    # Fail the candidate build on any invalid reference.
+    return json.loads(_checked())
+
+
+def visible():
+    # The response cache and the reader must use the same checked edition.
+    # Withdraw invalid benchmarks without discarding the dated transaction index.
+    try:
+        return _checked()
+    except (OSError, ValueError, KeyError, TypeError):
+        return "[]"
 
 
 def prepare(candidate: Path, output: Path):

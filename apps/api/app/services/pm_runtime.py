@@ -2,17 +2,19 @@
 
 import asyncio
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, UTC, timedelta
 import hashlib
 import json
 import logging
 import os
+import re
 import time
 
 from sqlalchemy import select, text
 
 from app.services import pm_index as idx, pm_watch as state, private_deals, private_directory, pm_fx, pm_culture, pm_nsff
+from app.services import pm_manifest, pm_reference
 
 LOG = logging.getLogger(__name__)
 KEY = "private-markets-v1"
@@ -45,7 +47,7 @@ def read(engine):
     state.prepare(engine)
     with engine.connect() as tx:
         raw = tx.scalar(select(state.imports.c.payload).where(state.imports.c.source == KEY))
-    return json.loads(raw or "{}")
+    return json.loads(raw) if raw is not None else {}
 
 
 def save(engine, cache):
@@ -55,31 +57,40 @@ def save(engine, cache):
         )
 
 
+def _payload(item):
+    binary = base64.b64decode(item["data"], validate=True)
+    if hashlib.sha256(binary).hexdigest() != item["hash"]:
+        raise ValueError("Invalid public checkpoint")
+    return binary
+
+
 def unpack(item, default):
-    if item and item.get("base") == hashlib.sha256(default.read_bytes()).hexdigest():
-        binary = base64.b64decode(item["data"], validate=True)
-        if hashlib.sha256(binary).hexdigest() != item["hash"]:
-            raise ValueError("Invalid public checkpoint")
-        return binary
+    if item and item.get("base") == pm_manifest.file_digest(default):
+        return _payload(item)
     return default.read_bytes()
 
 
 def pack(path, default):
     binary = path.read_bytes()
     return {
-        "base": hashlib.sha256(default.read_bytes()).hexdigest(),
+        "base": pm_manifest.file_digest(default),
         "data": base64.b64encode(binary).decode("ascii"),
         "hash": hashlib.sha256(binary).hexdigest(),
     }
 
 
-def publish(source, rates, initial=False, production=None):
+def publish(source, rates, initial=False, production=None, *, manifest=None, trusted=True):
     start = time.monotonic()
+    if not initial:
+        production = production or archive({})
+        manifest = manifest or pm_manifest.create(source, rates, production)
     counts = idx.build(
-        idx.INDEX, directory=None if initial else private_directory, deals_path=source, fx_path=rates, production=production
+        idx.INDEX, directory=None if initial else private_directory, deals_path=source, fx_path=rates,
+        production=production, manifest=manifest,
     )
     if not counts:
         raise RuntimeError("Concurrent index build")
+    idx.acknowledge(manifest if trusted else None)
     LOG.info(
         "pm_ready initial=%s companies=%s deals=%s support=%s elapsed_s=%.2f size_mb=%s reusable=%s",
         initial,
@@ -142,27 +153,132 @@ def audit_monthly(engine, cache, now):
     LOG.info("pm_monthly_audit linked=%s priced=%s", metrics["linked"], metrics["priced"])
 
 
+# Only a reviewed code change can authorize replacing a previously published
+# overlay with a different seed. Never accept approvals from the checkpoint.
+# (feed, previous seed SHA256, verified overlay SHA256, replacement seed SHA256)
+REVIEWED_EDITIONS: frozenset[tuple[str, str, str, str]] = frozenset()
+# Reconciled overlays bind the same four fields AND the exact replacement bytes.
+REVIEWED_REBASES: frozenset[tuple[str, str, str, str, str]] = frozenset()
+
+
+class EditionReview(ValueError):
+    """Keep serving the dated index while the publisher reconciles editions."""
+
+
+def _edition(key, item, path, published):
+    if not item:
+        return path.read_bytes()
+    current = pm_manifest.file_digest(path)
+    prior = None
+    if published is not None:
+        prior = published.get("bundle", {}).get(key), published.get("inputs", {}).get(key)
+        if not all(isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v) for v in prior):
+            raise EditionReview(key)
+    if item["base"] == current and (prior is None or item.get("hash") != current):
+        # A digest checks integrity, not preservation across a change of seed.
+        # Keep normal same-edition updates. Otherwise require the published
+        # bytes or an explicit review bound to both editions and both overlays.
+        if prior and prior[0] != current and item.get("hash") != prior[1]:
+            if (key, *prior, current, item.get("hash")) not in REVIEWED_REBASES:
+                raise EditionReview(key)
+        return _payload(item)
+    try:
+        _payload(item)  # Validate even if the bytes will be superseded.
+    except (KeyError, TypeError, ValueError) as exc:
+        raise EditionReview(key) from exc
+    origin, effective = item["base"], item["hash"]
+    if prior:
+        if origin != current and prior != (origin, effective):
+            raise EditionReview(key)
+        # Repacking the seed as a checkpoint cannot authorize dropping an overlay.
+        origin, effective = prior
+    if (effective not in (origin, current)
+            and (key, origin, effective, current) not in REVIEWED_EDITIONS):
+        raise EditionReview(key)
+    replacement = path.read_bytes()
+    if hashlib.sha256(replacement).hexdigest() != current:
+        raise EditionReview(key)
+    LOG.info("pm_checkpoint_revalidated source=%s identical=%s", key, effective == current)
+    return replacement
+
+
+def _checkpoint(cache, prior, published=None):
+    if not isinstance(cache, dict) or ("sec" in cache) != ("fx" in cache):
+        raise ValueError("Incomplete private market checkpoint")
+    for key in ("sec", "fx", "culture", "nsff"):
+        if key in cache and (not isinstance(cache[key], dict) or not cache[key]):
+            raise ValueError("Invalid private market checkpoint")
+    if "culture" in cache and not cache["culture"].get("sources"):
+        raise ValueError("Missing SODEC sources")
+    if "nsff" in cache and not cache["nsff"].get("years"):
+        raise ValueError("Missing NSFF records")
+    if not set(prior).issubset(cache):
+        raise ValueError("Missing previously published source")
+    if published is None:
+        published = {}
+    for key in ("sec", "fx"):
+        if key in cache and not re.fullmatch("[0-9a-f]{64}", str(cache[key].get("base"))):
+            raise ValueError("Invalid checkpoint base")
+    return (
+        _edition("sec", cache.get("sec"), private_deals.BUNDLE, published if "sec" in prior else None),
+        _edition("fx", cache.get("fx"), pm_fx.OUT, published if "fx" in prior else None),
+        archive(cache),
+    )
+
+
 def bootstrap(engine):
-    restored = idx.restore()
-    if restored:
+    idx.acknowledge(None)
+    previous = idx.restore()
+    if previous:
         LOG.info(
             "pm_restored companies=%s deals=%s support=%s",
-            restored["companies"], restored["deals"], restored["support"],
+            previous["companies"], previous["deals"], previous["support"],
         )
-    cache = {}
+    elif idx.INDEX.exists():
+        # Retrying after an outage. connect() still refuses unvalidated files.
+        try:
+            with closing(idx.connect()) as db:
+                previous = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
+        except FileNotFoundError:
+            pass
+    old = (previous or {}).get("manifest")
+    external = old.get("external") if isinstance(old, dict) else None
+    if not isinstance(external, list) or not all(k in ("sec", "fx", "culture", "nsff") for k in external):
+        external = []
     try:
-        cache = read(engine)
-        SOURCE.write_bytes(unpack(cache.get("sec"), private_deals.BUNDLE))
-        RATES.write_bytes(unpack(cache.get("fx"), pm_fx.OUT))
-        if not idx.INDEX.exists():
-            publish(SOURCE, RATES, initial=True)
+        sec, rates, production = _checkpoint(read(engine), external, old)
     except Exception as exc:
-        LOG.warning("pm_checkpoint_unavailable reason=%s", type(exc).__name__)
+        review = exc.args[0] if isinstance(exc, EditionReview) else None
+        if review:
+            idx.acknowledge(None, review=review)
+            LOG.warning("pm_checkpoint_blocked source=%s reason=edition_change", review)
+        else:
+            LOG.warning("pm_checkpoint_unavailable reason=%s", type(exc).__name__)
+        if previous and not previous.get("initializing"):
+            return False
+        # A brand new instance may still expose the labelled, dated bundle.
+        # It remains unverified and is never used to update the checkpoint.
         SOURCE.write_bytes(private_deals.BUNDLE.read_bytes())
         RATES.write_bytes(pm_fx.OUT.read_bytes())
         if not idx.INDEX.exists():
             publish(SOURCE, RATES, initial=True)
-    publish(SOURCE, RATES, production=archive(cache))
+        publish(SOURCE, RATES, production=archive({}), trusted=False)
+        if review:
+            idx.acknowledge(None, review=review)
+        return False
+    SOURCE.write_bytes(sec)
+    RATES.write_bytes(rates)
+    del sec, rates  # The builds and manifest now use the staged files.
+    if not idx.INDEX.exists():
+        publish(SOURCE, RATES, initial=True)
+    manifest = pm_manifest.create(SOURCE, RATES, production)
+    if (previous and not previous["initializing"] and pm_manifest.matches(previous, manifest)):
+        pm_reference.current()
+        idx.acknowledge(manifest)
+        LOG.info("pm_reused updated_at=%s day=%s", previous["updated_at"], manifest["day"])
+    else:
+        publish(SOURCE, RATES, production=production, manifest=manifest)
+    return True
 
 
 def scheduled(engine, *, check_versions=False):
@@ -246,20 +362,22 @@ async def worker(engine, production):
     tick = 0
     while True:
         try:
-            if production and tick % 12 == 0:
+            if ready and idx.verified and idx.verified["day"] != idx.today().isoformat():
+                ready = False
+            if not ready:
+                ready = await asyncio.to_thread(bootstrap, engine)
+            if ready and production and tick % 12 == 0:
                 try:
-                    await asyncio.to_thread(check_portfolio, engine, ready)
+                    await asyncio.to_thread(check_portfolio, engine, True)
                 except Exception as exc:
                     LOG.warning("pm_portfolio_unavailable reason=%s", type(exc).__name__)
-            if not ready:
-                await asyncio.to_thread(bootstrap, engine)
-                ready = True
-            if production and tick % 12 == 0:
                 await asyncio.to_thread(scheduled, engine, check_versions=True)
-            await asyncio.to_thread(state.notify, engine)
+            if ready:
+                await asyncio.to_thread(state.notify, engine)
         except Exception as exc:
             LOG.warning("pm_worker_error reason=%s", type(exc).__name__)
-        tick += 1
+        if ready:
+            tick += 1
         await asyncio.sleep(300 if ready else 90)
 
 
