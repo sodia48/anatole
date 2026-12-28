@@ -22,3 +22,4 @@ html:not([data-language="en"]) :is(.pm-legal-entry a,.pm-legal):lang(en) { displ
 .pm-legal :focus-visible,.pm-legal-entry a:focus-visible { outline:2px solid var(--positive-text); outline-offset:3px; }
 .pm-legal details { border-top:1px solid var(--border); margin-top:12px; color:var(--muted); }
 .pm-legal summary { cursor:pointer; padding-top:12px; min-height:32px; font-weight:600; }
+html[data-archive-pending] .pm-legal { visibility: hidden; }

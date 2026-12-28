@@ -215,35 +215,6 @@
         "previous": null,
         "digest": "8e90a3742ee3cf68a139b432498d8e100290e596c8a31d1d92b3d68671d2344e"
       },
-      "a095ba70004e8303ae0c31e3d9bb2a900ca268f94721ff3b72aa050570f595f8": {
-        "event": {
-          "lei": "549300CM2JV2M2ZZAV94",
-          "jurisdiction": "CA-BC",
-          "organization": null,
-          "category": "GENERAL",
-          "registration": "RETIRED",
-          "entity": "INACTIVE",
-          "updated": "2026-12-23T17:52:05Z",
-          "kind": "DISSOLUTION",
-          "status": "COMPLETED",
-          "recorded": "2026-12-23T17:52:05Z",
-          "effective": "2022-01-31T23:00:00Z",
-          "validation": "SUPPORTING_DOCUMENTS"
-        },
-        "edition": {
-          "source": "https://api.gleif.org/api/v1/lei-records?filter%5Bentity.legalAddress.country%5D=CA&filter%5Bregistration.status%5D=RETIRED&page%5Bsize%5D=5&sort=-registration.lastUpdateDate",
-          "license": "CC0-1.0",
-          "terms": "https://www.gleif.org/en/meta/lei-data-terms-of-use",
-          "received_at": "2026-12-28T20:52:45.873982+00:00",
-          "sha256": "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55",
-          "bytes": 14925,
-          "golden_copy": "2026-12-28T08:00:00Z",
-          "population": 4574
-        },
-        "version": 1,
-        "previous": null,
-        "digest": "05733986b150faa4a176751af6d4eaa945ab3f34f5cb0ec05d68776fca2c75d0"
-      },
       "8aa47baa4540e7887b494e2dba6a75077defe316fe62000784d5bcb81370a2c4": {
         "event": {
           "lei": "549300FWR9RD1DO00T95",
@@ -278,5 +249,5 @@
     "watermark": "2026-12-27T14:26:17Z",
     "checked": "2026-12-28T20:52:45.873982+00:00"
   },
-  "sha256": "de16e4a18c83a35efe366920f59a135065c878b9594de1c0a092d6f2993e8a3d"
+  "sha256": "d7e5e42aeac156b771c21296bd1d58f64435e5d7d823ba6c2248e4f971b12120"
 }

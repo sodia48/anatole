@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {notFound} from "next/navigation";
+import { ArchiveHistory } from "@/components/MarketsPanel";
 import "../legal.css";
 
 const path = "/marches-prives/evenements-juridiques";
@@ -41,8 +42,8 @@ function Events({data, language, lei, error}: {data?:Feed; language:"fr"|"en"; l
     </div> : <>
       <div className="gl-window">
         <b>{t("Édition du","Edition dated")} {day(data.source.golden_copy)}</b>
-        <p>{t("Suivi partiel des cinq derniers LEI mis à jour par relevé, adresse légale au Canada et enregistrement retiré. Dates en UTC, par ordre d’inscription.",
-          "Partial monitoring of the five latest LEI updates per snapshot, with a Canadian legal address and retired registration. Dates in UTC, ordered by recording date.")}</p>
+        <p>{t("Suivi partiel parmi les cinq derniers LEI mis à jour par relevé, adresse légale au Canada et enregistrement retiré. Dates en UTC, par ordre d’inscription.",
+          "Partial monitoring within the five latest LEI updates per snapshot, with a Canadian legal address and retired registration. Dates in UTC, ordered by recording date.")}</p>
         {!["published","unchanged"].includes(data.status) && <b role="status">{t(
           "Mise à jour suspendue · dernier relevé validé", "Update suspended · last validated snapshot")}</b>}
       </div>
@@ -106,5 +107,5 @@ export default async function LegalRegistry({searchParams}: {
     }
   } catch { /* An unavailable registry is distinct from an empty selection. */ }
   const lei = data ? params.get("lei") ?? "" : "";
-  return <>{(["fr","en"] as const).map(language => <Events key={language} {...{data,language,lei,error}}/>)}</>;
+  return <><ArchiveHistory/>{(["fr","en"] as const).map(language => <Events key={language} {...{data,language,lei,error}}/>)}</>;
 }

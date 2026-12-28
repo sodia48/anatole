@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 
 from app.api.routes import private_markets
 from app.services import pm_gleif as g, pm_runtime as job, pm_watch
@@ -50,6 +50,12 @@ def fixture():
         }
         data.append({"id": lei, "attributes": {"entity": entity, "lei": lei,
                     "registration": {"lastUpdateDate": row.updated, "status": row.registration}}})
+    # A fifth synthetic record outside the reviewed set. Never persist its ID.
+    from copy import deepcopy
+    extra = deepcopy(data[-1])
+    extra["id"] = extra["attributes"]["lei"] = "0" * 18 + "98"
+    extra["attributes"]["entity"]["legalName"]["name"] = "FORBIDDEN"
+    data.append(extra)
     snap = seed.edition.model_dump()
     meta = {"goldenCopy": {"publishDate": snap.pop("golden_copy")},
             "pagination": {"total": snap.pop("population"), "currentPage": 1, "perPage": 5}}
@@ -60,14 +66,14 @@ def test_exact_source_replay_and_recorded_watermark():
     data, receipt = fixture()
     assert receipt["sha256"] == "9bd4d4d61079ee013ef3c4079fde04e7041a738378a636cb51b545f4f2ec1d55"
     edition, rows = g.project(data, receipt)
-    assert len({r.lei for r in rows.values()}) == 5 and edition.population == 4574
+    assert len({r.lei for r in rows.values()}) == 4 and edition.population == 4574
     first, count = g.stage(None, edition, rows)
-    assert count == 9 and first == g.unpack(g.SEED.read_bytes())
-    assert sum(r.kind == "DISSOLUTION" for r in rows.values()) == 5
+    assert count == 8 and first == g.unpack(g.SEED.read_bytes())
+    assert sum(r.kind == "DISSOLUTION" for r in rows.values()) == 4
     assert "FORBIDDEN" not in g.pack(first)
     assert g.stage(first, edition, rows)[1] == 0
     since = g.instant("2026-12-22T00:00:00Z")
-    assert sum(g.instant(r.recorded) > since for r in rows.values()) == 5
+    assert sum(g.instant(r.recorded) > since for r in rows.values()) == 4
     assert sum(g.instant(r.effective) > since for r in rows.values()) == 2
     assert first.watermark == "2026-12-27T14:26:17Z"
 
@@ -90,7 +96,7 @@ def test_revision_tombstone_and_no_inference_from_missing_page(db):
     edition, rows = g.project(*revised())
     changed, n = g.stage(base, edition, rows)
     assert n == 3  # entity update changes the three observations' evidence
-    assert len(changed.entries) == 9
+    assert len(changed.entries) == 8
     key = next(iter(rows))
     assert changed.entries[key].version == 2
     assert changed.entries[key].previous == base.entries[key].digest
@@ -148,12 +154,13 @@ def test_bad_page_keeps_prior(db, monkeypatch, defect):
     assert after.entries == before.entries and after.edition == before.edition
 
 
-def test_provider_refusal_and_optout(db, monkeypatch):
+@pytest.mark.parametrize("code", [301, 401, 403, 429])
+def test_provider_refusal_and_optout(db, monkeypatch, code):
     calls = []
 
     def refused():
         calls.append(1)
-        raise HTTPError(g.URL, 403, "denied", {}, None)
+        raise HTTPError(g.URL, code, "denied", {}, None)
 
     monkeypatch.setattr(g, "acquire", refused)
     monkeypatch.setenv("PM_GLEIF_LEGAL", "invalid")
@@ -164,7 +171,7 @@ def test_provider_refusal_and_optout(db, monkeypatch):
     db.dispose()
     g.scheduled(db)
     assert calls == [1] and g.current(db).status == "blocked"
-    assert g.public(db, "", 1, "")["total"] == 9
+    assert g.public(db, "", 1, "")["total"] == 8
 
 
 def test_worker_and_public_route(db, tmp_path, monkeypatch):
@@ -175,7 +182,7 @@ def test_worker_and_public_route(db, tmp_path, monkeypatch):
     initial = client.get(path)
     assert initial.status_code == 200 and "no-store" in initial.headers["cache-control"]
     payload = initial.json()
-    assert payload["total"] == 9 and payload["source"]["license"] == "CC0-1.0"
+    assert payload["total"] == 8 and payload["source"]["license"] == "CC0-1.0"
     assert all(not r["economic_transaction"] and not r["funding"]
                and r["amount"] is None and r["currency"] is None for r in payload["items"])
     assert client.get(path, params={"lei":"549300U6PU98BPOEO175"}).json()["items"][0]["effective"].startswith("2019-10-01")
@@ -206,12 +213,12 @@ def test_worker_and_public_route(db, tmp_path, monkeypatch):
     assert calls == [1]
     assert client.get(path + "?page=2&version=" + payload["version"]).status_code == 409
     latest = client.get(path).json()
-    assert latest["total"] == 8 and latest["status"] == "published"
+    assert latest["total"] == 7 and latest["status"] == "published"
     assert "FORBIDDEN" not in json.dumps(latest)
     monkeypatch.setattr(g, "acquire", lambda: (_ for _ in ()).throw(TimeoutError()))
     g.scheduled(db)
     assert client.get(path).json()["status"] == "unavailable"
-    assert client.get(path).json()["total"] == 8
+    assert client.get(path).json()["total"] == 7
     monkeypatch.setenv("PM_GLEIF_LEGAL", "0")
     assert client.get(path).status_code == 404
     monkeypatch.delenv("PM_GLEIF_LEGAL")
@@ -263,7 +270,7 @@ def test_real_http_boundary_using_an_in_memory_response(db, monkeypatch):
     parsed, receipt = g.acquire()
     assert receipt["sha256"] == g.hashlib.sha256(raw).hexdigest()
     assert receipt["bytes"] == len(raw)
-    assert len(g.project(parsed, receipt)[1]) == 9
+    assert len(g.project(parsed, receipt)[1]) == 8
     monkeypatch.setattr(g, "LIMIT", 50)
     with pytest.raises(ValueError):
         g.acquire()
@@ -309,8 +316,95 @@ def test_deterministic_pagination_and_foreign_cursor(db, monkeypatch):
     first = g.public(db, "", 1, "")
     tail = g.public(db, "", 2, first["version"])
     assert first["more"] and not tail["more"]
-    assert len({r["id"] for r in first["items"]+tail["items"]}) == first["total"] == 12
+    assert len({r["id"] for r in first["items"]+tail["items"]}) == first["total"] == 11
     with pytest.raises(g.EditionChanged):
         g.public(db, first["items"][0]["lei"], 2, first["version"])
     with pytest.raises(g.EditionChanged):
         g.public(db, "", 3, first["version"])
+
+
+def test_institutional_identity_gate_before_storage_and_on_reload(db, monkeypatch):
+    data, receipt = fixture()
+    extra = data["data"][-1]["id"]
+    assert g.valid_lei(extra) and extra not in g.GENERAL_ALLOWED
+    # A reviewed name cannot authorize the same name on an unreviewed LEI.
+    monkeypatch.setitem(g.LABELS, extra, "FORBIDDEN")
+    edition, rows = g.project(data, receipt)
+    assert all(r.lei != extra for r in rows.values())
+    assert g.public(db, extra, 1, "")["total"] == 0
+    candidate = next(r for r in rows.values() if r.category == "GENERAL")
+    bad = candidate.model_copy(update={"lei": extra, "organization": None})
+    with pytest.raises(ValueError, match="unreviewed"):
+        bad.check(edition)
+    fund = next(r for r in rows.values() if r.category == "FUND")
+    monkeypatch.setitem(g.LABELS, fund.lei, "FORBIDDEN")
+    with pytest.raises(ValueError, match="unreviewed"):
+        fund.model_copy(update={"organization": "FORBIDDEN"}).check(edition)
+    monkeypatch.setattr(g, "GENERAL_ALLOWED", frozenset())
+    with pytest.raises(ValueError, match="unreviewed"):
+        g.current(db)
+    funds = g.project(data, receipt)[1]
+    assert len(funds) == 6 and all(r.organization is None for r in funds.values())
+
+
+@pytest.mark.parametrize("prior", [False, True])
+@pytest.mark.parametrize("failure", ["crash", "write"])
+def test_refusal_survives_failed_finalization_and_restart(db, monkeypatch, prior, failure):
+    if prior:
+        monkeypatch.setattr(g, "acquire", fixture)
+        g.scheduled(db)
+    before = g.current(db)
+    calls = []
+
+    def interrupt(conn, cursor, statement, parameters, context, many):
+        if statement.lstrip().upper().startswith("UPDATE"):
+            if failure == "crash":
+                raise SystemExit("simulated crash")
+            raise OSError("simulated write failure")
+
+    def refused():
+        calls.append(1)
+        # Independent reader must already see the committed block.
+        assert g.current(db).status == "inflight"
+        g.scheduled(db)
+        event.listen(db, "before_cursor_execute", interrupt)
+        raise HTTPError(g.URL, 403, "denied", {}, None)
+
+    monkeypatch.setattr(g, "acquire", refused)
+    with pytest.raises(SystemExit if failure == "crash" else OSError):
+        g.scheduled(db)
+    db.dispose()
+    restarted = create_engine(db.url)
+    try:
+        g.scheduled(restarted)
+        assert calls == [1]
+        pending = g.current(restarted)
+        assert pending.status == "inflight" and pending.entries == before.entries
+        assert pending.edition == before.edition and pending.checked == before.checked
+        assert g.public(restarted, "", 1, "")["total"] == 8
+    finally:
+        restarted.dispose()
+
+
+def test_first_write_failure_prevents_request(db, monkeypatch):
+    @event.listens_for(db, "before_cursor_execute")
+    def disk_full(conn, cursor, statement, parameters, context, many):
+        if statement.lstrip().upper().startswith("INSERT"):
+            raise OSError("no space")
+
+    monkeypatch.setattr(g, "acquire", lambda: pytest.fail("request without commit"))
+    with pytest.raises(OSError, match="no space"):
+        g.scheduled(db)
+    assert g.current(db).status == "published"
+
+
+def test_finalization_requires_own_attempt(db, monkeypatch):
+    def replaced():
+        with db.begin() as tx:
+            tx.execute(pm_watch.imports.update().where(pm_watch.imports.c.source == g.KEY).values(stamp="other"))
+        return revised()
+
+    monkeypatch.setattr(g, "acquire", replaced)
+    with pytest.raises(ValueError, match="concurrent"):
+        g.scheduled(db)
+    assert g.current(db).status == "inflight"

@@ -12,6 +12,7 @@ from typing import Literal
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -21,9 +22,11 @@ from app.services import pm_watch
 LOG = logging.getLogger(__name__)
 KEY = "gleif-legal-ca-v1"
 SEED = Path(__file__).resolve().parents[1] / "data" / "pm_gleif_ca.json"
-SEED_HASH = "308b0bb60fb490def0962e252ba36d7019f9351a1a9c45ad7e839d04429c915f"
+SEED_HASH = "23426f2ac63110a59b4322e6f387595e975fc3829342d00259dd730c4ae31907"
 KINDS = {"DISSOLUTION", "CHANGE_LEGAL_ADDRESS", "CHANGE_HQ_ADDRESS"}
-# No open-ended names, addresses, personal identifiers or guessed directory joins.
+# GENERAL alone does not establish institutional identity. Admission is
+# independent of whether a display label was reviewed or is still attested.
+GENERAL_ALLOWED = frozenset({"549300U6PU98BPOEO175", "549300FWR9RD1DO00T95"})
 # Only reviewed corporate labels, and only when the response still attests them.
 LABELS = {
     "549300U6PU98BPOEO175": "MCGREGOR & THOMPSON HARDWARE LTD.",
@@ -52,12 +55,20 @@ def unique(pairs):
     return value
 
 
+def eligible(lei, category):
+    if category == "GENERAL":
+        return lei in GENERAL_ALLOWED
+    return category == "FUND" and lei not in GENERAL_ALLOWED
+
+
 def acquire():
     """One five-record page. No other path, pagination or retry."""
     if not enabled():
         raise PermissionError("legal feed disabled")
     req = Request(URL, headers={"Accept": MEDIA, "Accept-Encoding": "identity", "User-Agent": "Anatole-Open-Data/1.0"})
     with build_opener(NoRedirect).open(req, timeout=10) as response:
+        if 300 <= response.status < 500:
+            raise HTTPError(URL, response.status, "collection blocked", {}, None)
         if (response.status != 200 or response.geturl() != URL or response.headers.get_content_type() != MEDIA
                 or response.headers.get("Content-Encoding", "identity") != "identity"):
             raise ValueError("unexpected response")
@@ -124,7 +135,8 @@ class Event(Strict):
         return fingerprint([KEY, self.lei, self.kind, instant(self.effective).isoformat()])
 
     def check(self, receipt):
-        if not valid_lei(self.lei) or (self.organization is not None and self.organization != LABELS.get(self.lei)):
+        if (not valid_lei(self.lei) or not eligible(self.lei, self.category)
+                or self.organization is not None and (self.category != "GENERAL" or self.organization != LABELS.get(self.lei))):
             raise ValueError("unreviewed identity")
         if not (instant(self.effective).year >= 1996 and instant(self.effective) <= instant(receipt.golden_copy)
                 and instant(self.recorded) <= instant(self.updated) <= instant(receipt.golden_copy)
@@ -150,9 +162,9 @@ def project(payload, receipt):
             raise ValueError("wrong entity scope or order")
         seen.add(lei)
         previous = stamp
-        if ent["category"] not in {"GENERAL", "FUND"}:
+        if not eligible(lei, ent["category"]):
             continue
-        name = LABELS.get(lei)
+        name = LABELS.get(lei) if ent["category"] == "GENERAL" else None
         if name != ent.get("legalName", {}).get("name"):
             name = None
         for group in ent["eventGroups"]:
@@ -183,7 +195,7 @@ class Ledger(Strict):
     schema_version: Literal[1]
     edition: Receipt
     entries: dict[str, Revision] = Field(min_length=1, max_length=2000)
-    status: Literal["published", "unchanged", "unavailable", "blocked", "review"]
+    status: Literal["published", "unchanged", "unavailable", "blocked", "review", "inflight"]
     watermark: str
     checked: str
 
@@ -249,25 +261,51 @@ def stage(previous, edition, rows):
     return unpack(pack(ledger)), changed
 
 
-def current(engine):
+def _read(engine):
     table = pm_watch.imports
     with engine.connect() as tx:
         row = tx.execute(select(table.c.payload).where(table.c.source == KEY)).first()
     if row is not None:
-        return unpack(row[0])
+        return unpack(row[0]), row[0]
     raw = SEED.read_bytes()
     if fingerprint(json.loads(raw, object_pairs_hook=unique)) != SEED_HASH:
         raise ValueError("invalid reviewed seed")
-    return unpack(raw)
+    return unpack(raw), None
+
+
+def current(engine):
+    return _read(engine)[0]
+
+
+def _reserve(engine):
+    """Commit before any IO with GLEIF. No lease expiry or automatic replay."""
+    prior, raw = _read(engine)
+    if prior.status in {"blocked", "inflight"}:
+        return None
+    pending = pack(prior.model_copy(update={"status": "inflight"}))
+    unpack(pending)
+    attempt = uuid4().hex
+    table = pm_watch.imports
+    with engine.begin() as tx:
+        if raw is None:
+            # Initial seed. A concurrent first writer wins by primary key.
+            tx.execute(table.insert().values(source=KEY, payload=pending, stamp=attempt))
+        else:
+            changed = tx.execute(table.update().where(table.c.source == KEY, table.c.payload == raw)
+                                 .values(payload=pending, stamp=attempt))
+            if changed.rowcount != 1:
+                raise ValueError("concurrent GLEIF reservation")
+    return prior, pending, attempt
 
 
 def scheduled(engine):
     """Called under pm_runtime.exclusive, once per due production cycle. Separate from V1."""
     if not enabled():
         return
-    prior = current(engine)
-    if prior.status == "blocked":
+    reservation = _reserve(engine)
+    if reservation is None:
         return
+    prior, pending, attempt = reservation
     count = 0
     try:
         result, count = stage(prior, *project(*acquire()))
@@ -283,13 +321,15 @@ def scheduled(engine):
     result.checked = datetime.now(UTC).isoformat()
     encoded = pack(result)
     unpack(encoded)
+    # On a crash or failed commit the durable pending state keeps the last
+    # valid observations readable, but prevents all further scheduled calls.
+    table = pm_watch.imports
     with engine.begin() as tx:
-        # The caller holds the PostgreSQL writer lock. Refuse a stale candidate
-        # if a separately reviewed change has advanced this key meanwhile.
-        observed = tx.execute(select(pm_watch.imports.c.payload).where(pm_watch.imports.c.source == KEY)).first()
-        if observed is not None and unpack(observed[0]) != prior:
+        changed = tx.execute(table.update().where(table.c.source == KEY, table.c.payload == pending,
+                                                  table.c.stamp == attempt)
+                             .values(payload=encoded, stamp=result.checked))
+        if changed.rowcount != 1:
             raise ValueError("concurrent GLEIF revision")
-        pm_watch.upsert(tx, pm_watch.imports, {"source": KEY}, {"payload": encoded, "stamp": result.checked})
     LOG.info("pm_gleif status=%s changed=%d active=%d", result.status, count,
              sum(row.event.status == "COMPLETED" for row in result.entries.values()))
 
