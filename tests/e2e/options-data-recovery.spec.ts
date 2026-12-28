@@ -97,3 +97,142 @@ test("an options universe error remains visible when the chain succeeds", async 
   await expect(page.getByRole("heading", { name: "RY · Royal Bank" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("Univers temporairement indisponible");
 });
+
+for (const language of ["fr", "en"]) {
+  test("TSX chain retry, provenance, strict scope and expiry · " + language, async ({ page }, info) => {
+    const fr = language === "fr";
+    const unknown = fr ? "N/D" : "N/A";
+    const issued = "2026-12-27T16:44:00Z";
+    const expirations = ["2027-01-15", "2027-02-19"];
+    const requests: string[] = [];
+    let mode: "unavailable" | "partial" | "stale" | "wrong" | "slow" = "unavailable";
+    let release!: () => void;
+    const slow = new Promise<void>(resolve => { release = resolve; });
+    await page.clock.install({ time: new Date(issued) });
+    await page.addInitScript(language => {
+      localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
+        theme: "blue", language, density: "comfortable", decimals: 2, defaultRange: "1y", defaultUniverse: "tsx60",
+      }));
+    }, language);
+    await page.route("**/api/anatole/api/v1/options/universe?**", route =>
+      route.fulfill({ json: { market: "tsx", items: [], source_statuses: [], generated_at: issued } }));
+    await page.route("**/api/anatole/api/v1/options/chain?**", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const symbol = params.get("symbol");
+      const expiration = params.get("expiration");
+      const state = mode;
+      requests.push(symbol + "/" + (expiration ?? "-"));
+      if (state === "slow") await slow;
+      const contracts = state === "unavailable" ? [] : [{
+        symbol: symbol + "-C", underlying: symbol, market: "tsx", side: "call", strike: 100, contract: null,
+        expiration: state === "wrong" ? expirations[1] : expiration ?? expirations[0],
+        last: 1, bid: 1, ask: 2, volume: 0, open_interest: 0, source: "Fixture", delayed: true,
+      }];
+      await route.fulfill({ json: {
+        symbol, provider_symbol: symbol, name: "Synthetic", market: "tsx", exchange: "Fixture",
+        requested_expiration: expiration, expirations, contracts, analytics: { contract_count: contracts.length || null },
+        underlying_price: null, status: state === "stale" ? "stale" : contracts.length ? "partial" : "unavailable",
+        stale: state === "stale", stale_reason: state === "stale" ? "refresh_unavailable" : null,
+        source_statuses: [{ source: "Fixture", status: "partial" }], generated_at: issued,
+        checked_at: "2026-12-27T16:44:05Z", source_observation_date: contracts.length ? "2026-12-24" : null,
+      } }).catch(() => undefined);
+    });
+    await page.goto("/options?symbol=MDA.TO", { waitUntil: "domcontentloaded" });
+    const note = page.locator(".op-terminalQuote small");
+    const count = page.locator(".op-chainMeta strong");
+    const input = page.locator(".op-symbolForm input");
+    const load = page.locator(".op-symbolForm button");
+    const refresh = page.locator(".op-refreshButton");
+    await expect(note).toContainText(fr ? "indisponible" : "unavailable");
+    await expect(note).toContainText(fr ? "Contrôle" : "Checked");
+    await expect(count).toHaveText(unknown);
+    expect(requests).toEqual(["MDA/-"]);
+    await page.locator(".op-terminalHeader").screenshot({ path: info.outputPath(language + "-unavailable.png") });
+    if (await page.locator(".op-mobileFilterToggle").isVisible()) await page.locator(".op-mobileFilterToggle").click();
+    mode = "partial";
+    await input.fill("mda.to");
+    await load.click();
+    await expect(count).toHaveText("1");
+    await expect(note).toContainText("Fixture");
+    await expect(note).toContainText("2026-12-24");
+    await expect(page.locator(".op-terminalQuote strong")).toHaveText(unknown);
+    expect(requests).toEqual(["MDA/-", "MDA/-"]);
+    mode = "stale";
+    await refresh.click();
+    await expect(note).toContainText(fr ? "Repli après échec" : "Refresh failed");
+    await expect(page.locator(".op-chain")).toContainText("OI 0");
+    await page.locator(".op-terminalHeader").screenshot({ path: info.outputPath(language + "-stale.png") });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy();
+    mode = "wrong";
+    await page.locator(".op-controls select").nth(1).selectOption(expirations[0]!);
+    await expect(note).toContainText(fr ? "indisponible" : "unavailable");
+    await expect(count).toHaveText(unknown);
+    await input.fill("MDA.V");
+    await load.click();
+    await expect(page.locator(".op-error")).toContainText(fr ? "Symbole" : "symbol");
+    expect(requests).toHaveLength(4);
+    mode = "slow";
+    await input.fill("MDA.TO");
+    await load.click();
+    await expect.poll(() => requests.length).toBe(5);
+    mode = "partial";
+    await input.fill("RY");
+    await input.press("Enter");
+    await expect(page.locator(".op-terminalIdentity h1")).toHaveText("RY · Synthetic");
+    release();
+    await expect(count).toHaveText("1");
+    expect(requests.slice(-2)).toEqual(["MDA/2027-01-15", "RY/-"]);
+    await page.clock.fastForward(901000);
+    await expect(count).toHaveText(unknown);
+    await expect(page.locator(".op-chain")).toHaveCount(0);
+    expect(requests).toHaveLength(6);
+  });
+}
+
+test("a listed unit and its distinct MX class keep open interest without inventing a two-sided price", async ({ page }, info) => {
+  const issued = "2026-12-27T16:44:00Z";
+  const expiry = "2027-01-15";
+  const item = {
+    market: "tsx", symbol: "AD.UN", provider_symbol: "AD", name: "Synthetic units",
+    category: "Canadian option", exchange: "TEST", source_url: null,
+  };
+  const requests: string[] = [];
+  await page.clock.install({ time: new Date(issued) });
+  await page.route("**/api/anatole/api/v1/options/universe?**", route => route.fulfill({ json: {
+    market: "tsx", items: [item], source_statuses: [], generated_at: issued,
+  } }));
+  await page.route("**/api/anatole/api/v1/options/chain?**", route => {
+    const key = new URL(route.request().url()).searchParams.get("symbol") ?? "";
+    requests.push(key);
+    if (!["AD.UN", "AD"].includes(key)) return route.fulfill({ status: 400, json: {} });
+    return route.fulfill({ json: {
+      ...item, underlying_price: 100, status: "partial", stale: false, checked_at: issued,
+      generated_at: issued, requested_expiration: null, expirations: [expiry], source_statuses: [],
+      analytics: { contract_count: 1 }, contracts: [{
+        market: "tsx", symbol: "AD|" + expiry + "|100C", underlying: item.symbol, contract: null,
+        side: "call", strike: 100, expiration: expiry, last: null, volume: 0, open_interest: 87,
+        bid: 0, ask: 0, source: "Fixture", delayed: true,
+      }],
+    } });
+  });
+  const listed = page.getByRole("button", { name: /CALL 100/ });
+  for (const input of ["AD.UN", "AD.UN.TO", "AD"]) {
+    await page.goto("/options?symbol=" + input, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "AD.UN · Synthetic units" })).toBeVisible();
+    await expect(listed).toContainText("OI 87");
+  }
+  const toggle = page.locator(".op-mobileFilterToggle");
+  if (await toggle.isVisible()) await toggle.click();
+  await page.locator(".op-symbolForm input").fill("AD.");
+  await page.locator(".op-symbolResults button").filter({ hasText: item.name }).click();
+  await expect.poll(() => requests).toEqual(["AD.UN", "AD.UN", "AD", "AD.UN"]);
+  await expect(listed).toContainText("OI 87");
+  await page.locator(".op-chain summary").click();
+  const availability = page.locator(".op-chain select:has(option[value=quoted])");
+  await availability.selectOption("quoted");
+  await expect(listed).toHaveCount(0);
+  await expect(page.locator(".op-chainMeta strong")).toHaveText("1");
+  await availability.selectOption("missing");
+  await expect(listed).toContainText("OI 87");
+  await page.locator(".op-chain").screenshot({ path: info.outputPath("listed-without-quote.png") });
+});

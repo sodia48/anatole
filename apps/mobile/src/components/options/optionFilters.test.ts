@@ -46,3 +46,12 @@ test("a read after rapid changes waits for the last queued preference write", as
   void saveOptionFilters({ ...defaultOptionFilters, volume: "10" });
   expect((await loadOptionFilters()).volume).toBe("10");
 });
+
+test("reported interest does not make zero bid and ask an executable quote", () => {
+  const empty = contract({ bid: 0, ask: 0, open_interest: 87 });
+  const tied = contract({ bid: 2, ask: 2 });
+  expect(filterOptions([empty], defaultOptionFilters, 100, false)).toEqual([empty]);
+  expect(filterOptions([empty, tied], { ...defaultOptionFilters, availability: "quoted" }, 100, false)).toEqual([tied]);
+  expect(filterOptions([empty, tied], { ...defaultOptionFilters, availability: "missing" }, 100, false)).toEqual([empty]);
+  expect(filterOptions([empty, tied], { ...defaultOptionFilters, spread: "0" }, 100, false)).toEqual([tied]);
+});

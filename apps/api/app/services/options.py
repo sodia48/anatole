@@ -5,7 +5,6 @@ import re
 from datetime import UTC, date, datetime
 from html import unescape
 from html.parser import HTMLParser
-from statistics import median
 from typing import Any
 
 from app.core.config import settings
@@ -22,6 +21,7 @@ from app.schemas.options import (
     OptionUniverseSnapshot,
 )
 
+_TSX_ROOT = re.compile(r"[A-Z0-9][A-Z0-9-]*(?:\.(?:A|B|U|UN))?")
 _MX_OPTIONS_URL = "https://www.m-x.ca/en/trading/data/options-list"
 _MX_QUOTES_URL = "https://www.m-x.ca/en/trading/data/quotes"
 _BARCHART_BASE = "https://ondemand.websol.barchart.com"
@@ -107,20 +107,19 @@ def _clean(value: str) -> str:
 def _number(value: Any) -> float | None:
     if value is None or isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        return float(value)
     text = _clean(str(value)).replace(",", "")
     if not text or text.lower() in {"n/a", "na", "null", "none", "-", "--", "—"}:
         return None
     try:
-        return float(text)
+        parsed = float(text)
+        return parsed if math.isfinite(parsed) else None
     except ValueError:
         return None
 
 
 def _integer(value: Any) -> int | None:
     number = _number(value)
-    return None if number is None else int(round(number))
+    return int(number) if number is not None and number >= 0 and number.is_integer() else None
 
 
 def _iv_percent(value: Any) -> float | None:
@@ -225,12 +224,19 @@ def _parse_mx_chain(
     price_match = re.search(r"Last price:\s*([0-9][0-9.,]*)", plain, re.IGNORECASE)
     underlying_price = _number(price_match.group(1)) if price_match else None
 
+    # The requested URL alone does not identify the returned table.
+    roots = re.findall(r"\bOption symbol\s*:\s*([A-Z0-9.^-]+)", plain, re.I)
+    names = re.findall(r"\bUnderlying symbol\s*:\s*([A-Z0-9.^-]+)", plain, re.I)
+    if (not roots or any(root.upper() != provider_symbol.upper() for root in roots)
+            or any(name.upper() not in {underlying.upper(), underlying.upper() + ".TO"} for name in names)):
+        return [], [], None
+
     for row in parser.rows:
         if len(row) < 14:
             continue
         expiry = _parse_mx_date(row[0])
         strike = _number(row[7])
-        if expiry is None or strike is None:
+        if expiry is None or strike is None or strike <= 0:
             continue
         expirations.add(expiry)
 
@@ -285,6 +291,12 @@ def _barchart_contract(
     if side is None or strike is None or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", expiration):
         return None
 
+    try:
+        date.fromisoformat(expiration)
+    except ValueError:
+        return None
+    if strike <= 0:
+        return None
     symbol = str(
         item.get("longSymbol")
         or item.get("symbol")
@@ -335,9 +347,18 @@ def _yahoo_contract(
 ) -> OptionContract | None:
     strike = _number(item.get("strike"))
     expiration_epoch = _integer(item.get("expiration"))
-    if strike is None or expiration_epoch is None:
+    if strike is None or strike <= 0 or expiration_epoch is None:
         return None
     expiry = datetime.fromtimestamp(expiration_epoch, UTC).date().isoformat()
+    if any(str(item[key]).upper() != underlying + ".TO"
+           for key in ("underlyingSymbol", "underlying_symbol") if item.get(key)):
+        return None
+    if item.get("contractSymbol"):
+        root = re.escape(underlying)
+        series = expiry[2:].replace("-", "") + side[0].upper()
+        match = re.fullmatch(rf"{root}{series}(\d{{8}})(?:\.TO)?", item["contractSymbol"], re.I)
+        if not match or not math.isclose(int(match[1]), strike * 1_000, abs_tol=1e-6):
+            return None
     return OptionContract(
         symbol=str(item.get("contractSymbol") or f"{underlying}|{expiry}|{strike:g}{side[0].upper()}"),
         underlying=underlying,
@@ -375,9 +396,8 @@ def _option_mark(contract: OptionContract) -> float | None:
     if (
         bid is not None
         and ask is not None
-        and bid >= 0
+        and bid > 0
         and ask >= bid
-        and ask > 0
     ):
         return (bid + ask) / 2.0
     if contract.last is not None and contract.last > 0:
@@ -650,20 +670,11 @@ def _analytics(
     contracts: list[OptionContract],
     underlying_price: float | None,
 ) -> OptionAnalytics:
-    calls = [item for item in contracts if item.side == "call"]
-    puts = [item for item in contracts if item.side == "put"]
-    call_volume = sum(item.volume or 0 for item in calls)
-    put_volume = sum(item.volume or 0 for item in puts)
-    call_oi = sum(item.open_interest or 0 for item in calls)
-    put_oi = sum(item.open_interest or 0 for item in puts)
-
+    totals = _commodity_analytics(contracts)
     iv_contracts = [item for item in contracts if item.implied_volatility is not None]
     atm_iv: float | None = None
-    if iv_contracts:
+    if iv_contracts and underlying_price is not None and underlying_price > 0:
         anchor = underlying_price
-        if anchor is None:
-            strikes = sorted({item.strike for item in iv_contracts})
-            anchor = median(strikes)
         minimum_distance = min(abs(item.strike - anchor) for item in iv_contracts)
         closest = [
             item.implied_volatility
@@ -676,12 +687,14 @@ def _analytics(
 
     max_pain: float | None = None
     strikes = sorted({item.strike for item in contracts if item.open_interest})
-    if 0 < len(strikes) <= 600:
+    if (0 < len(strikes) <= 600 and totals.call_open_interest is not None
+            and totals.put_open_interest is not None and len({c.expiration for c in contracts}) == 1):
         payout: list[tuple[float, float]] = []
         for settlement in strikes:
             total = 0.0
             for item in contracts:
-                oi = item.open_interest or 0
+                oi = item.open_interest
+                assert oi is not None  # both sides validated by totals
                 if item.side == "call":
                     total += oi * max(0.0, settlement - item.strike)
                 else:
@@ -689,19 +702,9 @@ def _analytics(
             payout.append((total, settlement))
         max_pain = min(payout)[1] if payout else None
 
-    return OptionAnalytics(
-        contract_count=len(contracts),
-        call_count=len(calls),
-        put_count=len(puts),
-        call_volume=call_volume,
-        put_volume=put_volume,
-        call_open_interest=call_oi,
-        put_open_interest=put_oi,
-        put_call_volume_ratio=_ratio(put_volume, call_volume),
-        put_call_open_interest_ratio=_ratio(put_oi, call_oi),
-        atm_implied_volatility=atm_iv,
-        max_pain_estimate=max_pain,
-    )
+    totals.atm_implied_volatility = atm_iv
+    totals.max_pain_estimate = max_pain
+    return totals
 
 
 def _commodity_analytics(contracts: list[OptionContract]) -> OptionAnalytics:
@@ -724,6 +727,22 @@ def _commodity_analytics(contracts: list[OptionContract]) -> OptionAnalytics:
     )
 
 
+class _NoChain(Exception):
+    """Prevent empty provider responses from replacing a last-good snapshot."""
+
+    def __init__(self, result: OptionChainSnapshot) -> None:
+        super().__init__("No verified contracts in this scope")
+        self.result = result
+
+
+def _verified_barchart_root(row: dict[str, Any], symbol: str) -> bool:
+    roots = {str(row[key]).upper() for key in ("underlying_symbol", "underlyingSymbol", "root") if row.get(key)}
+    venue = str(row.get("exchange") or "").upper()
+    return bool(roots) and roots <= {symbol, symbol + ".TO"} and (
+        venue in {"TSX", "TOR", "XTSE", "MX", "XMOD"} or (not venue and symbol + ".TO" in roots)
+    )
+
+
 class OptionsService:
     def __init__(self) -> None:
         # v3 invalide les snapshots antérieurs qui contenaient encore du
@@ -732,8 +751,9 @@ class OptionsService:
             "options-universe-v3",
             max_entries=8,
         )
+        # Never import v3 empty "successes" into the last-good cache.
         self._chain_cache = shared_data_hub.cache(
-            "options-chain-v3",
+            "options-chain-v4",
             max_entries=400,
         )
 
@@ -841,9 +861,18 @@ class OptionsService:
     async def _find_tsx_item(self, symbol: str) -> OptionUniverseItem:
         items, _ = await self._tsx_universe()
         normalized = symbol.upper()
-        for item in items:
-            if item.symbol.upper() == normalized or item.provider_symbol.upper() == normalized:
-                return item
+        matches = [item for item in items if normalized in (item.symbol.upper(), item.provider_symbol.upper())]
+        if len(matches) == 1:
+            candidate = matches[0]
+            # A shared class cannot prove which underlying the returned table describes.
+            if any(other.provider_symbol.upper() == candidate.provider_symbol.upper()
+                   and other.symbol.upper() != candidate.symbol.upper() for other in items):
+                raise ValueError("Racine ambiguë pour ce sous-jacent.")
+            if not _TSX_ROOT.fullmatch(candidate.symbol.upper()):
+                raise ValueError("Identité de sous-jacent incompatible.")
+            return candidate
+        if matches:
+            raise ValueError("Racine ambiguë pour ce sous-jacent.")
         return OptionUniverseItem(
             symbol=normalized,
             name=normalized,
@@ -871,6 +900,15 @@ class OptionsService:
                 underlying=item.symbol,
                 provider_symbol=item.provider_symbol,
             )
+            observation = None
+            match = re.search(r"\bAs of:\s*(\d{4}-\d{2}-\d{2})\b", _clean(re.sub(r"<[^>]+>", " ", response.text)), re.I)
+            if match:
+                try:
+                    stamp = date.fromisoformat(match[1])
+                    if stamp <= datetime.now(UTC).date():
+                        observation = stamp.isoformat()
+                except ValueError:
+                    pass
             if not contracts:
                 raise RuntimeError("Chaîne vide dans la page de cotes MX.")
             return (
@@ -880,6 +918,7 @@ class OptionsService:
                 OptionSourceStatus(
                     source="Montréal Exchange",
                     status="available",
+                    observation_date=observation,
                     detail=f"{len(contracts)} contrats extraits de la cote officielle.",
                 ),
             )
@@ -931,9 +970,12 @@ class OptionsService:
                     parsed
                     for raw in results
                     if isinstance(raw, dict)
+                    if _verified_barchart_root(raw, item.symbol)
                     for parsed in [_barchart_contract(raw, market="tsx", fallback_underlying=item.symbol)]
-                    if parsed is not None
+                    if parsed is not None and (not expiration or parsed.expiration == expiration)
                 ]
+                for row in contracts:
+                    row.underlying = item.symbol
                 if contracts:
                     expirations = sorted({contract.expiration for contract in contracts})
                     return contracts, expirations, OptionSourceStatus(
@@ -976,6 +1018,8 @@ class OptionsService:
             if not result:
                 raise RuntimeError("Yahoo optionChain vide.")
             chain = result[0]
+            if str(chain.get("underlyingSymbol", "")).upper() != ticker:
+                raise ValueError("Yahoo option root mismatch")
             expirations = [
                 datetime.fromtimestamp(int(value), UTC).date().isoformat()
                 for value in chain.get("expirationDates") or []
@@ -983,17 +1027,13 @@ class OptionsService:
             ]
             option_sets = chain.get("options") or []
             contracts: list[OptionContract] = []
-            if option_sets:
-                first = option_sets[0] if isinstance(option_sets[0], dict) else {}
-                for raw in first.get("calls") or []:
-                    if isinstance(raw, dict):
-                        parsed = _yahoo_contract(raw, underlying=item.symbol, side="call")
-                        if parsed:
-                            contracts.append(parsed)
-                for raw in first.get("puts") or []:
-                    if isinstance(raw, dict):
-                        parsed = _yahoo_contract(raw, underlying=item.symbol, side="put")
-                        if parsed:
+            for series in option_sets:
+                for side in ("call", "put"):
+                    for raw in series.get(side + "s") or []:
+                        if not isinstance(raw, dict):
+                            continue
+                        parsed = _yahoo_contract(raw, underlying=item.symbol, side=side)
+                        if parsed and (not expiration or parsed.expiration == expiration):
                             contracts.append(parsed)
             if not contracts:
                 raise RuntimeError("Yahoo ne retourne aucun contrat.")
@@ -1020,8 +1060,9 @@ class OptionsService:
         if mx_contracts:
             if expiration:
                 filtered = [contract for contract in mx_contracts if contract.expiration == expiration]
-                if filtered:
-                    mx_contracts = filtered
+                if not filtered:
+                    return [], mx_expirations, None, statuses
+                mx_contracts = filtered
 
             barchart_contracts, _, barchart_status = await self._load_barchart_equity(
                 item, expiration
@@ -1072,6 +1113,9 @@ class OptionsService:
         state = "not_authorized"
         if settings.commodity_options_barchart_authorized:
             snapshot, state = await commodity_option_snapshots.read(root)
+        checked = datetime.now(UTC)
+        if snapshot is not None and (snapshot.symbol != root or snapshot.market != "commodities"):
+            snapshot, state = None, "unavailable"
         if snapshot is None:
             detail = (
                 "Aucune source avec droits de collecte et d'affichage confirmés n'est configurée."
@@ -1082,12 +1126,19 @@ class OptionsService:
                 market="commodities", symbol=root, provider_symbol=root, name=name,
                 category=category, exchange=exchange, requested_expiration=expiration,
                 source_statuses=[OptionSourceStatus(source="Commodity snapshots", status="unavailable", detail=detail)],
-                generated_at=datetime.now(UTC),
+                generated_at=checked, checked_at=checked, status="unavailable",
             )
 
         contracts = [item for item in snapshot.contracts
-                     if (not expiration or item.expiration == expiration)
+                     if item.market == "commodities" and item.underlying.upper() == root
+                     and (not expiration or item.expiration == expiration)
                      and (not contract or (item.contract or "").upper() == contract)]
+        if not contracts:
+            return snapshot.model_copy(update={
+                "requested_expiration": expiration, "contracts": [], "underlying_price": None,
+                "source_observation_date": None, "analytics": OptionAnalytics(), "checked_at": checked,
+                "stale": False, "status": "unavailable", "stale_reason": None,
+            })
         age = snapshot_age_seconds(snapshot)
         source_old = False
         if snapshot.source_observation_date:
@@ -1105,6 +1156,8 @@ class OptionsService:
         return snapshot.model_copy(update={
             "requested_expiration": expiration, "contracts": contracts,
             "analytics": _commodity_analytics(contracts), "source_statuses": statuses,
+            "status": "stale" if stale else "partial", "checked_at": checked,
+            "stale_reason": "snapshot_age_or_storage" if stale else None,
             "stale": stale, "refresh_after_seconds": settings.commodity_options_refresh_seconds,
         })
 
@@ -1135,42 +1188,76 @@ class OptionsService:
         if normalized_market == "commodities":
             return await self._commodity_chain(normalized_symbol, expiration, contract.upper() if contract else None)
 
+        normalized_symbol = normalized_symbol.removesuffix(".TO")
+        if not _TSX_ROOT.fullmatch(normalized_symbol):
+            raise ValueError("Symbole TSX ou terminaison .TO requis.")
+        # Resolve against the cached catalog before single-flight. Never infer a
+        # class by trimming a share/unit suffix, or reuse a changed binding.
+        item = await self._find_tsx_item(normalized_symbol)
         key = (
             normalized_market,
-            normalized_symbol,
+            item.symbol,
+            item.provider_symbol,
             expiration or "",
             (contract or "").upper(),
+            bool(settings.barchart_api_key),
         )
 
         async def load() -> OptionChainSnapshot:
-            if normalized_market == "tsx":
-                item = await self._find_tsx_item(normalized_symbol)
-                contracts, expirations, underlying_price, statuses = await self._tsx_chain(
-                    item, expiration
-                )
-                return OptionChainSnapshot(
-                    market="tsx",
-                    symbol=item.symbol,
-                    provider_symbol=item.provider_symbol,
-                    name=item.name,
-                    category=item.category,
-                    exchange=item.exchange,
-                    underlying_price=underlying_price,
-                    requested_expiration=expiration,
-                    expirations=expirations,
-                    contracts=contracts[:5000],
-                    analytics=_analytics(contracts, underlying_price),
-                    source_statuses=statuses,
-                    generated_at=datetime.now(UTC),
-                )
+            contracts, expirations, price, statuses = await self._tsx_chain(item, expiration)
+            contracts = [row for row in contracts if row.market == "tsx" and row.underlying == item.symbol
+                         and row.expiration and (not expiration or row.expiration == expiration)]
+            generated = datetime.now(UTC)
+            snapshot = OptionChainSnapshot(
+                market="tsx", symbol=item.symbol, provider_symbol=item.provider_symbol,
+                name=item.name, category=item.category, exchange=item.exchange,
+                requested_expiration=expiration, expirations=expirations, source_statuses=statuses,
+                generated_at=generated, checked_at=generated, status="unavailable",
+            )
+            if not contracts:
+                raise _NoChain(snapshot)
+            snapshot.contracts = contracts[:5000]
+            snapshot.underlying_price = price if price is not None and price > 0 else None
+            snapshot.source_observation_date = statuses[0].observation_date if statuses else None
+            snapshot.analytics = _analytics(snapshot.contracts, snapshot.underlying_price)
+            complete = (
+                len(contracts) <= 5000 and snapshot.underlying_price is not None
+                and snapshot.source_observation_date is not None
+                and all(c.volume is not None and c.open_interest is not None for c in contracts)
+            )
+            snapshot.status = "available" if complete else "partial"
+            return snapshot
 
-            raise AssertionError("commodity requests are served from snapshots")
+        def stale(snapshot: OptionChainSnapshot) -> OptionChainSnapshot:
+            return snapshot.model_copy(update={
+                "stale": True, "status": "stale", "stale_reason": "refresh_unavailable",
+                "checked_at": datetime.now(UTC),
+            })
 
-        return await self._chain_cache.get_or_load(
-            key,
-            load,
-            fresh_seconds=20,
-            stale_seconds=900,
+        try:
+            result = await self._chain_cache.get_or_load(
+                key, load, fresh_seconds=20, stale_seconds=900, on_stale=stale,
+            )
+        except _NoChain as error:
+            return error.result
+        except TimeoutError:
+            result = None
+        now = datetime.now(UTC)
+        if (result and result.contracts and result.market == "tsx" and result.status != "unavailable"
+                and all(row.market == "tsx" and row.underlying == result.symbol
+                        and (not expiration or row.expiration == expiration) for row in result.contracts)
+                and (result.symbol, result.provider_symbol) == (item.symbol, item.provider_symbol)
+                and result.requested_expiration == expiration
+                and 0 <= (now - result.generated_at).total_seconds() <= 900):
+            if not result.stale and (now - result.generated_at).total_seconds() > 20:
+                return result.model_copy(update={
+                    "stale": True, "status": "stale", "stale_reason": "snapshot_age", "checked_at": now,
+                })
+            return result
+        return OptionChainSnapshot(
+            market="tsx", symbol=item.symbol, provider_symbol=item.provider_symbol,
+            name=item.name, category=item.category, exchange=item.exchange,
+            requested_expiration=expiration, generated_at=now, checked_at=now, status="unavailable",
         )
 
 

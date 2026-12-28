@@ -8,6 +8,7 @@
 .op-terminalHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 20px; padding: 16px 20px; }
 .op-terminalIdentity h1 { margin: 2px 0; font-size: clamp(1.25rem, 2vw, 1.8rem); }
 .op-terminalIdentity > span:last-child, .op-terminalQuote span, .op-terminalQuote small { color: var(--muted); font-size: .78rem; }
+.op-terminalQuote small { max-width: 42ch; overflow-wrap: anywhere; }
 .op-terminalQuote { display: grid; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; }
 .op-terminalQuote strong { font-size: 1.4rem; }
 .op-terminalTools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

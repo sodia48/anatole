@@ -7,9 +7,12 @@ import { optionsApi } from "@/src/lib/api/options";
 import { workspaceApi } from "@/src/lib/api/workspace";
 import { router } from "expo-router";
 
+const mockRetry = jest.fn();
+let mockLanguage = "fr";
+let mockEmpty = false;
 let mockChainError: Error | null = null;
 let mockAccountId: string | null = null;
-jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ pick: (fr: string) => fr }) }));
+jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, pick: (fr: string, en: string) => mockLanguage === "fr" ? fr : en }) }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("@/src/providers/MobileAccountProvider", () => ({ useMobileAccount: () => ({
   state: mockAccountId ? "authenticated" : "anonymous", user: mockAccountId ? { id: mockAccountId } : null,
@@ -19,11 +22,11 @@ jest.mock("@tanstack/react-query", () => ({
     const market = queryKey[1];
     const universe = queryKey[0] === "options-universe";
     return {
-      isLoading: false, isRefetching: false, error: universe ? null : mockChainError, refetch: jest.fn(),
+      isLoading: false, isRefetching: false, error: universe ? null : mockChainError, refetch: universe ? jest.fn() : mockRetry,
       data: universe ? { items: [] } : {
         market, symbol: market === "commodities" ? "GC" : "RY", name: "Fixture", generated_at: "2026-10-27T12:00:00Z",
         stale: market === "commodities", source_statuses: [], analytics: { contract_count: 3 }, expirations: ["2027-11-25"],
-        contracts: market === "commodities" ? [{ symbol: "fixture", underlying: "GC", market: "commodities", contract: "GCZ27", side: "call", strike: 2.5,
+        contracts: mockEmpty ? [] : market === "commodities" ? [{ symbol: "fixture", underlying: "GC", market: "commodities", contract: "GCZ27", side: "call", strike: 2.5,
           expiration: null, bid: null, ask: null, last: 0, volume: null, open_interest: 0,
           implied_volatility: null },
         { symbol: "fixture-c", underlying: "GC", market: "commodities", contract: "GCZ27", side: "call", strike: 3,
@@ -39,7 +42,7 @@ jest.mock("@tanstack/react-query", () => ({
   },
 }));
 
-beforeEach(async () => { mockChainError = null; mockAccountId = null; await AsyncStorage.clear(); });
+beforeEach(async () => { mockChainError = null; mockAccountId = null; mockEmpty = false; mockLanguage = "fr"; mockRetry.mockClear(); await AsyncStorage.clear(); });
 
 test("commodity snapshots identify stale and unknown data without hiding published zero", async () => {
   const view = await render(<OptionsScreen />);
@@ -242,5 +245,32 @@ test("a late reminder response is not shown after switching accounts", async () 
     expires_at: "2027-11-25T21:00:00+00:00", reminder_days: 7, triggered_at: null }]); });
   expect(view.queryByText(/PRIVATE/)).toBeNull();
   list.mockRestore();
+  await view.unmount();
+});
+
+test.each(["fr", "en"])("option root, unavailable, retry and identity %s", async language => {
+  mockLanguage = language;
+  mockEmpty = true;
+  const view = await render(<OptionsScreen />);
+  const fr = language === "fr";
+  const form = view.getByPlaceholderText("RY, TD, XIU…");
+  const submit = view.getByText(fr ? "Charger la chaîne" : "Load chain");
+  const unavailable = fr ? "Chaîne indisponible · Contrats N/D" : "Chain unavailable · Contracts N/A";
+  expect(view.getByText(unavailable)).toBeTruthy();
+  await fireEvent.changeText(form, "RY.V");
+  await fireEvent.press(submit);
+  expect(view.getByText(fr ? "Symbole invalide" : "Invalid symbol")).toBeTruthy();
+  expect(mockRetry).not.toHaveBeenCalled();
+  await fireEvent.changeText(form, "ry.to");
+  await fireEvent.press(submit);
+  expect(mockRetry).toHaveBeenCalledTimes(1);
+  mockEmpty = false;
+  await view.rerender(<OptionsScreen />);
+  expect(view.getByText(/Synthetic · /)).toBeTruthy();
+  await fireEvent.changeText(form, "MDA");
+  await fireEvent.press(submit);
+  // The mock still holds RY, never paint it under the new key.
+  expect(view.getByText(unavailable)).toBeTruthy();
+  expect(view.queryByText(/Synthetic · /)).toBeNull();
   await view.unmount();
 });

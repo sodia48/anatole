@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.schemas.options import OptionChainSnapshot, OptionUniverseSnapshot
 from app.services.options import options_service
@@ -49,12 +49,14 @@ async def option_universe(
 
 @router.get("/chain", response_model=OptionChainSnapshot)
 async def option_chain(
+    response: Response,
     market: str = Query("tsx"),
     symbol: str = Query(..., min_length=1, max_length=16),
     expiration: str | None = Query(None),
     contract: str | None = Query(None),
 ) -> OptionChainSnapshot:
     try:
+        response.headers["Cache-Control"] = "no-store"
         return await options_service.chain(
             market=market,
             symbol=symbol,

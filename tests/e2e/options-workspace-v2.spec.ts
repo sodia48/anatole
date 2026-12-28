@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// Exercise the stale fixture one minute after generation, inside the 900 s window.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2027-11-20T12:01:00Z"));
+});
+
 const expiry = "2027-11-25";
 function fixture(count: number) {
   return Array.from({ length: count }, (_, index) => ({
