@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { portfolioTargets } from "../components/workspace/portfolio-targets.ts";
+import { portfolio } from "../private-markets/portfolio-core.mjs";
 import { mount } from "../public/portfolio-view.mjs";
 
 const testRows = [0.667778811, 40.16835844, 59.163862749].map((value, i) =>
@@ -56,6 +57,24 @@ for (const lang of ["fr", "en"]) {
     sim.update([{id:"CA:RY", quantity:1, value:0}], 100, "account");
     assert.equal(sim.text("CA:RY"), "0");
     assert.equal(sim.read("CA:RY"), 0);
+  });
+  test(lang + " keeps edits when reorder changes only the last bit of allocation totals", () => {
+    const { allocation } = portfolio({ sectors: {} });
+    const rows = testRows.map((row, index) => ({ ...row, value: (index + 1) / 10 }));
+    const reverse = [...rows].reverse();
+    const initial = allocation(rows).total;
+    const reordered = allocation(reverse).total;
+    assert.notEqual(initial, reordered);
+    const root = panel();
+    const sim = portfolioTargets(root, lang, new AbortController().signal);
+    sim.update(rows, initial, "book");
+    root.input(0, fr ? "12,34" : "12.34");
+    sim.update(reverse, reordered, "book");
+    assert.equal(sim.read("CA:RY"), 12.34);
+    assert.equal(sim.read("US:RY"), 100 * rows[2].value / reordered);
+    const changed = rows.map(row => ({ ...row, value: row.value + .01 }));
+    sim.update(changed, allocation(changed).total, "book");
+    assert.equal(sim.read("CA:RY"), 100 * changed[0].value / allocation(changed).total);
   });
   test(lang + " published panel validates raw totals, no auto-normalization, explicit reset", t => {
     const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");

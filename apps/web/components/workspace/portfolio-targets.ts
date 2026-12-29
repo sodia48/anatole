@@ -25,7 +25,8 @@ export function portfolioTargets(root: HTMLElement, lang: string, signal: AbortS
   return {
     reset: () => edits.clear(),
     update(rows: Position[], total: number, scope: string) {
-      const next = JSON.stringify([scope, total, rows.map(r => JSON.stringify([r.id,r.account,r.quantity,r.value])).sort()]);
+      // Total is derived from these rows. Its last bit can change with summation order.
+      const next = JSON.stringify([scope, rows.map(r => JSON.stringify([r.id,r.account,r.quantity,r.value])).sort()]);
       if (signature !== next) edits.clear();
       signature = next;
       weights.clear();
