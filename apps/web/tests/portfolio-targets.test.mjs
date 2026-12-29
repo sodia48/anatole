@@ -16,7 +16,7 @@ function panel() {
     classList: { toggle() {} },
     querySelector(name) {
       if (!fields.has(name)) fields.set(name, {
-        value: "0", setAttribute() {}, addEventListener() {}, replaceChildren() {},
+        value: "0", setAttribute() {}, addEventListener() {}, replaceChildren() { this.innerHTML = ""; this.textContent = ""; },
       });
       return fields.get(name);
     },
@@ -98,5 +98,42 @@ for (const lang of ["fr", "en"]) {
     output.innerHTML = "";
     root.click("calc");
     assert.match(output.innerHTML, /<table>/);
+  });
+  test(lang + " contribution and shock invalidate results independently until Calculate", t => {
+    const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {value: {getItem: () => null}, configurable: true});
+    t.after(() => old ? Object.defineProperty(globalThis, "localStorage", old) : delete globalThis.localStorage);
+    const root = panel();
+    const catalog = readFileSync(new URL("../components/workspace/portfolio-catalog.json", import.meta.url), "utf8");
+    const view = mount(root, lang, { catalog }, "", () => {}, () => {}, portfolioTargets);
+    const rows = ["RY", "TD"].map(symbol => ({symbol, quantity: 1, market_value: 5000}));
+    view.update(rows, {positions: rows});
+    root.click("t4");
+    const output = root.querySelector("output");
+    const input = (name, value) => {
+      const target = root.querySelector('[name="' + name + '"]');
+      Object.assign(target, {name, value});
+      root.events.input({target});
+    };
+    const money = new Intl.NumberFormat(lang + "-CA", { style: "currency", currency: "CAD" });
+    function calculate(gap, loss) {
+      root.click("calc");
+      for (const id of ["RY", "TD"]) {
+        assert.ok(output.innerHTML.includes("<td>CA:" + id + "</td><td>" + money.format(gap)
+          + "</td><td>" + money.format(loss) + "</td>"), output.innerHTML);
+      }
+    }
+    calculate(0, 0);
+    input("new", "2000");
+    const afterDeposit = output.innerHTML;
+    calculate(1000, 0);
+    input("shock", "-10");
+    const afterShock = output.innerHTML;
+    calculate(1000, -500);
+    assert.deepEqual([afterDeposit, afterShock], ["", ""]);
+    assert.equal(root.querySelector('[name="new"]').value, "2000");
+    assert.equal(root.querySelector('[name="shock"]').value, "-10");
+    root.input(0, "49");
+    assert.equal(output.innerHTML, "");
   });
 }

@@ -583,6 +583,49 @@ test.describe("Portfolio progressive degradation", () => {
 
 });
 
+for (const language of ["fr", "en"] as const) {
+  test(`portfolio simulation clears obsolete deposit and shock results · ${language}`, async ({ page }) => {
+    const holdings = ["RY", "TD"].map(symbol => ({symbol, quantity: 50, average_cost: 100}));
+    await page.addInitScript(({language, holdings}) => {
+      localStorage.setItem("anatole:portfolio:v1", JSON.stringify(holdings));
+      localStorage.setItem("anatole.appearance-choice.v1", "1");
+      localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
+        language, theme: "light", density: "comfortable", decimals: 2, defaultRange: "1y", defaultUniverse: "tsx60",
+      }));
+    }, {language, holdings});
+    const quotes = snapshot(holdings.map(p => ({...position(p.symbol, 100, p.quantity, p.average_cost), weight_percent: 50})));
+    await page.route("**/api/anatole/api/v1/workspace/portfolio**", route =>
+      route.fulfill({json: new URL(route.request().url()).searchParams.get("fast") === "true"
+        ? quotes : {...quotes, performance: historicalSnapshot().performance, risk: {...quotes.risk, history_coverage_percent: 100, history_observations: 251}}}));
+    await page.goto("/portefeuille", {waitUntil: "domcontentloaded"});
+    const pf = page.locator("#pf[data-pf-ready=true]");
+    const tabs = pf.locator("select[name=tabs]");
+    await expect(tabs).toBeAttached();
+    if (await tabs.isVisible()) await tabs.selectOption("4");
+    else await pf.locator("[data-pf=t4]").click();
+    const deposit = pf.locator("input[name=new]");
+    const shock = pf.locator("input[name=shock]");
+    const output = pf.locator(".pf-body output");
+    const money = new Intl.NumberFormat(language + "-CA", {style: "currency", currency: "CAD"});
+    async function calculate(gap: number, loss: number) {
+      await pf.locator("[data-pf=calc]").click();
+      await expect(output.locator("tbody td")).toHaveText(
+        holdings.flatMap(p => ["CA:" + p.symbol, money.format(gap), money.format(loss)]));
+    }
+    await calculate(0, 0);
+    await deposit.fill("2000");
+    await expect(output).toBeEmpty();
+    await expect(deposit).toHaveValue("2000");
+    await calculate(1000, 0);
+    await shock.fill("-10");
+    await expect(output).toBeEmpty();
+    await expect(deposit).toHaveValue("2000");
+    await expect(shock).toHaveValue("-10");
+    for (const n of [0, 1]) await expect(pf.locator(`input[name=target${n}]`)).toHaveValue("50");
+    await calculate(1000, -500);
+  });
+}
+
 test("risk lab separates holdings from manual assumptions and resets to CAD", async ({ page }) => {
   await page.addInitScript((saved) => {
     localStorage.setItem("anatole:portfolio:v1", JSON.stringify(saved));

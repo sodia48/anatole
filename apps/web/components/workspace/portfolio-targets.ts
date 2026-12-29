@@ -14,8 +14,8 @@ export function portfolioTargets(root: HTMLElement, lang: string, signal: AbortS
       const id = ids[Number(field.name.slice(6))];
       if (id == null) return;
       edits.set(id, field.value);
-      root.querySelector("output")?.replaceChildren();
-    }
+    } else if (field.name !== "new" && field.name !== "shock") return;
+    root.querySelector("output")?.replaceChildren();
   }, { signal });
   function display(n: number | null) {
     if (n == null || !Number.isFinite(n)) return "—";
