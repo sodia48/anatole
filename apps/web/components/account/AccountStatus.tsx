@@ -33,6 +33,7 @@ export function AccountStatus({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       href="/parametres?section=account"
+      prefetch={false}
       className={`account-status${compact ? " is-compact" : ""}`}
       aria-label={user ? `${pick(language, "Compte", "Account")} ${user.email} · ${label}` : pick(language, "Ouvrir le compte Anatole", "Open Anatole account")}
     >
