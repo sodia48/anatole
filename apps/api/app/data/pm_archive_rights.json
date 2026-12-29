@@ -25,5 +25,32 @@
     "use": "organizational_facts",
     "withdrawn_through": 0,
     "sha256": "30737d4ce6afa24cab1132246b27522e8e2e0042e7dc253862bdb678d5353f70"
+  },
+  "23442": {
+    "revision": 1,
+    "source": "https://news.gov.mb.ca/news/index.html?item=23442&posted=1998-05-29",
+    "accessed_on": "2026-12-28",
+    "license": "OpenMB-1.0",
+    "use": "organizational_facts",
+    "withdrawn_through": 0,
+    "sha256": "77c63b54581886627bb2dee7cecd2c832eb2361d17e8960605acc85c0ed8ca9a"
+  },
+  "24159": {
+    "revision": 1,
+    "source": "https://news.gov.mb.ca/news/index.html?item=24159&posted=1999-08-06",
+    "accessed_on": "2026-12-28",
+    "license": "OpenMB-1.0",
+    "use": "organizational_facts",
+    "withdrawn_through": 0,
+    "sha256": "b763192e61f22b947625e5ffe9572ff8d1c431a161514754ed454246b2481e9d"
+  },
+  "1238": {
+    "revision": 1,
+    "source": "https://news.gov.mb.ca/news/index.fr.html?item=1238&posted=2007-02-22",
+    "accessed_on": "2026-12-28",
+    "license": "OpenMB-1.0",
+    "use": "organizational_facts",
+    "withdrawn_through": 0,
+    "sha256": "54288909b8255b723425d4e117acd756267864240d50c546d49389514c1f6ef9"
   }
 }
