@@ -79,6 +79,8 @@ for (const language of ["fr", "en"] as const) {
     await home.focus();
     await home.press("Enter");
     await expect(page).toHaveURL(/\/terminal$/);
+    await expect(nav).toBeInViewport();
+    expect([sentiment, terminal]).toEqual([1, 1]);
     await expect(page.getByTestId("terminal-freshness")).toContainText("55/60");
     await expect(page.getByTestId("terminal-freshness")).toContainText(fr ? "Dernier relevé" : "Last valid");
     await expect(page.locator("#terminal-signals a:visible")).toHaveCount(5);

@@ -205,3 +205,34 @@ for (const language of ["fr","en"]) {
     assert.doesNotMatch(html,/undefined|NaN/);
   });
 }
+
+
+test("Terminal home clears Radar and Rotation locally, keeping real route changes with Next", () => {
+  for (const language of ["fr", "en"]) {
+    for (const hash of ["#terminal-radar", "#rotation", "#terminal-alerts"]) {
+      const actions = [];
+      const location = { hash, search: "" };
+      const window = {
+        history: { pushState: (...args) => actions.push(args) },
+        scrollTo: (...args) => actions.push(args),
+      };
+      const { MarketViews } = moduleUnderTest("components/analysis/MarketViews.tsx", deps, { window, location });
+      function home(terminal) {
+        const nav = MarketViews({ language, terminal });
+        const children = React.Children.toArray(nav.props.children);
+        const link = children.find(x => x.props.children === "Terminal Pro");
+        assert.equal(link.props.href, "/terminal");
+        link.props.onNavigate({ preventDefault: () => actions.push("handled") });
+        return children.slice(2).map(x => x.props.href);
+      }
+      assert.deepEqual(home(false), ["/terminal#rotation", "/terminal#terminal-radar"]);
+      assert.deepEqual(actions, []);
+      assert.deepEqual(home(true), ["#rotation", "#terminal-radar"]);
+      assert.deepEqual(actions, ["handled", [null, "", "/terminal"], [0, 0]]);
+      actions.length = 0;
+      location.search = "?symbol=QA1&anomaly=volume_spike";
+      home(true);
+      assert.deepEqual(actions, []);
+    }
+  }
+});

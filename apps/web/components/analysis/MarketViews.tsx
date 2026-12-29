@@ -7,12 +7,22 @@ import "./market-views.css";
 
 export function MarketViews({ language, terminal = false }: { language: AnatoleLanguage; terminal?: boolean }) {
   const fr = language === "fr";
+  const section = (hash: string, title: string) => terminal
+    ? <a href={hash}>{title}</a>
+    : <Link prefetch={false} href={"/terminal" + hash}>{title}</Link>;
   return (
     <nav className="market-views" aria-label={fr ? "Psychologie & Terminal Pro" : "Psychology & Terminal Pro"}>
       <Link prefetch={false} aria-current={terminal ? undefined : "page"} href="/psychologie">Sentiment</Link>
-      <Link prefetch={false} aria-current={terminal ? "page" : undefined} href="/terminal">Terminal Pro</Link>
-      <Link prefetch={false} href="/terminal#rotation">Rotation</Link>
-      {terminal ? <a href="#terminal-radar">Radar</a> : <Link prefetch={false} href="/terminal#terminal-radar">Radar</Link>}
+      <Link prefetch={false} aria-current={terminal ? "page" : undefined} href="/terminal" onNavigate={event => {
+        // Clear a same-page fragment without remounting Terminal or loading its data twice.
+        if (terminal && !location.search) {
+          event.preventDefault();
+          if (location.hash) window.history.pushState(null, "", "/terminal");
+          window.scrollTo(0, 0);
+        }
+      }}>Terminal Pro</Link>
+      {section("#rotation", "Rotation")}
+      {section("#terminal-radar", "Radar")}
     </nav>
   );
 }
