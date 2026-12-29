@@ -18,7 +18,7 @@ import {
   Waves,
   Zap,
 } from "@/components/layout/AppIcons";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { getTerminalSnapshot } from "@/lib/api";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
@@ -30,8 +30,9 @@ import type {
   TerminalSnapshot,
 } from "@/lib/types";
 
+import { MarketViews, metric, readingDate, useReading } from "./MarketViews";
 import "./analysis.css";
-import { TerminalV2Sections } from "./TerminalV2Sections";
+import { analysisClass, TerminalV2Sections } from "./TerminalV2Sections";
 
 type FeedMode = "all" | "volume" | "momentum" | "pressure";
 
@@ -42,12 +43,8 @@ const FEED_MODES: Array<{ value: FeedMode; label: readonly [string, string] }> =
   { value: "pressure", label: ["Sous pression", "Under pressure"] },
 ];
 
-function formatPercent(value: number, digits = 2, language: AnatoleLanguage = "fr"): string {
-  return `${new Intl.NumberFormat(localeFor(language), {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-    signDisplay: "exceptZero",
-  }).format(value)} %`;
+function formatPercent(value: number, language: AnatoleLanguage = "fr"): string {
+  return metric(value, language, true) + " %";
 }
 
 function formatPrice(value: number, language: AnatoleLanguage): string {
@@ -68,26 +65,26 @@ function valueClass(value: number | null): string {
 
 function stateClass(sector: TerminalSector): string {
   if (sector.state === "Leadership") {
-    return "anatole-analysis_stateLeadership__";
+    return analysisClass("stateLeadership");
   }
   if (sector.state === "Accumulation") {
-    return "anatole-analysis_stateAccumulation__";
+    return analysisClass("stateAccumulation");
   }
   if (sector.state === "Distribution") {
-    return "anatole-analysis_stateDistribution__";
+    return analysisClass("stateDistribution");
   }
   if (sector.state === "Faiblesse") {
-    return "anatole-analysis_stateWeakness__";
+    return analysisClass("stateWeakness");
   }
   return "";
 }
 
 function alertClass(alert: TerminalAlert): string {
   if (alert.severity === "high") {
-    return "anatole-analysis_alertHigh__";
+    return analysisClass("alertHigh");
   }
   if (alert.severity === "watch") {
-    return "anatole-analysis_alertWatch__";
+    return analysisClass("alertWatch");
   }
   return "";
 }
@@ -100,15 +97,6 @@ function alertIcon(alert: TerminalAlert) {
     return <AlertTriangle size={16} />;
   }
   return <Activity size={16} />;
-}
-
-function formatAsOf(value: string | null, language: AnatoleLanguage, dateOnly = false): string {
-  if (!value) return "N/D";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "N/D";
-  return new Intl.DateTimeFormat(localeFor(language), dateOnly
-    ? { year: "numeric", month: "2-digit", day: "2-digit" }
-    : { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 function regimeLabel(value: string, language: AnatoleLanguage): string {
@@ -179,8 +167,8 @@ function RankingTable({
   language: AnatoleLanguage;
 }) {
   return (
-    <article className={`panel ${"anatole-analysis_sectionPanel__"}`}>
-      <div className={"anatole-analysis_sectionHeading__"}>
+    <article className={`panel ${analysisClass("sectionPanel")}`}>
+      <div className={analysisClass("sectionHeading")}>
         <div>
           <span className="eyebrow">
             {direction === "leaders" ? "LEADERSHIP" : pick(language, "PRESSION", "PRESSURE")}
@@ -193,8 +181,8 @@ function RankingTable({
           <ArrowDownRight size={20} color="#ff6f86" />
         )}
       </div>
-      <div className={"anatole-analysis_tableWrap__"}>
-        <table className={"anatole-analysis_rankTable__"} data-mobile-cards="terminal">
+      <div className={analysisClass("tableWrap")}>
+        <table className={analysisClass("rankTable")} data-mobile-cards="terminal">
           <thead>
             <tr>
               <th>{pick(language, "Titre", "Security")}</th>
@@ -209,8 +197,8 @@ function RankingTable({
             {items.map((item, index) => (
               <tr key={item.symbol}>
                 <td data-label={pick(language, "Titre", "Security")}>
-                  <div className={"anatole-analysis_instrumentCell__"}>
-                    <span className={"anatole-analysis_rankBadge__"}>{index + 1}</span>
+                  <div className={analysisClass("instrumentCell")}>
+                    <span className={analysisClass("rankBadge")}>{index + 1}</span>
                     <span>
                       <strong>{item.symbol}</strong>
                       <small>{item.sector}</small>
@@ -218,15 +206,15 @@ function RankingTable({
                   </div>
                 </td>
                 <td data-label={pick(language, "Séance", "Session")} className={valueClass(item.change_percent)}>
-                  {formatPercent(item.change_percent, 2, language)}
+                  {formatPercent(item.change_percent, language)}
                 </td>
                 <td data-label="Momentum" className={valueClass(item.momentum_20d)}>
-                  {formatPercent(item.momentum_20d, 1, language)}
+                  {formatPercent(item.momentum_20d, language)}
                 </td>
-                <td data-label="Volume relatif">{item.relative_volume.toFixed(1)}×</td>
-                <td data-label="RSI">{item.rsi_14?.toFixed(1) ?? "—"}</td>
+                <td data-label="Volume relatif">{metric(item.relative_volume, language)}×</td>
+                <td data-label="RSI">{metric(item.rsi_14, language)}</td>
                 <td data-label="Score">
-                  <span className={"anatole-analysis_scorePill__"}>{item.score.toFixed(0)}</span>
+                  <span className={analysisClass("scorePill")}>{metric(item.score, language)}</span>
                 </td>
               </tr>
             ))}
@@ -248,56 +236,56 @@ function MarketSignalCard({ item, language }: { item: TerminalOpportunity; langu
 
   return (
     <Link
-      href={`/focus/${encodeURIComponent(item.symbol)}`}
-      className={"anatole-analysis_marketSignalCard__"}
+      prefetch={false} href={`/focus/${encodeURIComponent(item.symbol)}`}
+      className={analysisClass("marketSignalCard")}
       data-direction={direction}
-      aria-label={pick(language, `${item.symbol}, ${item.name}, variation ${formatPercent(item.change_percent, 2, language)}, score ${item.score.toFixed(0)} sur 100`, `${item.symbol}, ${item.name}, change ${formatPercent(item.change_percent, 2, language)}, score ${item.score.toFixed(0)} out of 100`)}
+      aria-label={pick(language, `${item.symbol}, ${item.name}, variation ${formatPercent(item.change_percent, language)}, score ${metric(item.score, language)} sur 100`, `${item.symbol}, ${item.name}, change ${formatPercent(item.change_percent, language)}, score ${metric(item.score, language)} out of 100`)}
     >
-      <div className={"anatole-analysis_signalCardTop__"}>
-        <div className={"anatole-analysis_signalIdentity__"}>
+      <div className={analysisClass("signalCardTop")}>
+        <div className={analysisClass("signalIdentity")}>
           <strong>{item.symbol}</strong>
           <span>{item.name}</span>
         </div>
-        <div className={"anatole-analysis_signalPrice__"}>
+        <div className={analysisClass("signalPrice")}>
           <span>{formatPrice(item.price, language)}</span>
           <strong className={valueClass(item.change_percent)}>
-            {formatPercent(item.change_percent, 2, language)}
+            {formatPercent(item.change_percent, language)}
           </strong>
         </div>
       </div>
 
-      <div className={"anatole-analysis_signalBar__"} aria-label={pick(language, `Score Anatole ${item.score.toFixed(0)} sur 100`, `Anatole score ${item.score.toFixed(0)} out of 100`)}>
-        <span className={"anatole-analysis_signalZoneRisk__"} />
-        <span className={"anatole-analysis_signalZoneNeutral__"} />
-        <span className={"anatole-analysis_signalZoneStrong__"} />
+      <div className={analysisClass("signalBar")} aria-label={pick(language, `Score Anatole ${metric(item.score, language)} sur 100`, `Anatole score ${metric(item.score, language)} out of 100`)}>
+        <span className={analysisClass("signalZoneRisk")} />
+        <span className={analysisClass("signalZoneNeutral")} />
+        <span className={analysisClass("signalZoneStrong")} />
         <i
-          className={"anatole-analysis_signalMarker__"}
+          className={analysisClass("signalMarker")}
           style={{ left: `calc(${marker}% - 6px)` }}
         />
       </div>
-      <div className={"anatole-analysis_signalBarLabels__"}>
+      <div className={analysisClass("signalBarLabels")}>
         <span>Score 0</span>
         <span>100</span>
       </div>
 
-      <div className={"anatole-analysis_signalMetrics__"}>
+      <div className={analysisClass("signalMetrics")}>
         <div>
           <span>Momentum</span>
           <strong className={valueClass(item.momentum_20d)}>
-            {formatPercent(item.momentum_20d, 1, language)}
+            {formatPercent(item.momentum_20d, language)}
           </strong>
         </div>
         <div>
           <span>Volume</span>
-          <strong>{item.relative_volume.toFixed(1)}×</strong>
+          <strong>{metric(item.relative_volume, language)}×</strong>
         </div>
         <div>
           <span>RSI</span>
-          <strong>{item.rsi_14?.toFixed(0) ?? "—"}</strong>
+          <strong>{metric(item.rsi_14, language)}</strong>
         </div>
       </div>
 
-      <div className={"anatole-analysis_signalFooter__"}>
+      <div className={analysisClass("signalFooter")}>
         <span>{opportunityLabel(item.opportunity_type, language)}</span>
         <span>
           Focus <ArrowRight size={12} />
@@ -307,73 +295,37 @@ function MarketSignalCard({ item, language }: { item: TerminalOpportunity; langu
   );
 }
 
+async function readTerminal(signal: AbortSignal) {
+  const value = await getTerminalSnapshot(signal);
+  if (!isTerminalV2Snapshot(value)) throw Error();
+  return value;
+}
+
 export function TerminalClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const words = usePageCopy("TerminalClient", language);
-  const [snapshot, setSnapshot] = useState<TerminalSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const na = metric(null, language);
+  const { data: snapshot, loading, retry } = useReading(readTerminal, 60);
+  const refreshing = loading && !!snapshot;
   const [feedMode, setFeedMode] = useState<FeedMode>("all");
   const [sectorFilter, setSectorFilter] = useState("Tous");
 
-  const load = useCallback(
-    async (background = false, signal?: AbortSignal) => {
-      if (background) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
-
-      try {
-        const response = await getTerminalSnapshot(signal);
-        if (!isTerminalV2Snapshot(response)) {
-          throw new Error(words.the_connected_backend);
-        }
-        setSnapshot(response);
-      } catch (reason) {
-        if ((reason as Error).name !== "AbortError") {
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : words.pro_terminal_is,
-          );
-        }
-      } finally {
-        if (!signal?.aborted) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
-    },
-    [words.pro_terminal_is, words.the_connected_backend],
-  );
-
+  const ready = !!snapshot;
   useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => void load(false, controller.signal), 0);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
+    if (!ready) return;
+    const jump = () => {
+      const hash = location.hash.slice(1);
+      const query = new URLSearchParams(location.search);
+      const key = hash || (query.has("symbol") || query.has("anomaly") ? "terminal-radar" : "");
+      if (["rotation", "terminal-radar", "terminal-alerts"].includes(key)) {
+        document.getElementById(key)?.scrollIntoView();
+      }
     };
-  }, [load]);
-
-  useEffect(() => {
-    if (!snapshot) {
-      return;
-    }
-
-    const interval = window.setInterval(
-      () => {
-        if (!document.hidden) void load(true);
-      },
-      Math.max(snapshot.refresh_after_seconds, 60) * 1000,
-    );
-
-    return () => window.clearInterval(interval);
-  }, [load, snapshot]);
+    jump();
+    window.addEventListener("hashchange", jump);
+    return () => window.removeEventListener("hashchange", jump);
+  }, [ready]);
 
   const radarItems = useMemo(
     () => (snapshot ? uniqueRadarItems(snapshot) : []),
@@ -412,23 +364,15 @@ export function TerminalClient() {
   const scoredSectors = snapshot?.sectors.filter((sector) => sector.leadership_score != null) ?? [];
   const strongestSector = scoredSectors[0];
   const weakestSector = scoredSectors.at(-1);
-  const generatedAt = useMemo(() => {
-    if (!snapshot) {
-      return "";
-    }
-    return new Intl.DateTimeFormat(localeFor(language), {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    }).format(new Date(snapshot.generated_at));
-  }, [language, snapshot]);
+  const generatedAt = snapshot ? readingDate(snapshot.generated_at, language) : "";
 
   if (loading && !snapshot) {
     return (
-      <div className={"anatole-analysis_page__"}>
-        <section className={`panel ${"anatole-analysis_loadingPanel__"}`}>
-          <div className={"anatole-analysis_loadingCopy__"}>
-            <span className={"anatole-analysis_spinner__"} />
+      <div className={analysisClass("page")}>
+        <MarketViews language={language} terminal />
+        <section className={`panel ${analysisClass("loadingPanel")}`}>
+          <div className={analysisClass("loadingCopy")}>
+            <span className={analysisClass("spinner")} />
             <strong>{words.initializing_pro_terminal}</strong>
             <span>
               {words.analyzing_breadth_trends}
@@ -440,9 +384,10 @@ export function TerminalClient() {
   }
 
   return (
-    <div className={`${"anatole-analysis_page__"} ${"anatole-analysis_terminalPage__"}`}>
-      <header className={`panel ${"anatole-analysis_hero__"} ${"anatole-analysis_terminalHeroV2__"}`}>
-        <div className={"anatole-analysis_heroCopy__"}>
+    <div className={`${analysisClass("page")} ${analysisClass("terminalPage")}`}>
+      <MarketViews language={language} terminal />
+      <header className={`panel ${analysisClass("hero")} ${analysisClass("terminalHeroV2")}`}>
+        <div className={analysisClass("heroCopy")}>
           <span className="eyebrow">{words.market_flow} · TERMINAL PRO</span>
           <h1>Terminal Pro</h1>
           <p>
@@ -450,50 +395,47 @@ export function TerminalClient() {
           </p>
         </div>
         {snapshot ? (
-          <div className={"anatole-analysis_terminalPulse__"}>
+          <div className={analysisClass("terminalPulse")}>
             <div
-              className={"anatole-analysis_scoreRing__"}
+              className={analysisClass("scoreRing")}
               style={{
                 background: snapshot.regime_score == null ? "rgba(52,83,102,.32)" : `conic-gradient(#20caa3 0 ${snapshot.regime_score}%, rgba(52,83,102,.32) ${snapshot.regime_score}% 100%)`,
               }}
             >
               <span>
-                <strong>{snapshot.regime_score?.toFixed(0) ?? "N/D"}</strong>
+                <strong>{metric(snapshot.regime_score, language)}</strong>
                 <small>/100</small>
               </span>
             </div>
-            <div className={"anatole-analysis_regimeCopy__"}>
+            <div className={analysisClass("regimeCopy")}>
               <span>{words.regime}</span>
-              <strong>{snapshot.regime ? regimeLabel(snapshot.regime, language) : "N/D"}</strong>
-              <small>{words.risk} {snapshot.risk_level ? riskLabel(snapshot.risk_level, language).toLowerCase() : "N/D"}</small>
+              <strong>{snapshot.regime ? regimeLabel(snapshot.regime, language) : na}</strong>
+              <small>{words.risk} {snapshot.risk_level ? riskLabel(snapshot.risk_level, language).toLowerCase() : na}</small>
             </div>
           </div>
         ) : null}
       </header>
 
-      {error ? (
-        <div className={"anatole-analysis_errorNotice__"}>
-          {language === "fr" ? error : "Pro Terminal is temporarily unavailable."} {snapshot ? words.the_latest_valid : ""}
-        </div>
-      ) : null}
 
       {snapshot ? (
         <>
-          <section className={"anatole-analysis_marketEventStrip__"} data-testid="terminal-freshness">
-            <div className={"anatole-analysis_marketEventCopy__"}>
-              <span>{words.market_data} · {formatAsOf(snapshot.data_quality.quotes_as_of, language)}</span>
-              <strong>{words.daily_history} · {formatAsOf(snapshot.data_quality.history_as_of, language, true)}</strong>
+          <section className={analysisClass("marketEventStrip")} data-testid="terminal-freshness">
+            <div className={analysisClass("marketEventCopy")}>
+              <strong>{words.coverage} · {snapshot.data_quality.real_symbols}/{snapshot.data_quality.expected_symbols} · {words.history} {snapshot.data_quality.history_symbols}/{snapshot.data_quality.expected_symbols}</strong>
+              {snapshot.stale && <strong role="status">{words.lastGood} · {generatedAt}</strong>}
+              <span>{words.market_data} · {readingDate(snapshot.data_quality.quotes_as_of, language)}</span>
+              <strong>{words.daily_history} · {readingDate(snapshot.data_quality.history_as_of, language, true)}</strong>
             </div>
             {snapshot.radar_items.some((item) => item.delayed) ? <strong>{words.delayed}</strong> : null}
           </section>
-          <section className={"anatole-analysis_marketEventStrip__"}>
-            <div className={"anatole-analysis_marketEventIcon__"}>
+          <section className={analysisClass("marketEventStrip")}>
+            <div className={analysisClass("marketEventIcon")}>
               <Bell size={18} />
             </div>
-            <div className={"anatole-analysis_marketEventCopy__"}>
+            <div className={analysisClass("marketEventCopy")}>
               <span>{words.market_events}</span>
               <strong>
-                {snapshot.alerts.length} {words.alerts} · {snapshot.high_relative_volume_count ?? "N/D"} {words.unusual_volumes}
+                {snapshot.alerts.length} {words.alerts} · {snapshot.high_relative_volume_count ?? na} {words.unusual_volumes}
               </strong>
             </div>
             <a href="#terminal-alerts">
@@ -501,31 +443,32 @@ export function TerminalClient() {
             </a>
           </section>
 
-          <section className={"anatole-analysis_terminalKpiStrip__"}>
+          <section className={analysisClass("terminalKpiStrip")}>
             <article>
               <span>TSX 60</span>
               <strong className={valueClass(snapshot.weighted_change_percent)}>
-                {snapshot.weighted_change_percent == null ? "N/D" : formatPercent(snapshot.weighted_change_percent, 2, language)}
+                {snapshot.weighted_change_percent == null ? na : formatPercent(snapshot.weighted_change_percent, language)}
               </strong>
             </article>
             <article>
               <span>{words.breadth}</span>
-              <strong>{snapshot.advance_ratio == null ? "N/D" : `${snapshot.advance_ratio.toFixed(0)} %`}</strong>
+              <strong>{snapshot.advance_ratio == null ? na : `${metric(snapshot.advance_ratio, language)} %`}</strong>
             </article>
             <article>
               <span>{words.above_50_session}</span>
-              <strong>{snapshot.above_sma50_percent == null ? "N/D" : `${snapshot.above_sma50_percent.toFixed(0)} %`}</strong>
+              <strong>{snapshot.above_sma50_percent == null ? na : `${metric(snapshot.above_sma50_percent, language)} %`}</strong>
             </article>
             <article>
               <span>{words.average_score}</span>
-              <strong>{snapshot.average_anatole_score?.toFixed(0) ?? "N/D"}</strong>
+              <strong>{snapshot.average_anatole_score?.toFixed(0) ?? na}</strong>
             </article>
           </section>
 
-          <TerminalV2Sections language={language} snapshot={snapshot} />
-
-          <section className={`panel ${"anatole-analysis_terminalFeedPanel__"}`}>
-            <div className={"anatole-analysis_terminalFeedHeading__"}>
+          {snapshot.breadth_pro.divergence.active && <p className="cockpit-warning">
+            {words.divergence}
+          </p>}
+          <section className={`panel ${analysisClass("terminalFeedPanel")}`} id="terminal-signals">
+            <div className={analysisClass("terminalFeedHeading")}>
               <div>
                 <span className="eyebrow">{words.pro_radar}</span>
                 <h2>{words.signals_to_monitor}</h2>
@@ -536,14 +479,14 @@ export function TerminalClient() {
               <Radar size={22} color="#55a0ff" />
             </div>
 
-            <div className={"anatole-analysis_terminalTabs__"} role="tablist" aria-label={words.filter_the_pro}>
+            <div className={analysisClass("terminalTabs")} role="tablist" aria-label={words.filter_the_pro}>
               {FEED_MODES.map((item) => (
                 <button
                   key={item.value}
                   type="button"
                   role="tab"
                   aria-selected={feedMode === item.value}
-                  className={feedMode === item.value ? "anatole-analysis_terminalTabActive__" : "anatole-analysis_terminalTab__"}
+                  className={feedMode === item.value ? analysisClass("terminalTabActive") : analysisClass("terminalTab")}
                   onClick={() => setFeedMode(item.value)}
                 >
                   {pick(language, item.label[0], item.label[1])}
@@ -551,12 +494,12 @@ export function TerminalClient() {
               ))}
             </div>
 
-            <div className={"anatole-analysis_terminalSectorFilters__"} aria-label={words.filter_by_sector}>
+            <div className={analysisClass("terminalSectorFilters")} aria-label={words.filter_by_sector}>
               {sectors.map((sector) => (
                 <button
                   key={sector}
                   type="button"
-                  className={sectorFilter === sector ? "anatole-analysis_terminalSectorFilterActive__" : "anatole-analysis_terminalSectorFilter__"}
+                  className={sectorFilter === sector ? analysisClass("terminalSectorFilterActive") : analysisClass("terminalSectorFilter")}
                   onClick={() => setSectorFilter(sector)}
                 >
                   {sector === "Tous" ? words.all : sector}
@@ -565,20 +508,24 @@ export function TerminalClient() {
             </div>
 
             {visibleRadarItems.length ? (
-              <div className={"anatole-analysis_marketSignalGrid__"}>
-                {visibleRadarItems.map((item) => (
+              <div className={analysisClass("marketSignalGrid")}>
+                {visibleRadarItems.slice(0, 5).map((item) => (
                   <MarketSignalCard key={item.symbol} item={item} language={language} />
                 ))}
+                {visibleRadarItems.length > 5 && <details>
+                  <summary>{words.more} ({visibleRadarItems.length - 5})</summary>
+                  {visibleRadarItems.slice(5).map(item => <MarketSignalCard key={item.symbol} item={item} language={language} />)}
+                </details>}
               </div>
             ) : (
-              <div className={"anatole-analysis_emptyInline__"}>
+              <div className={analysisClass("emptyInline")}>
                 {words.no_security_currently}
               </div>
             )}
           </section>
 
-          <section className={`panel ${"anatole-analysis_sectionPanel__"}`}>
-            <div className={"anatole-analysis_sectionHeading__"}>
+          <section className={`panel ${analysisClass("sectionPanel")}`}>
+            <div id="rotation" className={analysisClass("sectionHeading")}>
               <div>
                 <span className="eyebrow">{words.sector_rotation}</span>
                 <h2>{words.leadership_map}</h2>
@@ -586,30 +533,30 @@ export function TerminalClient() {
               </div>
               <Waves size={21} color="#55a0ff" />
             </div>
-            <div className={"anatole-analysis_terminalSectorGrid__"}>
+            <div className={analysisClass("terminalSectorGrid")}>
               {snapshot.sectors.map((sector) => (
-                <article className={"anatole-analysis_terminalSectorCard__"} key={sector.sector}>
-                  <div className={"anatole-analysis_terminalSectorTop__"}>
+                <article className={analysisClass("terminalSectorCard")} key={sector.sector}>
+                  <div className={analysisClass("terminalSectorTop")}>
                     <strong>{sector.sector}</strong>
-                    <span className={`${"anatole-analysis_statePill__"} ${stateClass(sector)}`}>
+                    <span className={`${analysisClass("statePill")} ${stateClass(sector)}`}>
                       {stateLabel(sector.state, language)}
                     </span>
                   </div>
-                  {sector.leadership_score != null ? <div className={"anatole-analysis_terminalSectorScore__"} data-testid={`terminal-sector-score-${sector.sector}`}>
+                  {sector.leadership_score != null ? <div className={analysisClass("terminalSectorScore")} data-testid={`terminal-sector-score-${sector.sector}`}>
                     <span style={{ width: `${sector.leadership_score}%` }} />
                     <i style={{ left: `calc(${sector.leadership_score}% - 4px)` }} />
                   </div> : null}
-                  <div className={"anatole-analysis_terminalSectorMetrics__"}>
+                  <div className={analysisClass("terminalSectorMetrics")}>
                     <div>
                       <span>{pick(language, "Séance", "Session")}</span>
                       <strong className={valueClass(sector.change_percent)}>
-                        {formatPercent(sector.change_percent, 2, language)}
+                        {formatPercent(sector.change_percent, language)}
                       </strong>
                     </div>
                     <div>
                       <span>Momentum</span>
                       <strong className={valueClass(sector.momentum_20d)}>
-                        {sector.momentum_20d == null ? "N/D" : formatPercent(sector.momentum_20d, 1, language)}
+                        {sector.momentum_20d == null ? "N/D" : formatPercent(sector.momentum_20d, language)}
                       </strong>
                     </div>
                     <div>
@@ -622,8 +569,10 @@ export function TerminalClient() {
             </div>
           </section>
 
-          <section id="terminal-alerts" className={`panel ${"anatole-analysis_sectionPanel__"}`}>
-            <div className={"anatole-analysis_sectionHeading__"}>
+          <TerminalV2Sections language={language} snapshot={snapshot} />
+
+          <section id="terminal-alerts" className={`panel ${analysisClass("sectionPanel")}`}>
+            <div className={analysisClass("sectionHeading")}>
               <div>
                 <span className="eyebrow">{words.monitoring}</span>
                 <h2>{words.alerts_and_dislocations}</h2>
@@ -631,18 +580,18 @@ export function TerminalClient() {
               </div>
               <Activity size={21} color="#f2b84b" />
             </div>
-            <div className={"anatole-analysis_alertList__"}>
+            <div className={analysisClass("alertList")}>
               {snapshot.alerts.length ? (
                 snapshot.alerts.map((rawAlert) => {
                   const alert = alertCopy(rawAlert, language);
                   return (
                   <article
-                    className={`${"anatole-analysis_alertCard__"} ${alertClass(alert)}`}
+                    className={`${analysisClass("alertCard")} ${alertClass(alert)}`}
                     key={alert.id}
                   >
-                    <span className={"anatole-analysis_alertIcon__"}>{alertIcon(alert)}</span>
-                    <div className={"anatole-analysis_alertCopy__"}>
-                      <div className={"anatole-analysis_alertMeta__"}>
+                    <span className={analysisClass("alertIcon")}>{alertIcon(alert)}</span>
+                    <div className={analysisClass("alertCopy")}>
+                      <div className={analysisClass("alertMeta")}>
                         <span>{alert.category}</span>
                         {alert.symbol ? <span>{alert.symbol}</span> : null}
                       </div>
@@ -650,7 +599,7 @@ export function TerminalClient() {
                       <p>{alert.detail}</p>
                     </div>
                     {alert.symbol ? (
-                      <Link href={`/focus/${encodeURIComponent(alert.symbol)}`} aria-label={pick(language, `Ouvrir ${alert.symbol} dans Focus`, `Open ${alert.symbol} in Focus`)}>
+                      <Link prefetch={false} href={`/focus/${encodeURIComponent(alert.symbol)}`} aria-label={pick(language, `Ouvrir ${alert.symbol} dans Focus`, `Open ${alert.symbol} in Focus`)}>
                         <ArrowRight size={15} />
                       </Link>
                     ) : null}
@@ -658,14 +607,14 @@ export function TerminalClient() {
                   );
                 })
               ) : (
-                <div className={"anatole-analysis_emptyInline__"}>
+                <div className={analysisClass("emptyInline")}>
                   {words.no_major_anomaly}
                 </div>
               )}
             </div>
           </section>
 
-          <details className={`panel ${"anatole-analysis_terminalDetails__"}`}>
+          <details className={`panel ${analysisClass("terminalDetails")}`}>
             <summary>
               <span>
                 <Gauge size={18} />
@@ -674,17 +623,17 @@ export function TerminalClient() {
               <small>{words.components_leaders_pressure}</small>
             </summary>
 
-            <div className={"anatole-analysis_terminalDetailsBody__"}>
-              <section className={"anatole-analysis_componentGrid__"}>
+            <div className={analysisClass("terminalDetailsBody")}>
+              <section className={analysisClass("componentGrid")}>
                 {snapshot.components.map((rawComponent) => {
                   const component = componentCopy(rawComponent, language);
                   return (
-                  <article className={"anatole-analysis_componentCard__"} key={component.key}>
-                    <div className={"anatole-analysis_componentTop__"}>
+                  <article className={analysisClass("componentCard")} key={component.key}>
+                    <div className={analysisClass("componentTop")}>
                       <span>{component.label}</span>
                       <strong>{component.score?.toFixed(0) ?? "N/D"}</strong>
                     </div>
-                    {component.score != null ? <div className={"anatole-analysis_componentTrack__"} data-testid={`terminal-component-score-${component.key}`}>
+                    {component.score != null ? <div className={analysisClass("componentTrack")} data-testid={`terminal-component-score-${component.key}`}>
                       <span style={{ width: `${component.score}%` }} />
                     </div> : null}
                     <b>{component.value}</b>
@@ -694,7 +643,7 @@ export function TerminalClient() {
                 })}
               </section>
 
-              <section className={"anatole-analysis_terminalColumns__"}>
+              <section className={analysisClass("terminalColumns")}>
                 <RankingTable
                   title={words.anatole_score_leaders}
                   items={snapshot.leaders}
@@ -709,32 +658,32 @@ export function TerminalClient() {
                 />
               </section>
 
-              <section className={"anatole-analysis_kpiGrid__"}>
-                <article className={"anatole-analysis_notice__"}>
+              <section className={analysisClass("kpiGrid")}>
+                <article className={analysisClass("notice")}>
                   <strong>Leadership</strong><br />
                   {pick(language, `${strongestSector?.sector ?? "N/D"} domine avec un score de ${strongestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`, `${strongestSector?.sector ?? "N/D"} leads with a score of ${strongestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`)}
                 </article>
-                <article className={"anatole-analysis_notice__"}>
+                <article className={analysisClass("notice")}>
                   <strong>{words.weakness}</strong><br />
                   {pick(language, `${weakestSector?.sector ?? "N/D"} ferme la marche à ${weakestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`, `${weakestSector?.sector ?? "N/D"} trails at ${weakestSector?.leadership_score?.toFixed(0) ?? "N/D"}/100.`)}
                 </article>
-                <article className={"anatole-analysis_notice__"}>
+                <article className={analysisClass("notice")}>
                   <strong>{words.average_momentum}</strong><br />
-                  {words.cross_sectional_20} {snapshot.average_momentum_20d == null ? "N/D" : formatPercent(snapshot.average_momentum_20d, 2, language)}.
+                  {words.cross_sectional_20} {snapshot.average_momentum_20d == null ? "N/D" : formatPercent(snapshot.average_momentum_20d, language)}.
                 </article>
-                <article className={"anatole-analysis_notice__"}>
+                <article className={analysisClass("notice")}>
                   <strong>{words.refresh}</strong><br />
                   {words.calculation_generated_at} {generatedAt}. {refreshing ? words.refresh_in_progress : words.monitoring_active}
                 </article>
               </section>
 
-              <footer className={"anatole-analysis_methodology__"}>
+              <footer className={analysisClass("methodology")}>
                 {language === "fr" ? snapshot.methodology : "The regime combines market breadth, moving-average position, average Anatole score, cross-sectional momentum, and weighted change. Radar items are research signals, not buy or sell recommendations."}
                 <button
                   type="button"
-                  className={"anatole-analysis_secondaryLink__"}
+                  className={analysisClass("secondaryLink")}
                   disabled={refreshing}
-                  onClick={() => void load(true)}
+                  onClick={retry}
                 >
                   <RefreshCw size={13} /> {refreshing ? words.refreshing : words.refresh_1}
                 </button>
@@ -743,11 +692,11 @@ export function TerminalClient() {
           </details>
         </>
       ) : (
-        <section className={`panel ${"anatole-analysis_loadingPanel__"}`}>
-          <div className={"anatole-analysis_loadingCopy__"}>
+        <section className={`panel ${analysisClass("loadingPanel")}`}>
+          <div className={analysisClass("loadingCopy")}>
             <Zap size={30} />
-            <strong>{words.pro_terminal_did}</strong>
-            <button type="button" className={"anatole-analysis_compareButton__"} onClick={() => void load(false)}>
+            <strong>{words.pro_terminal_is}</strong>
+            <button type="button" className={analysisClass("compareButton")} onClick={retry}>
               {words.try_again}
             </button>
           </div>

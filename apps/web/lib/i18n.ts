@@ -36,6 +36,7 @@ const NAV_ENGLISH: Record<string, string> = {
   "Analyse": "Analysis",
   "Comparateur": "Comparator",
   "Psychologie": "Psychology",
+  "Psychologie & Terminal Pro": "Psychology & Terminal Pro",
   "Mon espace": "My workspace",
   "Portefeuille": "Portfolio",
   "Alertes": "Alerts",
@@ -288,4 +289,13 @@ export function observationText({ value, language, stale, source, timestamps = t
     ].filter(Boolean).join(" "),
   ];
   return parts.filter(Boolean).join(" · ");
+}
+
+export function sentimentLabel(value: string, language: AnatoleLanguage) {
+  if (language === "fr") return value;
+  return ({
+    "Peur extrême": "Extreme fear", Peur: "Fear", Neutre: "Neutral",
+    Confiance: "Confidence", "Confiance extrême": "Extreme confidence",
+    Euphorique: "Euphoric", Optimiste: "Optimistic", Prudent: "Cautious", Craintif: "Fearful",
+  } as Record<string, string>)[value] ?? "N/A";
 }

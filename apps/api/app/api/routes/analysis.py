@@ -1,10 +1,10 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.services.research_comparison import Comparison, comparison, containing_funds
 from app.services.native_history import SYMBOL, Window, native_history
 
 from app.schemas.analysis import CompareRequest, ComparisonSnapshot, TerminalSnapshot
-from app.services.analysis import analysis_service
+from app.services.analysis import TerminalUnavailable, analysis_service
 
 
 router = APIRouter()
@@ -24,8 +24,16 @@ async def compare(request: CompareRequest) -> ComparisonSnapshot:
     response_model=TerminalSnapshot,
     summary="TSX 60 professional market regime and opportunity radar",
 )
-async def terminal() -> TerminalSnapshot:
-    return await analysis_service.terminal()
+async def terminal(response: Response) -> TerminalSnapshot:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await analysis_service.terminal()
+    except TerminalUnavailable as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Terminal Pro temporairement indisponible.",
+            headers={"Cache-Control": "no-store"},
+        ) from error
 
 
 @router.get("/native-history", summary="Source-native observations with exchange session dates")

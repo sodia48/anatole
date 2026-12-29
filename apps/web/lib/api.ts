@@ -102,7 +102,6 @@ const PUBLIC_API_STALE_RACE_MS = 650;
 
 function publicStaleTtlMs(path: string): number {
   if (path.startsWith("/api/v1/market/cockpit")) return 5 * 60_000;
-  if (path.startsWith("/api/v1/discovery/psychology")) return 30 * 60_000;
   if (path.startsWith("/api/v1/discovery/news")) return 2 * 60 * 60_000;
   if (path.startsWith("/api/v1/discovery/calendar")) return 6 * 60 * 60_000;
   if (path.startsWith("/api/v1/discovery/etfs")) return 24 * 60 * 60_000;
@@ -110,7 +109,6 @@ function publicStaleTtlMs(path: string): number {
   if (path.startsWith("/api/v1/discovery/ipo")) return 24 * 60 * 60_000;
   if (path.startsWith("/api/v1/discovery/insiders")) return 2 * 60 * 60_000;
   if (path.startsWith("/api/v1/discovery/institutions")) return 12 * 60 * 60_000;
-  if (path.startsWith("/api/v1/analysis/terminal")) return 5 * 60_000;
   return 0;
 }
 
@@ -162,7 +160,6 @@ function publicFreshTtlMs(path: string): number {
   if (path.startsWith("/api/v1/market/cockpit")) {
     return path.includes("universe=composite") || path.includes("universe=tsxv") ? 25_000 : 8_000;
   }
-  if (path.startsWith("/api/v1/discovery/psychology")) return 20_000;
   if (path.startsWith("/api/v1/discovery/news")) return 60_000;
   if (path.startsWith("/api/v1/discovery/calendar")) return 60_000;
   if (path.startsWith("/api/v1/discovery/earnings-calendar")) return 0;
@@ -173,7 +170,6 @@ function publicFreshTtlMs(path: string): number {
   if (path.startsWith("/api/v1/discovery/ipo")) return 120_000;
   if (path.startsWith("/api/v1/discovery/insiders")) return 90_000;
   if (path.startsWith("/api/v1/discovery/institutions")) return 120_000;
-  if (path.startsWith("/api/v1/analysis/terminal")) return 10_000;
   return 0;
 }
 
@@ -261,6 +257,8 @@ async function apiNetworkRequest<T>(
     signal,
     timeoutMs,
     idempotent,
+    ...(path === "/api/v1/discovery/psychology" || path === "/api/v1/analysis/terminal"
+      ? { allowStale: false, retries: 0 } : {}),
   });
 
   if (!response.ok) {

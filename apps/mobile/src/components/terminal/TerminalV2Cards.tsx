@@ -2,7 +2,8 @@ import { router, type Href } from "expo-router";
 import { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
-import { percentOrNd, valueOrNd } from "@/src/components/focus/format";
+import { valueOrNd } from "@/src/components/focus/format";
+import { readingPercent, readingValue, timestampLabel } from "../psychology/readingFormat";
 import type { TerminalSnapshot } from "@/src/lib/api/types";
 import { useLocale } from "@/src/lib/i18n";
 import { colors, radius, spacing, typography } from "@/src/theme/tokens";
@@ -18,7 +19,7 @@ function metric(label: string, value: string) {
 export function HorizonCards({ snapshot }: { snapshot: TerminalSnapshot }) {
   useMobileTheme();
   const { language, pick } = useLocale();
-  return <View style={styles.card} testID="terminal-horizons"><View style={styles.heading}><Text style={styles.eyebrow}>MULTI-HORIZON</Text><Text style={styles.meta}>{pick(`Couverture ${snapshot.data_quality.real_symbols}/${snapshot.data_quality.expected_symbols} · Historique ${snapshot.data_quality.history_symbols}/${snapshot.data_quality.expected_symbols}`, `Coverage ${snapshot.data_quality.real_symbols}/${snapshot.data_quality.expected_symbols} · History ${snapshot.data_quality.history_symbols}/${snapshot.data_quality.expected_symbols}`)}</Text></View><View style={styles.grid}>{snapshot.regime_horizons.map((item) => <View key={item.key} style={styles.horizon}><Text style={styles.meta}>{item.label}</Text><Text style={styles.title}>{item.regime ?? "N/D"}</Text><Text style={styles.score}>{item.score == null ? "N/D" : `${item.score.toFixed(0)}/100`}</Text><Text style={styles.meta}>{percentOrNd(item.change_percent, language)}</Text></View>)}</View>{snapshot.data_quality.warnings.map((warning) => <Text key={warning} style={styles.warning}>{warning}</Text>)}</View>;
+  return <View style={styles.card} testID="terminal-horizons"><View style={styles.heading}><Text style={styles.eyebrow}>MULTI-HORIZON</Text><Text style={styles.meta}>{pick(`Couverture ${snapshot.data_quality.real_symbols}/${snapshot.data_quality.expected_symbols} · Historique ${snapshot.data_quality.history_symbols}/${snapshot.data_quality.expected_symbols}`, `Coverage ${snapshot.data_quality.real_symbols}/${snapshot.data_quality.expected_symbols} · History ${snapshot.data_quality.history_symbols}/${snapshot.data_quality.expected_symbols}`)}</Text></View><View style={styles.grid}>{snapshot.regime_horizons.map((item) => <View key={item.key} style={styles.horizon}><Text style={styles.meta}>{item.label}</Text><Text style={styles.title}>{item.regime ?? "N/D"}</Text><Text style={styles.score}>{item.score == null ? "N/D" : `${readingValue(item.score, language)}/100`}</Text><Text style={styles.meta}>{readingPercent(item.change_percent, language)}</Text></View>)}</View>{snapshot.data_quality.warnings.map((warning) => <Text key={warning} style={styles.warning}>{warning}</Text>)}</View>;
 }
 
 export function PulseCard({ snapshot, range, onRange }: { snapshot: TerminalSnapshot; range: PulseRange; onRange: (range: PulseRange) => void }) {
@@ -45,12 +46,12 @@ export function BreadthCard({ snapshot }: { snapshot: TerminalSnapshot }) {
   const { language, pick } = useLocale(); const data = snapshot.breadth_pro;
   return <View style={styles.card} testID="terminal-breadth-pro"><Text style={styles.eyebrow}>BREADTH PRO</Text><View style={styles.grid}>{[
     metric(pick("Hausses / baisses", "Advancers / decliners"), `${data.advancers ?? "N/D"} / ${data.decliners ?? "N/D"}`),
-    metric("MM20 / MM50 / MM200", `${valueOrNd(data.above_sma20_percent, 0, language)} / ${valueOrNd(data.above_sma50_percent, 0, language)} / ${valueOrNd(data.above_sma200_percent, 0, language)} %`),
+    metric("MM20 / MM50 / MM200", [data.above_sma20_percent, data.above_sma50_percent, data.above_sma200_percent].map((value) => readingPercent(value, language)).join(" / ")),
     metric(pick("Hauts / bas 52S", "52W highs / lows"), `${data.new_highs_52w ?? "N/D"} / ${data.new_lows_52w ?? "N/D"}`),
-    metric(pick("Couverture 52S", "52W coverage"), `${data.high_low_52w_eligible_symbols} · ${valueOrNd(data.high_low_52w_coverage_percent, 0, language)} %`),
+    metric(pick("Couverture 52S", "52W coverage"), `${data.high_low_52w_eligible_symbols} · ${readingPercent(data.high_low_52w_coverage_percent, language)}`),
     metric(pick("Volume titres positifs", "Positive-session volume"), valueOrNd(data.up_volume, 0, language)),
     metric(pick("Volume titres négatifs", "Negative-session volume"), valueOrNd(data.down_volume, 0, language)),
-    metric(pick("Écart concentration", "Concentration spread"), `${valueOrNd(data.concentration_spread_percent_points, 2, language)} pts`),
+    metric(pick("Écart concentration", "Concentration spread"), readingValue(data.concentration_spread_percent_points, language, "pp")),
   ]}</View>{data.divergence.active ? <Text style={styles.warning}>{data.divergence.title} · {data.divergence.explanation}</Text> : null}</View>;
 }
 
@@ -64,17 +65,20 @@ export function RotationCard({ snapshot }: { snapshot: TerminalSnapshot }) {
   return <View style={styles.card} testID="terminal-rotation-matrix"><Text style={styles.eyebrow}>ROTATION 2.0</Text><Text style={styles.meta}>{pick("Rotation quantitative observée — pas des flux institutionnels", "Observed quantitative rotation — not institutional flows")}</Text><Svg height={height} viewBox={`0 0 ${width} ${height}`} width="100%"><Rect fill="rgba(255,74,104,.05)" height={height / 2} width={width / 2} x="0" y={height / 2} /><Rect fill="rgba(32,202,163,.06)" height={height / 2} width={width / 2} x={width / 2} y="0" /><Line stroke={colors.borderStrong} x1={width / 2} x2={width / 2} y1="0" y2={height} /><Line stroke={colors.borderStrong} x1="0" x2={width} y1={height / 2} y2={height / 2} />{drawable.map((item) => { const cx=scale(item.x!), cy=height-scale(item.y!); const hasPrevious=item.previous_x != null && item.previous_y != null; return <G key={item.sector} onPress={() => router.push({ pathname: "/(tabs)/markets", params: { universe: "tsx60", sector: item.sector } } as Href)} testID={`terminal-rotation-${item.sector}`}>{hasPrevious ? <Line stroke={colors.textMuted} testID={`terminal-rotation-path-${item.sector}`} x1={scale(item.previous_x!)} x2={cx} y1={height-scale(item.previous_y!)} y2={cy} /> : null}<Circle cx={cx} cy={cy} fill={colors.primary} r={Math.max(8, Math.min(19, 6 + item.member_count))} testID={`terminal-rotation-bubble-${item.sector}`} /><SvgText fill="#fff" fontSize="8" textAnchor="middle" x={cx} y={cy - 13}>{item.sector.slice(0, 16)}</SvgText></G>; })}</Svg>{unavailable.map((item) => <Text key={item.sector} style={styles.meta} testID={`terminal-rotation-unavailable-${item.sector}`}>{item.sector} — {pick("données insuffisantes", "insufficient data")} · N/D</Text>)}</View>;
 }
 
-export function DriversCard({ snapshot }: { snapshot: TerminalSnapshot }) {
+export function DriversCard({ snapshot, previous = false }: { snapshot: TerminalSnapshot; previous?: boolean }) {
   useMobileTheme();
   const { language, pick } = useLocale();
-  const statusLabel = (status: "available" | "stale" | "unavailable") => status === "available" ? pick("À jour", "Up to date") : status === "stale" ? pick("Dernières données", "Latest available") : pick("Indisponible", "Unavailable");
-  return <View style={styles.card} testID="terminal-drivers"><Text style={styles.eyebrow}>{pick("DRIVERS DU MARCHÉ CANADIEN", "CANADIAN MARKET DRIVERS")}</Text><View style={styles.grid}>{snapshot.market_drivers.map((item) => <View key={item.key} style={styles.metric} testID={`terminal-driver-${item.key}`}><View style={styles.driverHeading}><Text style={styles.title}>{item.label}</Text><Text style={[styles.status, item.status === "stale" && styles.statusStale, item.status === "unavailable" && styles.statusUnavailable]} testID={`terminal-driver-status-${item.key}`}>{statusLabel(item.status)}</Text></View><Text style={styles.metricValue}>{item.value == null ? "N/D" : `${valueOrNd(item.value, 3, language)} ${item.unit}`}</Text><Text style={styles.score}>{item.change_5d == null ? "N/D" : `${valueOrNd(item.change_5d, 2, language)} ${item.change_unit} / 5J`}</Text><Text style={styles.meta}>{item.relationship_label ?? pick("Corrélation N/D", "Correlation N/A")}</Text></View>)}</View></View>;
+  const stale = previous || snapshot.stale;
+  const statusLabel = (status: "available" | "stale" | "unavailable") => status === "unavailable"
+    ? pick("Indisponible", "Unavailable")
+    : stale || status === "stale" ? pick("Dernières données", "Latest available") : pick("À jour", "Up to date");
+  return <View style={styles.card} testID="terminal-drivers"><Text style={styles.eyebrow}>{pick("DRIVERS DU MARCHÉ CANADIEN", "CANADIAN MARKET DRIVERS")}</Text><View style={styles.grid}>{snapshot.market_drivers.map((item) => <View key={item.key} style={styles.metric} testID={`terminal-driver-${item.key}`}><View style={styles.driverHeading}><Text style={styles.title}>{item.label}</Text><Text style={[styles.status, (item.status === "stale" || stale) && styles.statusStale, item.status === "unavailable" && styles.statusUnavailable]} testID={`terminal-driver-status-${item.key}`}>{statusLabel(item.status)}</Text></View><Text style={styles.metricValue}>{readingValue(item.value, language, item.unit)}</Text><Text style={styles.score}>{item.change_5d == null ? pick("N/D", "N/A") : `${readingValue(item.change_5d, language, item.change_unit)} / ${pick("5J", "5D")}`}</Text><Text style={styles.meta}>{timestampLabel(item.as_of, language)}</Text><Text style={styles.meta}>{item.relationship_label ?? pick("Corrélation N/D", "Correlation N/A")}</Text></View>)}</View></View>;
 }
 
 export function AnomaliesCard({ snapshot }: { snapshot: TerminalSnapshot }) {
   useMobileTheme();
-  const { pick } = useLocale();
-  return <View style={styles.card} testID="terminal-anomalies"><Text style={styles.eyebrow}>ANOMALY ENGINE</Text><Text style={styles.meta}>{pick("Rareté statistique, pas probabilité de hausse", "Statistical rarity, not upside probability")}</Text>{snapshot.anomalies.map((item) => <Pressable accessibilityRole="button" key={item.id} onPress={() => item.symbol && router.push({ pathname: "/stock/[ticker]", params: { ticker: item.symbol } })} style={styles.row} testID={`terminal-anomaly-${item.id}`}><View style={styles.rowText}><Text style={styles.title}>{item.title}</Text><Text style={styles.meta}>{item.detail}</Text></View><Text style={styles.score}>{item.rarity_score.toFixed(0)}/100</Text></Pressable>)}</View>;
+  const { language, pick } = useLocale();
+  return <View style={styles.card} testID="terminal-anomalies"><Text style={styles.eyebrow}>ANOMALY ENGINE</Text><Text style={styles.meta}>{pick("Rareté statistique, pas probabilité de hausse", "Statistical rarity, not upside probability")}</Text>{snapshot.anomalies.map((item) => <Pressable accessibilityRole="button" key={item.id} onPress={() => item.symbol && router.push({ pathname: "/stock/[ticker]", params: { ticker: item.symbol } })} style={styles.row} testID={`terminal-anomaly-${item.id}`}><View style={styles.rowText}><Text style={styles.title}>{item.title}</Text><Text style={styles.meta}>{item.detail}</Text></View><Text style={styles.score}>{readingValue(item.rarity_score, language)}/100</Text></Pressable>)}</View>;
 }
 
 const styles = createThemedStyles((colors) => ({

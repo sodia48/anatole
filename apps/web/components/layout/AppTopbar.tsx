@@ -13,9 +13,7 @@ const titles: Array<[string, string]> = [
   ["/actualites", "Actualités officielles"],
   ["/calendrier", "Calendrier économique"],
   ["/etf", "Fonds"],
-  ["/psychologie", "Psychologie du marché"],
   ["/comparateur", "Comparateur"],
-  ["/terminal", "Terminal Pro"],
   ["/watchlist", "Watchlist"],
   ["/parametres", "Compte & paramètres"],
   ["/roadmap", "Migration Anatole"],
@@ -24,7 +22,8 @@ const titles: Array<[string, string]> = [
 export function AppTopbar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const pathname = usePathname();
   const { preferences } = usePreferences();
-  const title = pathname.startsWith("/etf") && preferences.language === "en" ? "Funds" : titles.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "Anatole";
+  const combined = pathname === "/psychologie" || pathname === "/terminal";
+  const title = combined ? (preferences.language === "fr" ? "Psychologie & Terminal Pro" : "Psychology & Terminal Pro") : pathname.startsWith("/etf") && preferences.language === "en" ? "Funds" : titles.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "Anatole";
 
   return (
     <header className="app-topbar">
@@ -34,7 +33,7 @@ export function AppTopbar({ onOpenSearch }: { onOpenSearch: () => void }) {
       </div>
       <div className="topbar-actions">
         <ApiStatus />
-        <span className="universe-pill">{pathname.startsWith("/cockpit") ? "TSX 60 / Composite" : "TSX 60"}</span>
+        <span className="universe-pill">{pathname.startsWith("/cockpit") || pathname === "/psychologie" ? "TSX 60 / Composite" : "TSX 60"}</span>
         <button className="search-trigger" type="button" onClick={onOpenSearch}>
           <Search size={17} />
           <span>Rechercher un titre ou une section</span>

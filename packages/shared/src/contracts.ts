@@ -105,6 +105,7 @@ export type TerminalRadarItem = TerminalOpportunity & {
   source: string; delayed: boolean; anomaly_types: TerminalAnomalyType[];
 };
 export type TerminalSnapshot = {
+  stale?: boolean;
   schema_version: 2; universe: string; regime: TerminalRegime | null; regime_score: number | null; risk_level: TerminalRisk | null;
   weighted_change_percent: number | null; advance_ratio: number | null; average_anatole_score: number | null;
   average_momentum_20d: number | null; above_sma20_percent: number | null; above_sma50_percent: number | null;
@@ -118,6 +119,8 @@ export type TerminalSnapshot = {
 
 export type PsychologyComponent = { key: string; label: string; score: number; description: string };
 export type PsychologySnapshot = {
+  stale?: boolean; stale_reason?: "refreshing" | "unavailable" | null;
+  index_session?: string | null; breadth_session?: string | null;
   score: number; label: string; change_20d: number; change_50d: number; volatility_20d: number;
   advance_ratio: number; components: PsychologyComponent[]; generated_at: string; refresh_after_seconds: number; source: string;
 };

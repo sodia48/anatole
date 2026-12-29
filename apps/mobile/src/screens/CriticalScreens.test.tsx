@@ -2,6 +2,7 @@ import { render, userEvent, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import MarketsScreen from "@/app/(tabs)/markets";
+import MoreScreen from "@/app/(tabs)/more";
 import PortfolioScreen from "@/app/(tabs)/portfolio";
 import TodayScreen from "@/app/(tabs)/today";
 import NotificationsScreen from "@/app/notifications";
@@ -11,7 +12,7 @@ import WatchlistScreen from "@/app/watchlist";
 import { marketApi } from "@/src/lib/api/market";
 import { workspaceApi } from "@/src/lib/api/workspace";
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({ ticker: "RY" }) }));
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => true, addListener: () => () => undefined }), router: { push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({ ticker: "RY" }) }));
 let mockLanguage = "fr";
 jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: mockLanguage, pick: (fr: string,en: string) => mockLanguage === "fr" ? fr : en, t: (key: string) => key }) }));
 jest.mock("@/src/components/ChartWebView", () => {
@@ -136,19 +137,37 @@ describe("critical native screens", () => {
     }
   }, 30000);
 
-  it("opens the active Screener, Terminal and Psychology routes from Markets", async () => {
+  it("opens Screener and a single psychology-first entry from Markets", async () => {
     jest.mocked(router.push).mockClear();
     const view = await render(<MarketsScreen />);
     const user = userEvent.setup();
     await user.press(view.getByText("Screener"));
     expect(router.push).toHaveBeenCalledWith("/screener");
-    await user.press(view.getByText("Terminal Pro"));
-    expect(router.push).toHaveBeenCalledWith("/terminal");
-    await user.press(view.getByText("Psychologie"));
+    expect(view.queryByText("Terminal Pro")).toBeNull();
+    expect(view.queryByText("Psychologie")).toBeNull();
+    await user.press(view.getByText("Psychologie & Terminal Pro"));
+    expect(router.push).not.toHaveBeenCalledWith("/terminal");
     expect(router.push).toHaveBeenCalledWith("/psychology");
     expect(view.queryByText("Bientôt sur mobile. La migration utilisera le même backend que le web.")).toBeNull();
     await view.unmount();
   }, 30_000);
+
+  it("exposes one combined English entry in More and opens psychology first", async () => {
+    mockLanguage = "en";
+    try {
+      jest.mocked(router.push).mockClear();
+      const view = await render(<MoreScreen />);
+      const user = userEvent.setup();
+      expect(view.queryByText("Terminal Pro")).toBeNull();
+      expect(view.queryByText("Psychology")).toBeNull();
+      await user.press(view.getByText("Psychology & Terminal Pro"));
+      expect(router.push).toHaveBeenCalledTimes(1);
+      expect(router.push).toHaveBeenCalledWith("/psychology");
+      await view.unmount();
+    } finally {
+      mockLanguage = "fr";
+    }
+  });
 
   it("renders the native Focus shell with its specialized chart", async () => {
     const view = await render(<StockDetailScreen />);

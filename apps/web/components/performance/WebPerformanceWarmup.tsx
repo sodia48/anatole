@@ -10,9 +10,7 @@ import {
   getEarningsCalendarSnapshot,
   getEtfDirectory,
   getNewsSnapshot,
-  getPsychologySnapshot,
   getScreenerSnapshot,
-  getTerminalSnapshot,
 } from "@/lib/api";
 import { prewarmPortfolio } from "@/lib/portfolio-prefetch";
 
@@ -62,7 +60,7 @@ export function WebPerformanceWarmup() {
   const language = preferences.language;
 
   useEffect(() => {
-    if (!backgroundWarmupAllowed()) return;
+    if (!backgroundWarmupAllowed() || pathname === "/psychologie" || pathname === "/terminal") return;
     // The observatory already requests its own charts. Do not issue unrelated
     // snapshots or prefetch a private portfolio while reading public data.
     if (pathname === "/canada/observatoire" || pathname === "/taux-obligations/marches") return;
@@ -77,8 +75,6 @@ export function WebPerformanceWarmup() {
 
     const today = pathname === "/aujourdhui";
     const cockpit = pathname === "/cockpit";
-    const terminal = pathname === "/terminal";
-    const psychology = pathname === "/psychologie";
     const news = pathname === "/actualites";
     const calendar = pathname === "/calendrier";
     const screener = pathname === "/screener";
@@ -111,7 +107,6 @@ export function WebPerformanceWarmup() {
       timers.push(
         scheduleWarmup(900, () => [
           ...(cockpit ? [] : [getCockpitSnapshot("composite")]),
-          ...(psychology ? [] : [getPsychologySnapshot()]),
         ]),
       );
 
@@ -124,7 +119,6 @@ export function WebPerformanceWarmup() {
 
       timers.push(
         scheduleWarmup(3_500, () => [
-          ...(terminal ? [] : [getTerminalSnapshot()]),
           ...(cockpit ? [] : [getCockpitSnapshot("tsx60")]),
         ]),
       );

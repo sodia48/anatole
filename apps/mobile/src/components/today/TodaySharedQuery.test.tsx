@@ -8,7 +8,7 @@ import { TodayIntelligenceScreen } from "./TodayIntelligenceScreen";
 
 let appStateHandler: ((state: string) => void) | undefined;
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => true, addListener: () => () => undefined }), router: { push: jest.fn() } }));
 jest.mock("@/src/lib/i18n", () => ({
   useLocale: () => ({ language: "fr", pick: (fr: string) => fr, t: (key: string) => key }),
 }));

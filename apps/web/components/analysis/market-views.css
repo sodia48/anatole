@@ -1,0 +1,36 @@
+.market-views, .sentiment-view, .sentiment-grid {display:grid; gap:14px; min-width:0}
+.market-views {grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; width:min(100%,490px); padding:4px; background:var(--panel-soft,rgba(115,146,169,.12)); border-radius:16px}
+.market-views a {display:grid; place-items:center; min-height:44px; padding:4px; text-align:center; font-size:clamp(12px,2vw,14px); font-weight:650; line-height:1.2; color:inherit; border-radius:12px}
+.market-views [aria-current], .sentiment-retry button {background:#10576b; color:white}
+.market-views a:focus-visible, .sentiment-retry button:focus-visible {outline:3px solid #2487dc; outline-offset:2px}
+.sentiment-view {font-variant-numeric:tabular-nums; padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.sentiment-view .panel {min-width:0; padding:clamp(16px,3vw,28px)}
+.sentiment-view :is(h1,h2,p) {margin:0 0 8px; text-wrap:balance}
+.sentiment-view h1 {font-size:clamp(23px,3.4vw,36px); line-height:1.15; margin:8px 0 16px}
+.sentiment-view h2 {font-size:19px}
+.sentiment-view p, .sentiment-view small {color:var(--text-secondary); font-size:14px; line-height:1.4}
+.sentiment-hero {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; background-image:linear-gradient(105deg,transparent 25%,rgba(23,166,149,.1))}
+.sentiment-value strong {font-size:clamp(46px,7vw,72px); line-height:1; letter-spacing:-.04em}
+.sentiment-value b {display:block; margin-top:8px; font-size:18px}
+.sentiment-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+.sentiment-grid .panel {display:grid; grid-template-rows:1fr auto 1fr; gap:8px; align-items:end}
+.sentiment-grid strong {font-size:clamp(17px,2.4vw,26px); overflow-wrap:anywhere}
+.sentiment-grid small:last-child {align-self:start; font-size:12px}
+.sentiment-factors>div {display:grid; align-items:center; grid-template-columns:minmax(115px,1fr) 2fr 52px; gap:10px; padding:14px 0; border-bottom:1px solid var(--border,rgba(128,147,158,.25))}
+.sentiment-factors small {display:block; font-size:12px; margin-top:4px}
+.sentiment-factors b {text-align:right}
+.sentiment-factors .component-track {height:7px; background:rgba(128,147,158,.24); border-radius:5px}
+.sentiment-factors i {display:block; height:100%; border-radius:5px; background:#218b90}
+.sentiment-retry button {padding:12px 18px; border:0; border-radius:10px}
+#rotation,#terminal-alerts,#terminal-radar {scroll-margin-block-start:105px}
+@media(max-width:760px){
+  .sentiment-grid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+  .sentiment-grid .panel {padding:12px}
+  .sentiment-hero {align-items:start; flex-direction:column}
+  .sentiment-value {width:100%}
+  .sentiment-value b {font-size:16px}
+  .sentiment-factors>div {grid-template-columns:minmax(108px,1.5fr) 1fr 44px; font-size:14px}
+}
+.market-layers summary {cursor:pointer; min-height:44px; padding:12px; font-weight:650}
+.market-layers[open]>section {margin:8px; min-width:0}
+@media(max-width:420px){.market-views {grid-template-columns:repeat(2,minmax(0,1fr))}}

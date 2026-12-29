@@ -108,7 +108,6 @@ function cacheKey(url: string): string {
 
 const PERSISTENT_PUBLIC_CACHE_PREFIXES = [
   "/api/anatole/api/v1/market/cockpit",
-  "/api/anatole/api/v1/discovery/psychology",
   "/api/anatole/api/v1/discovery/news",
   "/api/anatole/api/v1/discovery/calendar",
   "/api/anatole/api/v1/discovery/earnings-calendar",
@@ -117,7 +116,6 @@ const PERSISTENT_PUBLIC_CACHE_PREFIXES = [
   "/api/anatole/api/v1/discovery/ipo",
   "/api/anatole/api/v1/discovery/insiders",
   "/api/anatole/api/v1/canada/overview",
-  "/api/anatole/api/v1/analysis/terminal",
   "/api/anatole/api/v1/stocks/",
 ];
 
@@ -288,7 +286,7 @@ export async function resilientFetch(
       if (!RETRYABLE_STATUSES.has(response.status) || attempt === retries) {
         const durationMs = Math.round((performance.now?.() ?? Date.now()) - startedAt);
         if (response.ok) {
-          if (method === "GET") void storeLastGood(response, url, id);
+          if (method === "GET" && allowStale !== false) void storeLastGood(response, url, id);
           saveTrace({
             requestId: response.headers.get("X-Request-ID") ?? id,
             url,

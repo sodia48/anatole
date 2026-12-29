@@ -14,7 +14,7 @@ from app.schemas.workspace import (
     AssistantSource,
     PortfolioAnalyzeRequest,
 )
-from app.services.analysis import analysis_service
+from app.services.analysis import TerminalUnavailable, analysis_service
 from app.services.advisor import advisor_service
 from app.services.data_quality import data_quality_service
 from app.services.market_data import market_data_service
@@ -77,8 +77,11 @@ def _tone(value: float) -> str:
 
 class AssistantService:
     async def _market(self) -> AssistantResponse:
-        snapshot = await analysis_service.terminal()
-        if snapshot.regime is None or snapshot.regime_score is None or snapshot.risk_level is None or snapshot.advance_ratio is None or snapshot.above_sma50_percent is None:
+        try:
+            snapshot = await analysis_service.terminal()
+        except TerminalUnavailable:
+            return self._insufficient("market", "Lecture du marché canadien")
+        if snapshot.stale or snapshot.regime is None or snapshot.regime_score is None or snapshot.risk_level is None or snapshot.advance_ratio is None or snapshot.above_sma50_percent is None:
             return self._insufficient("market", "Lecture du marché canadien")
         leading = snapshot.sectors[:3]
         signals = snapshot.opportunities[:3]

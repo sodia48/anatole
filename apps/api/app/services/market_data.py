@@ -28,10 +28,12 @@ logger = logging.getLogger(__name__)
 
 class NativeBars(list[Candle]):
     """Exact native bars keep the observed metadata, never a currency default."""
-    __slots__ = ("meta",)
+    __slots__ = ("meta", "retrieved_at", "market_time")
 
-    def __init__(self, candles, meta):
+    def __init__(self, candles, meta, *, retrieved_at: float | None = None):
         super().__init__(candles)
+        self.retrieved_at = retrieved_at
+        self.market_time = meta.get("regularMarketTime")
         self.meta = {key: meta.get(key) for key in (
             "symbol", "currency", "instrumentType", "exchangeTimezoneName",
             "exchangeName", "dataGranularity",
@@ -242,6 +244,10 @@ class YahooProvider:
         results = payload.get("chart", {}).get("result") or []
         if not results:
             raise RuntimeError("Yahoo chart payload is empty")
+        if symbol == "^GSPTSE" and interval == "1d":
+            # Keep the original acquisition time across cache hits. A daily
+            # bar's own timestamp can be the opening time, even at the close.
+            return {**results[0], "_retrieved_at": datetime.now(UTC).timestamp()}
         return results[0]
 
     async def chart(
@@ -336,7 +342,7 @@ class YahooProvider:
         if not normalize_symbol:
             # Exact-symbol callers compare source-native listing prices. Do not
             # convert a Nasdaq USD series to CAD before labeling its range USD.
-            return NativeBars(output, meta)
+            return NativeBars(output, meta, retrieved_at=result.get("_retrieved_at"))
         return await currency_conversion_service.candles_to_cad(
             symbol,
             native_currency,

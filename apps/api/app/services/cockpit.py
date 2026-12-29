@@ -349,7 +349,7 @@ class CockpitService:
                 error,
             )
 
-    def _schedule_tsx60_refresh(self) -> None:
+    def _schedule_tsx60_refresh(self) -> asyncio.Task[CockpitSnapshot]:
         if (
             self._tsx60_refresh_task is None
             or self._tsx60_refresh_task.done()
@@ -360,6 +360,7 @@ class CockpitService:
             self._tsx60_refresh_task.add_done_callback(
                 lambda task: self._observe_background_refresh(task, "tsx60")
             )
+        return self._tsx60_refresh_task
 
     async def _refresh_tsx60(self) -> CockpitSnapshot:
         async with self._lock:
@@ -383,13 +384,16 @@ class CockpitService:
             self._cached_at = monotonic()
             return snapshot
 
-    async def get_tsx60(self) -> CockpitSnapshot:
+    async def get_tsx60(self, *, wait_for_refresh: bool = False) -> CockpitSnapshot:
         now = monotonic()
         if (
             self._cached is not None
             and now - self._cached_at < self.cache_ttl_seconds
         ):
             return self._cached
+        if wait_for_refresh:
+            # Psychology cannot calculate from the stale-while-revalidate copy.
+            return await asyncio.shield(self._schedule_tsx60_refresh())
         if self._cached is not None:
             self._schedule_tsx60_refresh()
             return _fallback(self._cached)
