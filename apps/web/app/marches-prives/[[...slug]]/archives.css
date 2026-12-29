@@ -33,3 +33,11 @@ html:not([data-language="en"]) :is(.pm-records,.pm-archive-link a):lang(en) { di
 html[data-archive-pending] .pm-records { visibility: hidden; }
 .pm-records nav a { min-height: 44px; box-sizing: border-box; }
 .pm-records nav { gap: 2px 18px; }
+
+@media (max-width: 480px) {
+  .pm-records nav.pm-report-tabs { gap: 3px 6px; align-items: center; }
+  .pm-records .pm-report-tabs a {
+    display: flex; align-items: center; justify-content: center; padding-block: 0;
+    max-width: 7em; text-align: center; line-height: 1.25; overflow-wrap: normal;
+  }
+}

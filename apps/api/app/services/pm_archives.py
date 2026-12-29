@@ -1,4 +1,4 @@
-"""Documentary notices only. No connection to the transactions index or participant ledger."""
+"""Separate archives. Index checks are read-only and never publish into the ledger."""
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +42,7 @@ def certified(record, right):
 
 class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    collection: Literal["documents", "acquisitions"] = "documents"
+    collection: Literal["documents", "acquisitions", "reports"] = "documents"
     year: str = Field("", pattern=r"^(|[0-9]{4})$")
     kind: Literal["", "asset_agreement", "investment_links", "bond_offer", "reported_transfer"] = ""
     q: str = Field("", max_length=80)
@@ -179,10 +179,11 @@ def archives(request: Request, response: Response):
             raise ValueError("Ambiguous query")
         f = Query.model_validate(dict(params))
         transfers = f.collection == "acquisitions"
+        reports = f.collection == "reports"
         if transfers and os.environ.get("PM_HISTORICAL_TRANSFERS", "1") != "1":
             raise HTTPException(404, "Not found", headers=HEADERS)
         latest_year = 2016 if transfers else now.year
-        if (f.year and not 1996 <= int(f.year) <= latest_year) or (f.q and not norm(f.q)) or (transfers and f.kind):
+        if (f.year and not 1996 <= int(f.year) <= latest_year) or (f.q and not norm(f.q)) or (f.collection != "documents" and f.kind):
             raise ValueError("Invalid filter")
     except ValueError:
         raise HTTPException(422, "Invalid archive query", headers=HEADERS) from None
@@ -192,18 +193,24 @@ def archives(request: Request, response: Response):
 
             rows, edition = read_transfers(now)
             credit, authority = "2015 SCC 3 · [2015] 1 RCS / SCR 161 · § 7", ORDER
+        elif reports:
+            from app.services import pm_archive_reports
+
+            rows = pm_archive_reports.read_reports(now)
+            edition = pm_archive_reports.check_current_index(rows, now)
+            credit, authority = pm_archive_reports.CREDIT, pm_archive_reports.LICENSE
         else:
             rows = read_notices(now)
             edition = None
             credit, authority = CREDIT, LICENSE
     except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError):
         raise HTTPException(503, "Archive unavailable", headers=HEADERS) from None
-    date_field = "effective_on" if transfers else "published_on"
+    date_field = {"acquisitions": "effective_on", "reports": "edition_month", "documents": "published_on"}[f.collection]
     selected = [
         row for row in rows if (not f.year or row[date_field][:4] == f.year)
         and (not f.kind or row["kind"] == f.kind)
         and (not f.q or any(norm(f.q) in norm(name) for name in
-                            [*row["parties"], row.get("buyer"), row.get("seller"), row.get("fund"), row.get("city")]))
+                            [*row["parties"], row.get("buyer"), row.get("seller"), row.get("fund"), row.get("city"), row.get("site")]))
     ]
     page = int(f.page)
     version = digest([f.collection, f.year, f.kind, f.q, edition, selected])
