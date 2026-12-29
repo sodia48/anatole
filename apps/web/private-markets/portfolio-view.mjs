@@ -1,18 +1,17 @@
 import {parseCSV,number,portfolio,bindings,csv,identity,ledger,performance} from "./portfolio-core.mjs?v=4";
-import {escape as esc} from "./eco-utils.mjs";
-const safe=x=>esc(String(x??""));
+import {escape as safe,formatter} from "./eco-utils.mjs";
 const listing=row=>row.symbol?safe((row.market??"CA")+":"+row.symbol):"—";
 const list=(a,fn)=>a.map(fn).join("");
 const options=(rows,selected)=>list(rows,([key,label])=>`<option value="${safe(key)}" ${String(key)===String(selected)?"selected":""}>${safe(label)}</option>`);
 const select=(key,label,values,selected)=>`<label>${label}<select name="${key}">${options(values,selected)}</select></label>`;
-const input=(key,label,type="text",v="")=>`<label>${label}<input name="${key}" type="${type}" value="${safe(v)}"></label>`;
+const input=(key,label,type="text",v="")=>`<label>${label}<input name="${key}" type="${type}"${key.startsWith("target")?' inputmode="decimal"':""} value="${safe(v)}"></label>`;
 const btn=(k,label)=>`<button type="button" data-pf="${k}">${label}</button>`;
 const table=(cols,rows)=>`<div class="pft" tabindex="0"><table><thead><tr>${list(cols,x=>"<th>"+x+"</th>")}</tr></thead><tbody>${list(rows,row=>"<tr>"+list(row,x=>"<td>"+x+"</td>")+"</tr>")}</tbody></table></div>`;
 const details=(title,body,open=false)=>`<details ${open?"open":""}><summary>${title}</summary>${body}</details>`;
 const modes=["direct","look","fxTitle","asset","listing","issuer"];
 const pairs=a=>a.map(x=>[x,x]);
 const total=a=>a.length&&a.every(Number.isFinite)?a.reduce((x,y)=>x+y,0):null;
-export function mount(root,lang,w,owner,commit,manual){
+export function mount(root,lang,w,owner,commit,manual,makeTargets){
   const data=JSON.parse(w.catalog),{fields,brokers,sectors}=data;
   const {mapping,preview,valueRows,allocation}=portfolio(data);
   const bookKey="anatole:portfolio:aliases:v1:"+owner;
@@ -20,7 +19,7 @@ export function mount(root,lang,w,owner,commit,manual){
   let version=0;
   const fr=lang==="fr",locale=lang+"-CA";
   const money=new Intl.NumberFormat(locale,{style:"currency",currency:"CAD"});
-  const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString(locale,{maximumFractionDigits:n}):"—";
+  const fmt=formatter(lang);
   const cash=x=>Number.isFinite(x)?money.format(x):"—";
   const pct=x=>x==null?"—":(x>0&&x<.1?"&lt; "+fmt(.1):fmt(x,1))+" %";
   const name=k=>sectors[k]?.[fr?0:1]||safe(k);
@@ -28,7 +27,7 @@ export function mount(root,lang,w,owner,commit,manual){
   const field=k=>get('[name="'+k+'"]');
   const key="anatole:portfolio:ledger:v1:"+owner;
   let positions=[],quotes=[],events=JSON.parse(localStorage.getItem(key)||"[]"),undo,choice="",mode="direct",tab="overview",begin="",end="",hidden=false,source,map,review,alive=true;
-  const funds={},controller=new AbortController();
+  const funds={},controller=new AbortController(),sim=makeTargets(root,lang,controller.signal);
   const guidance=details(w.read,w.disabled+"<p>"+Object.entries(data.links).map(([label,url])=>
     `<a href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(label)} ↗</a>`).join(" · ")+"</p>");
   const tabs=["overview","positions","Performance","income",fr?"Risque":"Risk","tx","accounts"];
@@ -61,6 +60,7 @@ export function mount(root,lang,w,owner,commit,manual){
     get('[data-pf="hide"]').textContent=hidden?w.show:w.hide;
     const rows=visible(), imported=rows.filter(x=>x.statement), active=events.filter(scope).filter(x=>(!begin||x.date>=begin)&&(!end||x.date<=end));
     const a=allocation(rows,funds,({fxTitle:"currency",listing:"market"})[mode]||mode);
+    sim.update(rows,a.total,choice);
     const balance=root.closest("#pf").querySelector(".pf-balance");
     if(balance)balance.innerHTML=imported.length?'<small>'+(a.priced===rows.length?w.mixedBalance:w.partial)+'</small><strong>'+(a.priced?cash(a.total):"—")+'</strong>':"";
     const data=ledger(active),received=data.income.filter(x=>["dividend","drip"].includes(x.action));
@@ -99,8 +99,7 @@ export function mount(root,lang,w,owner,commit,manual){
     }else if(tab===tabs[4]){
       html+="<p>"+w.score+"</p>";
       if(a.total>0)html+=details(w.rebalance,`<div class="pf-actions">${input("new",w.new,"number",0)+input("shock",w.shock,"number",0)}
-      ${list([...roll.keys()],(id,i)=>input("target"+i,safe(id)+" · "+w.target,"number",100*sumValue(id)/a.total))}${btn("calc",w.calculate)}</div><output></output>`,true);
-      function sumValue(id){return rows.reduce((s,r)=>s+(r.id===id?r.value||0:0),0)}
+      ${list([...roll.keys()],(id,i)=>input("target"+i,safe(id)+" · "+w.target,"text",sim.text(id)))}${btn("calc",w.calculate)+btn("restore",w.resetTargets)}</div><small>${w.targetHint}</small><output></output>`,true);
     }else{
       html+=period+"<p>"+w.ledger+"</p>";
       if(!active.length)html+="<p>"+w.empty+"</p>";
@@ -244,8 +243,9 @@ export function mount(root,lang,w,owner,commit,manual){
         a.href=URL.createObjectURL(new Blob([csv([["account","symbol","market","quantity","average_cost","price","currency","date","fx","fx_date","type","sector","CAD"],...lines])],{type:"text/csv;charset=utf-8"}));
         a.download="anatole-portfolio.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),800);return;
       }
+      if(k==="restore")sim.reset();
       if(k==="calc"){
-        const rows=visible(),ids=[...new Set(rows.map(x=>x.id))],targets=ids.map((x,i)=>number(field("target"+i).value));
+        const rows=visible(),ids=[...new Set(rows.map(x=>x.id))],targets=ids.map(sim.read);
         const plus=number(field("new").value),shock=number(field("shock").value);
         const v=total(rows.map(x=>x.value)),out=get("output");
         if(v==null){out.textContent=w.unpriced;return}

@@ -6,7 +6,6 @@ const importCatalog = JSON.stringify(catalog);
 export const holdingsCopy = {
   RiskLabels: {
     scenario:["Scénario indépendant", "Independent scenario"],
-    example:["Exemple du manuel", "Textbook example"],
     switchUnit:["Garder les mêmes nombres dans cette nouvelle unité, sans conversion ? Pour effectuer un change, annulez et saisissez vous-même vos montants convertis dans un nouveau scénario.", "Keep the same numbers in the new unit without conversion? To exchange currencies, cancel and enter your own converted amounts in a new scenario."],
     days:["séances","trading days"],
     na:["N/D","N/A"],
@@ -199,6 +198,8 @@ export const holdingsCopy = {
     confirmed: ["Import enregistré","Import saved"],
     known: ["Unités consolidées par cotation","Combined units by listing"],
     costprice: ["Coût unitaire","Unit cost"],
+    resetTargets: ["Réinitialiser la simulation","Reset simulation"],
+    targetHint: ["Les poids non modifiés restent exacts. Les arrondis peuvent faire varier le total affiché. Saisie à deux décimales maximum.","Unedited weights stay exact. Rounding can affect the displayed total. Enter up to two decimals."],
     invalidTarget: ["La somme des cibles doit être de 100 %.","Targets must add up to 100%."],
     guide: ["Activités • date, symbole, quantité, devise, montant net, action. Codes acceptés","Activities • date, symbol, quantity, currency, net amount, action. Accepted codes"],
     filter: ["Ce filtre s’applique au relevé et au registre. L’analyse de marché reste consolidée.","Filters apply to statements and the ledger. Market analytics remain consolidated."],
