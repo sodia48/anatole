@@ -15,6 +15,12 @@ for (const language of ["fr", "en"] as const) {
         decimals: 2, defaultRange: "1y", defaultUniverse: "tsx60",
       }));
     }, language);
+    test.setTimeout(125_000);
+    await expect.poll(async () => {
+      const r = await page.request.get("/api/anatole/api/v1/private-markets/archives?collection=reports");
+      expect(r.headers()["cache-control"]).toContain("no-store");
+      return r.status();
+    }, { timeout:75_000, intervals:[2000,5000,10000] }).toBe(200);
     await page.goto(route);
     const view = page.locator(`main section.pm-records[lang=${language}]:visible`);
     const reports = view.getByRole("link", {name:fr ? "Rapports" : "Reports", exact:true});
@@ -24,7 +30,15 @@ for (const language of ["fr", "en"] as const) {
     const selection = view.locator("select[name=year]");
     await q.fill("St Amant");
     await selection.selectOption("2005");
-    if (width < 400) await reports.tap();
+    if (width < 400) {
+      await reports.scrollIntoViewIfNeeded();
+      expect(await reports.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.height >= 44 && [r.left + 6, r.left + r.width / 2, r.right - 6].every(x =>
+          el.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+      })).toBe(true);
+      await reports.tap();
+    }
     else await reports.press("Enter");
     await expect(page).toHaveURL(/archives\?collection=reports$/);
     await expect(reports).toHaveAttribute("aria-current", "page");

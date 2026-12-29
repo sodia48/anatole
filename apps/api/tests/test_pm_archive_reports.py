@@ -1,14 +1,17 @@
 """Month-only editions, scoped public facts, withdrawals and versioned pagination."""
+from contextlib import closing
 from datetime import date
 import json
+import sqlite3
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 
 from app.api.routes import private_markets as route
-from app.services import pm_archives as archive, pm_archive_reports as reports
+from app.services import pm_archives as archive, pm_archive_reports as reports, pm_index as idx
 
+DAY = date(2026, 12, 28)
 URL = "/api/v1/private-markets/archives?collection=reports"
 
 
@@ -19,7 +22,19 @@ def reader(monkeypatch, tmp_path):
         path = tmp_path / source.name
         path.write_bytes(source.read_bytes())
         monkeypatch.setattr(reports, name, path)
-    monkeypatch.setattr(archive, "today", lambda: date(2026, 12, 28))
+    path = tmp_path / "current.sqlite"
+    manifest = dict(day=DAY.isoformat(), revision="fixture")
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(idx.SCHEMA)
+        db.execute("INSERT INTO meta VALUES(?)", (json.dumps(dict(initializing=False, manifest=manifest)),))
+        db.execute("INSERT INTO events(id,date,info,deal,funding,cad) VALUES('existing','2020-01-01','{}',1,1,500)")
+        db.commit()
+    monkeypatch.setattr(idx, "INDEX", path)
+    monkeypatch.setattr(idx, "_pending", False)
+    monkeypatch.setattr(idx, "verified", manifest)
+    monkeypatch.setattr(idx, "blocked", None)
+    monkeypatch.setattr(archive, "today", lambda: DAY)
+    monkeypatch.setattr(idx, "today", lambda: DAY)
     monkeypatch.delenv("PM_DOCUMENTED_ARCHIVES", raising=False)
     app = FastAPI()
     app.include_router(route.router, prefix="/api/v1")
@@ -131,3 +146,128 @@ def test_reports_review_gate_and_master_switch(reader, monkeypatch):
 def test_month_precision(invalid):
     with pytest.raises(ValueError):
         reports.month(invalid)
+
+
+def test_reports_exact_subjects_are_never_legal_matches(reader):
+    # A similar name in a different place and an unrelated investor name
+    # on another event are not a match. No automatic link, even on a name hit.
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        db.execute("INSERT INTO c(id,name,province) VALUES('a','Alexco Resource Corporation','QC')")
+        db.execute("INSERT INTO events(id,company_id,kind,info) VALUES('a1','a','debt','{}')")
+        db.execute("INSERT INTO events(id,kind,info) VALUES('other','acquisition',?)",
+                   (json.dumps({"target": "Alexcorp Ltd", "buyer": "Hecla"}),))
+        db.execute("INSERT INTO investors(id,name) VALUES('i','Hecla Mining Company')")
+        db.execute("INSERT INTO participants(event_id,company_id,investor_id) VALUES('a1','different','i')")
+        db.commit()
+    before = idx.INDEX.read_bytes()
+    page = reader.get(URL).json()
+    assert page["total"] == 2
+    for item in page["items"]:
+        assert item["entity_jurisdiction"] is None
+        assert not {"company_id", "issuer_id", "funding", "deal", "headquarters"} & item.keys()
+    assert idx.INDEX.read_bytes() == before
+
+
+@pytest.mark.parametrize("collision", ["catalogue", "pdf", "key", "id", "parties", "name", "alias", "investor",
+                                        "unresolved_target"])
+def test_reports_check_sources_and_linked_names_on_one_event_before_filtering(reader, collision):
+    row = load(reports.REPORTS)[0]
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        # No event-year filter. Effective year and publication year need not coincide.
+        db.execute("INSERT INTO c(id,name,info) VALUES('x','Example','{}')")
+        db.execute("UPDATE events SET company_id='x',kind='equity'")
+        info = dict(catalogue=row["catalogue"], pdf=row["resources"]["fr"]["url"],
+                    key=row["keys"][0], id=row["item"], parties="Pembridge and Capstone",
+                    name="HECLA", alias="Hecla", investor="Mine de Minto",
+                    unresolved_target="Alexco Resource Corporation")[collision]
+        db.execute("UPDATE events SET info=?", (json.dumps({"reference": info}),))
+        if collision == "name":
+            db.execute("UPDATE c SET info=?", (json.dumps({"aliases": ["Alexco"]}),))
+        if collision == "alias":
+            db.execute("INSERT INTO alias VALUES('keno-hill','x')")
+        if collision == "investor":
+            db.execute("INSERT INTO investors(id,name) VALUES('i','Pembridge Resources')")
+            db.execute("INSERT INTO participants(event_id,company_id,investor_id) VALUES('existing','x','i')")
+        if collision == "unresolved_target":
+            db.execute("UPDATE events SET kind='acquisition'")
+        db.commit()
+    failure = reader.get(URL + "&year=2001")
+    assert failure.status_code == 503 and "no-store" in failure.headers["cache-control"]
+    assert "Alexco" not in failure.text and "Pembridge" not in failure.text
+
+
+@pytest.mark.parametrize("condition", ["blocked", "missing", "stale", "pending", "invalid", "swapped"])
+def test_reports_never_reuse_approval_on_invalid_index(reader, monkeypatch, condition):
+    assert reader.get(URL).status_code == 200
+    if condition == "blocked":
+        monkeypatch.setattr(idx, "blocked", "review")
+    elif condition == "missing":
+        monkeypatch.setattr(idx, "INDEX", idx.INDEX.with_name("absent.sqlite"))
+    elif condition == "stale":
+        monkeypatch.setattr(idx, "verified", dict(idx.verified, revision="wrong"))
+    elif condition == "pending":
+        monkeypatch.setattr(idx, "_pending", True)
+    elif condition == "invalid":
+        idx.INDEX.write_bytes(b"fixture")
+    else:
+        old = reports.snapshot_key()
+        sequence = iter([old, (old[0] + 1, *old[1:])])
+        monkeypatch.setattr(reports, "snapshot_key", lambda: next(sequence))
+    assert reader.get(URL).status_code == 503
+
+
+def test_reports_version_changes_after_verified_index_replacement(reader, monkeypatch):
+    version = reader.get(URL).json()["version"]
+    new = dict(idx.verified, revision="revision2")
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        db.execute("UPDATE meta SET value=?", (json.dumps(dict(initializing=False, manifest=new)),))
+        db.commit()
+    monkeypatch.setattr(idx, "verified", new)
+    assert reader.get(URL + "&version=" + version).status_code == 409
+    assert reader.get(URL).json()["version"] != version
+
+
+def test_reports_per_resource_approval_even_when_snapshot_unchanged(reader):
+    first = reader.get(URL).json()
+    mine = first["items"][1]
+    rights = load(reports.RIGHTS)
+    fr = mine["resources"]["fr"]["url"].split("/resource/")[1].split("/")[0]
+    del rights[mine["item"]]["approved_resources"][fr]
+    replace(reports.RIGHTS, rights)
+    assert reader.get(URL).json()["total"] == 1
+    assert reader.get(URL + "&q=Pembridge").json()["total"] == 0
+    assert reader.get(URL + "&version=" + first["version"]).status_code == 409
+
+
+@pytest.mark.parametrize(("values", "expected"), [
+    ({"target": "Minto", "buyer": "Pembridge Resources"}, 503),
+    ({"target": "Minto", "seller": "Capstone Mining Corp."}, 503),
+    ({"target": "mine de cuivre de Minto"}, 503),
+    ({"target": "Minto", "buyer": "Other"}, 200),
+    ({"buyer": "Hecla", "aliases": ["Keno", "Hill"]}, 200),
+    ({"buyer": "Hecla", "aliases": ["Keno Hill"]}, 503),
+])
+def test_reports_require_same_event_and_intact_aliases(reader, values, expected):
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        db.execute("UPDATE events SET kind='acquisition',info=?", (json.dumps(values),))
+        db.commit()
+    assert reader.get(URL).status_code == expected
+
+
+@pytest.mark.parametrize(("reference", "expected"), [("used", 503), ("unrelated", 200), ("missing", 503)])
+def test_reports_indirect_source_checked_only_if_used(reader, reference, expected):
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        meta = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
+        meta["sources"] = {"used": {"source_url": load(reports.REPORTS)[1]["catalogue"]},
+                           "unrelated": {"source_url": "https://example.invalid/other"}}
+        db.execute("UPDATE meta SET value=?", (json.dumps(meta),))
+        db.execute("UPDATE events SET info=?", (json.dumps({"source_key": reference}),))
+        db.commit()
+    assert reader.get(URL).status_code == expected
+
+
+def test_reports_malformed_event_blocks_screening(reader):
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        db.execute("UPDATE events SET info='not JSON'")
+        db.commit()
+    assert reader.get(URL).status_code == 503

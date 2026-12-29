@@ -6,7 +6,11 @@
     "use": "organizational_facts",
     "source": "https://open.yukon.ca/en/information/interim-fiscal-and-economic-update-2019-2020",
     "sha256": "5289c73b37eaffb76be9096c2147cb515554982dda09afce1d79a0cd297f5138",
-    "withdrawn_through": 0
+    "withdrawn_through": 0,
+    "approved_resources": {
+      "2f40d953-7f57-430e-829c-08491556358f": "OGL-Yukon-2.0",
+      "20a44801-8002-4ace-ab31-7b7ce1d25919": "OGL-Yukon-2.0"
+    }
   },
   "5e2fd439-a77e-4985-a9ee-73e8a0f8dab8": {
     "revision": 1,
@@ -15,6 +19,9 @@
     "use": "organizational_facts",
     "source": "https://open.yukon.ca/information/2022-23-budget",
     "sha256": "7adefc84a85584daa76dc39694156d8a882bae5aff9e55f184cec37f73b5697a",
-    "withdrawn_through": 0
+    "withdrawn_through": 0,
+    "approved_resources": {
+      "c45c7cba-08df-39e1-be42-65db4d722db7": "OGL-Yukon-2.0"
+    }
   }
 }

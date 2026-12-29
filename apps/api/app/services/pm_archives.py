@@ -1,4 +1,4 @@
-"""Documentary notices only. No connection to the transactions index or participant ledger."""
+"""Separate archives. Index checks are read-only and never publish into the ledger."""
 from __future__ import annotations
 
 import hashlib
@@ -197,7 +197,7 @@ def archives(request: Request, response: Response):
             from app.services import pm_archive_reports
 
             rows = pm_archive_reports.read_reports(now)
-            edition = None
+            edition = pm_archive_reports.check_current_index(rows, now)
             credit, authority = pm_archive_reports.CREDIT, pm_archive_reports.LICENSE
         else:
             rows = read_notices(now)
