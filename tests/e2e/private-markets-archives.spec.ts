@@ -141,6 +141,10 @@ for (const language of ["fr", "en"] as const) {
     await activeView();
     await expect(view.locator("article")).toHaveCount(1);
     await expect(view).toContainText("Hydra House");
+    const search = view.locator("input[type=search]");
+    const year = view.locator("select[name=year]");
+    await expect(search).toHaveValue("St Amant");
+    await expect(year).toHaveValue("2005");
 
     // Use the real, local API in CI. Never substitute a successful route while the index is starting.
     await expect.poll(async () => {
@@ -151,6 +155,9 @@ for (const language of ["fr", "en"] as const) {
     await view.getByRole("link", {name:fr ? "Acquisitions conclues" : "Closed acquisitions"}).click();
     await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
     await activeView();
+    // The results and the form must both reflect the new collection's URL.
+    await expect(search).toHaveValue("");
+    await expect(year).toHaveValue("");
     const card = view.locator("article");
     await expect(card).toHaveCount(1);
     await expect(card).toContainText("Complete Environmental Inc.");
@@ -171,6 +178,8 @@ for (const language of ["fr", "en"] as const) {
     await page.goBack({waitUntil:"commit"});
     await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
     await activeView();
+    await expect(search).toHaveValue("");
+    await expect(year).toHaveValue("");
     await expect(card).toContainText("Complete Environmental Inc.");
     await expect(view).toBeVisible();
     await view.locator(`a[href="${root}"]`).click();
