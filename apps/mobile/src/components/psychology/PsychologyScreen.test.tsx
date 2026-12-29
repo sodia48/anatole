@@ -77,6 +77,18 @@ describe("mobile market psychology", () => {
     await view.unmount();
   });
 
+  it.each(["fr", "en"] as const)("opens the Radar view in one tap without preloading Terminal (%s)", async (language) => {
+    mockLanguage = language;
+    const view = await render(<PsychologyScreen />);
+    const user = userEvent.setup();
+    await user.press(view.getByRole("tab", { name: "Radar" }));
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith({ pathname: "/terminal", params: { view: "radar" } });
+    expect(router.push).not.toHaveBeenCalled();
+    for (const [options] of mockUseQuery.mock.calls) expect(options.queryKey).toEqual(["psychology"]);
+    await view.unmount();
+  });
+
   it("renders deterministic English UI while keeping the backend index semantics", async () => {
     mockLanguage = "en";
     const view = await render(<PsychologyScreen />);

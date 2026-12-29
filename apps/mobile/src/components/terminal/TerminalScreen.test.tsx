@@ -14,10 +14,10 @@ const mockUseLocale = jest.fn();
 let appStateHandler: ((state: string) => void) | undefined;
 let refreshError = false;
 let mockTerminalPresets: TerminalRadarPreset[] = [];
-let mockRouteParams: { symbol?: string; anomaly?: string } = {};
+let mockRouteParams: { symbol?: string; anomaly?: string; view?: string } = {};
 
 let mockFocused = true;
-jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused, addListener: () => () => undefined }), router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => mockRouteParams }));
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused, addListener: () => () => undefined }), router: { navigate: jest.fn(), push: jest.fn(), setParams: jest.fn() }, useLocalSearchParams: () => mockRouteParams }));
 jest.mock("@/src/lib/i18n", () => ({ useLocale: () => mockUseLocale() }));
 jest.mock("@/src/lib/api/market", () => ({ marketApi: { terminal: (...args: unknown[]) => mockTerminal(...args) } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => mockUseQuery(options), useQueryClient: () => ({ cancelQueries: mockCancelQueries }) }));
@@ -98,7 +98,8 @@ describe("mobile Pro Terminal", () => {
     refreshError = false;
     mockUseQuery.mockReset();
     mockUseQuery.mockImplementation(queryResult);
-    mockTerminal.mockResolvedValue(terminalSnapshot);
+    mockTerminal.mockClear().mockResolvedValue(terminalSnapshot);
+    jest.mocked(router.setParams).mockClear();
     mockCancelQueries.mockClear();
     mockSaveWorkspace.mockClear();
     mockTerminalPresets = [];
@@ -156,6 +157,44 @@ describe("mobile Pro Terminal", () => {
     expect(router.navigate).toHaveBeenCalledWith("/psychology");
     expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/VirtualizedLists should never be nested|same key|duplicate key/i);
     await view.unmount();
+  });
+
+  it.each(["fr", "en"] as const)("opens signals first with the same Terminal query and filters (%s)", async (language) => {
+    mockRouteParams = { view: "radar", symbol: "RY", anomaly: "volume_spike" };
+    mockUseLocale.mockReturnValue({ language, pick: (fr: string, en: string) => language === "fr" ? fr : en, t: (key: string) => key });
+    const { QueryClient, useQuery } = jest.requireActual<typeof import("@tanstack/react-query")>("@tanstack/react-query");
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    mockUseQuery.mockImplementation(function useTerminalQuery(options) { return useQuery(options, client); });
+    const view = await render(<TerminalScreen />);
+    const user = userEvent.setup();
+    await act(async () => { appStateHandler?.("active"); });
+    await view.findByTestId("terminal-radar-RY");
+    expect(mockTerminal).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId("terminal-list").props.data.map((item: { id: string }) => item.id)).toEqual(["radar:RY"]);
+    expect(view.getByTestId("terminal-freshness")).toBeTruthy();
+    expect(view.queryByTestId("terminal-horizons")).toBeNull();
+    expect(view.queryByTestId("terminal-advanced-filters-open")).toBeNull();
+    await user.press(view.getByTestId("radar-selected"));
+    expect(router.setParams).not.toHaveBeenCalled();
+    await user.press(view.getByTestId("radar-toggle-filters"));
+    expect(view.getByTestId("terminal-advanced-filters-open")).toBeTruthy();
+    await user.press(view.getByTestId("terminal-filter-sector-Financials"));
+    await user.press(view.getByTestId("radar-open-terminal"));
+    expect(router.setParams).toHaveBeenCalledWith({ view: "overview" });
+    mockRouteParams.view = "overview";
+    await view.rerender(<TerminalScreen />);
+    expect(view.getByTestId("terminal-horizons")).toBeTruthy();
+    expect(view.getByTestId("terminal-deep-link")).toHaveTextContent(/RY.*volume_spike/);
+    await user.press(view.getByTestId("terminal-open-radar"));
+    expect(router.setParams).toHaveBeenLastCalledWith({ view: "radar" });
+    mockRouteParams.view = "radar";
+    await view.rerender(<TerminalScreen />);
+    expect(view.getByTestId("terminal-radar-RY")).toBeTruthy();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(mockTerminal).toHaveBeenCalledTimes(1);
+    expect(client.getQueryCache().getAll().map(({ queryKey }) => queryKey)).toEqual([["terminal"]]);
+    await view.unmount();
+    client.clear();
   });
 
   it("filters the radar by sector and reveals reasons, components and methodology", async () => {
