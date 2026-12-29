@@ -301,6 +301,15 @@ def scheduled(engine, *, check_versions=False):
                 sum(v == "review" for v in note["directory"].values()),
                 sum(v in ("unknown", "unavailable") for v in note["directory"].values()),
             )
+        # A separate checkpoint under the existing writer lock. Never signal
+        # a V1 rebuild or change the SEC/FX schedule for registry activity.
+        if check_versions:
+            from app.services import pm_gleif
+
+            try:
+                pm_gleif.scheduled(engine)
+            except Exception as exc:
+                LOG.warning("pm_gleif publication_failed reason=%s", type(exc).__name__)
         candidate = idx.ROOT / "candidate.gz"
         fx = idx.ROOT / "candidate.json"
         candidate.write_bytes(SOURCE.read_bytes())

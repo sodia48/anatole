@@ -1,0 +1,18 @@
+[
+  {
+    "item": "ca-ma-ccs-complete-20110107",
+    "revision": 1,
+    "kind": "share_acquisition",
+    "status": "closed",
+    "buyer": "CCS Corp.",
+    "target": "Complete Environmental Inc.",
+    "included": "Babkirk",
+    "asset_province": "BC",
+    "effective_on": "2011-01-07",
+    "published_on": "2015-01-22",
+    "case": "2015 SCC 3",
+    "evidence_paragraph": 7,
+    "discrepancy_paragraph": 1,
+    "date_review": "specific_closing_over_introductory_summary"
+  }
+]
