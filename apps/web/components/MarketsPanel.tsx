@@ -19,7 +19,9 @@ export function MarketsPanel({view,id}: {view: string; id?: string}) {
 // Next can restore an earlier RSC payload from navigation history despite no-store.
 // The same two listeners persist across soft navigations, without storing any facts.
 function revisitArchive(event: PopStateEvent | PageTransitionEvent) {
-  if (location.pathname !== "/marches-prives/archives" || ("persisted" in event && !event.persisted)) return;
+  if ((location.pathname !== "/marches-prives/archives" &&
+       location.pathname !== "/marches-prives/evenements-juridiques") ||
+      ("persisted" in event && !event.persisted)) return;
   document.documentElement.dataset.archivePending = "1";
   location.reload();
 }
