@@ -341,6 +341,9 @@ class CockpitService:
         except asyncio.CancelledError:
             return
         except Exception as error:  # noqa: BLE001
+            if universe == "tsx60":
+                logger.warning("cockpit_background_refresh_failed universe=tsx60")
+                return
             logger.warning(
                 "cockpit_background_refresh_failed universe=%s error=%s "
                 "detail=%s",

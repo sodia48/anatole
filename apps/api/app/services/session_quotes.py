@@ -385,18 +385,16 @@ class SessionQuoteService:
         trace = quote_trace.get()
         if trace is not None:
             trace.completed = len(unique) if deadline_seconds is None else len(done)
-        for normalized, result in zip(unique, results, strict=False):
+        # A batch exception may include an upstream response. Only count
+        # failed inputs; tasks past the deadline are accounted for separately.
+        rejected = 0
+        for result in results:
             if isinstance(result, Quote):
                 output.append(result)
-                continue
-            if result is None:
-                continue
-            logger.warning(
-                "session_quote_unavailable ticker=%s error=%s detail=%s",
-                normalized,
-                type(result).__name__,
-                result,
-            )
+            elif result is not None:
+                rejected += 1
+        if rejected:
+            logger.warning("session_quote_unavailable count=%d", rejected)
         return output
 
     @staticmethod
@@ -405,12 +403,8 @@ class SessionQuoteService:
             task.result()
         except asyncio.CancelledError:
             return
-        except Exception as error:  # noqa: BLE001
-            logger.warning(
-                "session_quote_background_unavailable error=%s detail=%s",
-                type(error).__name__,
-                error,
-            )
+        except Exception:  # noqa: BLE001
+            logger.warning("session_quote_background_unavailable")
 
 
 session_quote_service = SessionQuoteService()

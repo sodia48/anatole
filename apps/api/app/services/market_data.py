@@ -26,6 +26,9 @@ from app.services.session_quotes import session_quote_service
 
 logger = logging.getLogger(__name__)
 
+_COMPOSITE_DAILY = ("^GSPTSE", "1y", "1d")
+
+
 class NativeBars(list[Candle]):
     """Exact native bars keep the observed metadata, never a currency default."""
     __slots__ = ("meta", "retrieved_at", "market_time")
@@ -196,7 +199,7 @@ class YahooProvider:
 
     def __init__(self) -> None:
         self._chart_cache: AsyncStaleCache[
-            tuple[str, str, str],
+            tuple[str, ...],
             dict[str, Any],
         ] = shared_data_hub.cache(
             "market-charts",
@@ -264,7 +267,11 @@ class YahooProvider:
             if normalize_symbol
             else ticker.strip().upper()
         )
-        key = (symbol, range_, interval)
+        # Legacy entries lack the original retrieval time. Never infer it from
+        # a cache read. Share the same version across normalized and exact readers.
+        key: tuple[str, ...] = (symbol, range_, interval)
+        if key == _COMPOSITE_DAILY:
+            key = (*key, "evidence-v1")
         fresh, stale = self._cache_policy(range_, interval)
         return await self._chart_cache.get_or_load(
             key,
@@ -331,6 +338,9 @@ class YahooProvider:
             except (IndexError, TypeError, ValueError):
                 continue
 
+        if (not normalize_symbol and (symbol, range_, interval) == _COMPOSITE_DAILY
+                and len(output) < len(timestamps)):
+            logger.info("composite_daily_rows retained=%d dropped=%d", len(output), len(timestamps) - len(output))
         if len(output) < 2:
             raise RuntimeError("Yahoo history contains insufficient candles")
         meta = result.get("meta") or {}
@@ -565,6 +575,14 @@ class MarketDataService:
                 except asyncio.CancelledError:
                     raise
                 except Exception as error:  # noqa: BLE001
+                    if (ticker, range_, interval) == _COMPOSITE_DAILY:
+                        # Strict batches omit the failed input. Retain this distinction
+                        # without including arbitrary upstream exception text.
+                        logger.warning(
+                            "composite_daily_unavailable reason=%s",
+                            "identity" if isinstance(error, ListingConflict) else "input",
+                        )
+                        return ticker, None
                     logger.warning(
                         "market_data_strict_history_unavailable ticker=%s error=%s detail=%s",
                         ticker,
