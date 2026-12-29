@@ -40,7 +40,9 @@ for (const language of ["fr", "en"] as const) {
     await expect(view.locator("article")).toHaveCount(2);
     await expect(view).toContainText("Hydra House");
     await expect(view).toContainText(fr ? "Clôture non confirmée" : "Closing unconfirmed");
-    await expect(view.locator("li")).toHaveCount(4);
+    await expect(view).toContainText("Manitoba Potash Corporation");
+    await expect(view).toContainText("Potamine Corporation of Canada");
+    await expect(view).not.toContainText("51 %");
     await expect(view.locator("footer")).toContainText("Government of Manitoba");
 
     async function capture(name: string) {
@@ -66,7 +68,20 @@ for (const language of ["fr", "en"] as const) {
       url.searchParams.get("page") === "2" && /^[a-f0-9]{64}$/.test(url.searchParams.get("version") ?? ""));
     await activeView();
     await expect(view).toContainText("Phiber");
+    await expect(view.locator("li")).toHaveCount(4);
     await expect(view).toContainText(fr ? "Devise non confirmée" : "Currency unconfirmed");
+    await view.getByRole("link", {name:fr ? /Suivante/ : /Next/}).click();
+    await expect(page).toHaveURL(url => url.pathname === route &&
+      url.searchParams.get("page") === "3" && /^[a-f0-9]{64}$/.test(url.searchParams.get("version") ?? ""));
+    await activeView();
+    await expect(view).toContainText("Linnet Geomatics");
+    await expect(view).toContainText(fr ? "Cession rapportée d’une participation de 24 %." : "Reported transfer of a 24% stake.");
+    await expect(view).not.toContainText(/groupe de dirigeants|management group/i);
+    await expect(view).toContainText("Vita Health");
+    await expect(view).toContainText("1997");
+    await expect(view).toContainText(/432[\s,]000/);
+    await expect(view).toContainText(fr ? "Devise non confirmée" : "Currency unconfirmed");
+    await capture("reported-transfers");
     await view.locator("select[name=year]").selectOption("1996");
     await view.getByRole("button", {name:fr ? "Rechercher" : "Search"}).click();
     await expect(page).toHaveURL(url => url.searchParams.get("year") === "1996");

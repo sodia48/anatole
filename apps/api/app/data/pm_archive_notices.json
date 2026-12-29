@@ -53,5 +53,54 @@
     "city": "Crystal City",
     "nominal": 400000,
     "symbol": "$"
+  },
+  {
+    "item": "23442",
+    "revision": 1,
+    "published_on": "1998-05-29",
+    "effective_on": null,
+    "kind": "reported_transfer",
+    "province": "MB",
+    "parties": [
+      "Linnet Geomatics International Inc."
+    ],
+    "keys": [
+      "source:openmb:23442:linnet-geomatics"
+    ],
+    "stake_percent": 24,
+    "price_units": 432000,
+    "symbol": "$"
+  },
+  {
+    "item": "24159",
+    "revision": 1,
+    "published_on": "1999-08-06",
+    "effective_on": null,
+    "kind": "reported_transfer",
+    "province": "MB",
+    "parties": [
+      "Vita Health Products Inc."
+    ],
+    "keys": [
+      "source:openmb:24159:vita-health"
+    ],
+    "buyer": "Leiner Health Products Inc.",
+    "event_year": 1997
+  },
+  {
+    "item": "1238",
+    "revision": 1,
+    "published_on": "2007-02-22",
+    "effective_on": null,
+    "kind": "reported_transfer",
+    "province": "MB",
+    "parties": [
+      "Manitoba Potash Corporation"
+    ],
+    "keys": [
+      "source:openmb:1238:manitoba-potash"
+    ],
+    "buyer": "BHP Billiton",
+    "seller": "Potamine Corporation of Canada"
   }
 ]

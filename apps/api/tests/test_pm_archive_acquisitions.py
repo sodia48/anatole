@@ -75,7 +75,7 @@ def test_closed_share_transfer_independent_of_disclosures_and_funding(reader):
     assert reader.get(URL + "&year=2017").status_code == 422
     assert reader.get(URL + "&kind=bond_offer").status_code == 422
     assert reader.get(DOCS + "?version=" + page["version"]).status_code == 409
-    assert reader.get(DOCS).json()["total"] == 3
+    assert reader.get(DOCS).json()["total"] == 6
     assert idx.INDEX.read_bytes() == before
 
 
@@ -134,7 +134,7 @@ def test_dynamic_index_collisions_block_only_new_projection(reader, event):
         db.execute("INSERT INTO events(id,date,info) VALUES(?,?,?)", event)
         db.commit()
     assert reader.get(URL).status_code == 503
-    assert reader.get(DOCS).json()["total"] == 3
+    assert reader.get(DOCS).json()["total"] == 6
 
 
 def test_default_no_rights_future_review_and_index_unavailability(reader, monkeypatch):
@@ -192,4 +192,4 @@ def test_warm_collision_decision_rechecks_version_and_grants(reader, monkeypatch
         db.commit()
     monkeypatch.setattr(idx, "generation", idx.generation + 1)
     assert reader.get(URL).status_code == 503
-    assert reader.get(DOCS).json()["total"] == 3
+    assert reader.get(DOCS).json()["total"] == 6
