@@ -1071,6 +1071,29 @@
   box-shadow: 0 14px 32px var(--light-shadow, rgba(0, 0, 0, .18));
 }
 
+/* Freshness has two children, unlike the three-cell alerts strip. */
+.anatole-analysis_marketEventStrip__:has(> strong) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.anatole-analysis_marketEventStrip__ > strong {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.anatole-analysis_marketEventStrip__:has(> strong) .anatole-analysis_marketEventCopy__ strong {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+@media (max-width: 480px) {
+  .anatole-analysis_marketEventStrip__:has(> strong) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 5px;
+  }
+}
+
 .anatole-analysis_marketEventIcon__ {
   width: 38px;
   height: 38px;
@@ -1601,7 +1624,8 @@
   }
 
   .anatole-analysis_terminalHeroV2__ .anatole-analysis_heroCopy__ p {
-    display: none;
+    font-size: 12px;
+    line-height: 1.35;
   }
 
   .anatole-analysis_terminalPulse__ {

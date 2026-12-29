@@ -83,6 +83,33 @@ for (const language of ["fr", "en"] as const) {
     expect([sentiment, terminal]).toEqual([1, 1]);
     await expect(page.getByTestId("terminal-freshness")).toContainText("55/60");
     await expect(page.getByTestId("terminal-freshness")).toContainText(fr ? "Dernier relevé" : "Last valid");
+    const freshness = page.getByTestId("terminal-freshness");
+    const delayed = freshness.locator(":scope > strong");
+    await expect(delayed).toHaveText(fr ? "Différé" : "Delayed");
+    expect(await delayed.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+      const panel = el.parentElement!.getBoundingClientRect();
+      return lines.length === 1 && lines[0]!.left >= panel.left && lines[0]!.right <= panel.right &&
+        lines[0]!.top >= panel.top && lines[0]!.bottom <= panel.bottom;
+    })).toBe(true);
+    await expect(page.locator('[class*="_terminalKpiStrip__"] article strong')).toHaveText(
+      Array(4).fill(fr ? "N/D" : "N/A"),
+    );
+    await expect(page.locator('[class*="_terminalHeroV2__"] p')).toBeVisible();
+    const controls = page.locator('button[title="Anatole Assistant"], button[data-feedback-trigger]');
+    await expect(controls).toHaveCount(2);
+    expect(await controls.evaluateAll(items => {
+      const tabs = [...document.querySelectorAll('#terminal-signals [role="tab"]')];
+      return tabs.length === 4 && items.every(el => {
+        const a = el.getBoundingClientRect();
+        return a.width > 0 && a.height > 0 && tabs.every(tab => {
+          const b = tab.getBoundingClientRect();
+          return a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom;
+        });
+      });
+    })).toBe(true);
     await expect(page.locator("#terminal-signals a:visible")).toHaveCount(5);
     await expect(page.locator("#terminal-signals a").first()).toHaveAttribute("href", "/focus/QA0");
     await fits();

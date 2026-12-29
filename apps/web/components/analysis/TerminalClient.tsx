@@ -305,6 +305,7 @@ export function TerminalClient() {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const words = usePageCopy("TerminalClient", language);
+  const na = metric(null, language);
   const { data: snapshot, loading, retry } = useReading(readTerminal, 60);
   const refreshing = loading && !!snapshot;
   const [feedMode, setFeedMode] = useState<FeedMode>("all");
@@ -408,8 +409,8 @@ export function TerminalClient() {
             </div>
             <div className={analysisClass("regimeCopy")}>
               <span>{words.regime}</span>
-              <strong>{snapshot.regime ? regimeLabel(snapshot.regime, language) : "N/D"}</strong>
-              <small>{words.risk} {snapshot.risk_level ? riskLabel(snapshot.risk_level, language).toLowerCase() : "N/D"}</small>
+              <strong>{snapshot.regime ? regimeLabel(snapshot.regime, language) : na}</strong>
+              <small>{words.risk} {snapshot.risk_level ? riskLabel(snapshot.risk_level, language).toLowerCase() : na}</small>
             </div>
           </div>
         ) : null}
@@ -434,7 +435,7 @@ export function TerminalClient() {
             <div className={analysisClass("marketEventCopy")}>
               <span>{words.market_events}</span>
               <strong>
-                {snapshot.alerts.length} {words.alerts} · {snapshot.high_relative_volume_count ?? "N/D"} {words.unusual_volumes}
+                {snapshot.alerts.length} {words.alerts} · {snapshot.high_relative_volume_count ?? na} {words.unusual_volumes}
               </strong>
             </div>
             <a href="#terminal-alerts">
@@ -446,20 +447,20 @@ export function TerminalClient() {
             <article>
               <span>TSX 60</span>
               <strong className={valueClass(snapshot.weighted_change_percent)}>
-                {snapshot.weighted_change_percent == null ? (language === "fr" ? "N/D" : "N/A") : formatPercent(snapshot.weighted_change_percent, language)}
+                {snapshot.weighted_change_percent == null ? na : formatPercent(snapshot.weighted_change_percent, language)}
               </strong>
             </article>
             <article>
               <span>{words.breadth}</span>
-              <strong>{snapshot.advance_ratio == null ? "N/D" : `${metric(snapshot.advance_ratio, language)} %`}</strong>
+              <strong>{snapshot.advance_ratio == null ? na : `${metric(snapshot.advance_ratio, language)} %`}</strong>
             </article>
             <article>
               <span>{words.above_50_session}</span>
-              <strong>{snapshot.above_sma50_percent == null ? "N/D" : `${metric(snapshot.above_sma50_percent, language)} %`}</strong>
+              <strong>{snapshot.above_sma50_percent == null ? na : `${metric(snapshot.above_sma50_percent, language)} %`}</strong>
             </article>
             <article>
               <span>{words.average_score}</span>
-              <strong>{snapshot.average_anatole_score?.toFixed(0) ?? "N/D"}</strong>
+              <strong>{snapshot.average_anatole_score?.toFixed(0) ?? na}</strong>
             </article>
           </section>
 
