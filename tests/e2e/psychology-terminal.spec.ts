@@ -56,6 +56,34 @@ for (const language of ["fr", "en"] as const) {
         })).toBe(true);
       }
     };
+    const sizes = width === 320 ? [320, 390] : [width];
+    const resize = async (w: number) => {
+      await page.setViewportSize({ width: w, height: w === 1440 ? 980 : 812 });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo({ top: 0, behavior: "instant" });
+        await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      });
+      expect(await page.evaluate(() => innerWidth)).toBe(w);
+    };
+    const header = async (w: number) => {
+      const selector = 'button[title="Anatole Assistant"],button[data-feedback-trigger]' +
+        (w <= 390 ? ",.mobile-appbar button.mobile-appbar-button" : "");
+      const buttons = page.locator(selector);
+      await expect(buttons).toHaveCount(w <= 390 ? 4 : 2);
+      const points = await buttons.evaluateAll(items => items.map(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const hit = [x + 7, x + width / 2, x + width - 7].map(px =>
+          el.contains(document.elementFromPoint(px, y + height / 2)));
+        return { control: el.getAttribute("aria-label") || el.getAttribute("title"), x, y, width, height, hit };
+      }));
+      for (const p of points) {
+        expect(p.width, JSON.stringify(points)).toBeGreaterThanOrEqual(44);
+        expect(p.height).toBeGreaterThanOrEqual(44);
+        expect(p.hit, JSON.stringify(points)).toEqual([true, true, true]);
+      }
+      return points;
+    };
     await page.goto("/psychologie");
     await expect(page.locator("html")).toHaveAttribute("lang", language + "-CA");
     await expect(page.locator(".sentiment-value")).toContainText(fr ? "61,4" : "61.4");
@@ -66,6 +94,14 @@ for (const language of ["fr", "en"] as const) {
     await fits();
     expect([sentiment, terminal]).toEqual([1, 0]);
     await info.attach("sentiment-" + language, { body: await page.screenshot(), contentType: "image/png" });
+    for (const w of sizes) {
+      await resize(w);
+      await fits();
+      await header(w);
+      if (w !== width) await info.attach("sentiment-" + language + "-" + w,
+        { body: await page.screenshot(), contentType: "image/png" });
+    }
+    if (sizes.length > 1) await resize(width);
     await expect(page.locator(".sentiment-hero small")).toContainText(fr ? " HE" : " ET");
     await expect(nav.getByRole("link", { name: "Terminal Pro" })).toHaveAttribute("href", "/terminal");
     const action = nav.getByRole("link", { name: "Radar" });
@@ -114,6 +150,82 @@ for (const language of ["fr", "en"] as const) {
     await expect(page.locator("#terminal-signals a").first()).toHaveAttribute("href", "/focus/QA0");
     await fits();
     await info.attach("terminal-" + language, { body: await page.screenshot(), contentType: "image/png" });
+    await expect(home).toBeFocused();
+    if (width === 1440) {
+      await page.keyboard.press("Tab");
+      await expect(nav.getByRole("link", { name: "Rotation" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(action).toBeFocused();
+    }
+    const signals = page.locator("#terminal-signals");
+    const pressure = signals.getByRole("tab", { name: fr ? "Sous pression" : "Under pressure", exact: true });
+    const all = signals.getByRole("tab", { name: fr ? "Tous" : "All", exact: true });
+    for (const w of sizes) {
+      await resize(w);
+      await fits();
+      const initial = await header(w);
+      const text = await freshness.evaluate(el => {
+        const panel = el.getBoundingClientRect();
+        return [...el.querySelectorAll("strong, span")].map(node => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const rects = [...range.getClientRects()].filter(r => r.width && r.height);
+          const intact = rects.every(r => r.left >= panel.left && r.right <= panel.right &&
+            r.top >= panel.top && r.bottom <= panel.bottom) && node.scrollWidth <= node.clientWidth + 1;
+          return { intact, rows: rects.length, badge: node.parentElement === el };
+        });
+      });
+      expect(text).toHaveLength(5);
+      expect(text.every(t => t.intact && (t.badge ? t.rows === 1 : t.rows > 0)), JSON.stringify(text)).toBe(true);
+      if (w !== width) await info.attach("terminal-" + language + "-" + w,
+        { body: await page.screenshot(), contentType: "image/png" });
+
+      // Revisit the area formerly covered by the floating feedback button.
+      await pressure.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        window.scrollBy({ top: r.top + r.height / 2 - (innerHeight - 118), behavior: "instant" });
+      });
+      await expect(pressure).toBeInViewport({ ratio: 1 });
+      const scrolled = await header(w);
+      const fields = await signals.getByRole("tab").evaluateAll(items => items.map(el => {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const hit = [r.left + 7, x, r.right - 7].map(px => el.contains(document.elementFromPoint(px, y)));
+        const dock = document.querySelector(".mobile-bottom-nav")?.getBoundingClientRect();
+        const safe = !dock?.height || r.bottom <= dock.top;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const fits = [...range.getClientRects()].every(t =>
+          t.left >= r.left && t.right <= r.right && t.top >= r.top && t.bottom <= r.bottom);
+        return { x, y, width: r.width, height: r.height, hit, safe, fits, scroll: scrollY };
+      }));
+      expect(fields).toHaveLength(4);
+      for (const t of fields) {
+        expect(t.width >= 44 && t.height >= 44 && t.safe && t.fits, JSON.stringify(fields)).toBe(true);
+        expect(t.hit, JSON.stringify(fields)).toEqual([true, true, true]);
+      }
+      const point = fields[3]!;
+      if (w === 1440) await page.mouse.click(point.x, point.y);
+      else {
+        expect(point.scroll).toBeGreaterThan(0);
+        await page.touchscreen.tap(point.x, point.y);
+      }
+      await expect(pressure).toHaveAttribute("aria-selected", "true");
+      await expect(signals.locator("a:visible")).toHaveCount(5);
+      await expect(signals.locator("a:visible").nth(0)).toHaveAttribute("href", "/focus/QA5");
+      await info.attach("pressure-" + language + "-" + w, { body: await page.screenshot(), contentType: "image/png" });
+      await all.focus();
+      await expect(all).toBeFocused();
+      await all.press("Enter");
+      await expect(all).toHaveAttribute("aria-selected", "true");
+      await expect(signals.locator("a:visible").nth(0)).toHaveAttribute("href", "/focus/QA0");
+      expect([sentiment, terminal]).toEqual([1, 1]);
+      await info.attach("hit-test-" + language + "-" + w, {
+        body: JSON.stringify({ w, initial, scrolled, fields, text, sentiment, terminal }),
+        contentType: "application/json",
+      });
+    }
+    await resize(width);
     await nav.getByRole("link", { name: "Rotation" }).click();
     await expect(page.locator("#rotation")).toBeInViewport();
     await nav.getByRole("link", { name: "Radar" }).click();
