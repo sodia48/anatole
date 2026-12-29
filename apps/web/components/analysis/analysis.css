@@ -1717,8 +1717,9 @@
     margin-bottom: 7px;
   }
 
-  .anatole-analysis_terminalTab__,
-  .anatole-analysis_terminalTabActive__ {
+  /* The shared mobile button rule sets 42px. Keep the four Radar filters at 44px. */
+  #terminal-signals [role="tab"] {
+    min-height: 44px;
     padding: 4px;
     font-size: 12px;
   }
