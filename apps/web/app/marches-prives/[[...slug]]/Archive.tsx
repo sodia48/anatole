@@ -2,6 +2,7 @@ import Link from "next/link";
 import "server-only";
 import { ArchiveHistory } from "@/components/MarketsPanel";
 import { notFound } from "next/navigation";
+import { ReportCard, reportLicense, validReport, type Report } from "./ReportCard";
 import "./archives.css";
 
 const base = "/marches-prives/archives";
@@ -19,7 +20,7 @@ type Acquisition = {
   published_on: string; effective_on: string; source: string; reviewed_on: string;
 };
 type Page = {
-  collection: "documents" | "acquisitions"; items: (Notice | Acquisition)[]; more: boolean; total: number; page: number; latest_year: number;
+  collection: "documents" | "acquisitions" | "reports"; items: (Notice | Acquisition | Report)[]; more: boolean; total: number; page: number; latest_year: number;
   attribution: string; license_url: string; version: string;
 };
 const labels = {
@@ -124,7 +125,8 @@ function Reader({ data, params, error, lang }: {
   const fr = lang === "fr";
   const t = (a: string, b: string) => fr ? a : b;
   const closed = params.get("collection") === "acquisitions";
-  const initial = closed ? base + "?collection=acquisitions" : base;
+  const reports = params.get("collection") === "reports";
+  const initial = closed ? base + "?collection=acquisitions" : reports ? base + "?collection=reports" : base;
   function page(n: number) {
     const next = new URLSearchParams(params);
     next.set("page", String(n));
@@ -133,33 +135,38 @@ function Reader({ data, params, error, lang }: {
   }
   return <section className="pm-records" lang={lang}>
     <Link prefetch={false} href="/marches-prives">← {t("Marchés privés", "Private Markets")}</Link>
-    {(process.env.PM_HISTORICAL_TRANSFERS ?? "1") === "1" && <nav className="pm-record-line"
+    <nav className="pm-record-line pm-report-tabs"
       aria-label={t("Registre des archives", "Archive collection")}>
-      <Link href={base} prefetch={false} aria-current={closed ? undefined : "page"}>Documents</Link>
-      <Link href={base + "?collection=acquisitions"} prefetch={false} aria-current={closed ? "page" : undefined}>
-        {t("Acquisitions conclues", "Closed acquisitions")}
+      <Link href={base} prefetch={false} aria-current={closed || reports ? undefined : "page"}>Documents</Link>
+      <Link href={base + "?collection=reports"} prefetch={false} aria-current={reports ? "page" : undefined}>
+        {t("Rapports", "Reports")}
       </Link>
-    </nav>}
-    <header><div className="pm-record-eyebrow">{closed ? t("Canada · Historique", "Canada · History") : "Manitoba · OpenMB"}</div>
-      <h1>{closed ? t("Acquisitions conclues", "Closed acquisitions") : t("Archives documentées", "Documented archives")}</h1>
-      <p>{closed ? t("Sélection partielle par date de clôture, du 1er janvier 1996 au 19 décembre 2016. Décompte séparé des indicateurs de Marchés privés.",
+      {(process.env.PM_HISTORICAL_TRANSFERS ?? "1") === "1" &&
+        <Link href={base + "?collection=acquisitions"} prefetch={false} aria-current={closed ? "page" : undefined}>
+          {t("Acquisitions conclues", "Closed acquisitions")}
+        </Link>}
+    </nav>
+    <header><div className="pm-record-eyebrow">{reports ? "Yukon" : closed ? t("Canada · Historique", "Canada · History") : "Manitoba · OpenMB"}</div>
+      <h1>{reports ? t("Rapports économiques", "Economic reports") : closed ? t("Acquisitions conclues", "Closed acquisitions") : t("Archives documentées", "Documented archives")}</h1>
+      <p>{reports ? t("Classement par mois d’édition. Les sites sont au Yukon. Les sièges sociaux restent inconnus. Ces mentions sont exclues des totaux d’opérations et de financements.",
+          "Sorted by edition month. Sites are in Yukon. Headquarters are unknown. These reports are excluded from deal and financing totals.") : closed ? t("Sélection partielle par date de clôture, du 1er janvier 1996 au 19 décembre 2016. Décompte séparé des indicateurs de Marchés privés.",
         "Partial selection by closing date, January 1, 1996 to December 19, 2016. Counted separately from Private Markets indicators.") :
         t("Sélection partielle par date de publication. Ces documents sont exclus des totaux d’opérations et de financements.",
             "Partial selection sorted by publication date. These documents are excluded from deal and financing totals.")}</p>
     </header>
     {data ? <>
       <form key={params.toString()} action={base} method="get">
-        {closed && <input type="hidden" name="collection" value="acquisitions"/>}
-        <label>{closed ? t("Organisation", "Organization") : t("Organisation ou ville", "Organization or city")}
+        {(closed || reports) && <input type="hidden" name="collection" value={reports ? "reports" : "acquisitions"}/>}
+        <label>{reports ? t("Organisation ou site", "Organization or site") : closed ? t("Organisation", "Organization") : t("Organisation ou ville", "Organization or city")}
           <input type="search" name="q" maxLength={80} defaultValue={params.get("q") ?? ""}/>
         </label>
-        <label>{closed ? t("Année de clôture", "Closing year") : t("Année de publication", "Publication year")}
+        <label>{reports ? t("Année d’édition", "Edition year") : closed ? t("Année de clôture", "Closing year") : t("Année de publication", "Publication year")}
           <select name="year" defaultValue={params.get("year") ?? ""}>
             <option value="">{t("Depuis 1996", "Since 1996")}</option>
             {Array.from({length: data.latest_year - 1995}, (_,i) => data.latest_year - i).map(y => <option key={y}>{y}</option>)}
           </select>
         </label>
-        {!closed && <label>{t("Nature du document", "Document type")}
+        {!closed && !reports && <label>{t("Nature du document", "Document type")}
           <select name="kind" defaultValue={params.get("kind") ?? ""}>
             <option value="">{t("Toutes", "All")}</option>
             {Object.entries(labels).map(([k,label]) => <option value={k} key={k}>{label[fr ? 0 : 1]}</option>)}
@@ -167,10 +174,11 @@ function Reader({ data, params, error, lang }: {
         </label>}
         <button type="submit">{t("Rechercher", "Search")}</button>
       </form>
-      <div className="pm-record-line"><b>{data.total} {closed ? (data.total === 1 ? "acquisition" : "acquisitions") : (data.total === 1 ? "document" : "documents")}</b>
+      <div className="pm-record-line"><b>{data.total} {reports ? (data.total === 1 ? t("rapport", "report") : t("rapports", "reports")) : closed ? (data.total === 1 ? "acquisition" : "acquisitions") : (data.total === 1 ? "document" : "documents")}</b>
         <a href={initial}>{t("Effacer les filtres", "Clear filters")}</a>
       </div>
-      {data.items.length ? data.items.map(row => row.kind === "share_acquisition"
+      {data.items.length ? data.items.map(row => "resources" in row
+        ? <ReportCard key={row.item} row={row} lang={lang}/> : row.kind === "share_acquisition"
         ? <TransferCard key={row.item} row={row} lang={lang}/> : <NoticeCard key={row.item} row={row} lang={lang}/>) :
         <p>{closed ? t("Aucune acquisition dans cette sélection. La couverture est partielle.", "No acquisitions in this selection. Coverage is partial.") :
            t("Aucun document dans cette sélection. La couverture est partielle.", "No documents in this selection. Coverage is partial.")}</p>}
@@ -180,7 +188,7 @@ function Reader({ data, params, error, lang }: {
         {data.more && <a href={page(data.page+1)}>{t("Suivante", "Next")} →</a>}
       </nav>}
       {closed ? <footer>{t("Résumé non officiel", "Unofficial summary")} · {data.attribution} · <a href={data.license_url} rel="noreferrer">SI/97-5 ↗</a></footer>
-        : <footer><span lang="en">{data.attribution}</span> · <a href={data.license_url} rel="noreferrer">{t("Licence", "License")} OpenMB 1.0 ↗</a></footer>}
+        : <footer><span lang="en">{data.attribution}</span> · <a href={data.license_url} rel="noreferrer">{reports ? "OGL Yukon 2.0" : t("Licence", "License") + " OpenMB 1.0"} ↗</a></footer>}
     </> : <div role="status">
       <p>{error === 409 ? t("Les archives ont changé. Reprenez la recherche.", "The archive has changed. Start your search again.") :
         error === 422 || error === 404 ? t("Vérifiez les filtres ou la page.", "Check the filters or page number.") :
@@ -215,7 +223,9 @@ export async function Archive({ query }: { query: Params }) {
             ? result.license_url === "https://laws-lois.justice.gc.ca/eng/regulations/SI-97-5/" &&
               result.items.every(x => x.kind === "share_acquisition" &&
                 x.source === "https://decisions.scc-csc.ca/scc-csc/scc-csc/en/14603/1/document.do#page=16")
-            : result.collection === "documents" && result.items.every(x => Object.prototype.hasOwnProperty.call(labels,x.kind) &&
+            : result.collection === "reports" ? result.license_url === reportLicense &&
+              result.items.every(x => "resources" in x && validReport(x))
+            : result.collection === "documents" && result.items.every(x => "source" in x && Object.prototype.hasOwnProperty.call(labels,x.kind) &&
           (x.source === "https://news.gov.mb.ca/news/index.fr.html?item=1238&posted=2007-02-22" ||
           /^https:\/\/news\.gov\.mb\.ca\/news\/(print,)?index\.html\?item=\d+&posted=\d{4}-\d{2}-\d{2}$/.test(x.source))) &&
           result.license_url === "https://www.gov.mb.ca/asset_library/en/legal/OpenMB-Information-Data-Use-Licence.pdf"))

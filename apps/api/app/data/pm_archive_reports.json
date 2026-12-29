@@ -1,0 +1,68 @@
+[
+  {
+    "item": "17cb4522-5b4e-4960-8133-3c0d6b11ee25",
+    "revision": 1,
+    "keys": [
+      "ca-yt:minto-mine:pembridge:2019"
+    ],
+    "kind": "asset_report",
+    "edition_month": "2019-10",
+    "published_on": null,
+    "effective_on": null,
+    "effective_month": null,
+    "announced_month": "2019-06",
+    "parties": [
+      "Minto mine"
+    ],
+    "buyer": "Pembridge Resources",
+    "seller": "Capstone Mining Corp.",
+    "site": "Minto mine",
+    "site_region": "YT",
+    "entity_jurisdiction": null,
+    "nonlisted": null,
+    "price": null,
+    "currency": null,
+    "catalogue": "https://open.yukon.ca/en/information/interim-fiscal-and-economic-update-2019-2020",
+    "resources": {
+      "en": {
+        "url": "https://open.yukon.ca/information/17cb4522-5b4e-4960-8133-3c0d6b11ee25/resource/2f40d953-7f57-430e-829c-08491556358f/download/5._fin-budget-2019-20-interim-fiscal-economic-update.pdf",
+        "page": 10
+      },
+      "fr": {
+        "url": "https://open.yukon.ca/information/17cb4522-5b4e-4960-8133-3c0d6b11ee25/resource/20a44801-8002-4ace-ab31-7b7ce1d25919/download/ecdev-2019-20-interim-fiscal-economic-update-fr_0.pdf",
+        "page": 11
+      }
+    }
+  },
+  {
+    "item": "5e2fd439-a77e-4985-a9ee-73e8a0f8dab8",
+    "revision": 1,
+    "keys": [
+      "ca-yt:alexco:hecla:2022"
+    ],
+    "kind": "entity_report",
+    "edition_month": "2022-10",
+    "published_on": null,
+    "effective_on": null,
+    "effective_month": "2022-09",
+    "announced_month": "2022-07",
+    "parties": [
+      "Alexco Resource Corporation"
+    ],
+    "buyer": "Hecla Mining Company",
+    "seller": null,
+    "site": "Keno Hill mine",
+    "site_region": "YT",
+    "entity_jurisdiction": null,
+    "nonlisted": null,
+    "price": null,
+    "currency": null,
+    "catalogue": "https://open.yukon.ca/information/2022-23-budget",
+    "resources": {
+      "en": {
+        "url": "https://open.yukon.ca/information/5e2fd439-a77e-4985-a9ee-73e8a0f8dab8/resource/c45c7cba-08df-39e1-be42-65db4d722db7/download/fin-2022-23-interim-fiscal-and-economic-update.pdf",
+        "page": 14
+      }
+    }
+  }
+]

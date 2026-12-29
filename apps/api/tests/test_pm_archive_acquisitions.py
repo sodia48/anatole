@@ -193,3 +193,18 @@ def test_warm_collision_decision_rechecks_version_and_grants(reader, monkeypatch
     monkeypatch.setattr(idx, "generation", idx.generation + 1)
     assert reader.get(URL).status_code == 503
     assert reader.get(DOCS).json()["total"] == 6
+
+
+def test_monthly_reports_never_count_as_closed_acquisitions_or_funding(reader):
+    before = idx.INDEX.read_bytes()
+    deals = reader.get(URL).json()
+    documents = reader.get(DOCS).json()
+    reports = reader.get(DOCS, params={"collection": "reports"}).json()
+    assert reports["total"] == 2
+    for item in reports["items"]:
+        for query in (URL, DOCS):
+            assert reader.get(query + ("&" if "?" in query else "?") + "q=" + item["buyer"]).json()["total"] == 0
+        assert not {"deal", "funding", "cad", "amount"} & item.keys()
+    assert reader.get(URL).json() == deals and deals["total"] == 1
+    assert reader.get(DOCS).json() == documents and documents["total"] == 6
+    assert idx.INDEX.read_bytes() == before
