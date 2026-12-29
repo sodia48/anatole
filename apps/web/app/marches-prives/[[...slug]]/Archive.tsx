@@ -52,8 +52,8 @@ function NoticeCard({ row, lang }: { row: Notice; lang: Language }) {
     {row.kind === "reported_transfer" ? <>
       {row.stake_percent !== undefined ? <>
         <p>{t(
-          `Le Manitoba a cédé sa participation de ${row.stake_percent} % à un groupe de dirigeants de l’entreprise.`,
-          `Manitoba sold its ${row.stake_percent}% stake to a management group at the company.`,
+          `Cession rapportée d’une participation de ${row.stake_percent} %.`,
+          `Reported transfer of a ${row.stake_percent}% stake.`,
         )}</p>
         <p className="pm-record-note">{t(
           `Prix indiqué de ${row.price_units?.toLocaleString("fr-CA")} $ · Devise non confirmée`,

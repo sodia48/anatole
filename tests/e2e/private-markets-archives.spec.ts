@@ -75,6 +75,8 @@ for (const language of ["fr", "en"] as const) {
       url.searchParams.get("page") === "3" && /^[a-f0-9]{64}$/.test(url.searchParams.get("version") ?? ""));
     await activeView();
     await expect(view).toContainText("Linnet Geomatics");
+    await expect(view).toContainText(fr ? "Cession rapportée d’une participation de 24 %." : "Reported transfer of a 24% stake.");
+    await expect(view).not.toContainText(/groupe de dirigeants|management group/i);
     await expect(view).toContainText("Vita Health");
     await expect(view).toContainText("1997");
     await expect(view).toContainText(/432[\s,]000/);
