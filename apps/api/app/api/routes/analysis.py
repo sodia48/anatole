@@ -4,7 +4,7 @@ from app.services.research_comparison import Comparison, comparison, containing_
 from app.services.native_history import SYMBOL, Window, native_history
 
 from app.schemas.analysis import CompareRequest, ComparisonSnapshot, TerminalSnapshot
-from app.services.analysis import analysis_service
+from app.services.analysis import TerminalUnavailable, analysis_service
 
 
 router = APIRouter()
@@ -26,7 +26,14 @@ async def compare(request: CompareRequest) -> ComparisonSnapshot:
 )
 async def terminal(response: Response) -> TerminalSnapshot:
     response.headers["Cache-Control"] = "no-store"
-    return await analysis_service.terminal()
+    try:
+        return await analysis_service.terminal()
+    except TerminalUnavailable as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Terminal Pro temporairement indisponible.",
+            headers={"Cache-Control": "no-store"},
+        ) from error
 
 
 @router.get("/native-history", summary="Source-native observations with exchange session dates")

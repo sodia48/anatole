@@ -358,6 +358,20 @@ def _strengths_weaknesses(
     return strengths[:4], weaknesses[:4]
 
 
+class TerminalUnavailable(RuntimeError):
+    """A refresh failed and no dated Terminal reading can be carried forward."""
+
+
+def _valid_terminal_origin(snapshot: TerminalSnapshot) -> bool:
+    # Cache insertion time is not the generation time. Recheck after I/O too.
+    stamp = getattr(snapshot, "generated_at", None)
+    return (
+        isinstance(stamp, datetime)
+        and stamp.utcoffset() is not None
+        and 0 <= (datetime.now(UTC) - stamp).total_seconds() < 1_800
+    )
+
+
 class AnalysisService:
     comparison_ttl_seconds = 300.0
     terminal_ttl_seconds = 60.0
@@ -573,12 +587,12 @@ class AnalysisService:
     async def terminal(self) -> TerminalSnapshot:
         cache_key = "terminal:v2:tsx60"
         cached = self._cache.get(cache_key, self.terminal_ttl_seconds)
-        if isinstance(cached, TerminalSnapshot):
+        if isinstance(cached, TerminalSnapshot) and _valid_terminal_origin(cached):
             return cached
 
         async with self._cache.lock(cache_key):
             cached = self._cache.get(cache_key, self.terminal_ttl_seconds)
-            if isinstance(cached, TerminalSnapshot):
+            if isinstance(cached, TerminalSnapshot) and _valid_terminal_origin(cached):
                 return cached
             previous = self._cache.peek(cache_key)
             symbols = [item.symbol for item in TSX60]
@@ -614,9 +628,9 @@ class AnalysisService:
                 return_exceptions=True,
             )
             if isinstance(quotes_result, Exception):
-                if isinstance(previous, TerminalSnapshot):
+                if isinstance(previous, TerminalSnapshot) and _valid_terminal_origin(previous):
                     return previous.model_copy(update={"stale": True})
-                raise quotes_result
+                raise TerminalUnavailable from quotes_result
             histories = histories_result if isinstance(histories_result, dict) else {}
             rates = rates_result if isinstance(rates_result, dict) else None
             quotes = quotes_result
@@ -654,6 +668,8 @@ class AnalysisService:
                 and isinstance(previous, TerminalSnapshot)
                 and previous.data_quality.history_coverage_percent >= COVERAGE_THRESHOLD_PERCENT
             ):
+                if not _valid_terminal_origin(previous):
+                    raise TerminalUnavailable
                 stale_quality = previous.data_quality.model_copy(
                     update={
                         "warnings": [

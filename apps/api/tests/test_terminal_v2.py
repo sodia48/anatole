@@ -4,11 +4,16 @@ import asyncio
 import inspect
 import logging
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
+from fastapi import FastAPI
 
+from app.api.routes import analysis as routes
 from app.core.config import settings
+from app.services import alerts, analysis, assistant
 from app.schemas.discovery import ScreenerRow
 from app.schemas.stocks import Candle, Quote
 from app.services.market_data import market_data_service
@@ -265,11 +270,8 @@ async def test_bulk_history_global_deadline_returns_completed_tickers(monkeypatc
     assert loop.time() - started < 0.15
 
 
-@pytest.mark.asyncio
-async def test_terminal_cold_path_fetches_quotes_history_and_rates_once(
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+@pytest.fixture
+def terminal_inputs(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(settings, "market_data_provider", "yahoo")
     symbols = [item.symbol for item in TSX60]
     history_symbols = list(dict.fromkeys([*symbols, "^GSPTSE", *(item[3] for item in YAHOO_DRIVERS)]))
@@ -303,6 +305,18 @@ async def test_terminal_cold_path_fetches_quotes_history_and_rates_once(
     monkeypatch.setattr(bank_of_canada_valet_service, "yields", rates_mock)
     monkeypatch.setattr(screener_service, "get_tsx60", screener_mock)
 
+    return quotes_mock, histories_mock, rates_mock, screener_mock, legacy_history_mock
+
+
+@pytest.mark.asyncio
+async def test_terminal_cold_path_fetches_quotes_history_and_rates_once(
+    terminal_inputs,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    quotes_mock, histories_mock, rates_mock, screener_mock, legacy_history_mock = terminal_inputs
+    symbols = [item.symbol for item in TSX60]
+    history_symbols = list(dict.fromkeys([*symbols, "^GSPTSE", *(item[3] for item in YAHOO_DRIVERS)]))
+    quote_time = datetime(2026, 9, 2, 16, 0, tzinfo=UTC)
     with caplog.at_level(logging.INFO, logger="app.services.analysis"):
         service = AnalysisService()
         snapshot = await service.terminal()
@@ -346,3 +360,83 @@ async def test_terminal_cold_path_fetches_quotes_history_and_rates_once(
     assert partial.data_quality.history_as_of == snapshot.data_quality.history_as_of
     assert partial.data_quality.source_statuses["terminal_cache"] == "stale-real"
     assert not snapshot.stale
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["quotes", "coverage"])
+@pytest.mark.parametrize("age", [1799, 1800, 1801, -1, "absent", "naive", "during_refresh"])
+async def test_terminal_origin_cutoff(monkeypatch, terminal_inputs, age, failure):
+    class Clock(datetime):
+        elapsed = 0
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 9, 2, 17, tzinfo=UTC) + timedelta(seconds=cls.elapsed)
+
+    monkeypatch.setattr(analysis, "datetime", Clock)
+    service = AnalysisService()
+    monkeypatch.setattr(routes, "analysis_service", service)
+    app = FastAPI()
+    app.include_router(routes.router, prefix="/api/v1/analysis")
+    original = await service.terminal()
+    stamp = original.generated_at
+    if age == "absent":
+        del original.generated_at
+    elif age == "naive":
+        original.generated_at = stamp.replace(tzinfo=None)
+    elif age == "during_refresh":
+        Clock.elapsed = 1799
+    else:
+        Clock.elapsed = age
+    # Exercise both fresh lookup paths for invalid origins, and a real refresh
+    # spanning the cutoff even if the previous reading was valid at its start.
+    if age in (1799, 1800, "during_refresh"):
+        service.terminal_ttl_seconds = 0
+    quotes, histories, *_ = terminal_inputs
+
+    async def refresh(*args):
+        if age == "during_refresh":
+            Clock.elapsed += 1
+        if failure == "quotes":
+            raise RuntimeError("synthetic unavailable")
+        return quotes.return_value
+
+    quotes.side_effect = refresh
+    histories.return_value = {}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/v1/analysis/terminal")
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    if age == 1799:
+        assert response.status_code == 200
+        assert data["stale"] is True
+        assert data["generated_at"] == original.model_dump(mode="json")["generated_at"]
+        assert data["regime_score"] == original.regime_score
+    else:
+        assert response.status_code == 503
+        assert set(data) == {"detail"} and "indisponible" in data["detail"]
+    assert service._cache.peek("terminal:v2:tsx60") is original
+    assert not original.stale
+
+
+@pytest.mark.asyncio
+async def test_terminal_expired_cannot_feed_alerts_or_assistant(monkeypatch, terminal_inputs):
+    service = AnalysisService()
+    original = await service.terminal()
+    service.terminal_ttl_seconds = 0
+    terminal_inputs[0].side_effect = RuntimeError("synthetic unavailable")
+    monkeypatch.setattr(alerts, "analysis_service", service)
+    monkeypatch.setattr(assistant, "analysis_service", service)
+    carried = await assistant.AssistantService()._market()
+    assert not carried.sources and "pas suffisamment" in carried.answer
+    original.generated_at -= timedelta(hours=1)
+    for kind in ("terminal_anomaly", "terminal_regime"):
+        rule = SimpleNamespace(id="offline", symbol="RY", event_type=kind)
+        result = await alerts.AlertService()._evaluate_event(rule, datetime.now(UTC))
+        assert result.status == "unavailable" and not result.triggered
+        assert result.event_value is None and result.event_fingerprint is None
+    answer = await assistant.AssistantService()._market()
+    assert not answer.sources and "pas suffisamment" in answer.answer
+    terminal_inputs[0].side_effect = None
+    recovered = await service.terminal()
+    assert not recovered.stale and recovered.generated_at > original.generated_at
