@@ -1341,6 +1341,8 @@ body:has([data-institutions],[data-pm]) {
   @media (min-width:821px) {
     & .app-main {padding-right:64px}
   }
+}
+body:has([data-institutions],[data-pm],.pm-records) {
   @media (max-width:820px) {
     & .mobile-appbar-brand {margin-right:98px;justify-content:start}
     & :is(button[title="Anatole Assistant"],[data-feedback-trigger]) {

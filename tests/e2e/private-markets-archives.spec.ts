@@ -5,6 +5,52 @@ const route = root + "/archives";
 const api = "/api/anatole/api/v1/private-markets/archives";
 
 for (const language of ["fr", "en"] as const) {
+  test(`Archives · reset target · ${language}`, async ({page}, info) => {
+    const fr = language === "fr";
+    const phone = info.project.name.startsWith("mobile-");
+    const widths = info.project.name === "mobile-iphone-14" ? [320, 390] : phone ? [375] : [1440];
+    await page.addInitScript(language => {
+      localStorage.setItem("anatole.appearance-choice.v1", "1");
+      localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
+        language, theme: language === "fr" ? "light" : "dark", density: "comfortable",
+        decimals: 2, defaultRange: "1y", defaultUniverse: "tsx60",
+      }));
+    }, language);
+    for (const width of widths) {
+      await page.setViewportSize({width, height: phone ? 820 : 960});
+      const view = page.locator(`main section.pm-records[lang=${language}]:visible`);
+      const reset = view.getByRole("link", {name: fr ? "Effacer les filtres" : "Clear filters"});
+      for (const offset of phone ? [0, 220] : [0]) {
+        await page.goto(route + "?year=2005");
+        await expect(view.locator("article")).toHaveCount(1);
+        await expect(view).toContainText("Hydra House");
+        await expect(view.locator("select[name=year]")).toHaveValue("2005");
+        await expect(page.locator("button[data-feedback-trigger]")).toBeVisible();
+        await expect(page.locator('button[title="Anatole Assistant"]')).toBeVisible();
+        await page.evaluate(y => window.scrollTo({top:y,behavior:"instant"}), offset);
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(offset);
+        const point = await reset.evaluate(el => {
+          const r = el.getBoundingClientRect();
+          const x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const hits = [r.left + 4, x, r.right - 4].map(a => el.contains(document.elementFromPoint(a,y)));
+          return {x, y, hits, height:r.height};
+        });
+        await info.attach(`reset-${language}-${width}-${offset}`, {
+          body: JSON.stringify(point), contentType:"application/json",
+        });
+        expect(point.hits).toEqual([true, true, true]);
+        if (phone) {
+          expect(point.height).toBeGreaterThanOrEqual(44);
+          await page.touchscreen.tap(point.x, point.y);
+        } else await page.mouse.click(point.x, point.y);
+        await expect(page).toHaveURL(url => url.pathname === route && !url.search && !url.hash);
+        await expect(view.locator("select[name=year]")).toHaveValue("");
+        await expect(view.locator("article")).toHaveCount(2);
+        await expect(view).toContainText("Manitoba Potash Corporation");
+      }
+    }
+  });
+
   test(`Documented archives · ${language} · notices, closing and return`, async ({ page }, info) => {
     test.setTimeout(125_000);
     const fr = language === "fr";
