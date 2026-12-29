@@ -40,6 +40,10 @@ export function MobileFocusFundamentals({ snapshot, loading, error, onRetry }: {
   const quoteCurrency = snapshot?.currency || na;
   const annual = [...(snapshot?.annual_financials ?? [])].sort((a, b) => a.period_end.localeCompare(b.period_end));
   const sources = (key:string) => annual.map(row=>{
+    // A derived field can inherit the filing of its inputs or of the whole period.
+    if (row.calculated_fields?.includes(key)) {
+      return pick("Calcul Anatole · provenance à vérifier", "Anatole calculation · provenance to verify");
+    }
     const fields = (row as typeof row & { field_sources?: Record<string,typeof row.source> }).field_sources;
     const source = fields && key in fields ? fields[key] : row.source;
     return filingName(source?.source_name ?? null, source?.source_type ?? null, language)
@@ -47,7 +51,7 @@ export function MobileFocusFundamentals({ snapshot, loading, error, onRetry }: {
   });
   return <View style={styles.stack} testID="focus-fundamentals-section"><QueryState error={!snapshot ? error : null} loading={loading} onRetry={onRetry} />{snapshot ? <>
     <MobileFocusViewMode mode={mode} choose={chooseMode} modes={modes} />
-    {mode === "charts" ? <MobileFocusSeries storageKey="mobile.summary" title={pick("Historique annuel publié", "Published annual history")}
+    {mode === "charts" ? <MobileFocusSeries storageKey="mobile.summary" title={pick("Historique annuel", "Annual history")}
       periods={annual.map(row => row.period_end)} series={[
         { id: "revenue", fr: "Revenus", en: "Revenue", values: annual.map(row => row.total_revenue), sources: sources("total_revenue") },
         { id: "ebitda", fr: "BAIIA", en: "EBITDA", values: annual.map(row => row.ebitda), sources: sources("ebitda") },

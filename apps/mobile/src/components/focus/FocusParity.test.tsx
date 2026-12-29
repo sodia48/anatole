@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { MobileFocusAnalysts } from "./MobileFocusAnalysts";
@@ -20,9 +21,10 @@ import { defaultScenarioRequest, type ScenarioSimulation } from "@anatole/shared
 import type { FundamentalDocumentResearch } from "@anatole/shared/fundamental-documents";
 import type { FundamentalCapitalResearch } from "@anatole/shared/fundamental-capital";
 
-jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: "fr", pick: (fr: string) => fr }) }));
+const mockLocale = { language: "fr", pick: (fr: string, en: string) => mockLocale.language === "fr" ? fr : en };
+jest.mock("@/src/lib/i18n", () => ({ useLocale: () => mockLocale }));
 
-afterEach(() => jest.useRealTimers());
+afterEach(() => { mockLocale.language = "fr"; jest.useRealTimers(); });
 
 const metricKeys = [
   "market_cap", "enterprise_value", "trailing_pe", "forward_pe", "price_to_book", "price_to_sales",
@@ -252,6 +254,42 @@ describe("mobile Focus parity", () => {
     expect(view.getByText("20,67 %")).toBeTruthy(); expect(view.getByText("5,23 %")).toBeTruthy(); expect(view.getByText("0,16 %")).toBeTruthy();
     expect(view.queryByText("Capitalisation")).toBeNull();
     expect(view.getByText("Marché")).toBeTruthy();
+  });
+  it.each(["fr", "en"])("separates calculated and filed annual cash flow on chart and tap in %s", async language => {
+    mockLocale.language = language;
+    const fr = language === "fr";
+    await AsyncStorage.removeItem("anatole.focus.mobile.summary.view.v2");
+    const source = { source_name: "SEC EDGAR CompanyFacts XBRL", source_type: "sec_edgar_xbrl", filed_at: "2025-03-01" };
+    const row = { currency: "CAD", total_revenue: 120, source, calculated_fields: [] };
+    const derived = { ...row, operating_cash_flow: 100, capital_expenditure: -30, free_cash_flow: 70, calculated_fields: ["free_cash_flow"] };
+    const periods = [
+      { ...derived, period_end: "2020-12-31" },
+      { ...derived, period_end: "2021-12-31", field_sources: { free_cash_flow: source } },
+      { ...row, period_end: "2022-12-31", free_cash_flow: 75, field_sources: { free_cash_flow: { source_name: "Issuer FCF" } } },
+      { ...row, period_end: "2023-12-31", free_cash_flow: 0.00001 },
+      { ...row, period_end: "2024-12-31", free_cash_flow: null, field_sources: { free_cash_flow: null } },
+    ] as unknown as FinancialPeriod[];
+    const view = await render(<MobileFocusFundamentals error={null} loading={false} onRetry={jest.fn()}
+      snapshot={{ ...snapshot, annual_financials: periods }} />);
+    await fireEvent.press(view.getByText(fr ? "Graphiques" : "Charts"));
+    expect(view.getByText(fr ? "Historique annuel" : "Annual history")).toBeTruthy();
+    const label = fr ? "Calcul Anatole · provenance à vérifier" : "Anatole calculation · provenance to verify";
+    expect(view.getAllByText(fr ? /^Revenus: .*SEC EDGAR · Dépôt / : /^Revenue: .*SEC EDGAR · Filed /)).toHaveLength(5);
+    expect(view.getAllByText(fr ? /^Flux disponible: .*Calcul Anatole/ : /^Free cash flow: .*Anatole calculation/)).toHaveLength(2);
+    expect(view.getByText(fr ? /^Flux disponible: <0,01 CAD/ : /^Free cash flow: <0\.01 CAD/)).toBeTruthy();
+    expect(view.getByText(fr ? /^Flux disponible: N\/D/ : /^Free cash flow: N\/A/)).toBeTruthy();
+    for (const index of [0, 1]) {
+      await fireEvent.press(view.getByTestId(`focus-point-fcf-${index}`));
+      expect(view.getByText("70 CAD")).toBeTruthy();
+      expect(view.getByText(label)).toBeTruthy();
+    }
+    await fireEvent.press(view.getByTestId("focus-point-fcf-2"));
+    expect(view.getByText("75 CAD")).toBeTruthy();
+    expect(view.getByText("Issuer FCF")).toBeTruthy();
+    expect(view.queryByText(label)).toBeNull();
+    await fireEvent.press(view.getByTestId("focus-point-fcf-3"));
+    expect(view.getByText(fr ? "0,00001 CAD" : "0.00001 CAD")).toBeTruthy();
+    expect(view.queryByTestId("focus-point-fcf-4")).toBeNull();
   });
   it("renders valuation separately for the Price view", async () => {
     const view = await render(<MobileFocusValuation error={null} loading={false} onRetry={jest.fn()} snapshot={snapshot} />);
