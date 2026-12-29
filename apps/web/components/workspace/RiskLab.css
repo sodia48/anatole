@@ -97,3 +97,7 @@
   #risk-lab .rl-presets button {font-size:14px;flex:1 1 125px}
   #risk-lab .rl-presets label {max-width:none;flex-basis:100%}
 }
+
+#risk-lab .rl-ratio {border:0}
+#risk-lab .rl-ratio summary {padding:4px 0;color:var(--rl-blue)}
+#risk-lab .rl-ratio small {font-size:12px}

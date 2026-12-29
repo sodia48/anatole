@@ -1,5 +1,6 @@
 "use client";
 
+import { portfolioTargets } from "./portfolio-targets";
 import { portfolioSymbol, quotedLine } from "@anatole/shared/portfolio";
 import { usePageCopy } from "@/components/workspace/PageCopy";
 
@@ -58,6 +59,16 @@ const SNAPSHOT_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const HISTORY_SNAPSHOT_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const PORTFOLIO_FAST_HEAD_START_MS = 900;
 const MONEY_FORMATTERS = new Map<string, Intl.NumberFormat>();
+
+function portfolioKpi(title: React.ReactNode, value: React.ReactNode, note: React.ReactNode, className?: string) {
+  return (
+    <article className="panel anatole-ws_kpiCard__">
+      <span>{title}</span>
+      <strong className={className}>{value}</strong>
+      <small>{note}</small>
+    </article>
+  );
+}
 
 function money(value: number | null, currency = "CAD", language: AnatoleLanguage = "fr"): string {
   if (value == null) return "—";
@@ -679,7 +690,7 @@ export function PortfolioClient({
     if (!host || !hydrated || owner !== (localStorage.getItem("anatole:portfolio:owner") || "")) return;
     let disposed = false;
     let release: (() => void) | undefined;
-    const url = "/portfolio-view.mjs?v=4";
+    const url = "/portfolio-view.mjs?v=5";
     import(/* webpackIgnore: true */ url).then(({ mount }) => {
       if (disposed) return;
       const view = mount(host, language, labels, owner, (next: PortfolioPositionInput[]) => {
@@ -691,7 +702,7 @@ export function PortfolioClient({
         setLoading(false);
         setAll(next);
         setBuilderOpen(false);
-      }, () => setBuilderOpen(true));
+      }, () => setBuilderOpen(true), portfolioTargets);
       release = view.dispose;
       updatePanel.current = view.update;
       view.update(owner === (localStorage.getItem("anatole:portfolio:owner") || "") ? loadPositions() : [], snapshotRef.current);
@@ -752,11 +763,34 @@ export function PortfolioClient({
       {imported && <p>{labels.marketScope}</p>}
       {positions.length > 0 ? (
           <section id="pf-live" className={"anatole-ws_kpiGrid__"}>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{partial ? copy.partialValue : imported ? labels.marketValue : words.current_value}</span><strong>{snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.base_currency ?? "—"}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.unrealized_p_l}</span><strong className={gain == null ? "" : tone(gain)}>{gain != null && snapshot?.positions.length ? money(gain, snapshot.base_currency, language) : pendingValue}</strong><small>{gain != null && snapshot?.positions.length ? percent(snapshot.total_unrealized_pnl_percent) : pendingValue}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.session}</span><strong className={snapshot ? tone(snapshot.total_day_pnl) : ""}>{snapshot?.positions.length ? money(snapshot.total_day_pnl, snapshot.base_currency, language) : pendingValue}</strong><small>{snapshot?.positions.length ? percent(snapshot.total_day_change_percent) : pendingValue}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{labels.year}</span><strong className={performanceReturn === null ? "" : tone(performanceReturn)}>{snapshot ? (performanceReturn === null ? analyticsValue : percent(performanceReturn)) : pendingValue}</strong><small>{analyticsPending ? words.historical_analysis_in : words.portfolio_reconstructed_using}</small></article>
-            <article className={`panel ${"anatole-ws_kpiCard__"}`}><span>{words.risk}</span><strong>{snapshot ? (snapshot.risk?.risk_level ? riskLabel(snapshot.risk.risk_level, language) : analyticsValue) : pendingValue}</strong><small>{snapshot ? `${words.diversification} ${snapshot.risk?.diversification_score == null ? copy.nA : `${snapshot.risk.diversification_score.toFixed(1)}/100`}` : pendingValue}</small></article>
+            {portfolioKpi(
+              partial ? copy.partialValue : imported ? labels.marketValue : words.current_value,
+              snapshot?.positions.length ? money(snapshot.total_market_value, snapshot.base_currency, language) : pendingValue,
+              snapshot?.base_currency ?? "—",
+            )}
+            {portfolioKpi(
+              words.unrealized_p_l,
+              gain != null && snapshot?.positions.length ? money(gain, snapshot.base_currency, language) : pendingValue,
+              gain != null && snapshot?.positions.length ? percent(snapshot.total_unrealized_pnl_percent) : pendingValue,
+              gain == null ? "" : tone(gain),
+            )}
+            {portfolioKpi(
+              words.session,
+              snapshot?.positions.length ? money(snapshot.total_day_pnl, snapshot.base_currency, language) : pendingValue,
+              snapshot?.positions.length ? percent(snapshot.total_day_change_percent) : pendingValue,
+              snapshot ? tone(snapshot.total_day_pnl) : "",
+            )}
+            {portfolioKpi(
+              labels.year,
+              snapshot ? (performanceReturn === null ? analyticsValue : percent(performanceReturn)) : pendingValue,
+              analyticsPending ? words.historical_analysis_in : words.portfolio_reconstructed_using,
+              performanceReturn === null ? "" : tone(performanceReturn),
+            )}
+            {portfolioKpi(
+              words.risk,
+              snapshot ? (snapshot.risk?.risk_level ? riskLabel(snapshot.risk.risk_level, language) : analyticsValue) : pendingValue,
+              snapshot ? `${words.diversification} ${snapshot.risk?.diversification_score == null ? copy.nA : `${snapshot.risk.diversification_score.toFixed(1)}/100`}` : pendingValue,
+            )}
           </section>
       ) : null}
       <div className="pf" ref={panel} />
@@ -823,7 +857,11 @@ export function PortfolioClient({
             <div className={"anatole-ws_sectionHeading__"}><div><span className="eyebrow">POSITIONS</span><h2>{words.portfolio_details}</h2><p>{words.edit_quantities_or}</p></div><button className={"anatole-ws_secondaryButton__"} type="button" disabled={loading} onClick={() => void refresh(positions, { fullOnly: true })}><RefreshCw size={15} /> {loading ? words.refreshing : words.refresh}</button></div>
             <div className={"anatole-ws_tableWrap__"}>
               <table id="pf-positions" className={"anatole-ws_table__"} data-mobile-cards="portfolio">
-                <thead><tr><th>{words.security}</th><th>{words.quantity}</th><th>{words.average_cost}</th><th>{words.price}</th><th>{words.value}</th><th>{words.weight}</th><th>P&amp;L</th><th>{words.day}</th><th>Score</th><th>Action</th></tr></thead>
+                <thead><tr>
+                  {[words.security, words.quantity, words.average_cost, words.price, words.value,
+                    words.weight, "P&L", words.day, "Score", "Action"].map((heading, index) =>
+                    <th key={index}>{heading}</th>)}
+                </tr></thead>
                 <tbody>
                   {positions.map((position, index) => {
                     const quote = snapshotBySymbol.get(listingKey(position));
