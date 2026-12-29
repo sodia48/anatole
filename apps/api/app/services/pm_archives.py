@@ -25,6 +25,9 @@ PAGE_SIZE = 2
 # The reviewed projection is narrower than either licence. A rights record can
 # withdraw it, but changing data and its adjacent hash cannot admit new facts.
 APPROVED = {
+    ("23442", 1): "77c63b54581886627bb2dee7cecd2c832eb2361d17e8960605acc85c0ed8ca9a",
+    ("24159", 1): "b763192e61f22b947625e5ffe9572ff8d1c431a161514754ed454246b2481e9d",
+    ("1238", 1): "54288909b8255b723425d4e117acd756267864240d50c546d49389514c1f6ef9",
     ("27654", 1): "411e2d69c231e4b9921acd26a83d46f07ded03bbaa147eb554a9dfae7d2048d7",
     ("26164", 1): "11f90fb6e057d12ac5ebe650454d9e54c40b23e092b6916b7a8258890fd3c32c",
     ("24642", 1): "30737d4ce6afa24cab1132246b27522e8e2e0042e7dc253862bdb678d5353f70",
@@ -41,7 +44,7 @@ class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
     collection: Literal["documents", "acquisitions"] = "documents"
     year: str = Field("", pattern=r"^(|[0-9]{4})$")
-    kind: Literal["", "asset_agreement", "investment_links", "bond_offer"] = ""
+    kind: Literal["", "asset_agreement", "investment_links", "bond_offer", "reported_transfer"] = ""
     q: str = Field("", max_length=80)
     page: str = Field("1", pattern=r"^[1-9][0-9]{0,4}$")
     version: str = Field("", pattern=r"^(|[0-9a-f]{64})$")
@@ -85,7 +88,7 @@ def checked(record, right, now):
     published = day(record["published_on"])
     accessed = day(right.accessed_on)
     item = record["item"]
-    path = "print,index.html" if item == "26164" else "index.html"
+    path = {"26164": "print,index.html", "1238": "index.fr.html"}.get(item, "index.html")
     url = f"https://news.gov.mb.ca/news/{path}?item={item}&posted={published}"
     if (not re.fullmatch(r"[0-9]+", item) or right.source != url or not certified(record, right)
             or published.year < 1996 or accessed < published or record["province"] != "MB"
@@ -102,6 +105,19 @@ def checked(record, right, now):
             raise ValueError("Invalid asset scope")
     elif kind == "investment_links":
         allowed.add("fund")
+    elif kind == "reported_transfer":
+        # One documentary fact per source, with no inferred transaction date or ISO currency.
+        fields = {"23442": {"stake_percent", "price_units", "symbol"},
+                  "24159": {"buyer", "event_year"}, "1238": {"buyer", "seller"}}
+        allowed.update(fields[item])
+        if item == "23442":
+            if (type(record["stake_percent"]) is not int or not 0 < record["stake_percent"] <= 100
+                    or type(record["price_units"]) is not int or record["price_units"] <= 0
+                    or record["symbol"] != "$"):
+                raise ValueError("Invalid minority transfer")
+        if item == "24159" and (type(record["event_year"]) is not int
+                                or not 1996 <= record["event_year"] <= published.year):
+            raise ValueError("Invalid year-only evidence")
     elif kind == "bond_offer":
         allowed.update(("city", "nominal", "symbol"))
         if type(record["nominal"]) is not int or record["nominal"] <= 0 or record["symbol"] != "$":
@@ -114,7 +130,7 @@ def checked(record, right, now):
             or any(not re.fullmatch(f"source:openmb:{item}:[a-z0-9-]+", k) for k in keys)
             or any(not isinstance(n, str) or not norm(n) for n in parties)
             or any(not isinstance(record[k], str) or not norm(record[k])
-                   for k in ("buyer", "fund", "city") if k in allowed)
+                   for k in ("buyer", "seller", "fund", "city") if k in allowed)
             or len(set(map(norm, parties))) != len(parties)
             or (kind != "investment_links" and len(keys) != 1)):
         raise ValueError("Invalid fact identity")
@@ -187,7 +203,7 @@ def archives(request: Request, response: Response):
         row for row in rows if (not f.year or row[date_field][:4] == f.year)
         and (not f.kind or row["kind"] == f.kind)
         and (not f.q or any(norm(f.q) in norm(name) for name in
-                            [*row["parties"], row.get("buyer"), row.get("fund"), row.get("city")]))
+                            [*row["parties"], row.get("buyer"), row.get("seller"), row.get("fund"), row.get("city")]))
     ]
     page = int(f.page)
     version = digest([f.collection, f.year, f.kind, f.q, edition, selected])

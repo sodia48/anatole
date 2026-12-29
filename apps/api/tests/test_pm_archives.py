@@ -79,14 +79,16 @@ def test_invalid_scope_fails_closed(review, query):
 
 def test_paging_replay_and_revocation(review):
     data = review.get(URL).json()
-    assert data["total"] == 3 and data["more"]
-    assert [x["item"] for x in data["items"]] == ["27654", "26164"]
+    assert data["total"] == 6 and data["more"]
+    assert [x["item"] for x in data["items"]] == ["1238", "27654"]
     p2 = {"page": "2", "version": data["version"]}
-    last = review.get(URL, params=p2).json()
-    assert last["items"][0]["item"] == "24642" and not last["more"]
+    middle = review.get(URL, params=p2).json()
+    assert [x["item"] for x in middle["items"]] == ["26164", "24642"] and middle["more"]
+    last = review.get(URL, params=dict(p2, page=3)).json()
+    assert [x["item"] for x in last["items"]] == ["24159", "23442"] and not last["more"]
     assert review.get(URL, params={"page": "2"}).status_code == 409
     assert review.get(URL, params=dict(p2, q="bond")).status_code == 409
-    assert review.get(URL, params=dict(p2, page=3)).status_code == 404
+    assert review.get(URL, params=dict(p2, page=4)).status_code == 404
     rows = read(archive.NOTICES)
     replace(archive.NOTICES, rows + rows[::-1])
     assert review.get(URL).json() == data
@@ -95,7 +97,7 @@ def test_paging_replay_and_revocation(review):
     replace(archive.RIGHTS, policy)
     assert review.get(URL, params=p2).status_code == 409
     blocked = review.get(URL)
-    assert "Hydra" not in blocked.text and blocked.json()["total"] == 2
+    assert "Hydra" not in blocked.text and blocked.json()["total"] == 5
 
 
 def test_conflicting_copy_and_unapproved_revision(review, monkeypatch):
@@ -110,7 +112,7 @@ def test_conflicting_copy_and_unapproved_revision(review, monkeypatch):
     replace(archive.RIGHTS, policy)
     assert review.get(URL).status_code == 503
     monkeypatch.setitem(archive.APPROVED, ("27654", 2), archive.digest(revised))
-    assert review.get(URL).json()["items"][0]["revision"] == 2
+    assert review.get(URL, params={"year": "2005"}).json()["items"][0]["revision"] == 2
     replace(archive.NOTICES, rows)
     assert "Hydra" not in review.get(URL).text
 
@@ -120,7 +122,9 @@ def test_missing_expired_and_unavailable_rights(review):
     del policy["27654"]
     policy["26164"]["expires_on"] = "2026-12-28"
     replace(archive.RIGHTS, policy)
-    assert [r["item"] for r in review.get(URL).json()["items"]] == ["24642"]
+    remaining = review.get(URL).json()
+    second = review.get(URL, params={"page": 2, "version": remaining["version"]}).json()
+    assert [r["item"] for r in remaining["items"] + second["items"]] == ["1238", "24642", "24159", "23442"]
     archive.RIGHTS.unlink()
     response = review.get(URL)
     assert response.status_code == 503 and "no-store" in response.headers["cache-control"]
@@ -189,7 +193,7 @@ def test_unchanged_product_totals_and_exports(review, tmp_path, monkeypatch):
         assert json.loads(before["overview"])["amount"] == 450
         assert json.loads(before["deals"])["total"] == 1
         assert json.loads(before["support"])["items"][0].get("participants", []) == []
-        assert review.get(URL).json()["total"] == 3
+        assert review.get(URL).json()["total"] == 6
         route._aggregate.cache_clear()
         assert before == snapshot()
         with closing(idx.connect()) as db:
@@ -216,3 +220,40 @@ def test_rights_file_alone_cannot_authorize_another_projection(review, mutation)
     replace(archive.RIGHTS, policy)
     result = review.get(URL)
     assert result.status_code == 503 and "Other organization" not in result.text
+
+
+@pytest.mark.parametrize("term,year,key", [
+    ("Leiner", "1999", "24159"), ("Potamine", "2007", "1238"), ("Linnet", "1998", "23442"),
+])
+def test_reported_transfers_are_dated_only_by_publication(review, term, year, key):
+    res = review.get(URL, params={"kind": "reported_transfer", "year": year, "q": term})
+    assert res.status_code == 200 and "no-store" in res.headers["cache-control"]
+    data = res.json()
+    assert data["attribution"] == archive.CREDIT and data["license_url"] == archive.LICENSE
+    x, = data["items"]
+    assert x["item"] == key and x["effective_on"] is None and x["published_on"].startswith(year)
+    assert not ({"currency", "amount", "company_id", "cad", "funding", "closed_at", "seller_id"} & x.keys())
+    if key == "24159":
+        assert x["event_year"] == 1997 and x["buyer"] == "Leiner Health Products Inc."
+        assert "price_units" not in x and not review.get(URL, params={"year": "1997"}).json()["items"]
+    if key == "1238":
+        assert x["buyer"] == "BHP Billiton" and x["seller"] == "Potamine Corporation of Canada"
+        assert not ({"stake_percent", "event_year", "price_units"} & x.keys())
+    if key == "23442":
+        assert (x["stake_percent"], x["price_units"], x["symbol"]) == (24, 432000, "$")
+        assert "buyer" not in x and "event_year" not in x
+    rights = read(archive.RIGHTS)
+    rights[key]["withdrawn_through"] = 1
+    replace(archive.RIGHTS, rights)
+    assert review.get(URL, params={"q": term}).json()["items"] == []
+
+
+def test_transfer_unknown_unit_and_day_cannot_be_filled_by_policy(review):
+    rows = read(archive.NOTICES)
+    row = next(x for x in rows if x["item"] == "23442")
+    row.update(currency="CAD", effective_on=row["published_on"])
+    rights = read(archive.RIGHTS)
+    rights["23442"]["sha256"] = archive.digest(row)
+    replace(archive.RIGHTS, rights)
+    replace(archive.NOTICES, rows)
+    assert review.get(URL).status_code == 503

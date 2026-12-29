@@ -8,9 +8,10 @@ const base = "/marches-prives/archives";
 type Language = "fr" | "en";
 type Params = Record<string, string | string[] | undefined>;
 type Notice = {
-  item: string; kind: "asset_agreement" | "investment_links" | "bond_offer";
+  item: string; kind: "asset_agreement" | "investment_links" | "bond_offer" | "reported_transfer";
   published_on: string; effective_on: string | null; reviewed_on: string; revision: number;
   source: string; province: string; parties: string[];
+  event_year?: number; seller?: string; stake_percent?: number; price_units?: number;
   buyer?: string; scope?: number; facilities?: number; fund?: string; nominal?: number; city?: string;
 };
 type Acquisition = {
@@ -24,6 +25,7 @@ type Page = {
 const labels = {
   asset_agreement: ["Accord de cession d’actifs", "Asset transfer agreement"],
   investment_links: ["Investissements signalés", "Reported investments"],
+  reported_transfer: ["Cession rapportée", "Reported transfer"],
   bond_offer: ["Offre obligataire", "Bond offering"],
 };
 
@@ -47,7 +49,27 @@ function NoticeCard({ row, lang }: { row: Notice; lang: Language }) {
       <span>{t("Publié le", "Published")} <time dateTime={row.published_on}>{dates(row.published_on)}</time></span>
     </div>
     <h2>{sale ? name + " → " + row.buyer : fund ? row.fund : name}</h2>
-    {sale ? <>
+    {row.kind === "reported_transfer" ? <>
+      {row.stake_percent !== undefined ? <>
+        <p>{t(
+          `Cession rapportée d’une participation de ${row.stake_percent} %.`,
+          `Reported transfer of a ${row.stake_percent}% stake.`,
+        )}</p>
+        <p className="pm-record-note">{t(
+          `Prix indiqué de ${row.price_units?.toLocaleString("fr-CA")} $ · Devise non confirmée`,
+          `Reported price $${row.price_units?.toLocaleString("en-CA")} · Currency unconfirmed`,
+        )}</p>
+      </> : <>
+        <p>{row.event_year ? t(
+          `${row.buyer} a acquis l’entreprise en ${row.event_year}. Le jour de clôture reste inconnu.`,
+          `${row.buyer} acquired the company in ${row.event_year}. The closing day is unknown.`,
+        ) : t(
+          `${row.buyer} a racheté la participation de ${row.seller}. La part cédée est inconnue.`,
+          `${row.buyer} bought the stake held by ${row.seller}. The size of the stake is unknown.`,
+        )}</p>
+        <p className="pm-record-note">{t("Prix N/D", "Price N/A")}</p>
+      </>}
+    </> : sale ? <>
       <p>{t(
         `L’accord prévoit l’achat de ${row.facilities} installations résidentielles sur ${row.scope}.`,
         `The agreement covers the planned purchase of ${row.facilities} of ${row.scope} residential facilities.`,
@@ -194,7 +216,8 @@ export async function Archive({ query }: { query: Params }) {
               result.items.every(x => x.kind === "share_acquisition" &&
                 x.source === "https://decisions.scc-csc.ca/scc-csc/scc-csc/en/14603/1/document.do#page=16")
             : result.collection === "documents" && result.items.every(x => Object.prototype.hasOwnProperty.call(labels,x.kind) &&
-          /^https:\/\/news\.gov\.mb\.ca\/news\/(print,)?index\.html\?item=\d+&posted=\d{4}-\d{2}-\d{2}$/.test(x.source)) &&
+          (x.source === "https://news.gov.mb.ca/news/index.fr.html?item=1238&posted=2007-02-22" ||
+          /^https:\/\/news\.gov\.mb\.ca\/news\/(print,)?index\.html\?item=\d+&posted=\d{4}-\d{2}-\d{2}$/.test(x.source))) &&
           result.license_url === "https://www.gov.mb.ca/asset_library/en/legal/OpenMB-Information-Data-Use-Licence.pdf"))
         data = result;
     }
