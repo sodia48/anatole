@@ -174,3 +174,76 @@ test("VNP overview shows four available measures and traceable details", async (
   await panel.getByText("Détails, sources et méthodes").click();
   await page.screenshot({ path: testInfo.outputPath("after-complete.png"), fullPage: true });
 });
+
+// Only synthetic observations. No issuer or market data is fetched by these tests.
+for (const language of ["fr","en"] as const) {
+  test("Focus brief separates display, evidence and export · " + language, async ({page}, info) => {
+    const fr = language === "fr";
+    const width = info.project.name === "mobile-iphone-14" ? 320 : info.project.name === "mobile-pixel-7" ? 375 : 1440;
+    await page.setViewportSize({ width, height: 920 });
+    await page.addInitScript(language => localStorage.setItem("anatole.preferences.v0.4", JSON.stringify({
+      theme: language==="fr" ? "blue" : "dark", language, density:"comfortable", decimals:2,
+      defaultRange:"1y", defaultUniverse:"tsx60",
+    })), language);
+    const source = { source_name:"SEC EDGAR CompanyFacts XBRL", source_type:"sec_edgar_xbrl",
+      source_url:"https://issuer.example/annual.pdf", form:"20-F", filed_at:"2021-03-31", confidence:"official" };
+    const point = {...observation(15,2019), ...source, period_end: "2019-02-28T00:00:00Z"};
+    const values: [number|null,string][] = [[-10.559,"pp"],[2.7258,"pp"],[.080831,"%"],[-21407000,"CAD"],[.001,"pp"],[0,"%"],[7.91234,"USD"],[null,"pp"]];
+    const changes = values.map(([value,unit],i) => ({
+      key:"test-"+i, label_fr:"Écart "+i, label_en:"Change "+i, kind:"observation", value, unit, equation:"A",
+      terms:[{label_fr:"Donnée",label_en:"Datum",value,unit,period_end:point.period_end,
+        source:i===6?{...source,confidence:"secondary"}:source}],
+    }));
+    let requests=0;
+    await page.route("**/stocks/RY/fundamental-intelligence/diagnostic", route => {
+      requests++;
+      return route.fulfill({json:{...diagnostic,changes,
+        measures:[{...diagnostic.measures[0],observations:[point,{...observation(12,2018),source_url:"invalid"}]}]}});
+    });
+    await page.goto("/focus/RY?view=diagnostic");
+    const panel=page.getByTestId("financial-research");
+    await expect(panel.locator("header button")).toContainText(fr?"Télécharger":"Download");
+    const cells=panel.locator("div[data-kind] .fd-proof");
+    await expect(cells).toHaveText(fr
+      ? ["−10,56 pp","+2,73 pp","+0,08 %","−21,41 M$ CA","+(<0,01) pp","0 %","+7,91 USD"]
+      : ["−10.56 pp","+2.73 pp","+0.08 %","−CA$21.41M","+(<0.01) pp","0 %","+7.91 USD"]);
+    await expect(panel.locator("div[data-kind]").last()).toContainText(fr?"N/D":"N/A");
+    await expect(page.locator(".fd-overviewCard").first()).toContainText(fr?"Historique · 28 févr. 2019":"Historical · Feb 28, 2019");
+    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+    await panel.scrollIntoViewIfNeeded();
+    const checks=await panel.evaluate(section=>{
+      const card=section.getBoundingClientRect();
+      return {fits:card.left>=-1 && card.right<=innerWidth+1 && section.scrollWidth<=section.clientWidth+1,
+        buttons:[...section.querySelectorAll("div[data-kind] .fd-proof")].map(n=>{
+          const box=n.getBoundingClientRect();
+          const line=document.createRange();
+          line.selectNodeContents(n);
+          return box.left>=card.left-1 && box.right<=card.right+1 && n.scrollWidth<=n.clientWidth+1
+            && [...line.getClientRects()].every(r=>r.left>=box.left-1 && r.right<=box.right+1);
+        })};
+    });
+    expect(checks).toEqual({fits:true,buttons:Array(7).fill(true)});
+    await info.attach("brief-"+width+"-"+language,{body:await panel.screenshot(),contentType:"image/png"});
+    await cells.first().click();
+    const dialog=page.locator("dialog.fd-dialog[open]");
+    await expect(dialog.locator("b")).toHaveText(fr?"-10,559 pp":"-10.559 pp");
+    await expect(dialog).toContainText(fr?"Dépôt · 31 mars 2021":"Filed · Mar 31, 2021");
+    await expect(dialog.getByRole("link")).toHaveAttribute("href",source.source_url);
+    await info.attach("proof-"+width+"-"+language,{body:await dialog.screenshot(),contentType:"image/png"});
+    await dialog.getByRole("button",{name:fr?"Fermer":"Close"}).click();
+    await expect(dialog).toBeHidden();
+    const [download]=await Promise.all([page.waitForEvent("download"),panel.locator("header button").click()]);
+    const text=await (await import("node:fs/promises")).readFile(await download.path(),"utf8");
+    expect(text).toContain(fr?"-10,559 pp":"-10.559 pp");
+    expect(text).toContain(fr?"+2,7258 pp":"+2.7258 pp");
+    expect(text).not.toMatch(/7[.,]912/);
+    await page.locator("details.fd-dimension > summary").first().click();
+    const metric=page.locator("#fundamental-metric-net_margin");
+    await expect(metric.locator(".fd-muted a")).toHaveText("SEC EDGAR");
+    await metric.locator("summary").click();
+    await expect(metric.locator("details")).toContainText(source.source_name);
+    await expect(metric.locator("details")).toContainText(fr?"URL indisponible":"URL unavailable");
+    await expect(metric.locator('a[href="invalid"]')).toHaveCount(0);
+    expect(requests).toBe(1);
+  });
+}

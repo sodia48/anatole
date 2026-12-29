@@ -94,3 +94,11 @@ details.fd-dimension:not([open]) > :not(summary) { display: none; }
 .fd-tableWrap caption { text-align: left; font-weight: 700; margin-bottom: 6px; }
 .fd-tableWrap th, .fd-tableWrap td { padding: 8px; border-bottom: 1px solid var(--border); }
 @media (max-width: 700px) { .fd-panel { padding: 14px; } .fd-dimension { padding: 12px; } .fd-overviewGrid { grid-template-columns: 1fr; } .fd-overviewCard { min-height: 150px; } }
+
+.fd-research .fd-proof { text-align:right; word-break:normal; overflow-wrap:normal; }
+.fd-measure .fd-muted { line-height:1.5; }
+.fd-measure details > summary { padding-block:6px; }
+@media(max-width:380px) {
+  .fd-panel .fd-research > div { grid-template-columns:minmax(0,1fr); gap:3px; }
+  .fd-panel .fd-research > div > .fd-proof { max-width:100%; text-align:left; overflow-wrap:anywhere; }
+}

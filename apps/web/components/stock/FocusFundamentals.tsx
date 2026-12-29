@@ -10,14 +10,14 @@ import {
 } from "react";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import "./FocusFundamentals.css";
-import { Evidence } from "./FundamentalEvidence";
+import { Evidence, exact } from "./FundamentalEvidence";
 import { FocusEstimates, type EarningsEstimate } from "./FocusEstimates";
 import { FocusEarnings } from "./FocusEarnings";
 import { FocusSeriesChart, type FocusChartSeries } from "./FocusSeriesChart";
 import { FocusViewMode, useFocusMode, type FocusMode } from "./FocusViewMode";
 import { localeFor, pick } from "@/lib/i18n";
 import { getFocusFundamentalOverlay } from "@/lib/api";
-import { analystRecommendation, formatFinancialNumber } from "@anatole/shared/financial-display";
+import { analystRecommendation, evidenceValue, filingDay, filingName, formatFinancialNumber } from "@anatole/shared/financial-display";
 import { focusFiscalYearEndMonth, focusPeriodLabel } from "@anatole/shared/focus-chart";
 
 const tr = pick;
@@ -70,6 +70,7 @@ type Metrics = {
 };
 
 type FinancialSource = {
+  revised?: boolean;
   source_type:
     | "sec_edgar_xbrl"
     | "issuer_official_normalized"
@@ -158,8 +159,35 @@ type FinancialPeriod = {
   field_sources?: Record<string, FinancialSource | null>;
 };
 
-const seriesSources = (rows: FinancialPeriod[], field: keyof FinancialPeriod) =>
-  rows.map(row => (row.field_sources && field in row.field_sources ? row.field_sources[field] : row.source)?.source_name ?? null);
+const sourceSummary = (s: FinancialSource | null, lang: "fr" | "en") =>
+  filingName(s?.source_name ?? null,s?.source_type ?? null,lang) +
+  (s?.filed_at ? (lang === "fr" ? " · Dépôt " : " · Filed ") + filingDay(s.filed_at,lang) : "");
+const calculated = (row: FinancialPeriod, key: string) =>
+  /margin|growth/.test(key) || !!row.calculated_fields?.includes(key);
+const publishedSource = (row: FinancialPeriod, key: string) =>
+  calculated(row,key) ? null : row.field_sources && key in row.field_sources ? row.field_sources[key] : row.source;
+
+function calculationSource(row: FinancialPeriod, key: string, lang: "fr" | "en") {
+  // Never infer input provenance from a period-wide filing or an adjacent period.
+  const sources = row.field_sources;
+  const numerator: Record<string,keyof FinancialPeriod> = {
+    gross_margin:"gross_profit", operating_margin:"operating_income",
+    net_margin:"net_income", free_cash_flow_margin:"free_cash_flow",
+  };
+  const top = numerator[key];
+  // A merged period can inherit the filing on a calculated output. Only cite named, reported operands.
+  const a = sources?.[top], b = sources?.total_revenue;
+  const label = tr(lang,"Calcul Anatole","Anatole calculation");
+  if (!top || sources?.[key] === null || !a?.source_name || !b?.source_name ||
+      calculated(row,top) || calculated(row,"total_revenue") ||
+      !Number.isFinite(row[top]) || !Number.isFinite(row.total_revenue) || row.total_revenue === 0)
+    return label + tr(lang," · provenance à vérifier"," · provenance to verify");
+  return label + tr(lang," · Sources des entrées · "," · Input sources · ") +
+    [...new Set([sourceSummary(a,lang),sourceSummary(b,lang)])].join(" / ");
+}
+
+const seriesSources = (rows: FinancialPeriod[], field: keyof FinancialPeriod, lang: "fr" | "en") =>
+  rows.map(row => calculated(row,field) ? calculationSource(row,field,lang) : sourceSummary(publishedSource(row,field),lang));
 
 type TTMSummary = {
   period_end: string | null;
@@ -257,29 +285,31 @@ type Snapshot = {
   refresh_after_seconds: number;
 };
 
-function n(
-  value: number | null,
-): string {
-  return formatFinancialNumber(value, { language: "fr" });
+const overviewFields = [
+    ["revenue","total_revenue","Revenus", "Revenue"],
+    ["ebitda","ebitda","BAIIA", "EBITDA"],
+    ["operating","operating_income","Résultat opérationnel", "Operating income"],
+    ["income","net_income","Bénéfice net", "Net income"],
+    ["fcf","free_cash_flow","Flux disponible", "Free cash flow"],
+  ] as const;
+function overviewSeries(rows: FinancialPeriod[], language: "fr"|"en") {
+  return overviewFields.map(([id,key,fr,en])=>({
+    id, label:tr(language,fr,en), values:rows.map(row=>row[key]), sources:seriesSources(rows,key,language),
+  }));
 }
+const publishedOverview = (rows: FinancialPeriod[]) => rows.every(row =>
+  overviewFields.every(([,key])=>row[key]==null || publishedSource(row,key)));
 
-function money(
-  value: number | null,
-  currency = "CAD",
-): string {
-  return formatFinancialNumber(value, { language: "fr", unit: "money", currency });
-}
-
-function compact(
-  value: number | null,
-  currency?: string | null,
-): string {
-  return formatFinancialNumber(value, { language: "fr", unit: "money", currency });
-}
-
-function pct(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return "N/D";
-  return `${value > 0 ? "+" : ""}${formatFinancialNumber(value, { language: "fr", unit: "percent" })}`;
+function display(language: "fr" | "en") {
+  const compact = (value:number|null,currency?:string|null) => currency===undefined
+    ? formatFinancialNumber(value,{language,unit:"money"}) : evidenceValue(value,currency,language);
+  return {
+    compact,
+    n: (v:number|null) => formatFinancialNumber(v,{language}),
+    money: (v:number|null,c:string) => formatFinancialNumber(v,{language})+
+      (v==null?"":" "+c),
+    pct: (v:number|null) => evidenceValue(v,"%",language,true),
+  };
 }
 
 function tone(
@@ -289,19 +319,6 @@ function tone(
     return undefined;
   }
   return value > 0 ? "positive" : "negative";
-}
-
-function periodLabel(value: string, language: "fr" | "en" = "fr"): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return value;
-  }
-  return parsed.toLocaleDateString(localeFor(language), {
-    timeZone: "UTC",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 type ResultsSubview =
@@ -370,7 +387,7 @@ function Group({
 }
 
 type OverviewDatum = { label: string; value: string; tone?: "positive" | "negative" };
-const hasFinancialValue = (item: OverviewDatum) => item.value !== "N/D";
+const hasFinancialValue = (item: OverviewDatum) => item.value !== "N/D" && item.value !== "N/A";
 
 
 function Valuation({
@@ -380,13 +397,12 @@ function Valuation({
 }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const { compact, money, n, pct } = display(language);
   const m = snapshot.metrics;
-  const currency =
-    snapshot.financial_currency ??
-    snapshot.currency ??
-    "CAD";
+  const quoteCurrency = snapshot.currency || tr(language,"N/D","N/A");
+  const currency = snapshot.financial_currency || tr(language,"N/D","N/A");
   const essentials = [
-    { label: tr(language, "Capitalisation", "Market cap"), value: compact(m.market_cap, currency) },
+    { label: tr(language, "Capitalisation", "Market cap"), value: compact(m.market_cap, quoteCurrency) },
     { label: tr(language, "C/B historique", "Trailing P/E"), value: n(m.trailing_pe) },
     { label: tr(language, "BPA historique", "Trailing EPS"), value: money(m.trailing_eps, currency) },
     { label: tr(language, "Rendement du dividende", "Dividend yield"), value: pct(m.dividend_yield) },
@@ -420,7 +436,7 @@ function Valuation({
     <details className="ff-valuationMore">
       <summary>{tr(language, "Autres ratios de valorisation", "More valuation ratios")}</summary>
       <div className="ff-valuationMoreGrid">{[
-        { label: tr(language, "Valeur d’entreprise", "Enterprise value"), value: compact(m.enterprise_value, currency) },
+        { label: tr(language, "Valeur d’entreprise", "Enterprise value"), value: compact(m.enterprise_value, quoteCurrency) },
         { label: tr(language, "C/B anticipé", "Forward P/E"), value: n(m.forward_pe) },
         { label: tr(language, "Cours / valeur comptable", "Price / book"), value: n(m.price_to_book) },
         { label: tr(language, "Cours / ventes", "Price / sales"), value: n(m.price_to_sales) },
@@ -438,11 +454,10 @@ function Fundamentals({
 }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const { compact, money, n, pct } = display(language);
   const m = snapshot.metrics;
-  const currency =
-    snapshot.financial_currency ??
-    snapshot.currency ??
-    "CAD";
+  const quoteCurrency = snapshot.currency || tr(language,"N/D","N/A");
+  const currency = snapshot.financial_currency || tr(language,"N/D","N/A");
   const [mode, chooseMode] = useFocusMode("anatole.focus.summary.view.v2", ["table", "cards", "charts"]);
   const annual = [...snapshot.annual_financials].sort((a, b) => a.period_end.localeCompare(b.period_end));
 
@@ -450,17 +465,12 @@ function Fundamentals({
     <div className="ff-modeStack">
       <FocusViewMode mode={mode} choose={chooseMode} modes={["table", "cards", "charts"]}
         language={language} label={tr(language, "Mode de la synthèse", "Summary display mode")} />
-      {mode === "charts" ? <FocusSeriesChart storageKey="summary" title={tr(language, "Croissance et rentabilité publiées", "Published growth and profitability")}
+      {mode === "charts" ? <FocusSeriesChart storageKey="summary" title={publishedOverview(annual)
+        ? tr(language, "Croissance et rentabilité publiées", "Published growth and profitability")
+        : tr(language, "Croissance et rentabilité", "Growth and profitability")}
         periods={annual.map(row => row.period_end.slice(0, 10))}
         periodCurrencies={annual.map(row => row.currency)}
-        periodSources={annual.map(row => `${row.source?.source_name ?? snapshot.source} · ${row.source?.filed_at ?? "N/D"}`)}
-        series={[
-          { id: "revenue", label: tr(language, "Revenus", "Revenue"), values: annual.map(row => row.total_revenue), sources: seriesSources(annual, "total_revenue") },
-          { id: "ebitda", label: tr(language, "BAIIA", "EBITDA"), values: annual.map(row => row.ebitda), sources: seriesSources(annual, "ebitda") },
-          { id: "operating", label: tr(language, "Résultat opérationnel", "Operating income"), values: annual.map(row => row.operating_income), sources: seriesSources(annual, "operating_income") },
-          { id: "income", label: tr(language, "Bénéfice net", "Net income"), values: annual.map(row => row.net_income), sources: seriesSources(annual, "net_income") },
-          { id: "fcf", label: tr(language, "Flux disponible", "Free cash flow"), values: annual.map(row => row.free_cash_flow), sources: seriesSources(annual, "free_cash_flow") },
-        ]} unit="money" currency={currency} language={language} source={snapshot.source} /> : null}
+        series={overviewSeries(annual,language)} unit="money" currency={currency} language={language} source={snapshot.source} /> : null}
     <div className="ff-fundamentalsGrid" data-mode={mode}>
 
       <Group title={tr(language, "Croissance et rentabilité", "Growth and profitability")} items={[
@@ -487,11 +497,11 @@ function Fundamentals({
 
       <Group title={tr(language, "Marché et dividende", "Market and dividend")} items={[
         { label: tr(language, "Bêta", "Beta"), value: n(m.beta) },
-        { label: tr(language, "Sommet 52 semaines", "52-week high"), value: money(m.fifty_two_week_high, currency) },
-        { label: tr(language, "Creux 52 semaines", "52-week low"), value: money(m.fifty_two_week_low, currency) },
+        { label: tr(language, "Sommet 52 semaines", "52-week high"), value: money(m.fifty_two_week_high, quoteCurrency) },
+        { label: tr(language, "Creux 52 semaines", "52-week low"), value: money(m.fifty_two_week_low, quoteCurrency) },
         { label: tr(language, "Actions en circulation", "Shares outstanding"), value: compact(m.shares_outstanding) },
         { label: tr(language, "Rendement du dividende", "Dividend yield"), value: pct(m.dividend_yield) },
-        { label: tr(language, "Dividende annuel", "Annual dividend"), value: money(m.dividend_rate, currency) },
+        { label: tr(language, "Dividende annuel", "Annual dividend"), value: money(m.dividend_rate, quoteCurrency) },
         { label: tr(language, "Ratio de distribution", "Payout ratio"), value: pct(m.payout_ratio) },
         { label: tr(language, "Volume moyen 3 mois", "3-month average volume"), value: compact(m.average_volume_3m) },
       ]} />
@@ -598,7 +608,7 @@ function FinancialTable({
     </details>
     {selected && plot!==null && <FocusSeriesChart key={selected} storageKey={"line."+selected}
       title={headers[plot+1]} periods={series.map(row=>row.period_end.slice(0,10))}
-      periodCurrencies={series.map(r=>r.currency)} periodSources={seriesSources(series,selected)}
+      periodCurrencies={series.map(r=>r.currency)} periodSources={seriesSources(series,selected,language)}
       series={[{id:selected,label:headers[plot+1],values:series.map(row=>row[selected])}]}
       unit={kind(selected)} currency={currency} language={language}/>}
     <div data-mode={mode} className="ff-financialTableWrap">
@@ -607,22 +617,20 @@ function FinancialTable({
           <th key={key} scope="col">{mode==="cards"?name:<button type="button" aria-pressed={plot===index}
             disabled={!series.some(row=>row[key]!=null)} onClick={()=>setPlot(plot===index?null:index)}>{name} ↗</button>}</th>)}</tr></thead>
         <tbody>{rows.length?rows.map(row=><tr key={row.period_end}>
-          <th scope="row"><div>{periodLabel(row.period_end,language)}</div>
-            {row.source && <small className="ff-periodSource">{row.source.source_name}
-              {row.source.filed_at?" · "+periodLabel(row.source.filed_at,language):""}</small>}</th>
+          <th scope="row"><div>{filingDay(row.period_end,language)}</div>
+            {row.source && <small className="ff-periodSource">{sourceSummary(row.source,language)}</small>}</th>
           {visible.map(({key,name})=>{
             const value=row[key];
             const unit=kind(key);
-            const source=row.field_sources && key in row.field_sources?row.field_sources[key]:row.source;
+            const derived=calculated(row,key);
             const code=unit==="percent"?"%":unit==="number"?"shares":row.currency;
-            const displayed=formatFinancialNumber(value,{language,unit:unit==="percent"?"percent":unit==="number"?"plain":unit==="per_share"?"eps":"money",currency:row.currency});
+            const displayed=formatFinancialNumber(value,{language,unit:unit==="percent"?"percent":unit==="number"?"plain":unit==="per_share"?"eps":"money",currency:row.currency || tr(language,"N/D","N/A")});
             return <td key={key} data-label={name} data-tone={key.includes("growth")?tone(value):undefined}>
-              {value==null?displayed:<Evidence title={name} result={formatFinancialNumber(value,{language,exact:true})+" "+(unit==="number"?"":code??"")}
+              {value==null?displayed:<Evidence title={name} method={derived?calculationSource(row,key,language):undefined} result={exact(value,language)+" "+(unit==="number"?"":code||tr(language,"N/D","N/A"))}
                 proof={{terms:[{label_fr:name,label_en:name,unit:code,period_end:row.period_end,value,
                   native_currency:unit==="money"||unit==="per_share"?row.native_currency:null,
-                  source:key.includes("margin")||key.includes("growth")?null:source,
-                  calculated:key.includes("margin")||key.includes("growth")||row.calculated_fields?.includes(key)}]}}>
-                {displayed}{unit==="per_share"?" "+(row.currency??""):""}
+                  source:publishedSource(row,key), calculated:derived}]}}>
+                {displayed}{unit==="per_share"?" "+(row.currency||tr(language,"N/D","N/A")):""}
               </Evidence>}
             </td>;
           })}</tr>):<tr><td colSpan={visible.length+1} className="ff-tableEmpty">
@@ -645,19 +653,19 @@ function StatementCharts({ rows, view, frequency, fiscalYearEndMonth, currency, 
   const periods = chronological.map(row => row.period_end.slice(0, 10));
   const periodLabels = chronological.map(row => focusPeriodLabel(row.period_end, frequency, fiscalYearEndMonth));
   const periodCurrencies = chronological.map(row => row.currency);
-  const periodSources = chronological.map(row => `${row.source?.source_name ?? source} · ${row.source?.filed_at ?? "N/D"}`);
   return <div className="ff-chartGrid" data-testid="financials-chart-view">
     {groups[view].map((group, index) => {
       const series: FocusChartSeries[] = group.map(i => {
         const key=columns[view][i];
         return {id:key,label:key==="capital_expenditure" ? tr(language,"Immobilisations (signées)","Capital expenditure (signed)") : names[i+1],
-          values:chronological.map(row=>row[key]),sources:seriesSources(chronological,key)};
+          values:chronological.map(row=>row[key]),sources:seriesSources(chronological,key,language)};
       });
-      return <FocusSeriesChart key={`${view}-${index}`} storageKey={`statements.${frequency}.${view}.${index}`} title={tr(language,
-        view === "income" && index === 1 ? "BPA dilué publié" : "Évolution des données publiées",
-        view === "income" && index === 1 ? "Published diluted EPS" : "Published data over time")}
+      return <FocusSeriesChart key={`${view}-${index}`} storageKey={`statements.${frequency}.${view}.${index}`} title={view === "income" && index === 1
+        ? chronological.every(r=>r.diluted_eps==null || publishedSource(r,"diluted_eps"))
+          ? tr(language,"BPA dilué publié","Published diluted EPS") : series[0].label
+        : tr(language,"Évolution des indicateurs","Metrics over time")}
         periods={periods} periodLabels={periodLabels} periodCurrencies={periodCurrencies}
-        periodSources={periodSources} series={series}
+        series={series}
         unit={view === "margins" ? "percent" : view === "income" && index === 1 ? "per_share" : "money"} currency={currency} language={language} source={source} />;
     })}
   </div>;
@@ -668,10 +676,10 @@ type DashboardData = {
   growth: OverviewDatum[]; quality: OverviewDatum[]; longTerm: OverviewDatum[];
   missing: { item: OverviewDatum; reason: string }[];
 };
-type DashboardInput = {
+type DashboardInput = ReturnType<typeof display> & {
   t: TTMSummary; h: FinancialHighlights; currency: string; financialSector: boolean;
   status: Snapshot["status"]; coverage: OfficialCoverage | null; annualCount: number; quarterlyCount: number;
-  language: "fr" | "en"; compact: typeof compact; money: typeof money; pct: typeof pct; n: typeof n; tone: typeof tone;
+  language: "fr" | "en"; tone: typeof tone;
 };
 type DashboardLayout = { buildDashboard: (input: DashboardInput) => DashboardData };
 
@@ -682,6 +690,7 @@ function Financials({
 }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const { compact, money, pct, n } = display(language);
   const [subview, setSubview] =
     useState<ResultsSubview>("overview");
   const [statementView, setStatementView] =
@@ -699,10 +708,7 @@ function Financials({
     return () => { active = false; };
   }, [subview]);
 
-  const currency =
-    snapshot.financial_currency ??
-    snapshot.currency ??
-    "CAD";
+  const currency = snapshot.financial_currency || tr(language,"N/D","N/A");
   const t = snapshot.ttm;
   const dashboardCurrency = t.currency ?? currency;
   const h = snapshot.highlights;
@@ -804,17 +810,10 @@ function Financials({
           </details> : null}
 
           {overviewMode === "charts" ? <FocusSeriesChart storageKey="overview"
-            title={tr(language, "Historique annuel publié", "Published annual history")}
+            title={tr(language, "Historique annuel", "Annual history")}
             periods={annualChronological.map(row => row.period_end.slice(0, 10))}
             periodCurrencies={annualChronological.map(row => row.currency)}
-            periodSources={annualChronological.map(row => `${row.source?.source_name ?? snapshot.source} · ${row.source?.filed_at ?? "N/D"}`)}
-            series={[
-              { id: "revenue", label: tr(language, "Revenus", "Revenue"), values: annualChronological.map(row => row.total_revenue) },
-              { id: "ebitda", label: tr(language, "BAIIA", "EBITDA"), values: annualChronological.map(row => row.ebitda) },
-              { id: "operating", label: tr(language, "Résultat opérationnel", "Operating income"), values: annualChronological.map(row => row.operating_income) },
-              { id: "income", label: tr(language, "Bénéfice net", "Net income"), values: annualChronological.map(row => row.net_income) },
-              { id: "fcf", label: tr(language, "Flux disponible", "Free cash flow"), values: annualChronological.map(row => row.free_cash_flow) },
-            ]} unit="money" currency={currency} language={language} source={snapshot.source} />
+            series={overviewSeries(annualChronological,language)} unit="money" currency={currency} language={language} source={snapshot.source} />
             : <FinancialTable key={statementView} rows={annual} view="income" currency={currency} mode={overviewMode} />}
         </div>
       ) : subview === "quarterly" || subview === "annual" ? (
@@ -921,6 +920,7 @@ function AnalystsView({
 }) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const { n, pct } = display(language);
   const a = snapshot.analysts;
   const currency = snapshot.currency;
   const distribution = [

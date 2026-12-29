@@ -11,7 +11,7 @@ import { createThemedStyles } from "@/src/theme/palettes";
 import { radius, spacing, typography } from "@/src/theme/tokens";
 import { moneyOrNd, percentOrNd, valueOrNd } from "./format";
 
-export type MobileSeries = { id: string; fr: string; en: string; values: (number | null)[];
+export type MobileSeries = { sources?: (string | null)[]; id: string; fr: string; en: string; values: (number | null)[];
   lows?: (number | null)[]; highs?: (number | null)[]; nature?: "published" | "estimate" };
 type Saved = { ids?: string[]; shape?: FocusChartShape; range?: FocusChartRange; base100?: boolean };
 const ranges: FocusChartRange[] = ["1y", "3y", "5y", "10y", "all"];
@@ -26,7 +26,7 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
 }) {
   const { language, pick } = useLocale();
   const [saved, setSaved] = useState<Saved>({});
-  const [selectedPoint, setSelectedPoint] = useState<number | null>(null);
+  const [selectedPoint, setSelectedPoint] = useState<{ index: number; row?: boolean } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const interacted = useRef(false);
   useEffect(() => {
@@ -47,8 +47,10 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
   const range = ranges.includes(saved.range as FocusChartRange) ? saved.range as FocusChartRange : "all";
   const indexes = focusChartIndexes(periods, range);
   const labelFor = (index: number) => focusPeriodLabel(periods[index] ?? "", frequency, fiscalYearEndMonth);
-  const mixedCurrencies = (unit === "money" || unit === "per_share")
-    && new Set(indexes.map(index => currencies?.[index] ?? currency).filter(Boolean)).size > 1;
+  const codes = indexes.map(index => currencies ? currencies[index] : currency);
+  const monetary = unit === "money" || unit === "per_share";
+  const unknownCurrency = monetary && codes.some(code => !code || !/^[A-Z]{3}$/.test(code));
+  const mixedCurrencies = unknownCurrency || (monetary && new Set(codes).size > 1);
   const dates = indexes.map(index => focusPeriodDate(periods[index] ?? ""));
   const days = dates.slice(1).map((date, index) => date !== null && dates[index] !== null ? (date - (dates[index] as number)) / 86_400_000 : null);
   const positiveDays = days.filter((value): value is number => value !== null && value > 0).sort((a, b) => a - b);
@@ -64,14 +66,45 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
   const min = Math.min(0, ...plotted), max = Math.max(0, ...plotted), span = max - min || 1;
   const x = (position: number) => 24 + (indexes.length === 1 ? 138 : position / (indexes.length - 1) * 272);
   const y = (value: number) => 128 - (value - min) / span * 100;
-  const format = (value: number | null, actualCurrency = currency) => unit === "percent" ? percentOrNd(value, language)
-    : unit === "number" ? valueOrNd(value, 2, language) : `${moneyOrNd(value, actualCurrency, false, language)}${unit === "per_share" ? pick(" / action", " / share") : ""}`;
-  const current = selectedPoint !== null && indexes.includes(selectedPoint) ? selectedPoint : null;
+  const codeAt = (index: number) => currencies ? currencies[index] ?? "" : currency;
+  const format = (value: number | null | undefined, index: number, kind = unit, exact = false) => {
+    const na = pick("N/D", "N/A");
+    if (value == null || !Number.isFinite(value)) return na;
+    const n = value === 0 ? 0 : value;
+    const code = codeAt(index);
+    const perShare = kind === "per_share" ? pick(" / action", " / share") : "";
+    const tiny = n !== 0 && Math.abs(n) < 0.005;
+    if (exact || tiny) {
+      const limit = pick("<0,01", "<0.01");
+      const text = exact ? String(n).replace(".", pick(",", ".")) : n < 0 ? "−(" + limit + ")" : limit;
+      if (kind === "number") return text;
+      if (kind === "percent") return text + " %";
+      return text + " " + (/^[A-Z]{3}$/.test(code) ? code : na) + perShare;
+    }
+    if (kind === "percent") return percentOrNd(n, language);
+    if (kind === "number") return valueOrNd(n, 2, language);
+    return moneyOrNd(n, code, false, language) + perShare;
+  };
+  const current = selectedPoint && indexes.includes(selectedPoint.index) ? selectedPoint.index : null;
   const shapeNames: Record<FocusChartShape, string> = { line: pick("Courbe", "Line"), bar: pick("Barres groupées", "Grouped bars"),
     area: pick("Aire", "Area"), points: pick("Points", "Points") };
+  const detail = current !== null ? <View style={styles.detail} accessibilityLiveRegion="polite">
+      <View style={uiStyles.row}><Text style={styles.value}>{labelFor(current)} · {periods[current]}</Text><Pressable onPress={() => setSelectedPoint(null)} accessibilityRole="button"
+        accessibilityLabel={pick("Fermer les détails", "Close details")}><Text style={styles.value}>×</Text></Pressable></View>
+      {visible.map(item => { const actual = item.values[current], change = mixedCurrencies ? null : focusChartChange(item.values, indexes, current);
+        return <View key={item.id} style={styles.detailRow}><Text style={styles.label}>{pick(item.fr, item.en)}</Text>
+          <Text style={styles.note}>{item.nature === "estimate" || forecast ? pick("Estimation", "Estimate") : "Observation"}</Text>
+          <Text style={styles.value}>{format(actual, current, unit, true)}{normalized ? ` · ${format(focusChartValue(actual, item.values[base as number]), current, "number")} Base 100` : ""}</Text>
+          {item.sources?.[current] && <Text style={styles.note}>{item.sources[current]}</Text>}
+          {change ? <Text style={styles.note}>{change.percent === null ? format(change.delta, current) : format(change.percent, current, "percent")} {pick("depuis", "since")} {periods[change.previous]}</Text> : null}
+          {forecast && item.lows?.[current] !== null && item.lows?.[current] !== undefined && item.highs?.[current] !== null && item.highs?.[current] !== undefined
+            ? <Text style={styles.note}>{pick("Bas", "Low")}: {format(item.lows[current], current)} · {pick("Consensus", "Consensus")}: {format(actual, current)} · {pick("Haut", "High")}: {format(item.highs[current], current)}</Text> : null}</View>;
+      })}
+      {!visible.some(item => item.sources) && <Text style={styles.note}>{pick("Source", "Source")}: {sources?.[current] ?? source}</Text>}
+    </View> : null;
   return <Card title={title}>
-    <Text style={styles.note}>{forecast ? pick("Prévisions / consensus", "Forecasts / consensus") : pick("Observations publiées", "Published observations")}
-      {` · ${mixedCurrencies ? pick("devises multiples", "multiple currencies") : normalized ? "Base 100" : unit === "percent" ? "%" : unit === "number" ? pick("nombre", "number") : currency}`}</Text>
+    <Text style={styles.note}>{forecast ? pick("Prévisions / consensus", "Forecasts / consensus") : "Observations"}
+      {` · ${unknownCurrency ? pick("devise inconnue","unknown currency") : mixedCurrencies ? pick("devises multiples", "multiple currencies") : normalized ? "Base 100" : unit === "percent" ? "%" : unit === "number" ? pick("nombre", "number") : currency}`}</Text>
     <Text style={styles.label}>{pick("Type de graphique", "Chart type")}</Text>
     <View style={styles.selector}>{shapes.map(value => <Pressable key={value} onPress={() => save({ shape: value })}
       disabled={periods.length < 2 && (value === "line" || value === "area")}
@@ -86,7 +119,7 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
       accessibilityState={{ selected: !normalized }} style={[styles.choice, !normalized && styles.active]}><Text style={styles.choiceText}>{pick("Valeurs réelles", "Actual values")}</Text></Pressable>
       <Pressable onPress={() => save({ base100: true })} disabled={mixedCurrencies || base === null || indexes.length < 2} accessibilityRole="button"
         accessibilityState={{ selected: normalized, disabled: mixedCurrencies || base === null || indexes.length < 2 }} style={[styles.choice, normalized && styles.active]}><Text style={styles.choiceText}>Base 100</Text></Pressable></View>
-    {mixedCurrencies ? <Text style={styles.note}>{pick("Graphique indisponible : plusieurs devises. Les valeurs exactes restent ci-dessous.", "Chart unavailable: multiple currencies. Exact values remain below.")}</Text> : null}
+    {mixedCurrencies ? <Text style={styles.note}>{unknownCurrency ? pick("Graphique indisponible. Devise inconnue.", "Chart unavailable. Unknown currency.") : pick("Graphique indisponible. Les montants sont affichés dans plusieurs devises.", "Chart unavailable. Amounts are shown in multiple currencies.")}</Text> : null}
     <Pressable onPress={() => setShowHelp(value => !value)} accessibilityRole="button"
       accessibilityState={{ expanded: showHelp }}><Text style={styles.note}>{pick("Comprendre le graphique", "About this chart")}</Text></Pressable>
     {showHelp ? <View><Text style={styles.note}>{periods.length < 2 ? pick("Un seul instantané : aucune évolution historique.", "One snapshot: no historical trend.") : null}</Text>
@@ -130,29 +163,26 @@ export function MobileFocusSeries({ title, periods, series, currency, currencies
               {shape === "bar" ? <Rect x={x(at) + (position - (visible.length - 1) / 2) * width - width / 2} y={Math.min(y(value), y(0))}
                 width={Math.max(2, width - 1)} height={Math.max(1, Math.abs(y(value) - y(0)))} fill={color} />
                 : <Circle cx={x(at)} cy={y(value)} r={current === index ? 6 : 4} fill={color} />}
-              <Circle cx={x(at)} cy={y(value)} r={15} fill="transparent" onPress={() => setSelectedPoint(index)} testID={`focus-point-${item.id}-${index}`} />
+              <Circle cx={x(at)} cy={y(value)} r={15} fill="transparent" onPress={() => setSelectedPoint({ index })} testID={`focus-point-${item.id}-${index}`} />
             </G>;
           })}</G>;
       })}
       <SvgText x={24} y={158} fontSize={10} fill="#94a3b8">{labelFor(indexes[0] ?? 0)}</SvgText>
       <SvgText x={296} y={158} fontSize={10} fill="#94a3b8" textAnchor="end">{labelFor(indexes[indexes.length - 1] ?? 0)}</SvgText>
     </Svg> : !mixedCurrencies ? <Text style={styles.note}>{pick("Série insuffisante pour tracer une tendance.", "Not enough observations to plot a trend.")}</Text> : null}
-    {current !== null ? <View style={styles.detail} accessibilityLiveRegion="polite">
-      <View style={uiStyles.row}><Text style={styles.value}>{labelFor(current)} · {periods[current]}</Text><Pressable onPress={() => setSelectedPoint(null)} accessibilityRole="button"
-        accessibilityLabel={pick("Fermer les détails", "Close details")}><Text style={styles.value}>×</Text></Pressable></View>
-      {visible.map(item => { const actual = item.values[current], change = focusChartChange(item.values, indexes, current);
-        return <View key={item.id} style={styles.detailRow}><Text style={styles.label}>{pick(item.fr, item.en)}</Text>
-          <Text style={styles.note}>{item.nature === "estimate" || forecast ? pick("Estimation", "Estimate") : pick("Donnée publiée", "Published data")}</Text>
-          <Text style={styles.value}>{format(actual ?? null, currencies?.[current] ?? currency)}{normalized ? ` · ${focusChartValue(actual, item.values[base as number])?.toFixed(2) ?? "N/D"} Base 100` : ""}</Text>
-          {change ? <Text style={styles.note}>{change.percent === null ? format(change.delta) : `${change.percent.toFixed(2)} %`} {pick("depuis", "since")} {periods[change.previous]}</Text> : null}
-          {forecast && item.lows?.[current] !== null && item.lows?.[current] !== undefined && item.highs?.[current] !== null && item.highs?.[current] !== undefined
-            ? <Text style={styles.note}>{pick("Bas", "Low")}: {format(item.lows[current])} · {pick("Consensus", "Consensus")}: {format(actual ?? null)} · {pick("Haut", "High")}: {format(item.highs[current])}</Text> : null}</View>;
-      })}
-      <Text style={styles.note}>{pick("Source", "Source")}: {sources?.[current] ?? source}</Text>
-    </View> : null}
-    {indexes.map(index => <View key={`${periods[index]}-${index}`} style={styles.dataRow}>
-      <Text style={styles.period}>{labelFor(index)} · {periods[index]}</Text>{visible.map(item => <Text key={item.id} style={styles.value}>{pick(item.fr, item.en)}: {format(item.values[index] ?? null, currencies?.[index] ?? currency)}</Text>)}
-      {sources?.[index] ? <Text style={styles.note}>{sources[index]}</Text> : null}</View>)}
+    {!selectedPoint?.row && detail}
+    {indexes.length > 0 && visible.length > 0 && <Text style={styles.note}>{pick(
+      "Valeurs arrondies. Touchez une ligne pour le détail exact.",
+      "Rounded values. Tap a row for exact values.")}</Text>}
+    {indexes.map(index => <View key={`${periods[index]}-${index}`}>
+      <Pressable style={styles.dataRow} accessibilityRole="button" disabled={!visible.length}
+        accessibilityState={{ expanded: !!selectedPoint?.row && current === index }}
+        onPress={() => setSelectedPoint(selectedPoint?.row && current === index ? null : { index, row: true })}>
+      <Text style={styles.period}>{labelFor(index)} · {periods[index]}</Text>{visible.map(item => <Text key={item.id} style={styles.value}>{pick(item.fr, item.en)}: {format(item.values[index], index)}{item.sources?.[index] ? <Text style={styles.note}>{" · " + item.sources[index]}</Text> : null}</Text>)}
+      {sources?.[index] ? <Text style={styles.note}>{sources[index]}</Text> : null}
+      </Pressable>
+      {selectedPoint?.row && current === index && detail}
+    </View>)}
     <Text style={styles.note}>{pick("Source", "Source")}: {source}</Text>
   </Card>;
 }
@@ -168,5 +198,5 @@ const styles = createThemedStyles(colors => ({
   value: { ...typography.body, color: colors.text, fontWeight: "700" },
   detail: { padding: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.primary, gap: spacing.xs },
   detailRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.xs },
-  dataRow: { paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.xs },
+  dataRow: { minHeight: 44, paddingVertical: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, gap: spacing.xs },
 }));

@@ -26,6 +26,7 @@ export function compactNumberOrNd(value: number | null | undefined, language: Fo
 
 export function moneyOrNd(value: number | null | undefined, currency = "CAD", compact = false, language: FormatLanguage = "fr"): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "N/D";
+  if (!/^[A-Z]{3}$/.test(currency)) return decimal(value,language,2) + (language==="fr" ? " N/D" : " N/A");
   if (compact) {
     const amount = compactNumberOrNd(value, language);
     return language === "fr" ? `${amount} ${currency}` : `${currency} ${amount}`;
