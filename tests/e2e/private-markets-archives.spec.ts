@@ -141,6 +141,10 @@ for (const language of ["fr", "en"] as const) {
     await activeView();
     await expect(view.locator("article")).toHaveCount(1);
     await expect(view).toContainText("Hydra House");
+    const search = view.locator("input[type=search]");
+    const year = view.locator("select[name=year]");
+    await expect(search).toHaveValue("St Amant");
+    await expect(year).toHaveValue("2005");
 
     // Use the real, local API in CI. Never substitute a successful route while the index is starting.
     await expect.poll(async () => {
@@ -148,9 +152,15 @@ for (const language of ["fr", "en"] as const) {
       expect(response.headers()["cache-control"]).toContain("no-store");
       return response.status();
     }, {timeout:75_000, intervals:[2000,5000,10000]}).toBe(200);
+    // An abandoned draft belongs to this page only. The URL is authoritative.
+    await search.fill("Potamine");
+    await year.selectOption("1996");
     await view.getByRole("link", {name:fr ? "Acquisitions conclues" : "Closed acquisitions"}).click();
     await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
     await activeView();
+    // The results and the form must both reflect the new collection's URL.
+    await expect(search).toHaveValue("");
+    await expect(year).toHaveValue("");
     const card = view.locator("article");
     await expect(card).toHaveCount(1);
     await expect(card).toContainText("Complete Environmental Inc.");
@@ -171,6 +181,29 @@ for (const language of ["fr", "en"] as const) {
     await page.goBack({waitUntil:"commit"});
     await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
     await activeView();
+    await expect(search).toHaveValue("");
+    await expect(year).toHaveValue("");
+    await expect(card).toContainText("Complete Environmental Inc.");
+
+    // Forward restores the submitted URL. Reload discards only the unsent edit.
+    await page.goForward({waitUntil:"commit"});
+    await expect(page).toHaveURL(url => url.searchParams.get("collection") === "acquisitions" &&
+      url.searchParams.get("year") === "2015");
+    await activeView();
+    await expect(year).toHaveValue("2015");
+    await expect(view).toContainText(fr ? "Aucune acquisition" : "No acquisitions");
+    await search.fill("Babkirk");
+    await year.selectOption("2011");
+    await page.reload();
+    await activeView();
+    await expect(search).toHaveValue("");
+    await expect(year).toHaveValue("2015");
+    await expect(view).toContainText(fr ? "Aucune acquisition" : "No acquisitions");
+    await page.goBack({waitUntil:"commit"});
+    await expect(page).toHaveURL(/archives\?collection=acquisitions$/);
+    await activeView();
+    await expect(search).toHaveValue("");
+    await expect(year).toHaveValue("");
     await expect(card).toContainText("Complete Environmental Inc.");
     await expect(view).toBeVisible();
     await view.locator(`a[href="${root}"]`).click();

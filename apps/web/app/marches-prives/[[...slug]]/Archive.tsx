@@ -148,7 +148,7 @@ function Reader({ data, params, error, lang }: {
             "Partial selection sorted by publication date. These documents are excluded from deal and financing totals.")}</p>
     </header>
     {data ? <>
-      <form action={base} method="get">
+      <form key={params.toString()} action={base} method="get" autoComplete="off">
         {closed && <input type="hidden" name="collection" value="acquisitions"/>}
         <label>{closed ? t("Organisation", "Organization") : t("Organisation ou ville", "Organization or city")}
           <input type="search" name="q" maxLength={80} defaultValue={params.get("q") ?? ""}/>
