@@ -64,8 +64,8 @@ function AppStack() {
     <Stack.Screen name="fund/[code]" options={{ title: pick("Fonds commun", "Mutual fund") }} />
     <Stack.Screen name="etf/[ticker]" options={{ title: "ETF" }} />
     <Stack.Screen name="screener/index" options={{ title: "Screener" }} />
-    <Stack.Screen name="terminal/index" options={{ title: "Terminal Pro" }} />
-    <Stack.Screen name="psychology/index" options={{ title: pick("Psychologie", "Psychology") }} />
+    <Stack.Screen name="terminal/index" options={{ title: pick("Psychologie & Terminal Pro", "Psychology & Terminal Pro") }} />
+    <Stack.Screen name="psychology/index" options={{ title: pick("Psychologie & Terminal Pro", "Psychology & Terminal Pro") }} />
     <Stack.Screen name="ipo-insiders/index" options={{ title: pick("IPO & initiés", "IPOs & insiders") }} />
     <Stack.Screen name="notifications" options={{ title: pick("Notifications", "Notifications") }} />
     <Stack.Screen name="alerts" options={{ title: pick("Alertes", "Alerts") }} />

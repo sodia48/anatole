@@ -7,6 +7,8 @@ import { colors, radius, spacing, typography } from "@/src/theme/tokens";
 import { buildTodayMarketReading, classifyTrailingSector, latestCockpitQuoteTime, todayUniverseLabel, type TodayUniverse } from "./model";
 import { createThemedStyles } from "@/src/theme/palettes";
 import { useMobileTheme } from "@/src/providers/MobileThemeProvider";
+import { psychologyLabel } from "../psychology/model";
+import { readingPercent, readingValue } from "../psychology/readingFormat";
 
 function Metric({ label, value, onPress, testID }: { label: string; value: string; onPress?: () => void; testID?: string }) {
   useMobileTheme();
@@ -27,6 +29,8 @@ export function TodayMarketBrief({
   cockpit,
   terminal,
   psychology,
+  previousPsychology,
+  previousTerminal,
   psychologyLoading,
   terminalLoading,
   loading,
@@ -40,6 +44,8 @@ export function TodayMarketBrief({
   cockpit?: CockpitSnapshot;
   terminal: TerminalSnapshot | null;
   psychology?: PsychologySnapshot;
+  previousPsychology?: boolean;
+  previousTerminal?: boolean;
   psychologyLoading: boolean;
   terminalLoading: boolean;
   loading: boolean;
@@ -52,6 +58,7 @@ export function TodayMarketBrief({
   useMobileTheme();
   const { language, pick } = useLocale();
   const reading = buildTodayMarketReading({ cockpit, terminal, psychology, universe, language });
+  const previous = pick(" · Relevé précédent", " · Previous snapshot");
   const sectors = [...(cockpit?.sectors ?? [])].sort((left, right) => right.change_percent - left.change_percent);
   const leader = sectors[0];
   const pressure = sectors.at(-1);
@@ -68,11 +75,11 @@ export function TodayMarketBrief({
         <View style={styles.grid}>
           <Metric label={pick("Largeur", "Breadth")} value={`${cockpit.breadth.advancers}↑ · ${cockpit.breadth.decliners}↓`} />
           <Metric label={pick("Ratio de hausse", "Advance ratio")} value={valueOrNd(cockpit.breadth.advance_ratio, 1, language) === "N/D" ? "N/D" : `${valueOrNd(cockpit.breadth.advance_ratio, 1, language)} %`} />
-          <Metric label={pick("Régime Terminal · TSX 60", "Terminal regime · TSX 60")} onPress={onTerminal} testID="today-open-terminal" value={terminal?.regime && terminal.regime_score != null ? `${terminal.regime} · ${Math.round(terminal.regime_score)}/100` : terminalLoading ? loadingLabel : "N/D"} />
-          <Metric label={pick("Psychologie", "Psychology")} onPress={onPsychology} testID="today-open-psychology" value={psychology ? `${psychology.label} · ${Math.round(psychology.score)}/100` : psychologyLoading ? loadingLabel : "N/D"} />
+          <Metric label={pick("Régime Terminal · TSX 60", "Terminal regime · TSX 60")} onPress={onTerminal} testID="today-open-terminal" value={terminal?.regime && terminal.regime_score != null ? `${terminal.regime} · ${readingValue(terminal.regime_score, language)}/100${previousTerminal || terminal.stale ? previous : ""}` : terminalLoading ? loadingLabel : "N/D"} />
+          <Metric label={pick("Psychologie · Canada", "Psychology · Canada")} onPress={onPsychology} testID="today-open-psychology" value={psychology ? `${psychologyLabel(psychology.label, language)} · ${readingValue(psychology.score, language)}/100${previousPsychology || psychology.stale ? previous : ""}` : psychologyLoading ? loadingLabel : "N/D"} />
           <Metric label={pick("Secteur leader", "Leading sector")} value={leader ? `${leader.sector} · ${percentOrNd(leader.change_percent, language)}` : "N/D"} />
           <Metric label={trailingClassification?.label ?? pick("Secteur le moins fort", "Least strong sector")} value={pressure ? `${pressure.sector} · ${percentOrNd(pressure.change_percent, language)}` : "N/D"} />
-          <Metric label="MM50 · TSX 60" value={percentOrNd(terminal?.above_sma50_percent, language)} />
+          <Metric label="MM50 · TSX 60" value={readingPercent(terminal?.above_sma50_percent, language)} />
           <Metric label={pick("Risque Terminal", "Terminal risk")} value={terminal?.risk_level ?? "N/D"} />
         </View>
       </> : null}

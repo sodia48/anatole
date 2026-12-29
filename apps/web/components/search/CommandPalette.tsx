@@ -8,7 +8,6 @@ import {
   Bot,
   BriefcaseBusiness,
   CalendarDays,
-  Gauge,
   GitCompareArrows,
   LayoutDashboard,
   Newspaper,
@@ -31,10 +30,9 @@ const routes = [
   { label: "Actualités", description: "Flux officiels canadiens", href: "/actualites", icon: Newspaper, available: true },
   { label: "Calendrier", description: "Événements économiques", href: "/calendrier", icon: CalendarDays, available: true },
   { label: "ETF", description: "Répertoire des ETF canadiens", href: "/etf", icon: CircleDollarSign, available: true },
-  { label: "Psychologie", description: "Indice Anatole Canada", href: "/psychologie", icon: Activity, available: true },
+  { label: "Psychologie & Terminal Pro", description: "Sentiment · Rotation · Radar", href: "/psychologie", icon: Activity, available: true },
   { label: "Comparateur", description: "Rendement, risque et corrélations", href: "/comparateur", icon: GitCompareArrows, available: true },
   { label: "Portefeuille", description: "Positions, P&L, allocation et risque", href: "/portefeuille", icon: BriefcaseBusiness, available: true },
-  { label: "Terminal Pro", description: "Régime, rotation et dislocations", href: "/terminal", icon: Gauge, available: true },
   { label: "Alertes", description: "Prix, RSI, momentum et score", href: "/alertes", icon: Bell, available: true },
   { label: "Anatole Conseil", description: "Planification, scénarios et risques sans recommandation de placement", href: "/assistant", icon: Bot, available: true },
   { label: "Compte & paramètres", description: "Compte, synchronisation, préférences et qualité des données", href: "/parametres", icon: Settings2, available: true },
@@ -67,8 +65,11 @@ function comparisonSymbolsFromQuery(value: string): string[] {
   )].slice(0, 5);
 }
 
+import { usePreferences } from "@/components/providers/PreferencesProvider";
+
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
+  const en = usePreferences().preferences.language === "en";
   const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -126,7 +127,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const filteredRoutes = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return routes.filter((item) => item.available).slice(0, 5);
-    return routes.filter((item) => `${item.label} ${item.description}`.toLowerCase().includes(normalized)).slice(0, 6);
+    return routes.filter((item) => `${item.href === "/psychologie" ? "psychology " : ""}${item.label} ${item.description}`.toLowerCase().includes(normalized)).slice(0, 6);
   }, [query]);
 
   const directTicker = normalizeTicker(query);
@@ -190,7 +191,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           {filteredRoutes.map(({ label, description, href, icon: Icon, available }) => (
             <button key={label} className="command-result" type="button" onClick={() => navigate(href)}>
               <span className="command-result-icon"><Icon size={18} /></span>
-              <span><strong>{label}</strong><small>{description}</small></span>
+              <span><strong>{en && href === "/psychologie" ? "Psychology & Terminal Pro" : label}</strong><small>{description}</small></span>
               {!available ? <em>Préparation</em> : null}
             </button>
           ))}

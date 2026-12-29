@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -259,3 +259,7 @@ class PsychologySnapshot(BaseModel):
     generated_at: datetime
     refresh_after_seconds: int = 45
     source: str
+    stale: bool = False
+    stale_reason: Literal["refreshing", "unavailable"] | None = None
+    index_session: date | None = None
+    breadth_session: date | None = None

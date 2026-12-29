@@ -30,8 +30,7 @@ function universeLabel(universe: CockpitUniverse) {
 const hubs = [
   { id: "cockpit", fr: "Cockpit", en: "Cockpit" },
   { id: "screener", fr: "Screener", en: "Screener" },
-  { id: "terminal", fr: "Terminal Pro", en: "Terminal Pro" },
-  { id: "psychology", fr: "Psychologie", en: "Psychology" },
+  { id: "psychology", fr: "Psychologie & Terminal Pro", en: "Psychology & Terminal Pro" },
   { id: "etf", fr: "Fonds", en: "Funds" },
   { id: "institutions", fr: "Institutions", en: "Institutions" },
   { id: "ipo", fr: "IPO & initiés", en: "IPOs & insiders" },
@@ -66,7 +65,6 @@ function MarketsNavigation({ hub, onHub }: { hub: Hub; onHub: (hub: Hub) => void
   const { pick } = useLocale();
   const open = (value: Hub) => {
     if (value === "psychology") router.push("/psychology" as Href);
-    else if (value === "terminal") router.push("/terminal" as Href);
     else if (value === "screener") router.push("/screener" as Href);
     else if (value === "etf") router.push("/etf" as Href);
     else if (value === "ipo") router.push("/ipo-insiders" as Href);

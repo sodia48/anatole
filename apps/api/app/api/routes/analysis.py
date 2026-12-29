@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.services.research_comparison import Comparison, comparison, containing_funds
 from app.services.native_history import SYMBOL, Window, native_history
@@ -24,7 +24,8 @@ async def compare(request: CompareRequest) -> ComparisonSnapshot:
     response_model=TerminalSnapshot,
     summary="TSX 60 professional market regime and opportunity radar",
 )
-async def terminal() -> TerminalSnapshot:
+async def terminal(response: Response) -> TerminalSnapshot:
+    response.headers["Cache-Control"] = "no-store"
     return await analysis_service.terminal()
 
 

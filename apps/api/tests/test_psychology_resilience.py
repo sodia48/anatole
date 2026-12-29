@@ -63,7 +63,8 @@ async def test_stale_psychology_returns_immediately_and_refreshes_background(
     monkeypatch.setattr(service, "_refresh", slow_refresh)
 
     result = await asyncio.wait_for(service.get_snapshot(), 0.1)
-    assert result is cached
+    assert result == cached.model_copy(update={"stale": True, "stale_reason": "refreshing"})
+    assert service._cached is cached and not cached.stale
     assert service._refresh_task is not None
     assert not service._refresh_task.done()
 

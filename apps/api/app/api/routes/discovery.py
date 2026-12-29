@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.schemas.discovery import (
     CalendarSnapshot,
@@ -94,5 +94,13 @@ async def etfs() -> EtfDirectorySnapshot:
 
 
 @router.get("/psychology", response_model=PsychologySnapshot)
-async def psychology() -> PsychologySnapshot:
-    return await psychology_service.get_snapshot()
+async def psychology(response: Response) -> PsychologySnapshot:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await psychology_service.get_snapshot()
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Psychologie du marché temporairement indisponible.",
+            headers={"Cache-Control": "no-store"},
+        ) from error

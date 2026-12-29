@@ -304,7 +304,8 @@ async def test_terminal_cold_path_fetches_quotes_history_and_rates_once(
     monkeypatch.setattr(screener_service, "get_tsx60", screener_mock)
 
     with caplog.at_level(logging.INFO, logger="app.services.analysis"):
-        snapshot = await AnalysisService().terminal()
+        service = AnalysisService()
+        snapshot = await service.terminal()
 
     quotes_mock.assert_awaited_once_with(symbols)
     histories_mock.assert_awaited_once_with(history_symbols, range_="1y", interval="1d", concurrency=8)
@@ -327,3 +328,21 @@ async def test_terminal_cold_path_fetches_quotes_history_and_rates_once(
         "real_quote_count",
     ):
         assert field in messages
+
+    # Both source errors and insufficient data must identify a carried reading
+    # without changing its original dates or marking the stored object stale.
+    assert not snapshot.stale
+    service.terminal_ttl_seconds = 0
+    quotes_mock.side_effect = RuntimeError("fixture unavailable")
+    carried = await service.terminal()
+    assert carried.stale and carried.generated_at == snapshot.generated_at
+    assert carried.data_quality.quotes_as_of == quote_time
+    assert not snapshot.stale
+    quotes_mock.side_effect = None
+    histories_mock.return_value = {}
+    partial = await service.terminal()
+    assert partial.stale
+    assert partial.generated_at == snapshot.generated_at
+    assert partial.data_quality.history_as_of == snapshot.data_quality.history_as_of
+    assert partial.data_quality.source_statuses["terminal_cache"] == "stale-real"
+    assert not snapshot.stale

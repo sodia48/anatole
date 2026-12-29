@@ -4,6 +4,7 @@ import { AppState } from "react-native";
 
 import type { PsychologySnapshot } from "@/src/lib/api/types";
 import { PsychologyScreen } from "./PsychologyScreen";
+import { readingInstant, timestampLabel } from "./readingFormat";
 
 const mockUseQuery = jest.fn();
 const mockCancelQueries = jest.fn(async () => undefined);
@@ -12,7 +13,8 @@ let appStateHandler: ((state: string) => void) | undefined;
 let mockLanguage: "fr" | "en" = "fr";
 let refreshError = false;
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+let mockFocused = true;
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused, addListener: () => () => undefined }), router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: mockLanguage, pick: (fr: string, en: string) => mockLanguage === "fr" ? fr : en, t: (key: string) => key }) }));
 jest.mock("@/src/lib/api/market", () => ({ marketApi: { psychology: (...args: unknown[]) => mockPsychology(...args) } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => mockUseQuery(options), useQueryClient: () => ({ cancelQueries: mockCancelQueries }) }));
@@ -23,7 +25,7 @@ const psychologySnapshot: PsychologySnapshot = {
     { key: "breadth", label: "Largeur du marché", score: 70, description: "31 hausses contre 19 baisses." },
     { key: "momentum", label: "Momentum de l’indice", score: 65, description: "Variation observable sur 20 et 50 séances." },
   ],
-  generated_at: "2026-09-01T12:00:00Z", refresh_after_seconds: 45, source: "S&P/TSX Composite + largeur du TSX 60",
+  generated_at: new Date().toISOString(), refresh_after_seconds: 45, source: "S&P/TSX Composite + largeur du TSX 60",
 };
 
 function queryResult() {
@@ -39,6 +41,8 @@ describe("mobile market psychology", () => {
     mockPsychology.mockResolvedValue(psychologySnapshot);
     mockCancelQueries.mockClear();
     jest.mocked(router.push).mockClear();
+    mockFocused = true;
+    jest.mocked(router.navigate).mockClear();
     jest.spyOn(AppState, "addEventListener").mockImplementation(((_type: string, handler: (state: string) => void) => {
       appStateHandler = handler;
       return { remove: jest.fn() };
@@ -65,8 +69,11 @@ describe("mobile market psychology", () => {
     expect(view.getByTestId("psychology-component-breadth")).toBeTruthy();
     expect(view.getByText("31 hausses contre 19 baisses.")).toBeTruthy();
     expect(view.getByText(/S&P\/TSX Composite \+ largeur du TSX 60/)).toBeTruthy();
+    await user.press(view.getByTestId("psychology-selected"));
+    expect(router.navigate).not.toHaveBeenCalled();
     await user.press(view.getByTestId("psychology-open-terminal"));
-    expect(router.push).toHaveBeenCalledWith("/terminal");
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith("/terminal");
     await view.unmount();
   });
 
@@ -81,17 +88,108 @@ describe("mobile market psychology", () => {
     await view.unmount();
   });
 
+  it("distinguishes the Composite and TSX 60 sessions, stale data and tiny changes", async () => {
+    mockUseQuery.mockReturnValue({ ...queryResult(), data: { ...psychologySnapshot,
+      stale: true, stale_reason: "refreshing", index_session: "2026-08-31", breadth_session: "2026-09-01",
+      change_20d: -0.0004, change_50d: 0.0004, volatility_20d: 0 } });
+    const view = await render(<PsychologyScreen />);
+    expect(view.getByTestId("psychology-freshness")).toHaveTextContent(/Relevé précédent.*Séance de l’indice · 2026-08-31.*Largeur TSX 60 · 2026-09-01/);
+    expect(view.getByText("−<0,01 %")).toBeTruthy();
+    expect(view.getByText("+<0,01 %")).toBeTruthy();
+    expect(view.getByText("0,00 %")).toBeTruthy();
+    await view.unmount();
+  });
+
+  it("labels an English demo with no observation instead of using generation time", async () => {
+    mockLanguage = "en";
+    mockUseQuery.mockReturnValue({ ...queryResult(), data: { ...psychologySnapshot, source: "DEMO", stale: true, stale_reason: "unavailable" } });
+    const view = await render(<PsychologyScreen />);
+    expect(view.getByTestId("psychology-freshness")).toHaveTextContent(/Demo.*Latest available data.*Index session · N\/A.*TSX 60 breadth · N\/A/);
+    expect(mockUseQuery.mock.calls.at(-1)?.[0].refetchInterval({ state: { data: { stale_reason: "unavailable" } } })).toBe(false);
+    await view.unmount();
+  });
+
+  it("suspends the psychology observer on blur and resumes on focus without cancelling shared requests", async () => {
+    mockFocused = false;
+    const view = await render(<PsychologyScreen />);
+    await act(async () => { appStateHandler?.("active"); });
+    const current = () => mockUseQuery.mock.calls.at(-1)?.[0];
+    expect(current()).toMatchObject({ enabled: false, subscribed: false });
+    expect(current().refetchInterval({ state: { data: psychologySnapshot } })).toBe(false);
+    mockFocused = true;
+    await view.rerender(<PsychologyScreen />);
+    expect(current().enabled).toBe(true);
+    mockFocused = false;
+    await view.rerender(<PsychologyScreen />);
+    expect(current().enabled).toBe(false);
+    expect(mockCancelQueries).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it("keeps calendar days stable and rejects impossible or local-only instants", () => {
+    for (const language of ["fr", "en"] as const) {
+      const na = language === "fr" ? "N/D" : "N/A";
+      expect(timestampLabel("2026-12-24", language)).toBe("2026-12-24");
+      expect(readingInstant("2026-12-24")).toBeNaN();
+      for (const invalid of ["2026-02-31T18:00:00Z", "2026-12-24T18:00:00"]) {
+        expect(timestampLabel(invalid, language)).toBe(na);
+        expect(readingInstant(invalid)).toBeNaN();
+      }
+      for (const [utc, local] of [
+        ["2026-12-29T15:00:00Z", "2026-12-29T10:00:00-05:00"],
+        ["2026-07-10T14:00:00Z", "2026-07-10T10:00:00-04:00"],
+      ] as const) {
+        const text = timestampLabel(utc, language);
+        expect(text).toEqual(timestampLabel(local, language));
+        expect(text).toMatch(language === "fr" ? /10.*00.* HE$/ : /10:00.* ET$/);
+      }
+    }
+  });
+
+  it.each([false, true])("expires at original generation plus 30 minutes, background=%s", async background => {
+    jest.useFakeTimers();
+    try {
+      const now = Date.parse("2026-12-29T15:00:00Z");
+      jest.setSystemTime(now);
+      mockUseQuery.mockReturnValue({ ...queryResult(), isError: true, data: {
+        ...psychologySnapshot, generated_at: new Date(now - 1_799_000).toISOString(),
+      } });
+      const view = await render(<PsychologyScreen />);
+      await act(async () => { appStateHandler?.("active"); });
+      await act(async () => { jest.advanceTimersByTime(999); });
+      expect(view.getByTestId("psychology-gauge")).toBeTruthy();
+      if (background) await act(async () => { appStateHandler?.("background"); });
+      await act(async () => { jest.advanceTimersByTime(1); });
+      if (background) await act(async () => { appStateHandler?.("active"); });
+      expect(view.queryByTestId("psychology-gauge")).toBeNull();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("keeps stale data and cancels refresh in background", async () => {
     refreshError = true;
     const view = await render(<PsychologyScreen />);
     expect(view.getByText("Dernières données disponibles")).toBeTruthy();
     expect(view.getByText("Confiance")).toBeTruthy();
+    await act(async () => { appStateHandler?.("active"); });
     let options = mockUseQuery.mock.calls.at(-1)?.[0];
+    expect(options).toMatchObject({ enabled: true, subscribed: true, retry: false });
+    expect(options.refetchInterval({ state: { data: psychologySnapshot, status: "error" } })).toBe(false);
     expect(options.refetchInterval({ state: { data: psychologySnapshot } })).toBe(45_000);
     await act(async () => { appStateHandler?.("background"); });
     options = mockUseQuery.mock.calls.at(-1)?.[0];
     expect(options.refetchInterval({ state: { data: psychologySnapshot } })).toBe(false);
+    expect(options.enabled).toBe(false);
     expect(mockCancelQueries).toHaveBeenCalledWith({ queryKey: ["psychology"] });
+    await view.unmount();
+  });
+  it("does not display an expired reading retained by a failed query", async () => {
+    mockUseQuery.mockReturnValue({ ...queryResult(), isError: true, data: { ...psychologySnapshot,
+      generated_at: new Date(Date.now() - 1_800_001).toISOString() } });
+    const view = await render(<PsychologyScreen />);
+    expect(view.queryByTestId("psychology-freshness")).toBeNull();
     await view.unmount();
   });
 });

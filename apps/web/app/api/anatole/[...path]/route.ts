@@ -24,8 +24,8 @@ function publicCacheTtl(pathname: string): number {
   if (pathname.includes("/api/v1/market/cockpit")) return 10;
   if (pathname.endsWith("/fixed-income/decisions")) return 0;
   if (pathname.includes("/api/v1/fixed-income/")) return 900;
-  if (pathname.includes("/api/v1/discovery/psychology")) return 30;
-  if (pathname.includes("/api/v1/analysis/terminal")) return 45;
+  if (pathname.includes("/api/v1/discovery/psychology")) return 0;
+  if (pathname.includes("/api/v1/analysis/terminal")) return 0;
   // Only the chain service knows which snapshots are valid, or have expired.
   if (pathname === "/api/v1/options/chain") return 0;
   if (pathname.includes("/api/v1/options/")) return 20;

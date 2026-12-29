@@ -10,7 +10,8 @@ let mockWorkspace = { data: { watchlist: [] as string[], portfolio: [] as { symb
 const mockErrorRoots = new Set<string>();
 let preserveCachedData = false;
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+let mockFocused = true;
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused, addListener: () => () => undefined }), router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: "fr", pick: (fr: string) => fr, t: (key: string) => key }) }));
 jest.mock("@/src/providers/MobileAccountProvider", () => ({ useMobileAccount: () => ({ user: { display_name: "Ana" }, workspace: mockWorkspace }) }));
 jest.mock("@/src/lib/api/market", () => ({ marketApi: { cockpit: jest.fn(), psychology: jest.fn(), news: jest.fn(), calendar: jest.fn(), earnings: jest.fn(), watchlist: jest.fn(), terminal: jest.fn(), screener: jest.fn(), insiders: jest.fn(), stockNews: jest.fn() } }));
@@ -20,6 +21,7 @@ jest.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => mock
 const quote = { ticker: "RY", symbol: "RY", name: "Royal Bank", sector: "Financials", weight: 6, price: 200, change: 2, change_percent: 1, volume: 100, source: "public", delayed: true, timestamp: "2026-09-02T15:00:00Z" };
 const cockpit = { universe: "S&P/TSX Composite", weighted_change_percent: 0.5, breadth: { advancers: 120, decliners: 80, unchanged: 5, advance_ratio: 60 }, sectors: [{ sector: "Financials", change_percent: 1, weight: 31, advancers: 20, decliners: 10, unchanged: 1 }], constituents: [quote], top_gainers: [quote], top_losers: [], generated_at: "2026-09-02T15:00:00Z", refresh_after_seconds: 60 };
 const terminal = {
+  generated_at: "2026-09-02T15:00:00Z",
   schema_version: 2, universe: "S&P/TSX 60", regime: "Constructif", regime_score: 70, risk_level: "Modéré", above_sma50_percent: 58,
   data_quality: { expected_symbols: 60, real_symbols: 58, history_symbols: 56, warnings: [] }, breadth_pro: { divergence: { active: false } },
   components: [], sectors: [], opportunities: [], alerts: [], leaders: [], laggards: [], regime_horizons: [], regime_history: [], sector_rotation: [], market_drivers: [], anomalies: [], radar_items: [], methodology_sections: [],
@@ -27,7 +29,7 @@ const terminal = {
 const terminalWithDriver = { ...terminal, market_drivers: [{ key: "wti", label: "WTI", category: "commodity", value: 70, unit: "USD", change_1d: 1.2, change_5d: 2, change_20d: 3, change_unit: "%", correlation_60d_to_tsx: 0.5, relationship_label: null, status: "available", source_name: "public", source_url: "https://example.com", delayed: true, as_of: "2026-09-02T15:00:00Z" }] };
 const dataByRoot: Record<string, unknown> = {
   cockpit,
-  psychology: { score: 61, label: "Optimiste", components: [], generated_at: "2026-09-02", refresh_after_seconds: 120 },
+  psychology: { score: 61, label: "Optimiste", components: [], generated_at: new Date().toISOString(), refresh_after_seconds: 120 },
   news: { items: [], generated_at: "2026-09-02" },
   calendar: { events: [], generated_at: "2026-09-02" },
   earnings: { events: [], companies_with_dates: 0, generated_at: "2026-09-02" },
@@ -62,6 +64,7 @@ async function showSections(view: Awaited<ReturnType<typeof render>>, ...section
 
 describe("Today 2.0 screen", () => {
   beforeEach(() => {
+    mockFocused = true;
     jest.useFakeTimers();
     jest.setSystemTime(new Date("2026-09-02T15:00:00Z"));
     mockUseQuery.mockReset();
@@ -70,7 +73,7 @@ describe("Today 2.0 screen", () => {
     mockErrorRoots.clear();
     preserveCachedData = false;
     dataByRoot.terminal = terminalWithDriver;
-    dataByRoot.psychology = { score: 61, label: "Optimiste", components: [], generated_at: "2026-09-02", refresh_after_seconds: 120 };
+    dataByRoot.psychology = { score: 61, label: "Optimiste", components: [], generated_at: new Date().toISOString(), refresh_after_seconds: 120 };
     mockWorkspace = { data: { watchlist: [], portfolio: [], alerts: [] } };
     jest.spyOn(AppState, "addEventListener").mockImplementation(((_type: string, handler: (state: string) => void) => {
       appStateHandler = handler;
@@ -115,6 +118,16 @@ describe("Today 2.0 screen", () => {
     await act(async () => jest.advanceTimersByTime(600));
     expect(latest("insiders").enabled).toBe(true);
     expect(latest("insiders").queryKey).toEqual(["insiders", "preview", "canada", 30, ""]);
+    await view.unmount();
+  });
+
+  it("keeps the shared Psychology and Terminal observers asleep when Today is hidden", async () => {
+    mockFocused = false;
+    const view = await render(<TodayScreen />);
+    await act(async () => jest.advanceTimersByTime(1_900));
+    for (const key of ["psychology", "terminal"]) {
+      expect(latest(key)).toMatchObject({ enabled: false, subscribed: false });
+    }
     await view.unmount();
   });
 
@@ -176,6 +189,16 @@ describe("Today 2.0 screen", () => {
     expect(mockCancelQueries).not.toHaveBeenCalled();
   });
 
+  it.each([undefined, "2026-09-02T14:30:00Z"])("rejects undated or expired Terminal data on Today (%s)", async generated_at => {
+    dataByRoot.terminal = { ...terminalWithDriver, generated_at };
+    const view = await render(<TodayScreen />);
+    await act(async () => jest.advanceTimersByTime(1_300));
+    expect(view.getByTestId("today-drivers")).not.toHaveTextContent(/WTI/);
+    expect(view.getByTestId("today-market-brief")).not.toHaveTextContent(/Constructif/);
+    expect(view.getByTestId("today-market-brief")).toHaveTextContent(/S&P\/TSX Composite/);
+    await view.unmount();
+  });
+
   it("rejects a Terminal V1 payload without breaking the rest of Today", async () => {
     dataByRoot.terminal = { regime: "Constructif" };
     const view = await render(<TodayScreen />);
@@ -209,6 +232,8 @@ describe("Today 2.0 screen", () => {
     await act(async () => jest.advanceTimersByTime(1_300));
     expect(view.getByTestId("today-market-brief")).toHaveTextContent(/S&P\/TSX Composite/);
     expect(view.getByTestId("today-drivers")).toHaveTextContent(/WTI/);
+    expect(view.getByTestId("today-open-terminal")).toHaveTextContent(/Relevé précédent/);
+    expect(view.getByTestId("today-drivers")).not.toHaveTextContent(/À jour/);
     expect(view.getByTestId("today-attention")).toHaveTextContent(/Dernières données disponibles/);
     await view.unmount();
   });

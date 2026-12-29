@@ -168,14 +168,8 @@ const groups: Array<{
       },
       {
         href: "/psychologie",
-        label: "Psychologie",
+        label: "Psychologie & Terminal Pro",
         icon: Activity,
-        available: true,
-      },
-      {
-        href: "/terminal",
-        label: "Terminal Pro",
-        icon: Gauge,
         available: true,
       },
     ],
@@ -257,6 +251,7 @@ function isActive(
     );
   }
 
+  if (item.href === "/psychologie" && pathname === "/terminal") return true;
   if (item.href.startsWith("/focus")) {
     return pathname.startsWith("/focus");
   }
@@ -1016,7 +1011,7 @@ export function AppSidebar({
                 );
 
                 return (
-                  <Link prefetch={readingData ? false : null}
+                  <Link prefetch={readingData || item.href === "/psychologie" ? false : null}
                     key={item.label}
                     href={item.href}
                     onPointerEnter={() => {

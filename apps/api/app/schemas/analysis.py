@@ -308,6 +308,7 @@ class TerminalMethodologySection(BaseModel):
 
 
 class TerminalSnapshot(BaseModel):
+    stale: bool = False
     schema_version: Literal[2] = 2
     universe: str
     regime: Literal[

@@ -1,4 +1,6 @@
 "use client";
+
+import { sentimentLabel } from "@/lib/i18n";
 import { LocalRequestLane } from "@/lib/local-request-lane";
 
 import Link from "next/link";
@@ -286,6 +288,20 @@ function newsAttentionItem(item: NewsItem, language: AnatoleLanguage): Attention
   };
 }
 
+function useDatedReading<T extends { generated_at: string }>() {
+  const [data, set] = useState<T | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const timer = window.setTimeout(() => set(null), Date.parse(data.generated_at) + 1_800_000 - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [data]);
+  const assign = useCallback((value: T | null) => {
+    const age = value ? Date.now() - Date.parse(value.generated_at) : NaN;
+    set(age >= -60_000 && age < 1_800_000 ? value : null);
+  }, []);
+  return [data, assign] as const;
+}
+
 export default function TodayPage() {
   const { user, syncState } = useAccount();
   const { preferences } =
@@ -299,8 +315,8 @@ export default function TodayPage() {
   const [watchlist, setWatchlist] = useState<WatchlistSnapshot | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioSnapshot | null>(null);
   const [alerts, setAlerts] = useState<AlertSnapshot | null>(null);
-  const [terminal, setTerminal] = useState<TerminalSnapshot | null>(null);
-  const [psychology, setPsychology] = useState<PsychologySnapshot | null>(null);
+  const [terminal, setTerminal] = useDatedReading<TerminalSnapshot>();
+  const [psychology, setPsychology] = useDatedReading<PsychologySnapshot>();
   const [news, setNews] = useState<NewsSnapshot | null>(null);
   const [calendar, setCalendar] = useState<CalendarSnapshot | null>(null);
   const [issues, setIssues] = useState<SourceIssue[]>([]);
@@ -535,7 +551,10 @@ export default function TodayPage() {
             setTerminal(value as TerminalSnapshot);
           }
         })
-        .catch((reason) => recordFailure(0, reason)),
+        .catch((reason) => {
+          if (mounted.current && !controller.signal.aborted) setTerminal(null);
+          recordFailure(0, reason);
+        }),
 
       getPsychologySnapshot(controller.signal)
         .then((value) => {
@@ -543,7 +562,10 @@ export default function TodayPage() {
             setPsychology(value);
           }
         })
-        .catch((reason) => recordFailure(1, reason)),
+        .catch((reason) => {
+          if (mounted.current && !controller.signal.aborted) setPsychology(null);
+          recordFailure(1, reason);
+        }),
 
       getNewsSnapshot(language, controller.signal)
         .then((value) => {
@@ -567,7 +589,7 @@ export default function TodayPage() {
     if (!controller.signal.aborted) {
       recordIssues(nextIssues);
     }
-  }), [language, recordIssues]);
+  }), [language, recordIssues, setPsychology, setTerminal]);
 
   const loadAll = useCallback(async () => {
     if (loadingRef.current) return;
@@ -861,14 +883,14 @@ export default function TodayPage() {
 
           <article className={styles.metricCard}>
             <Activity size={21} />
-            <span>{pick(language, "Psychologie", "Psychology")}</span>
-            <strong>{psychology ? (language === "fr" ? psychology.label : ({ Euphorique: "Euphoric", Optimiste: "Optimistic", Neutre: "Neutral", Prudent: "Cautious", Craintif: "Fearful" } as Record<string, string>)[psychology.label] ?? psychology.label) : pick(language, "En attente", "Pending")}</strong>
-            <small>{psychology ? `Score ${Math.round(psychology.score)}/100` : pick(language, "Calcul en cours", "Calculating")}</small>
+            <span>{pick(language, "Psychologie", "Psychology")}{psychology?.stale && pick(language, " · Relevé précédent", " · Previous reading")}</span>
+            <strong>{psychology ? sentimentLabel(psychology.label, language) : pick(language, "N/D", "N/A")}</strong>
+            <small>{psychology ? `Score ${Math.round(psychology.score)}/100` : pick(language, "N/D", "N/A")}</small>
           </article>
 
           <article className={styles.metricCard}>
             <Gauge size={21} />
-            <span>{pick(language, "Régime Terminal", "Terminal regime")}</span>
+            <span>{pick(language, "Régime Terminal", "Terminal regime")}{terminal?.stale && pick(language, " · Relevé précédent", " · Previous reading")}</span>
             <strong>{terminal?.regime ? terminalRegimeLabel(terminal.regime, language) : pick(language, "N/D", "N/A")}</strong>
             <small>{terminal?.risk_level && terminal.regime_score != null ? `${pick(language, "Risque", "Risk")} ${terminalRiskLabel(terminal.risk_level, language).toLowerCase()} · score ${Math.round(terminal.regime_score)}` : pick(language, "Couverture insuffisante", "Insufficient coverage")}</small>
           </article>

@@ -615,7 +615,7 @@ class AnalysisService:
             )
             if isinstance(quotes_result, Exception):
                 if isinstance(previous, TerminalSnapshot):
-                    return previous
+                    return previous.model_copy(update={"stale": True})
                 raise quotes_result
             histories = histories_result if isinstance(histories_result, dict) else {}
             rates = rates_result if isinstance(rates_result, dict) else None
@@ -668,7 +668,7 @@ class AnalysisService:
                     (monotonic() - compute_started) * 1_000,
                     (monotonic() - build_started) * 1_000,
                 )
-                return previous.model_copy(update={"data_quality": stale_quality})
+                return previous.model_copy(update={"data_quality": stale_quality, "stale": True})
 
             horizons = build_regime_horizons(rows, equity_histories, weights, len(symbols))
             session = next((item for item in horizons if item.key == "session"), None)

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, userEvent, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, userEvent, waitFor, within } from "@testing-library/react-native";
 import { isTerminalV2Snapshot } from "@anatole/shared";
 import { router } from "expo-router";
 import { AppState } from "react-native";
@@ -16,7 +16,8 @@ let refreshError = false;
 let mockTerminalPresets: TerminalRadarPreset[] = [];
 let mockRouteParams: { symbol?: string; anomaly?: string } = {};
 
-jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useLocalSearchParams: () => mockRouteParams }));
+let mockFocused = true;
+jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused, addListener: () => () => undefined }), router: { navigate: jest.fn(), push: jest.fn() }, useLocalSearchParams: () => mockRouteParams }));
 jest.mock("@/src/lib/i18n", () => ({ useLocale: () => mockUseLocale() }));
 jest.mock("@/src/lib/api/market", () => ({ marketApi: { terminal: (...args: unknown[]) => mockTerminal(...args) } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => mockUseQuery(options), useQueryClient: () => ({ cancelQueries: mockCancelQueries }) }));
@@ -84,7 +85,7 @@ const terminalSnapshot = {
   ],
   radar_items: [radarItem(lowRy, ["volume_spike"]), radarItem(shop), radarItem(enb)],
   methodology_sections: [{ key: "regime", title: "Régime", description: "Formule déterministe." }],
-  methodology: "Méthodologie complète du Terminal.", generated_at: "2026-09-01T12:00:00Z", refresh_after_seconds: 30,
+  methodology: "Méthodologie complète du Terminal.", generated_at: new Date().toISOString(), refresh_after_seconds: 30,
 } satisfies TerminalSnapshot;
 
 function queryResult() {
@@ -103,6 +104,8 @@ describe("mobile Pro Terminal", () => {
     mockTerminalPresets = [];
     mockUseLocale.mockReturnValue({ language: "fr", pick: (fr: string) => fr, t: (key: string) => key });
     jest.mocked(router.push).mockClear();
+    mockFocused = true;
+    jest.mocked(router.navigate).mockClear();
     jest.spyOn(AppState, "addEventListener").mockImplementation(((_type: string, handler: (state: string) => void) => {
       appStateHandler = handler;
       return { remove: jest.fn() };
@@ -150,7 +153,7 @@ describe("mobile Pro Terminal", () => {
     fireEvent.press(view.getByTestId("terminal-rotation-Financials"));
     expect(router.push).toHaveBeenCalledWith({ pathname: "/(tabs)/markets", params: { universe: "tsx60", sector: "Financials" } });
     await user.press(view.getByTestId("terminal-open-psychology"));
-    expect(router.push).toHaveBeenCalledWith("/psychology");
+    expect(router.navigate).toHaveBeenCalledWith("/psychology");
     expect(consoleError.mock.calls.flat().join(" ")).not.toMatch(/VirtualizedLists should never be nested|same key|duplicate key/i);
     await view.unmount();
   });
@@ -179,6 +182,13 @@ describe("mobile Pro Terminal", () => {
     expect(view.queryByTestId("terminal-radar-SHOP")).toBeNull();
     await user.press(view.getByText("Voir tout"));
     expect(view.getByText("Radar · 3/3")).toBeTruthy();
+    mockRouteParams = { symbol: "shop" };
+    await view.rerender(<TerminalScreen />);
+    const link = within(view.getByTestId("terminal-deep-link"));
+    expect(link.getByText(/^SHOP$/)).toBeTruthy();
+    expect(link.getByRole("button", { name: "Voir tout" })).toBeTruthy();
+    expect(view.queryByTestId("terminal-radar-RY")).toBeNull();
+    expect(view.getByTestId("terminal-radar-SHOP")).toBeTruthy();
     await view.unmount();
   });
 
@@ -256,15 +266,47 @@ describe("mobile Pro Terminal", () => {
     await english.unmount();
   });
 
+  it("labels previous data even on HTTP success and keeps the source history day", async () => {
+    mockUseQuery.mockReturnValue({ ...queryResult(), data: { ...terminalSnapshot, stale: true, weighted_change_percent: -0.001 } });
+    const view = await render(<TerminalScreen />);
+    expect(view.getByText("Dernières données disponibles")).toBeTruthy();
+    expect(view.getByTestId("terminal-freshness")).toHaveTextContent(/Historique quotidien.*2026-09-02/);
+    expect(view.getByText("−<0,01 %")).toBeTruthy();
+    expect(view.getByTestId("terminal-driver-status-wti")).toHaveTextContent("Dernières données");
+    expect(view.getByTestId("terminal-driver-status-vix")).toHaveTextContent("Indisponible");
+    await view.unmount();
+  });
+
+  it("suspends the Terminal observer on blur and resumes on focus without cancelling shared requests", async () => {
+    mockFocused = false;
+    const view = await render(<TerminalScreen />);
+    await act(async () => { appStateHandler?.("active"); });
+    const current = () => mockUseQuery.mock.calls.at(-1)?.[0];
+    expect(current()).toMatchObject({ enabled: false, subscribed: false });
+    expect(current().refetchInterval({ state: { data: terminalSnapshot } })).toBe(false);
+    mockFocused = true;
+    await view.rerender(<TerminalScreen />);
+    expect(current().enabled).toBe(true);
+    mockFocused = false;
+    await view.rerender(<TerminalScreen />);
+    expect(current().enabled).toBe(false);
+    expect(mockCancelQueries).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
   it("keeps stale data, enforces the 60-second minimum and cancels in background", async () => {
     refreshError = true;
     const view = await render(<TerminalScreen />);
     expect(view.getByText("Dernières données disponibles")).toBeTruthy();
+    await act(async () => { appStateHandler?.("active"); });
     let options = mockUseQuery.mock.calls.at(-1)?.[0];
+    expect(options).toMatchObject({ enabled: true, subscribed: true, retry: false });
+    expect(options.refetchInterval({ state: { data: terminalSnapshot, status: "error" } })).toBe(false);
     expect(options.refetchInterval({ state: { data: terminalSnapshot } })).toBe(60_000);
     await act(async () => { appStateHandler?.("background"); });
     options = mockUseQuery.mock.calls.at(-1)?.[0];
     expect(options.refetchInterval({ state: { data: terminalSnapshot } })).toBe(false);
+    expect(options.enabled).toBe(false);
     expect(mockCancelQueries).toHaveBeenCalledWith({ queryKey: ["terminal"] });
     expect(view.getByTestId("terminal-radar-RY")).toBeTruthy();
     await view.unmount();
@@ -302,4 +344,11 @@ describe("mobile Pro Terminal", () => {
     await view.unmount();
   });
 
+  it("does not display an expired reading retained by a failed query", async () => {
+    mockUseQuery.mockReturnValue({ ...queryResult(), isError: true, data: { ...terminalSnapshot,
+      generated_at: new Date(Date.now() - 1_800_001).toISOString() } });
+    const view = await render(<TerminalScreen />);
+    expect(view.queryByTestId("terminal-market-pulse")).toBeNull();
+    await view.unmount();
+  });
 });
