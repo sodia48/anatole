@@ -583,7 +583,7 @@ test.describe("Portfolio progressive degradation", () => {
 
 });
 
-test("risk lab separates the book, CAD assumptions and original GBP preset", async ({ page }) => {
+test("risk lab separates holdings from manual assumptions and resets to CAD", async ({ page }) => {
   await page.addInitScript((saved) => {
     localStorage.setItem("anatole:portfolio:v1", JSON.stringify(saved));
     localStorage.setItem("anatole.appearance-choice.v1","1");
@@ -613,7 +613,9 @@ test("risk lab separates the book, CAD assumptions and original GBP preset", asy
   const count = requests;
   await lab.locator("[value=manual]").check();
   await expect(lab.locator("[data-out=best]")).toHaveText("C");
-  await expect(lab.locator("[data-out=roy]")).toHaveText(/0[.,]525/);
+  await expect(lab.locator("[data-out=roy]")).toHaveText(/0[.,]52$/);
+  await lab.locator("[data-out=roy]").click();
+  await expect(lab.locator("[data-out=royExact]")).toHaveText(/0[.,]52469135/);
   await expect(lab.locator("[data-out=chance]")).toHaveText(/29[.,]99/);
   const out = (name:string) => lab.locator("[data-out="+name+"]");
   const key = (name:string) => lab.locator("[data-key="+name+"]");
@@ -621,7 +623,7 @@ test("risk lab separates the book, CAD assumptions and original GBP preset", asy
   await expect(out("cashLoss")).toContainText("CAD");
   const cad = await out("cashLoss").innerText();
   await lab.locator(".rl-inputs > summary").click();
-  for (const [amount,first,ratio] of [["67500","A",/0[.,]417/],["54000","A / C",/0[.,]500/]] as const) {
+  for (const [amount,first,ratio] of [["67500","A",/0[.,]42$/],["54000","A / C",/0[.,]50$/]] as const) {
     await key("manualDraw").fill(amount);
     await expect(out("letter")).toHaveText("C");
     await expect(out("best")).toHaveText(first);
@@ -638,12 +640,17 @@ test("risk lab separates the book, CAD assumptions and original GBP preset", asy
   await key("capital").fill("1");
   await key("confidence").selectOption("99");
   await key("days").selectOption("1");
-  await lab.locator('button[data-preset=GBP]').click();
+  await expect(lab.locator('button[data-preset=GBP]')).toHaveCount(0);
+  await expect(lab.locator('.rl-presets button')).toHaveCount(1);
+  await lab.locator('button[data-reset]').click();
   await expect(key("manualDraw")).toHaveValue("50000");
   await expect(key("capital")).toHaveValue("1350000");
   await expect(out("best")).toHaveText("C");
+  await expect(key("currency")).toHaveValue("CAD");
+  page.once("dialog", d=>d.accept());
+  await key("currency").selectOption("GBP");
   await expect(out("cashLoss")).toHaveText(cad.replace("CAD","GBP"));
-  await lab.locator('button[data-preset=CAD]').click();
+  await lab.locator('button[data-reset]').click();
   await expect(out("cashLoss")).toHaveText(cad);
   await lab.locator("[data-key=manualDraw]").fill("");
   await expect(lab.locator("[data-show=invalid]")).toBeVisible();

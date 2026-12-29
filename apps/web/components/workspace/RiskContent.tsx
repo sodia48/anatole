@@ -4,6 +4,12 @@ import type { ReactNode } from "react";
 
 const t = (fr: string, en: string) => <><span lang="fr">{fr}</span><span lang="en">{en}</span></>;
 const value = (id: string) => <b data-out={id}>—</b>;
+function ratio(id: string) {
+  return <details className="rl-ratio">
+    <summary>{value(id)} <small>{t("Valeur exacte", "Exact value")}</small></summary>
+    {value(id+"Exact")}
+  </details>;
+}
 function choice(name: string, text: ReactNode, id: string, checked = false) {
   return <label><input type="radio" name={name} value={id} defaultChecked={checked}/>{text}</label>;
 }
@@ -44,10 +50,9 @@ export function RiskContent() {
       <div className="rl-manual">
         <div className="rl-presets">
           {options("currency", t("Unité du scénario", "Scenario unit"), ["CAD", "USD", "GBP", "EUR"])}
-          <button type="button" data-preset="CAD">{t("Nouveau scénario (CAD)", "New scenario (CAD)")}</button>
-          <button type="button" data-preset="GBP">{t("Exemple du manuel (GBP)", "Textbook example (GBP)")}</button>
+          <button type="button" data-reset="">{t("Nouveau scénario (CAD)", "New scenario (CAD)")}</button>
         </div>
-        <p><strong data-out="scenario" aria-live="polite"/> · {t("Montants fictifs, distincts de vos positions. Changer l’unité conserve les nombres sans conversion. Les deux boutons rétablissent les hypothèses de départ.", "Fictional amounts, separate from your positions. Changing units keeps the numbers without conversion. Both buttons reset the assumptions.")}</p>
+        <p><strong data-out="scenario" aria-live="polite"/> · {t("Montants fictifs, distincts de vos positions. Changer l’unité conserve les nombres sans conversion. « Nouveau scénario » rétablit les hypothèses en CAD.", "Fictional amounts, separate from your positions. Changing units keeps the numbers without conversion. New scenario restores the initial CAD assumptions.")}</p>
       </div>
       <div className="rl-main">
         <details className="rl-inputs">
@@ -96,7 +101,7 @@ export function RiskContent() {
           <div className="rl-values">
             <div>{t("Rendement attendu", "Expected return")}{value("mean")}</div>
             <div>{t("Volatilité", "Volatility")}{value("vol")}</div>
-            <div>{t("Ratio de Roy", "Roy ratio")}{value("roy")}</div>
+            <div>{t("Ratio de Roy", "Roy ratio")}{ratio("roy")}</div>
             <div>VaR · {value("confidence")}{value("loss")}{value("cashLoss")}</div>
           </div>
           <p>{t("Capital moyen modélisé après retrait", "Modelled mean capital after draw")} · {value("net")}</p>
@@ -110,7 +115,7 @@ export function RiskContent() {
               {choice("allocation", "ABCD"[i], String(i), i === 2)}
               {field("mu"+i,t("Rendement %","Return %"),m)}
               {field("sd"+i,t("Volatilité %","Volatility %"),s,0)}
-              <div>Roy {value("roy"+i)}</div>
+              <div>Roy {ratio("roy"+i)}</div>
               <div>{t("Risque", "Miss")} {value("risk"+i)}</div>
             </div>)}
           <p>{t("Roy maximal parmi les ratios définis", "Highest defined Roy ratio")} · {value("best")}</p>

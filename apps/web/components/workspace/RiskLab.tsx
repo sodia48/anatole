@@ -72,19 +72,16 @@ export function RiskLab({ children, snapshot, language, excluded }: {
 
     const unit = input("currency");
     let previous = unit.value;
-    function reset(event: MouseEvent) {
-      const preset = (event.target as Element).closest<HTMLElement>("button[data-preset]")?.dataset.preset;
-      if (!preset) return;
+    function reset() {
       // Restore this simulation only. Book settings and holdings are independent.
       for (const control of el.querySelectorAll<HTMLInputElement>(".rl-manual input"))
         if (control.type === "radio") control.checked = control.defaultChecked;
         else control.value = control.defaultValue;
       for (const select of el.querySelectorAll<HTMLSelectElement>(".rl-manual select")) select.selectedIndex = 0;
-      previous = unit.value = preset;
-      el.dataset.preset = preset;
+      previous = unit.value = "CAD";
       update();
     }
-    function update(event?: Event) {
+    function update() {
       const manual = radio("mode")==="manual";
       el.dataset.mode = manual ? "manual" : "book";
       el.dataset.available = String(ready);
@@ -99,8 +96,7 @@ export function RiskLab({ children, snapshot, language, excluded }: {
           }
           previous = unit.value;
         }
-        if (event && (event.target as HTMLInputElement).name !== "mode") delete el.dataset.preset;
-        put("scenario", (el.dataset.preset === "GBP" ? copy.example : copy.scenario)+" · "+unit.value);
+        put("scenario", copy.scenario+" · "+unit.value);
         put("manualUnit",unit.value);
         put("capitalUnit",unit.value);
       }
@@ -117,10 +113,18 @@ export function RiskLab({ children, snapshot, language, excluded }: {
         manual ? read("mu"+i)/100 : sample!.daily_mean!*252,
         manual ? read("sd"+i)/100 : sample!.daily_sigma!*Math.sqrt(252),
         target, days, confidence, manual ? undefined : n));
-      const roy = (v?: number|null) => v == null ? copy.na : num(v,3);
+      function roy(id: string, v?: number | null) {
+        if (v == null || !Number.isFinite(v)) {
+          put(id);
+          put(id+"Exact");
+          return;
+        }
+        put(id, v && Math.abs(v) < .005 ? (v < 0 ? "−" : "")+"<"+num(.01) : num(v || 0));
+        put(id+"Exact", String(v).replace(".",language==="fr"?",":"."));
+      }
       if (manual) {
         rows.forEach((r,i)=>{
-          put("roy"+i,roy(r?.roy));
+          roy("roy"+i,r?.roy);
           put("risk"+i,miss(r?.miss,r?.vol));
         });
         put("letter",letters[selected]);
@@ -134,7 +138,7 @@ export function RiskLab({ children, snapshot, language, excluded }: {
       put("target",pct(target));
       put("mean",pct(r?.mu));
       put("vol",pct(r?.vol));
-      put("roy",roy(r?.roy));
+      roy("roy",r?.roy);
       put("confidence",confidence+" %");
       put("loss",pct(r?.loss));
       put("cashLoss",r?.loss == null ? null : cash(r.loss*capital));
@@ -152,11 +156,12 @@ export function RiskLab({ children, snapshot, language, excluded }: {
       put("balance",cash(capital*(1+shock)));
     }
     el.addEventListener("input",update);
-    el.addEventListener("click",reset);
+    const button = find("[data-reset]");
+    button.addEventListener("click",reset);
     update();
     return ()=>{
       el.removeEventListener("input",update);
-      el.removeEventListener("click",reset);
+      button.removeEventListener("click",reset);
     };
   },[snapshot,excluded,language,copy,sectors]);
   return <details id="risk-lab" className="panel" ref={root} lang={language}>{children}</details>;
