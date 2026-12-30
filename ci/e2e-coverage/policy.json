@@ -1,0 +1,400 @@
+{
+  "timing_source": "52426769209 + later observations, per-file ms across all projects, estimate only",
+  "weights": {
+    "accessibility.spec.ts": 169307,
+    "account-bff.spec.ts": 46408,
+    "account-sync.spec.ts": 35964,
+    "api-smoke.spec.ts": 1288,
+    "app-routes.spec.ts": 862273,
+    "appearance-theme.spec.ts": 460382,
+    "assistant-provider.spec.ts": 66818,
+    "assistant-viewport.spec.ts": 60602,
+    "canada-display.spec.ts": 12962,
+    "canada-transmission.spec.ts": 7219,
+    "canada360-analysis.spec.ts": 10112,
+    "canada360-assistant.spec.ts": 39014,
+    "canada360-fast-chat.spec.ts": 107487,
+    "canada360-freshness.spec.ts": 10727,
+    "canada360-visible-trends.spec.ts": 9955,
+    "canada360-voice-pdf.spec.ts": 25766,
+    "canadian-earnings-recovery.spec.ts": 61434,
+    "cockpit-contributions.spec.ts": 155007,
+    "company-ecosystem.spec.ts": 78993,
+    "conseil-11.spec.ts": 86814,
+    "conseil-12.spec.ts": 53150,
+    "conseil-13.spec.ts": 40922,
+    "critical-paths.spec.ts": 123004,
+    "data-quality.spec.ts": 202526,
+    "economic-lab.spec.ts": 56725,
+    "economic-rates.spec.ts": 95952,
+    "feature-flows.spec.ts": 159161,
+    "fixed-income.spec.ts": 290390,
+    "focus-dashboard-quality.spec.ts": 57159,
+    "focus-estimates.spec.ts": 42776,
+    "focus-fundamental-capital.spec.ts": 29903,
+    "focus-fundamental-diagnostic.spec.ts": 119368,
+    "focus-fundamental-documents.spec.ts": 14217,
+    "focus-fundamental-peers.spec.ts": 32347,
+    "focus-fundamental-scenarios.spec.ts": 59338,
+    "focus-interactive-charts-v3.spec.ts": 152722,
+    "focus-linked-replay.spec.ts": 40726,
+    "focus-premium-v2.spec.ts": 88705,
+    "focus-pro.spec.ts": 145679,
+    "focus-progressive-loading.spec.ts": 10307,
+    "fundamental-alerts.spec.ts": 13712,
+    "fundamental-assistant.spec.ts": 23265,
+    "fundamental-intelligence-flow.spec.ts": 26011,
+    "funds-calendar.spec.ts": 47411,
+    "funds.spec.ts": 45834,
+    "i18n.spec.ts": 81376,
+    "insider-currency.spec.ts": 163534,
+    "institutions.spec.ts": 197829,
+    "interactive-transport.spec.ts": 1646,
+    "iphone-web-parity.spec.ts": 16170,
+    "macro-31.spec.ts": 42920,
+    "navigation.spec.ts": 483,
+    "news-impact.spec.ts": 11750,
+    "news-intelligence-v2.spec.ts": 44192,
+    "news-intelligence-v3.spec.ts": 56572,
+    "news-intelligence-v4.spec.ts": 26499,
+    "news-reader-3.spec.ts": 35852,
+    "news-statcan-recovery.spec.ts": 32123,
+    "options-account-positions.spec.ts": 28345,
+    "options-account-reminders.spec.ts": 20873,
+    "options-assistant.spec.ts": 21957,
+    "options-data-recovery.spec.ts": 92431,
+    "options-focus-integration.spec.ts": 17966,
+    "options-portfolio.spec.ts": 34776,
+    "options-screener.spec.ts": 17448,
+    "options-strategy-builder.spec.ts": 41474,
+    "options-volatility.spec.ts": 17187,
+    "options-workspace-v2.spec.ts": 82761,
+    "pm-index.spec.ts": 91497,
+    "pm-mobile-safari.spec.ts": 45097,
+    "pme-bureau.spec.ts": 75905,
+    "pme-commercial.spec.ts": 60869,
+    "pme-crm.spec.ts": 90466,
+    "pme-direction.spec.ts": 46233,
+    "pme-execution.spec.ts": 18118,
+    "pme-focus.spec.ts": 9478,
+    "pme-objective.spec.ts": 39478,
+    "pme-pilot.spec.ts": 63461,
+    "pme-today.spec.ts": 25506,
+    "portfolio-imports.spec.ts": 67412,
+    "portfolio-resilience.spec.ts": 148201,
+    "private-markets-archives.spec.ts": 77737,
+    "private-markets-gleif.spec.ts": 26858,
+    "private-markets.spec.ts": 146233,
+    "pro-workspace.spec.ts": 51309,
+    "psychology-terminal.spec.ts": 110535,
+    "research-cross-market.spec.ts": 34916,
+    "smart-match-banking.spec.ts": 76220,
+    "smart-match-published.spec.ts": 69324,
+    "smart-match.spec.ts": 84329,
+    "unified-assistant.spec.ts": 159977,
+    "white-theme.spec.ts": 47349
+  },
+  "fixed": [
+    "cd388520456cdd851723-10520a86bc8d43b964b6",
+    "cd388520456cdd851723-3b7c22cf13ee5c3065cf",
+    "cd388520456cdd851723-5030ff78af07eef30b7e",
+    "cd388520456cdd851723-52aad75ac42b204c2fad",
+    "cd388520456cdd851723-8bb65b798f475ba110cc",
+    "cd388520456cdd851723-ba8f068de3d0ca221cbb",
+    "cd388520456cdd851723-c7017a719f80c3becd07",
+    "cd388520456cdd851723-c8eace5610a84429002a",
+    "cd388520456cdd851723-fd46185aa3ce7ab11e4a"
+  ],
+  "network": [
+    "1c73338fda39873b149e-0007c8aa4c12e1c19105",
+    "1c73338fda39873b149e-9b9cb809403018a69b5d",
+    "1c73338fda39873b149e-9d3f03612b27066f9e22"
+  ],
+  "focus": [
+    "1c73338fda39873b149e-0007c8aa4c12e1c19105",
+    "1c73338fda39873b149e-49bef3edca42e1ffb3aa",
+    "1c73338fda39873b149e-68b3c6c78af89cd719b1",
+    "1c73338fda39873b149e-69a96590c56d2437aaf8",
+    "1c73338fda39873b149e-6ceaa84a93c6e2b7910e",
+    "1c73338fda39873b149e-88ae9fbbe1baa135eb07",
+    "1c73338fda39873b149e-9b9cb809403018a69b5d",
+    "1c73338fda39873b149e-9d3f03612b27066f9e22",
+    "1c73338fda39873b149e-d4b69fad360ed2717838",
+    "1c73338fda39873b149e-d8a89f7052b1e783b4b3",
+    "1c73338fda39873b149e-e52fee5ba761f4ee798f",
+    "1c73338fda39873b149e-fc632424478b313a48a0"
+  ],
+  "skips": {
+    "0f9895aaa503c34d936d-063b90212525a9677bb3": [
+      "Desktop hover and keyboard journey"
+    ],
+    "0f9895aaa503c34d936d-176c39fe5b807bc5b5bb": [
+      "Touch journey"
+    ],
+    "0f9895aaa503c34d936d-40c4e52ba3a157096674": [
+      "Desktop hover and keyboard journey"
+    ],
+    "1c708d8d2348e8ed7c9f-00c208e14fb811f39640": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-02ced18e25d70f573f6b": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-0a74dd0594c5fe0c8ffb": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-183940f1cc6dadcbf28a": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-1c72fb0cf0cfea3a76b5": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-1f59b0899e600d802912": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-26db5dcacd80a74922f3": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-26e8ced7fecb992e5997": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-2886a32b34b530ba0a53": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-2ec3c1d5c4e7ccdbf356": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-518ccc1e863915231352": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-58a5420b1a1259d6eccc": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-5bcc61b18442fd0b156e": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-5f0f44b86ef2d946c4f2": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-63f4b2b956f11fd52de5": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-73ff5f16706280165b3f": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-7a5e2bf2549616265c9e": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-7bfdccc648bfa98fe80c": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-7f873bce8b85d19cc65e": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-86836b0222aa28be3d56": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-89247afbe409f17bbd01": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-8e351d1e956632dee973": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-9094f8610eccb2c4ecd7": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-96c5443166f735f6ec2c": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-a21862e548f700872b0e": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-a4cdca0c3edc1f50e6c7": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-a5179dc079fc38a0bd7a": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-a5be22fa8c70e648f267": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-b18c06942db6b5683f2a": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-b23ce5e1cafca1649456": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-b42ff2a317fa46352395": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-b93d4159de810259f4f8": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-bcd74567bf56d7bc718f": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-bcdcd86337a59c61dbda": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-c3e6ee7a12970d9e7205": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-c706483084d7a6946d8b": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-cd7c2acf44f97387d6d6": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-d890249ee14d63f985de": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-d93636410d732252ac7f": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-db05c7201e42101527ed": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-e45784c94a3923a961a6": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-f6db7ead0f807ef3e915": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-f9292488080553caa81c": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-f9ca42cd9e87f89c8797": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-faf973b18f6b67ef3003": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-fb9b3e14a4ff7db163f1": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-fd3659d0cb670ccab43d": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "1c708d8d2348e8ed7c9f-fe6dda8aef86dad4a65e": [
+      "La langue ne d\u00e9pend pas du viewport."
+    ],
+    "2323bb434267211297d0-10fa7388cc92fefc68ac": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-12d216f136a7d6b8da6b": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-150ebdcfce9e35307b33": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-18cff595c37e0469d505": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-32a867ed113e4e02a557": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-3b591940703bb4802c9d": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-8c0625946b19a612e74d": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-958d8b0eca50cca7136b": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-b162e78f880ccf4d276b": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "2323bb434267211297d0-ea3fb313be6515f51146": [
+      "iPhone/WebKit-only responsive contract"
+    ],
+    "5d2868f7d23420c27cca-81f8ef9c66b985a054f4": [
+      "Inventaire identique sur tous les viewports."
+    ],
+    "5d2868f7d23420c27cca-827b5cca641f423181a0": [
+      "Inventaire identique sur tous les viewports."
+    ],
+    "6ffd3bee9028051b5567-8510921f77a99b5120d8": [
+      null
+    ],
+    "98a30f9783e4034fcad6-f9654befbd48701158ce": [
+      "Real routes once; visual journeys on every device."
+    ],
+    "98a30f9783e4034fcad6-fef06d003c45658f5ea6": [
+      "Real routes once; visual journeys on every device."
+    ],
+    "9dd602aeafc363dc0ebc-8ca79a5783ec06139730": [
+      "One unmocked proxy request; journeys cover all devices."
+    ],
+    "9dd602aeafc363dc0ebc-d69dfe2893c6587f4993": [
+      "One unmocked proxy request; journeys cover all devices."
+    ],
+    "c78d5e2ea1381cbdb3bb-253401a52ebec71f6e29": [
+      "Single lifecycle regression check."
+    ],
+    "c78d5e2ea1381cbdb3bb-3e4f140f821f61acae0c": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-4c6bd61f26c09cc0fbce": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-53f27398cdd959a40413": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-55cecba12f97d4724f4b": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-609364a01165975745f3": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-69c809eca468b144781a": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-78f74c9b81b6755de503": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-792ede3bf22c82df6468": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-79657369cb7598ecff5e": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-7c0ed1c50e1ee38b5dec": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-7f9d2ed513af7373177d": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-b33c7b985f475db15b1b": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-b4a7dcc9bf4006270bc4": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-c11aad18d5e4fdeb559b": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-d29756407df923507cef": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-ec8620ac99f168228db9": [
+      "Viewport matrix runs once; existing assistant journeys also cover WebKit and mobile Chromium."
+    ],
+    "c78d5e2ea1381cbdb3bb-fd98cd2cbdd683632e61": [
+      "Single lifecycle regression check."
+    ],
+    "d722d3379d16eda8d16f-2781c14e252a038ac29e": [
+      null
+    ],
+    "dcd4ce878808efde0855-1962e471957fc5affa81": [
+      "One real proxy request is sufficient; visual journeys run on all devices."
+    ],
+    "dcd4ce878808efde0855-8271b22adb23c65349d0": [
+      "One real proxy request is sufficient; visual journeys run on all devices."
+    ]
+  },
+  "unannotated": {
+    "6ffd3bee9028051b5567-8510921f77a99b5120d8": "Mobile only, guarded by test.skip(!testInfo.project.name.startsWith(\"mobile\")); original annotation has no description.",
+    "d722d3379d16eda8d16f-2781c14e252a038ac29e": "Mobile only, guarded by test.skip(!testInfo.project.name.startsWith(\"mobile\")); original annotation has no description."
+  }
+}

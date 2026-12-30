@@ -1,25 +1,28 @@
 .notice {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  z-index: 90;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 10px;
-  width: min(620px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(620px, 100%);
+  margin: 0 auto 14px;
+  overflow-wrap: anywhere;
   padding: 12px 13px;
   border: 1px solid var(--light-border, rgba(239, 181, 83, 0.5));
   border-radius: 15px;
   background: var(--panel);
   color: var(--light-muted, #f5d98c);
-  box-shadow: 0 18px 60px var(--light-shadow, rgba(0, 0, 0, 0.42));
-  backdrop-filter: blur(18px);
-  transform: translateX(-50%);
 }
 
-.notice > svg {
-  margin-top: 2px;
+.notice > strong {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .notice span {
@@ -41,27 +44,25 @@
 .notice code {
   width: fit-content;
   max-width: 100%;
-  overflow: hidden;
   color: var(--light-muted, #9aaab5);
   font-size: 9px;
-  text-overflow: ellipsis;
 }
 
 .notice button {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 0;
   border-radius: 9px;
   background: var(--light-raised, rgba(255, 255, 255, 0.06));
   color: var(--light-muted, #dbc98f);
+  font-size: 23px;
+  line-height: 1;
   cursor: pointer;
 }
 
-@media (max-width: 820px) {
-  .notice {
-    top: calc(env(safe-area-inset-top) + 78px);
-    width: calc(100vw - 20px);
-  }
+.notice button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }

@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.schemas.stocks import Candle, Quote
 from app.schemas.workspace import PortfolioAnalyzeRequest, PortfolioSnapshot
 from app.services.currency_conversion import currency_conversion_service
+from app.services.equity_sessions import EASTERN, equity_window
 from app.services.market_data import NativeBars, market_data_service
 from app.services.portfolio import PortfolioService
 from app.services.portfolio_risk_lab import risk_sample
@@ -20,11 +21,13 @@ NOW = datetime(2026, 12, 19, 19, tzinfo=UTC)
 TICKERS = {"NA": "NA.TO", "US:NA": "NA"}
 
 
-def bars(ticker, count=245, phase=0, now=NOW, constant=False):
+def bars(ticker, count=245, phase=0, now=NOW, constant=False, *, days=None):
     fx = ticker == "CAD=X"
     ca = ticker.endswith(".TO")
-    days = [now - timedelta(days=i) for i in range(1, 367)]
-    days = [d for d in days if d.weekday() < 5][:count][::-1]
+    if days is None:
+        # Uniform synthetic weekdays for the arithmetic tests with exact observation counts.
+        days = [now - timedelta(days=i) for i in range(1, 367)]
+        days = [d for d in days if d.weekday() < 5][:count][::-1]
     data = []
     for i, day in enumerate(days):
         value = 1.35 if fx else 100
@@ -136,13 +139,66 @@ def test_observations_and_age_gate():
     assert calculate(old,{"CAD=X":bars("CAD=X")}).reason=="dates"
 
 
+def service_clock(monkeypatch):
+    # Pin both consumers of datetime.now(), including calls from TestClient's thread.
+    from app.services import portfolio, portfolio_risk_lab
+
+    instant = datetime(2026, 12, 30, 0, 24, tzinfo=UTC)  # Dec 29, 19:24 in Toronto
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return instant.astimezone(tz) if tz else instant.astimezone().replace(tzinfo=None)
+
+    monkeypatch.setattr(portfolio, "datetime", Clock)
+    monkeypatch.setattr(portfolio_risk_lab, "datetime", Clock)
+    return instant
+
+
+def tsx_closes(now, count=245):
+    # Noon is inside both regular and early sessions. Exclude today's bars even after close.
+    noon = now.astimezone(EASTERN).replace(hour=12, minute=0, second=0, microsecond=0)
+    dates = []
+    for offset in range(1, 367):
+        state, _, close = equity_window("TSX", noon - timedelta(days=offset))
+        if state == "open":
+            dates.append(close)
+            if len(dates) == count:
+                return dates[::-1]
+    raise AssertionError("Not enough reviewed TSX sessions for the fixture")
+
+
+@pytest.mark.parametrize("stamp,end,reason", [
+    ("2026-07-14T23:59:59Z", "2026-07-13", None),  # Friday to Monday
+    ("2026-07-15T00:00:00Z", "2026-07-13", None),
+    ("2026-07-15T04:00:00Z", "2026-07-14", None),  # Toronto midnight, EDT
+    ("2026-12-29T23:59:59Z", "2026-12-24", None),
+    ("2026-12-30T00:24:00Z", "2026-12-24", None),
+    ("2026-12-30T04:59:59Z", "2026-12-24", None),
+    ("2026-12-30T05:00:00Z", "2026-12-29", "dates"),  # EST, no bridge over closures
+    ("2026-12-31T05:00:00Z", "2026-12-30", None),
+])
+def test_closed_sessions_across_midnights(stamp, end, reason):
+    now = datetime.fromisoformat(stamp)
+    days = tsx_closes(now, 90)
+    if now.month == 12:
+        assert [d.day for d in days if d.month == 12 and d.day in (25, 28)] == []
+        assert next(d.hour for d in days if (d.month, d.day) == (12, 24)) == 13
+    req = PortfolioAnalyzeRequest(positions=[dict(symbol="RY", quantity=1, average_cost=100)])
+    sample = risk_sample(req, {"RY": "RY.TO"}, {"RY.TO": bars("RY.TO", days=days)}, {}, now=now)
+    assert sample.end == end and sample.reason == reason
+    assert sample.observations >= 60
+    assert (sample.daily_sigma is None) == (reason is not None)
+
+
 def exercise(monkeypatch):
     monkeypatch.setattr(settings,"market_data_provider","yahoo")
-    now=datetime.now(UTC)
+    now = service_clock(monkeypatch)
+    days = tsx_closes(now)
     stocks=["RY","TD","XIC"]
     positions=[dict(symbol=k,quantity=q,average_cost=0) for k,q in zip(stocks,[12,18,25])]
     req=PortfolioAnalyzeRequest(positions=positions)
-    data={k:bars(k,phase=i*.7,now=now) for i,k in enumerate(
+    data={k:bars(k,phase=i*.7,days=days) for i,k in enumerate(
         ["RY.TO","TD.TO","XIC.TO","^GSPTSE","CAD=X","CL=F"])}
     quotes=[Quote(ticker=k+".TO",symbol=k,name=k,exchange="TSX",currency="CAD",price=105,
                   previous_close=104,change=1,change_percent=.96,day_high=106,day_low=103,
@@ -172,6 +228,7 @@ def exercise(monkeypatch):
     fast,full=asyncio.run(run())
     assert full.risk_sample.reason is None and full.risk_sample.expected==3
     assert full.risk_sample.end and not full.risk_sample.fx
+    assert full.risk_sample.end == "2026-12-24"
     assert PortfolioSnapshot.model_validate(full.model_dump(exclude={"risk_sample"})).risk_sample is None
     return dict(positions=positions,fast=fast.model_dump(mode="json"),full=full.model_dump(mode="json"))
 
@@ -305,8 +362,8 @@ def test_portfolio_rejects_conflicting_history_but_keeps_quote(monkeypatch, tick
     from app.api.routes import workspace
 
     monkeypatch.setattr(settings, "market_data_provider", "yahoo")
-    now = datetime.now(UTC)
-    raw = bars(ticker, now=now)
+    now = service_clock(monkeypatch)
+    raw = bars(ticker, days=tsx_closes(now))
     meta = dict(raw.meta, exchangeName=venue, currency="CAD", exchangeTimezoneName="America/Toronto")
 
     async def chart(symbol, *args, **kwargs):
@@ -336,6 +393,7 @@ def test_portfolio_rejects_conflicting_history_but_keeps_quote(monkeypatch, tick
     if valid:
         assert risk["history_observations"] > 0 and risk["volatility_percent"] > 0
         assert position["relative_volume"] == .2 and data["risk_sample"]["reason"] is None
+        assert data["risk_sample"]["end"] == "2026-12-24"
     else:
         assert not data["performance"] and risk["history_observations"] == 0
         assert risk["volatility_percent"] is None and risk["max_drawdown_percent"] is None

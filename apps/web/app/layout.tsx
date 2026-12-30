@@ -54,10 +54,10 @@ export default function RootLayout({
             <AppSidebar />
             <main className="app-main">
               <Suspense fallback={null}><ResearchBar /></Suspense>
+              <ReliabilityNotice />
               {children}
             </main>
           </div>
-          <ReliabilityNotice />
           <FeedbackButton />
         </AppProviders>
       </body>
