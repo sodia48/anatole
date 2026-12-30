@@ -6,6 +6,7 @@ import math
 import statistics
 from collections import defaultdict
 from datetime import UTC, datetime
+from decimal import Decimal
 from time import monotonic
 
 from app.core.resilience import AsyncStaleCache
@@ -554,7 +555,8 @@ class PortfolioService:
         )
         complete_costs = bool(raw_positions) and all(row["cost_basis"] is not None for row in raw_positions)
         total_cost_basis = sum(float(row["cost_basis"]) for row in raw_positions) if complete_costs else None
-        positions: list[PortfolioPositionSnapshot] = []
+        horizon_positions: list[PortfolioPositionSnapshot] = []
+        coverage_amounts: dict[tuple[str, str], Decimal] = {}
 
         for raw in raw_positions:
             item = raw["input"]
@@ -577,7 +579,11 @@ class PortfolioService:
                 rsi=technicals.rsi_14,
                 trend=technicals.trend,
             )
-            positions.append(
+            # Test coverage on monetary amounts before converting each weight to a float.
+            coverage_amounts[item.market, item.symbol] = (
+                Decimal(str(item.quantity)) * Decimal(str(quote.price)) * Decimal(str(raw["fx_rate"]))
+            )
+            horizon_positions.append(
                 PortfolioPositionSnapshot(
                     symbol=item.symbol,
                     ticker=quote.ticker,
@@ -602,8 +608,8 @@ class PortfolioService:
                         item.quantity * quote.change * float(raw["fx_rate"]),
                         2,
                     ),
-                    day_change_percent=round(quote.change_percent, 2),
-                    weight_percent=round(weight, 2),
+                    day_change_percent=quote.change_percent,
+                    weight_percent=weight,
                     momentum_20d=(round(float(raw["momentum"]), 2) if raw["momentum"] is not None else None),
                     rsi_14=technicals.rsi_14,
                     relative_volume=(round(float(raw["relative_volume"]), 3) if raw["relative_volume"] is not None else None),
@@ -614,7 +620,16 @@ class PortfolioService:
                 )
             )
 
-        positions.sort(key=lambda item: item.market_value, reverse=True)
+        # Keep unrounded inputs only for horizon and stress calculations.
+        # Other consumers and the public position DTO keep their historical precision.
+        horizon_positions.sort(key=lambda item: item.market_value, reverse=True)
+        positions = [
+            row.model_copy(update={
+                "day_change_percent": round(row.day_change_percent, 2),
+                "weight_percent": round(row.weight_percent, 2),
+            })
+            for row in horizon_positions
+        ]
         total_pnl = sum(item.unrealized_pnl for item in positions) if complete_costs else None
         total_day_pnl = sum(item.day_pnl for item in positions)
 
@@ -678,10 +693,13 @@ class PortfolioService:
 
         observed_at = datetime.now(UTC)
         performance_horizons, contribution_horizons = build_horizon_results(
-            positions, histories, observed_at, histories.get(request.benchmark, []),
+            horizon_positions, histories, observed_at, histories.get(request.benchmark, []),
+            coverage_amounts=coverage_amounts,
         )
         correlation = build_correlation_matrix(positions, histories)
-        stress_tests = build_stress_tests(positions, histories, canada_10y)
+        stress_tests = build_stress_tests(
+            horizon_positions, histories, canada_10y, coverage_amounts=coverage_amounts,
+        )
         risk_contributions = build_risk_contributions(positions, histories)
         factor_sensitivities = build_factor_sensitivities(positions, histories, canada_10y)
         correlation_clusters = build_correlation_clusters(correlation, positions, risk_contributions)

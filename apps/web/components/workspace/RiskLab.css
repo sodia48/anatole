@@ -52,10 +52,10 @@
 #risk-lab svg {display:block;width:100%;color:var(--rl-blue);max-height:140px}
 #risk-lab svg #rl-bell {fill-opacity:.22}
 #risk-lab svg use {color:#e88320}
-#risk-lab .rl-inputs {border:1px solid var(--rl-stroke);border-radius:14px;padding:0 12px}
-#risk-lab .rl-inputs summary {color:var(--rl-blue)}
-#risk-lab .rl-inputs[open] {padding-bottom:12px}
-#risk-lab .rl-inputs small {margin-top:4px}
+#risk-lab :is(.rl-inputs,.rl-boot) {border:1px solid var(--rl-stroke);border-radius:14px;padding:0 12px}
+#risk-lab :is(.rl-inputs,.rl-boot) summary {color:var(--rl-blue)}
+#risk-lab :is(.rl-inputs,.rl-boot)[open] {padding-bottom:12px}
+#risk-lab :is(.rl-inputs,.rl-boot) small {margin-top:4px}
 #risk-lab label:has(select) {background:transparent}
 #risk-lab [data-marker] {stroke:#ed882c}
 #risk-lab :is(.rl-values,.rl-fields) {
@@ -86,18 +86,33 @@
 }
 
 #risk-lab .rl-shared {display:contents}
-#risk-lab .rl-presets {display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-#risk-lab .rl-presets label {flex:1 1 135px;max-width:230px}
-#risk-lab .rl-presets button {
+#risk-lab :is(.rl-presets,.rl-actions) {display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+#risk-lab :is(.rl-presets,.rl-actions) label {flex:1 1 135px;max-width:230px}
+#risk-lab :is(.rl-presets,.rl-actions) button {
   background:var(--surface-raised);border:1px solid var(--rl-stroke);border-radius:10px;
   color:var(--rl-blue);cursor:pointer;min-height:44px;max-width:100%;padding:7px 12px;font:inherit;font-weight:600
 }
-#risk-lab .rl-presets button:hover {background:var(--rl-tint)}
+#risk-lab :is(.rl-presets,.rl-actions) button:hover {background:var(--rl-tint)}
 @media(max-width:500px){
-  #risk-lab .rl-presets button {font-size:14px;flex:1 1 125px}
-  #risk-lab .rl-presets label {max-width:none;flex-basis:100%}
+  #risk-lab :is(.rl-presets,.rl-actions) button {font-size:14px;flex:1 1 125px}
+  #risk-lab :is(.rl-presets,.rl-actions) label {max-width:none;flex-basis:100%}
 }
 
 #risk-lab .rl-ratio {border:0}
 #risk-lab .rl-ratio summary {padding:4px 0;color:var(--rl-blue)}
 #risk-lab .rl-ratio small {font-size:12px}
+
+#risk-lab .rl-boot {padding-bottom:12px}
+#risk-lab .rl-boot > :not(summary) {margin-top:12px}
+#risk-lab .rl-boot input[type=file] {min-height:44px;max-width:100%}
+#risk-lab .rl-boot label:has([type=checkbox]) {display:flex;align-items:center;min-height:44px}
+#risk-lab .rl-boot input[type=checkbox] {accent-color:var(--rl-blue);flex-shrink:0;width:19px;height:19px}
+#risk-lab .rl-boot button:disabled {color:var(--text-secondary);cursor:not-allowed}
+#risk-lab .rl-boot [data-msg] {display:none}
+#risk-lab .rl-boot[data-state=none] [data-msg=none],
+#risk-lab .rl-boot[data-state=file] [data-msg=file],
+#risk-lab .rl-boot[data-state=ready] [data-msg=ready],
+#risk-lab .rl-boot[data-state=reading] [data-msg=reading],
+#risk-lab .rl-boot[data-state=short] [data-msg=short],
+#risk-lab .rl-boot[data-state=invalid] [data-msg=invalid],
+#risk-lab .rl-boot[data-state=done] [data-msg=done] {display:block}
