@@ -25,7 +25,7 @@ def bars(ticker, count=245, phase=0, now=NOW, constant=False, *, days=None):
     fx = ticker == "CAD=X"
     ca = ticker.endswith(".TO")
     if days is None:
-        # Uniform synthetic weekdays for the arithmetic tests with exact observation counts.
+        # Include synthetic weekday bars even on holidays to test the admission filter.
         days = [now - timedelta(days=i) for i in range(1, 367)]
         days = [d for d in days if d.weekday() < 5][:count][::-1]
     data = []
@@ -60,7 +60,14 @@ def calculate(book, fx, **kwargs):
 def test_covariance_weights_and_dated_exchange_in_both_directions(base):
     ca, us, fx = bars("NA.TO"), bars("NA", phase=2), bars("CAD=X", phase=3)
     s = risk_sample(request(base), TICKERS, {"NA.TO": ca, "NA": us}, {"CAD=X": fx}, now=NOW)
-    assert s.reason is None and s.observations == 244 and s.fx
+    # Independent joint closure oracle for this fixture, Jan 12 to Dec 18, 2026.
+    closed = {"01-19", "02-16", "04-03", "05-18", "05-25", "06-19", "07-01",
+              "07-03", "08-03", "09-07", "10-12", "11-26"}
+    dates = [datetime.fromtimestamp(c.time, EASTERN).date().isoformat() for c in ca]
+    assert len(dates) - 1 == 244 and (dates[0], dates[-1]) == ("2026-01-12", "2026-12-18")
+    eligible = [i for i in range(1, len(dates))
+                if dates[i-1][5:] not in closed and dates[i][5:] not in closed]
+    assert s.reason is None and s.observations == len(eligible) == 220 and s.fx
     a = [c.close/(f.close if base=="USD" else 1) for c,f in zip(ca,fx)]
     b = [u.close*(f.close if base=="CAD" else 1) for u,f in zip(us,fx)]
     capital = a[-1]*10+b[-1]*3
@@ -68,7 +75,7 @@ def test_covariance_weights_and_dated_exchange_in_both_directions(base):
     assert s.capital == pytest.approx(capital)
     assert [e.ticker for e in s.exposures] == ["NA.TO", "NA"]
     assert [e.weight for e in s.exposures] == pytest.approx([w,1-w])
-    x,y = [[j/i-1 for i,j in zip(p,p[1:])] for p in [a,b]]
+    x,y = [[p[i]/p[i-1]-1 for i in eligible] for p in [a,b]]
     assert s.daily_mean == pytest.approx(w*mean(x)+(1-w)*mean(y))
     variance = (w*stdev(x))**2+((1-w)*stdev(y))**2+2*w*(1-w)*covariance(x,y)
     assert s.daily_sigma == pytest.approx(sqrt(variance))
@@ -86,7 +93,8 @@ def test_only_matching_endpoints_today_never_used():
     book = {"NA.TO": bars("NA.TO"), "NA": bars("NA")}
     fx = {"CAD=X": bars("CAD=X")}
     del fx["CAD=X"][50]
-    assert calculate(book,fx).observations == 242
+    # A missing FX weekday removes both adjacent returns, beyond the 24 holiday exclusions.
+    assert calculate(book,fx).observations == 218
     fx["CAD=X"].pop()
     assert calculate(book,fx).reason == "fx"
     book["NA"].pop()
@@ -132,9 +140,10 @@ def test_exclusions_are_not_a_complete_book(extra):
 
 
 def test_observations_and_age_gate():
-    for count, reason in [(60,"short"),(61,None)]:
+    for count, accepted, reason in [(60,55,"short"), (61,56,"short"), (64,59,"short"), (65,60,None)]:
         book={k:bars(k,count) for k in TICKERS.values()}
-        assert calculate(book,{"CAD=X":bars("CAD=X")}).reason==reason
+        sample = calculate(book, {"CAD=X":bars("CAD=X")})
+        assert sample.observations == accepted and sample.reason == reason
     old={k:bars(k,now=NOW-timedelta(days=10)) for k in TICKERS.values()}
     assert calculate(old,{"CAD=X":bars("CAD=X")}).reason=="dates"
 
@@ -399,3 +408,96 @@ def test_portfolio_rejects_conflicting_history_but_keeps_quote(monkeypatch, tick
         assert risk["volatility_percent"] is None and risk["max_drawdown_percent"] is None
         assert position["relative_volume"] is None and position["momentum_20d"] is None
         assert data["risk_sample"]["reason"] == "history"
+
+
+@pytest.mark.parametrize("ticker,market,ccy,closed,open_day", [
+    ("NA.TO", "CA", "CAD", "2026-07-01", "2026-07-03"),
+    ("TOI.V", "CA", "CAD", "2026-07-01", "2026-07-03"),
+    ("NA", "US", "USD", "2026-07-03", "2026-07-01"),
+])
+def test_lab_only_excludes_the_relevant_exchange_holiday(ticker, market, ccy, closed, open_day):
+    now = datetime(2026, 7, 10, 18, tzinfo=UTC)
+    symbol = ticker.removesuffix(".TO")
+    req = PortfolioAnalyzeRequest(positions=[dict(symbol=symbol, market=market, quantity=1, average_cost=0)],
+                                  base_currency=ccy)
+    raw = bars(ticker, 90, now=now, constant=True)
+    if ticker.endswith(".V"):
+        raw.meta.update(currency=ccy, exchangeName="VAN", exchangeTimezoneName="America/Toronto")
+
+    def sample():
+        return risk_sample(req, {symbol:ticker}, {ticker:raw}, {}, now=now)
+
+    original = sample()
+    assert original.reason is None and original.daily_sigma == 0
+    by_date = {datetime.fromtimestamp(c.time, EASTERN).date().isoformat(): c for c in raw}
+    by_date[closed].close = 1
+    assert sample() == original
+    assert by_date[closed].close == 1  # shared source is immutable for the risk reader
+    by_date[open_day].close = 120
+    assert sample().daily_sigma > 0
+
+
+@pytest.mark.parametrize("native,ghost,reason", [
+    ("CAD", False, None), ("CAD", True, None), ("USD", False, "history"),
+])
+def test_risk_lab_http_holiday_and_native_currency(monkeypatch, native, ghost, reason):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api.routes import workspace
+
+    now = service_clock(monkeypatch)
+    monkeypatch.setattr(settings, "market_data_provider", "yahoo")
+    days = tsx_closes(now, 90)
+    if ghost:
+        days.append(datetime(2026, 12, 28, 16, tzinfo=EASTERN))  # TSX closed, US open
+    raw = bars("NA.TO", days=days, constant=True)
+    if ghost:
+        raw[-1].close = 999
+    quote = Quote(ticker="NA.TO", symbol="NA", name="Fixture", exchange="TOR", currency="CAD",
+                  native_currency=native, price=140, previous_close=139, change=1, change_percent=.72,
+                  day_high=141, day_low=138, volume=100, timestamp=now, source="fixture")
+    service = PortfolioService()
+    async def history(tickers, **kwargs):
+        return {"NA.TO": raw} if "NA.TO" in tickers else {}
+    async def unchanged(symbol, currency, batch):
+        return batch
+    monkeypatch.setattr(market_data_service, "get_history_many_strict", history)
+    monkeypatch.setattr(market_data_service, "get_quotes", AsyncMock(return_value=[quote]))
+    monkeypatch.setattr(currency_conversion_service, "candles_to_cad", unchanged)
+    monkeypatch.setattr(currency_conversion_service, "rate_to_cad", AsyncMock(return_value=1))
+    monkeypatch.setattr(service, "_canada_10y_driver", AsyncMock(return_value=([], True)))
+    monkeypatch.setattr(workspace, "portfolio_service", service)
+    app = FastAPI()
+    app.include_router(workspace.router, prefix="/api/v1/workspace")
+    with TestClient(app) as client:
+        response = client.post("/api/v1/workspace/portfolio?fast=false", json={
+            "positions": [{"symbol":"NA", "quantity":10, "average_cost":120}],
+        })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total_market_value"] == 1400
+    lab = data["risk_sample"]
+    assert lab["reason"] == reason
+    if reason:
+        assert lab["daily_sigma"] is lab["daily_mean"] is lab["capital"] is None
+        assert lab["covered"] == 0 and lab["exposures"] == []
+    else:
+        assert lab["end"] == "2026-12-24" and lab["capital"] == 1000
+        assert lab["daily_sigma"] == 0 and not lab["fx"]
+
+
+def test_converted_quote_is_checked_against_native_history_before_fx():
+    from types import SimpleNamespace
+
+    req = PortfolioAnalyzeRequest(positions=[dict(symbol="NA", quantity=1, average_cost=0)])
+    quote = SimpleNamespace(currency="CAD", native_currency="USD")
+    raw = bars("NA.TO", constant=True)
+    raw.meta["currency"] = "USD"
+    fx = bars("CAD=X", constant=True)
+    sample = risk_sample(req, {"NA":"NA.TO"}, {"NA.TO":raw}, {"CAD=X":fx},
+                         now=NOW, position_quotes={"NA":quote})
+    assert sample.reason is None and sample.fx and sample.capital == pytest.approx(135)
+    assert sample.exposures[0].currency == "USD" and sample.daily_sigma == 0
+    fx.meta["currency"] = "USD"
+    assert risk_sample(req, {"NA":"NA.TO"}, {"NA.TO":raw}, {"CAD=X":fx},
+                       now=NOW, position_quotes={"NA":quote}).reason == "fx"

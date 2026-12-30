@@ -61,6 +61,12 @@ def _hours(calendar: Calendar, day: date) -> tuple[datetime, datetime] | None:
     return datetime.combine(day, time(9, 30), EASTERN), datetime.combine(day, time(close), EASTERN)
 
 
+def scheduled_equity_holiday(exchange: str, day: date) -> bool:
+    """Only a known closure is evidence here. No inference of an open session."""
+    calendar = _VENUES.get(exchange.strip().upper())
+    return calendar is not None and day in _CLOSED[calendar]
+
+
 def equity_window(exchange: str, checked: datetime) -> tuple[Session, datetime | None, datetime | None]:
     """Return the current session or the most recently completed one."""
     calendar = _VENUES.get(exchange.strip().upper())
