@@ -4,6 +4,7 @@ from math import fsum, isfinite, sqrt
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.schemas.workspace import RiskExposure, RiskSample
+from app.services.equity_sessions import scheduled_equity_holiday
 
 
 class LastGoodBatch(dict):
@@ -54,11 +55,15 @@ def _closes(bars, ticker, market, now, calendar):
         if day < today and day.weekday() < 5 and (today - day).days <= 366:
             if not isfinite(bar.close) or not 0 < bar.close <= 1e12:
                 return None
+            # Never use a bar on a documented equity closure. London FX is a
+            # separate series and must still match both eligible endpoints.
+            if market != "FX" and scheduled_equity_holiday(venue, day):
+                continue
             values[day] = bar.close
     return (currency, values) if len(values) >= 2 else None
 
 
-def risk_sample(request, tickers, histories, drivers, *, demo=False, now=None):
+def risk_sample(request, tickers, histories, drivers, *, demo=False, now=None, position_quotes=None):
     now = now or datetime.now(UTC)
     state = RiskSample(expected=len(request.positions) + request._risk_exclusions)
 
@@ -79,6 +84,10 @@ def risk_sample(request, tickers, histories, drivers, *, demo=False, now=None):
             ticker = tickers[p.symbol]
             series = _closes(histories.get(ticker), ticker, p.market, now, calendar)
             if series:
+                # A converted quote's display currency is not the listing currency.
+                quote = position_quotes.get(p.symbol) if position_quotes else None
+                if quote is not None and (quote.native_currency or quote.currency) != series[0]:
+                    continue
                 sources.append((ticker, p.quantity, *series))
         state.covered = len(sources)
         if state.covered != state.expected:

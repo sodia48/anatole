@@ -726,7 +726,7 @@ class PortfolioService:
         snapshot = PortfolioSnapshot(
             risk_sample=None if fast else risk_sample(
                 request, history_tickers, core_histories, optional_histories,
-                demo=market_data_service.demo_mode,
+                demo=market_data_service.demo_mode, position_quotes=position_quotes,
             ),
             base_currency=request.base_currency,
             benchmark=request.benchmark,
