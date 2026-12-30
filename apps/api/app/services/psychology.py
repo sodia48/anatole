@@ -3,7 +3,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
+from enum import StrEnum
 from statistics import pstdev
 from time import monotonic
 
@@ -22,15 +24,41 @@ _INDEX = "^GSPTSE"
 _TREND = {"Haussière": 82.0, "Mixte": 52.0, "Baissière": 24.0}
 
 
+class _Reason(StrEnum):
+    INDEX_INPUT = "index_input"
+    INDEX_IDENTITY = "index_identity"
+    INDEX_PROVENANCE = "index_provenance"
+    INDEX_SESSION = "index_session"
+    INDEX_FALLBACK = "index_fallback"
+    HISTORY_SHORT = "history_short"
+    HISTORY_GAP = "history_gap"
+    HISTORY_INVALID = "history_invalid"
+    BREADTH_INPUT = "breadth_input"
+    BREADTH_IDENTITY = "breadth_identity"
+    BREADTH_PROVENANCE = "breadth_provenance"
+    BREADTH_SESSION = "breadth_session"
+    BREADTH_COVERAGE = "breadth_coverage"
+    BREADTH_FALLBACK = "breadth_fallback"
+    MODE = "mode"
+    COMPONENTS = "components"
+    INTERNAL = "internal"
+
+
+class _Rejected(RuntimeError):
+    def __init__(self, reason: _Reason, message: str):
+        super().__init__(message)
+        self.reason = reason
+
+
 def _windows(checked: datetime) -> tuple[datetime, date]:
     """Last completed Composite session and TSX 60 breadth session, in Toronto."""
     state, start, end = equity_window("TSX", checked)
     if start is None or end is None:
-        raise RuntimeError("Unknown TSX session")
+        raise _Rejected(_Reason.INDEX_SESSION, "Unknown TSX session")
     if state == "open":
         _, _, end = equity_window("TSX", start - timedelta(seconds=1))
         if end is None:
-            raise RuntimeError("Unknown TSX previous close")
+            raise _Rejected(_Reason.INDEX_SESSION, "Unknown TSX previous close")
     return end, start.date()
 
 
@@ -38,19 +66,20 @@ def _closed_bars(
     bars: list[Candle], checked: datetime, end: datetime, breadth_day: date,
 ) -> list[Candle]:
     if not isinstance(bars, NativeBars):
-        raise RuntimeError("Missing native Composite history")
+        raise _Rejected(_Reason.INDEX_PROVENANCE, "Missing native Composite history")
     meta = bars.meta
     if (meta.get("symbol") != _INDEX or meta.get("instrumentType") != "INDEX"
             or meta.get("dataGranularity") != "1d" or meta.get("currency") != "CAD"
             or meta.get("exchangeTimezoneName") != "America/Toronto"
             or str(meta.get("exchangeName")).strip().upper() not in {"TOR", "TSX", "TORONTO STOCK EXCHANGE"}):
-        raise RuntimeError("Unverified Composite identity")
+        raise _Rejected(_Reason.INDEX_IDENTITY, "Unverified Composite identity")
     # Neither a daily bucket timestamp nor retrieval after the bell is sufficient
     # alone. A delayed feed must itself have advanced at least through the close.
+    if not isinstance(bars.retrieved_at, (int, float)) or not math.isfinite(bars.retrieved_at):
+        raise _Rejected(_Reason.INDEX_PROVENANCE, "Missing Composite retrieval time")
     if (not isinstance(bars.market_time, (int, float))
-            or not isinstance(bars.retrieved_at, (int, float))
             or not end.timestamp() <= bars.market_time <= bars.retrieved_at <= checked.timestamp()):
-        raise RuntimeError("Composite close not yet observed")
+        raise _Rejected(_Reason.INDEX_SESSION, "Composite close not yet observed")
 
     closed = []
     previous = None
@@ -58,17 +87,20 @@ def _closed_bars(
         # Check fallback before discarding any still-open daily candle. The
         # native reader marks just the final row when the entire batch is stale.
         day = datetime.fromtimestamp(bar.time, EASTERN).date()
-        if (bar.fallback or not math.isfinite(bar.close) or bar.close <= 0
-                or (previous is not None and day <= previous)
+        if bar.fallback:
+            raise _Rejected(_Reason.INDEX_FALLBACK, "Fallback Composite series")
+        if not math.isfinite(bar.close) or bar.close <= 0:
+            raise _Rejected(_Reason.HISTORY_INVALID, "Invalid Composite series")
+        if ((previous is not None and day <= previous)
                 or bar.time > bars.retrieved_at or day > breadth_day or day.weekday() >= 5):
-            raise RuntimeError("Invalid Composite series")
+            raise _Rejected(_Reason.INDEX_SESSION, "Invalid Composite session")
         previous = day
         if day <= end.date():
             closed.append(bar)
         elif day != breadth_day:
-            raise RuntimeError("Unexpected Composite session")
+            raise _Rejected(_Reason.INDEX_SESSION, "Unexpected Composite session")
     if len(closed) < 51:
-        raise RuntimeError("Insufficient Composite history")
+        raise _Rejected(_Reason.HISTORY_SHORT, "Insufficient Composite history")
     # Validate the return windows and, when used, the 200-session trend.
     # The exchange calendar is bounded. Never infer prior-year sessions.
     expected = end
@@ -77,41 +109,48 @@ def _closed_bars(
         stamp = datetime.fromtimestamp(bar.time, EASTERN)
         if (expected is None or stamp.date() != expected.date()
                 or not expected.replace(hour=9, minute=30) <= stamp <= expected):
-            raise RuntimeError("Missing Composite session")
+            raise _Rejected(_Reason.HISTORY_GAP, "Missing Composite session")
         _, _, expected = equity_window("TSX", expected.replace(hour=9, minute=0))
     return closed
 
 
 def _check_breadth(cockpit: CockpitSnapshot, checked: datetime, day: date) -> None:
     coverage, quality = cockpit.coverage, cockpit.quality
-    if (not coverage or not quality or quality.availability != "available"
-            or quality.provenance not in {"provider", "official"}
-            or quality.currency != "CAD" or quality.fallback or quality.reason
-            or quality.freshness not in {"fresh", "delayed"} or quality.session == "unknown"
+    if (not coverage or coverage.requested <= 0 or coverage.valid != coverage.requested
+            or coverage.missing or coverage.carried):
+        raise _Rejected(_Reason.BREADTH_COVERAGE, "Incomplete TSX 60 coverage")
+    if quality and quality.fallback:
+        raise _Rejected(_Reason.BREADTH_FALLBACK, "Fallback TSX 60 snapshot")
+    if (not quality or quality.availability != "available"
+            or quality.provenance not in {"provider", "official"} or quality.currency != "CAD"):
+        raise _Rejected(_Reason.BREADTH_PROVENANCE, "Unverified TSX 60 source")
+    if (quality.reason or quality.freshness not in {"fresh", "delayed"} or quality.session == "unknown"
             or not quality.as_of or quality.as_of.tzinfo is None or quality.checked_at.tzinfo is None
             or not quality.as_of <= quality.checked_at <= checked
-            or coverage.requested <= 0 or coverage.valid != coverage.requested
-            or coverage.missing or coverage.carried
             or coverage.first_session != day.isoformat() or coverage.last_session != day.isoformat()):
-        raise RuntimeError("Incomplete or stale TSX 60 coverage")
+        raise _Rejected(_Reason.BREADTH_SESSION, "Stale or inconsistent TSX 60 session")
     tiles = cockpit.constituents
     if (len(tiles) != coverage.requested or len(tiles) != len(TSX60)
             or {t.symbol for t in tiles} != {entry.symbol for entry in TSX60}
             or not cockpit.universe_source.strip() or cockpit.universe != "S&P/TSX 60"):
-        raise RuntimeError("Unverified TSX 60 universe")
+        raise _Rejected(_Reason.BREADTH_IDENTITY, "Unverified TSX 60 universe")
     for tile in tiles:
-        if (tile.carried or tile.fallback or tile.currency != "CAD"
-                or not tile.source.strip() or tile.source.lower().startswith("demo")
-                or not math.isfinite(tile.change_percent) or tile.timestamp.tzinfo is None
+        if tile.carried or tile.fallback:
+            raise _Rejected(_Reason.BREADTH_FALLBACK, "Carried TSX 60 observation")
+        if tile.currency != "CAD" or not tile.source.strip() or tile.source.lower().startswith("demo"):
+            raise _Rejected(_Reason.BREADTH_PROVENANCE, "Unverified TSX 60 observation")
+        if not math.isfinite(tile.change_percent):
+            raise _Rejected(_Reason.COMPONENTS, "Invalid TSX 60 change")
+        if (tile.timestamp.tzinfo is None
                 or tile.timestamp > quality.checked_at
                 or tile.timestamp.astimezone(EASTERN).date() != day
                 or market_observation(
                     tile.timestamp, checked, exchange="TSX", delayed=tile.delayed,
                     demo=False, fallback=False, currency="CAD",
                 ).freshness not in {"fresh", "delayed"}):
-            raise RuntimeError("Invalid TSX 60 observation")
+            raise _Rejected(_Reason.BREADTH_SESSION, "Invalid TSX 60 observation")
     if quality.as_of != min(t.timestamp for t in tiles):
-        raise RuntimeError("Inconsistent TSX 60 observation time")
+        raise _Rejected(_Reason.BREADTH_SESSION, "Inconsistent TSX 60 observation time")
 
 
 def _check_components(cockpit: CockpitSnapshot) -> None:
@@ -125,7 +164,7 @@ def _check_components(cockpit: CockpitSnapshot) -> None:
             or any(not s.sector.strip() or s.carried or not math.isfinite(s.change_percent)
                    for s in cockpit.sectors)
             or {s.sector for s in cockpit.sectors} != {t.sector for t in cockpit.constituents}):
-        raise RuntimeError("Invalid TSX 60 breadth or sectors")
+        raise _Rejected(_Reason.COMPONENTS, "Invalid TSX 60 breadth or sectors")
 
 
 def _clamp(value: float) -> float:
@@ -161,6 +200,7 @@ class PsychologyService:
         self._cached_demo = market_data_service.demo_mode
         self._lock = asyncio.Lock()
         self._refresh_task: asyncio.Task[PsychologySnapshot] | None = None
+        self._rejections: Counter[_Reason] = Counter()
         self._refresh_failed = False
 
     def _fresh(self, now: float) -> bool:
@@ -191,10 +231,11 @@ class PsychologyService:
             return
         except Exception as error:  # noqa: BLE001
             self._refresh_failed = True
-            logger.warning(
-                "psychology_background_refresh_failed error=%s",
-                type(error).__name__,
-            )
+            # One first-failure reason per shared refresh, never per HTTP waiter.
+            # The counters are process-local. No upstream payload or free-form text.
+            reason = error.reason if isinstance(error, _Rejected) else _Reason.INTERNAL
+            self._rejections[reason] += 1
+            logger.warning("psychology_refresh_rejected reason=%s total=%d", reason, self._rejections[reason])
         else:
             self._refresh_failed = False
 
@@ -221,20 +262,23 @@ class PsychologyService:
                 ),
                 return_exceptions=True,
             )
-            if (isinstance(cockpit, BaseException) or isinstance(batch, BaseException)
-                    or demo != market_data_service.demo_mode):
-                raise RuntimeError("Psychology inputs unavailable")
+            if demo != market_data_service.demo_mode:
+                raise _Rejected(_Reason.MODE, "Psychology mode changed")
+            if isinstance(cockpit, BaseException):
+                raise _Rejected(_Reason.BREADTH_INPUT, "TSX 60 input unavailable")
+            if isinstance(batch, BaseException) or _INDEX not in batch:
+                raise _Rejected(_Reason.INDEX_INPUT, "Composite input unavailable")
             checked = datetime.now(UTC)
-            history = batch.get(_INDEX, [])
+            history = batch[_INDEX]
             index_day = breadth_day = None
             if demo:
                 if (not cockpit.quality or cockpit.quality.provenance != "demo"
                         or any(t.source != "demo-explicit" for t in cockpit.constituents)):
-                    raise RuntimeError("Mixed demo and provider data")
+                    raise _Rejected(_Reason.MODE, "Mixed demo and provider data")
                 # Demo candles are synthetic calendar samples, not TSX sessions.
                 history = [c for c in history if c.time <= checked.timestamp()]
                 if len(history) < 51 or any(not math.isfinite(c.close) or c.close <= 0 for c in history):
-                    raise RuntimeError("Invalid demo history")
+                    raise _Rejected(_Reason.HISTORY_INVALID, "Invalid demo history")
             else:
                 end, breadth_day = _windows(checked)
                 index_day = end.date()
@@ -243,7 +287,7 @@ class PsychologyService:
             _check_components(cockpit)
             technicals = market_data_service.calculate_technicals(history)
             if technicals.trend not in _TREND:
-                raise RuntimeError("Unknown Composite trend")
+                raise _Rejected(_Reason.COMPONENTS, "Unknown Composite trend")
 
             closes = [item.close for item in history]
             returns = [
@@ -254,7 +298,7 @@ class PsychologyService:
             change_20d = _change(closes, 20)
             change_50d = _change(closes, 50)
             if not all(math.isfinite(v) for v in (volatility_20d, change_20d, change_50d)):
-                raise RuntimeError("Invalid Composite returns")
+                raise _Rejected(_Reason.COMPONENTS, "Invalid Composite returns")
 
             breadth_score = _clamp(cockpit.breadth.advance_ratio)
             momentum_score = _clamp(

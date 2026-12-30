@@ -1,5 +1,6 @@
 """Synthetic input quality and public API contracts. No provider or startup jobs."""
 import asyncio
+import logging
 from datetime import UTC, date, datetime, timedelta
 from time import monotonic
 from unittest.mock import AsyncMock, Mock
@@ -59,15 +60,20 @@ def history():
     }, retrieved_at=NOW.timestamp())
 
 
-async def inputs(monkeypatch):
+async def mock_breadth(monkeypatch, count=60):
     quotes = [Quote(
         ticker=entry.symbol + ".TO", symbol=entry.symbol, name=entry.symbol, exchange="TOR",
         currency="CAD", previous_close=100, price=101, change=1, change_percent=1,
         day_high=101, day_low=100, volume=0, source="fixture", timestamp=NOW, delayed=True,
-    ) for entry in TSX60]
+    ) for entry in TSX60[:count]]
     monkeypatch.setattr(market_data_service, "get_quotes", AsyncMock(return_value=quotes))
     snapshot = await cockpit.CockpitService().get_tsx60()
     monkeypatch.setattr(psychology.cockpit_service, "get_tsx60", AsyncMock(return_value=snapshot))
+    return snapshot
+
+
+async def inputs(monkeypatch):
+    snapshot = await mock_breadth(monkeypatch)
     bars = history()
     batch = AsyncMock(return_value={INDEX: bars})
     monkeypatch.setattr(market_data_service, "get_history_many_strict", batch)
@@ -118,13 +124,7 @@ async def test_explicit_demo_no_provider_session_or_cross_mode_reuse(monkeypatch
 
 @pytest.mark.asyncio
 async def test_original_acquisition_time_survives_a_chart_cache_hit(monkeypatch):
-    bars = history()
-    chart = {
-        "meta": dict(bars.meta, regularMarketTime=bars.market_time),
-        "timestamp": [c.time for c in bars],
-        "indicators": {"quote": [{k: [getattr(c, k) for c in bars]
-                                   for k in ("open", "high", "low", "close", "volume")}]},
-    }
+    chart = chart_fixture()
     source = AsyncMock(return_value={"chart": {"result": [chart]}})
     monkeypatch.setattr(market_data.shared_http_client, "get_json", source)
     provider = market_data.YahooProvider()
@@ -346,3 +346,276 @@ async def test_fresh_clock_never_crosses_close_as_current(monkeypatch):
     assert marked.stale and marked.index_session == original.index_session
     with pytest.raises(RuntimeError):
         await service._refresh_task
+
+
+# The exact and normalized readers must meet at the same raw cache entry.
+LEGACY = (INDEX, "1y", "1d")
+EVIDENCE = (*LEGACY, "evidence-v1")
+
+
+def chart_fixture():
+    bars = history()
+    return {
+        "meta": dict(bars.meta, regularMarketTime=bars.market_time),
+        "timestamp": [c.time for c in bars],
+        "indicators": {"quote": [{k: [getattr(c, k) for c in bars]
+                                   for k in ("open", "high", "low", "close", "volume")}]},
+    }
+
+
+def mock_chart(monkeypatch, *, remote=None):
+    cache = AsyncStaleCache(remote_backend=remote)
+    monkeypatch.setattr(market_data_service.yahoo, "_chart_cache", cache)
+    source = AsyncMock(return_value={"chart": {"result": [chart_fixture()]}})
+    monkeypatch.setattr(market_data.shared_http_client, "get_json", source)
+    monkeypatch.setenv("HISTORY_DAILY_TTL_SECONDS", "300")
+    monkeypatch.setenv("HISTORY_DAILY_STALE_SECONDS", "86400")
+    return cache, source
+
+
+@pytest.mark.asyncio
+async def test_fresh_legacy_envelope_isolated_and_shared_with_terminal(monkeypatch):
+    await mock_breadth(monkeypatch)
+    cache, source = mock_chart(monkeypatch)
+    old = chart_fixture()
+    cache.store(LEGACY, old)
+    # Same normalized strict reader and concurrency used by Terminal.
+    terminal, response = await asyncio.gather(
+        market_data_service.get_history_many_strict([INDEX], range_="1y", interval="1d", concurrency=8),
+        request(monkeypatch, PsychologyService()),
+    )
+    assert len(terminal[INDEX]) == 51 and terminal[INDEX][-1].volume == 0
+    assert response.status_code == 200 and response.json()["score"] == 97.1
+    assert cache.peek(LEGACY) is old and "_retrieved_at" not in old
+    assert cache.peek(EVIDENCE)["_retrieved_at"] == NOW.timestamp()
+    Clock.current += timedelta(seconds=20)
+    replay = await market_data_service.yahoo.history(*LEGACY, normalize_symbol=False)
+    assert replay.retrieved_at == NOW.timestamp()
+    source.assert_awaited_once()
+    # The internal version must not leak into the upstream query or migrate other charts.
+    assert source.await_args.args[0].endswith("/" + INDEX)
+    assert source.await_args.kwargs["params"]["interval"] == "1d"
+    for key in [(INDEX, "6mo", "1d"), (INDEX, "1y", "1wk"), ("RY.TO", "1y", "1d")]:
+        cache.store(key, old)
+        assert await market_data_service.yahoo.chart(*key, normalize_symbol=False) is old
+    source.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_preclose_daily_cache_waits_for_provider_close_without_forcing_refresh(monkeypatch):
+    from copy import deepcopy
+
+    from app.core import resilience
+
+    close = NOW.replace(hour=21)  # 16:00 in Toronto on 29 December.
+    acquired = close - timedelta(seconds=1)
+    tick = 1000
+    monkeypatch.setattr(resilience, "monotonic", lambda: tick)
+    snapshot = await mock_breadth(monkeypatch)
+    cache, source = mock_chart(monkeypatch)
+    chart = source.return_value["chart"]["result"][0]
+    today = candle(close.date(), 151)
+    chart["timestamp"].append(today.time)
+    for key, values in chart["indicators"]["quote"][0].items():
+        values.append(getattr(today, key))
+    chart["meta"]["regularMarketTime"] = int(acquired.timestamp())
+    Clock.current = acquired
+    terminal = await market_data_service.get_history_many_strict([INDEX], range_="1y", interval="1d")
+    assert terminal[INDEX][-1].time == today.time
+    original = cache.peek(EVIDENCE)
+    assert original["_retrieved_at"] == acquired.timestamp()
+    source.assert_awaited_once()
+
+    service = PsychologyService()
+    for age in (2, 300, 301):
+        tick = 1000 + age
+        Clock.current = acquired + timedelta(seconds=age)
+        response = await request(monkeypatch, service)
+        assert response.status_code == 503 and response.headers["cache-control"] == "no-store"
+        assert set(response.json()) == {"detail"} and service._cached is None
+        if age <= 300:
+            assert cache.peek(EVIDENCE) is original
+            source.assert_awaited_once()
+    # A natural reload after TTL is insufficient if the feed still lags.
+    assert service._rejections == {"index_session": 3}
+    assert source.await_count == 2
+    assert cache.peek(EVIDENCE)["_retrieved_at"] == Clock.current.timestamp()
+    assert cache.peek(EVIDENCE)["meta"]["regularMarketTime"] == int(acquired.timestamp())
+
+    # Only the next normal load with an attested close can publish the new session.
+    source.return_value = deepcopy(source.return_value)
+    source.return_value["chart"]["result"][0]["meta"]["regularMarketTime"] = int(close.timestamp())
+    tick += 301
+    Clock.current += timedelta(seconds=301)
+    for tile in snapshot.constituents:
+        tile.timestamp = close
+    snapshot.quality = psychology.market_observation(
+        close, Clock.current, exchange="TSX", delayed=True, demo=False, fallback=False, currency="CAD",
+    )
+    response = await request(monkeypatch, service)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    assert response.json()["index_session"] == response.json()["breadth_session"] == "2026-12-29"
+    assert source.await_count == 3 and original["_retrieved_at"] == acquired.timestamp()
+
+
+@pytest.mark.asyncio
+async def test_remote_envelope_age_and_failed_refresh_preserve_origin(monkeypatch):
+    from app.core import resilience
+
+    await mock_breadth(monkeypatch)
+    origin = (NOW - timedelta(seconds=299)).timestamp()
+    chart = dict(chart_fixture(), _retrieved_at=origin)
+    remote = Mock(spec=["read", "write"])
+    remote.read = AsyncMock(return_value=resilience.RemoteCacheEntry(value=chart, age_seconds=299))
+    remote.write = AsyncMock()
+    cache, source = mock_chart(monkeypatch, remote=remote)
+    source.side_effect = RuntimeError("Synthetic failure")
+    tick = 1000
+    monkeypatch.setattr(resilience, "monotonic", lambda: tick)
+    first = await market_data_service.yahoo.history(*LEGACY, normalize_symbol=False)
+    remote.read.assert_awaited_once_with(EVIDENCE)
+    assert first.retrieved_at == origin and not first[-1].fallback
+    tick += 1
+    assert (await request(monkeypatch, PsychologyService())).status_code == 200
+    source.assert_not_awaited()
+    # No backend reply at 301s. A stale local copy cannot authorize a new score.
+    remote.read.return_value = None
+    tick += 1
+    service = PsychologyService()
+    response = await request(monkeypatch, service)
+    assert response.status_code == 503 and response.headers["cache-control"] == "no-store"
+    assert service._rejections == {"index_fallback": 1}
+    source.assert_awaited_once()
+    assert cache.peek(EVIDENCE) == chart and chart["_retrieved_at"] == origin and "_fallback" not in chart
+    assert cache.peek(EVIDENCE, max_age_seconds=300) is None
+    tick += 86400
+    with pytest.raises(RuntimeError, match="Synthetic failure"):
+        await market_data_service.yahoo.history(*LEGACY, normalize_symbol=False)
+    remote.write.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case,reason", [
+    ("provider", "index_input"), ("wrong_symbol", "index_input"), ("missing", "index_provenance"),
+    ("wrong_exchange", "index_identity"),
+    ("before_close", "index_session"), ("volume", "history_short"), ("gap", "history_gap"),
+    ("partial", "breadth_coverage"), ("fallback", "breadth_fallback"), ("mixed", "breadth_session"),
+    ("unknown_source", "breadth_provenance"), ("invalid", "components"),
+    ("cockpit", "breadth_input"),
+])
+async def test_reject_once_per_refresh_no_raw_error(monkeypatch, caplog, case, reason):
+    caplog.set_level(logging.INFO, logger="app.services.market_data")
+    snapshot = await mock_breadth(monkeypatch, 59 if case == "partial" else 60)
+    cache, source = mock_chart(monkeypatch)
+    data = source.return_value["chart"]["result"][0]
+    marker = "UNTRUSTED_FIXTURE_BODY"
+    cache.store(LEGACY, chart_fixture(), age_seconds=301)
+    if case == "provider":
+        source.side_effect = RuntimeError(marker)
+    elif case == "missing":
+        cache.store(EVIDENCE, data)
+    elif case == "wrong_symbol":
+        data["meta"]["symbol"] = marker
+    elif case == "wrong_exchange":
+        data["meta"]["exchangeName"] = marker
+    elif case == "before_close":
+        data["meta"]["regularMarketTime"] -= 1
+    elif case == "volume":
+        data["indicators"]["quote"][0]["volume"][-1] = None
+    elif case == "gap":
+        # Still 51 complete rows, but not 51 consecutive sessions.
+        day, _ = psychology._windows(datetime.fromtimestamp(data["timestamp"][0], UTC) - timedelta(seconds=1))
+        data["timestamp"].insert(0, candle(day.date(), 99).time)
+        row = data["indicators"]["quote"][0]
+        for column in row.values():
+            column.insert(0, column[0])
+        row["volume"][20] = None
+    elif case == "partial":
+        assert snapshot.coverage.requested == 60 and snapshot.coverage.valid == 59
+    elif case == "fallback":
+        snapshot.quality.fallback = True
+    elif case == "mixed":
+        snapshot.coverage.first_session = "2026-12-24"
+    elif case == "unknown_source":
+        snapshot.quality.provenance = "unknown"
+    elif case == "invalid":
+        snapshot.sectors = []
+    elif case == "cockpit":
+        failed = cockpit.CockpitService()
+        monkeypatch.setattr(failed, "_build_snapshot", AsyncMock(side_effect=RuntimeError(marker)))
+        monkeypatch.setattr(psychology, "cockpit_service", failed)
+    service = PsychologyService()
+    no_compute = Mock(side_effect=AssertionError)
+    monkeypatch.setattr(market_data_service, "calculate_technicals", no_compute)
+    responses = await asyncio.gather(request(monkeypatch, service), request(monkeypatch, service))
+    for response in responses:
+        assert response.status_code == 503 and response.headers["cache-control"] == "no-store"
+        assert set(response.json()) == {"detail"} and marker not in response.text and reason not in response.text
+    assert service._cached is None
+    no_compute.assert_not_called()
+    assert marker not in caplog.text
+    assert cache.peek(LEGACY) is not None and "_retrieved_at" not in cache.peek(LEGACY)
+    assert service._rejections == {reason: 1}
+    assert caplog.messages.count(f"psychology_refresh_rejected reason={reason} total=1") == 1
+    assert source.await_count == (0 if case == "missing" else 1)
+
+    if case == "wrong_symbol":
+        assert "composite_daily_unavailable reason=identity" in caplog.messages
+    if case in {"gap", "volume"}:
+        kept = 51 if case == "gap" else 50
+        assert f"composite_daily_rows retained={kept} dropped=1" in caplog.messages
+
+
+@pytest.mark.asyncio
+async def test_quote_failure_diagnostics_immediate_and_late(monkeypatch, caplog):
+    mock_chart(monkeypatch)
+    service = PsychologyService()
+    monkeypatch.setattr(psychology, "cockpit_service", cockpit.CockpitService())
+    marker = "UNTRUSTED_QUOTE_BODY"
+    quotes = market_data.session_quote_service
+    monkeypatch.setattr(quotes, "get_quote", AsyncMock(side_effect=RuntimeError(marker)))
+    response = await request(monkeypatch, service)
+    assert response.status_code == 503 and response.headers["cache-control"] == "no-store"
+    assert service._rejections == {"breadth_input": 1}
+    assert marker not in caplog.text and marker not in response.text
+    assert caplog.messages.count("session_quote_unavailable count=60") == 1
+
+    release, consumed = asyncio.Event(), asyncio.Event()
+    consume = quotes._consume_background_quote
+
+    async def late(_):
+        await release.wait()
+        raise RuntimeError(marker)
+
+    def observe(task):
+        consume(task)
+        consumed.set()
+
+    monkeypatch.setattr(quotes, "get_quote", late)
+    monkeypatch.setattr(quotes, "_consume_background_quote", observe)
+    assert await quotes.get_quotes(["RY"], deadline_seconds=0.01) == []
+    release.set()
+    await asyncio.wait_for(consumed.wait(), 1)
+    assert "session_quote_background_unavailable" in caplog.messages and marker not in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("age", [1799, 1800, 1801])
+async def test_rejection_never_renews_original_snapshot(monkeypatch, age):
+    _, bars = await inputs(monkeypatch)
+    service = PsychologyService()
+    original = await service.get_snapshot()
+    bars.retrieved_at = None
+    Clock.current += timedelta(seconds=age)
+    # Even a recent insertion must not mask the age of the original calculation.
+    service._cached_at -= 46
+    response = await request(monkeypatch, service)
+    assert response.headers["cache-control"] == "no-store"
+    if age < 1800:
+        assert response.status_code == 200 and response.json()["stale"]
+        assert response.json()["generated_at"] == original.model_dump(mode="json")["generated_at"]
+    else:
+        assert response.status_code == 503 and "score" not in response.json()
+    with pytest.raises(RuntimeError):
+        await service._refresh_task
+    assert service._cached is original and service._rejections == {"index_provenance": 1}
