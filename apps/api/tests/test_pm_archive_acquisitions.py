@@ -137,6 +137,37 @@ def test_dynamic_index_collisions_block_only_new_projection(reader, event):
     assert reader.get(DOCS).json()["total"] == 6
 
 
+@pytest.mark.parametrize("aliases, expected", [
+    (["Other", "Complete Environmental Inc."], 503),
+    (["BABKIRK"], 503),
+    (["Complete Ltd", "Environmental Ltd"], 200),
+    (["Other"], 200),
+    ([], 200),
+])
+def test_only_aliases_of_the_linked_company_can_block_transfers(reader, aliases, expected):
+    # Use the indexer's serialized shape. An unrelated company or source is not a match.
+    with closing(sqlite3.connect(idx.INDEX)) as db:
+        for key, names in (("linked", aliases), ("unlinked", ["Babkirk"])):
+            values = idx.company_values(dict(
+                id=key, name="Fixture " + key, aliases=names, source_name="Babkirk",
+                source_license="fixture", source_url="https://example.org/", retrieved_at="2026-12-01",
+            ), None)
+            db.execute("INSERT INTO c(id,name,info) VALUES(?,?,?)", (values[0], values[1], values[-2]))
+        db.execute("UPDATE events SET company_id='linked' WHERE id='existing'")
+        db.commit()
+
+    before = idx.INDEX.read_bytes()
+    result = reader.get(URL)
+    assert result.status_code == expected and "no-store" in result.headers["cache-control"]
+    if expected == 503:
+        assert result.json() == {"detail": "Archive unavailable"}
+    else:
+        assert result.json()["total"] == 1
+        assert result.json()["items"][0]["funding"] is False
+    assert reader.get(DOCS).json()["total"] == 6
+    assert idx.INDEX.read_bytes() == before
+
+
 def test_default_no_rights_future_review_and_index_unavailability(reader, monkeypatch):
     monkeypatch.setenv("PM_HISTORICAL_TRANSFERS", "0")
     assert reader.get(URL).status_code == 404
