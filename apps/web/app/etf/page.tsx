@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import EtfMap from "./EtfMap";
 import { Workspace } from "./Tools";
-import { AnalysisView, Compare, loadComparison, ManagedPortfolios, Source } from "./Views";
+import { AnalysisView, Compare, loadComparison, ManagedPortfolios, Source, readings } from "./Views";
 import { load, local, pathFor, type Directory, type Query } from "./research";
 import s from "./funds.module.css";
 
@@ -48,7 +48,9 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
     const value=raw[key];
     if(typeof value==="string"&&value.trim())p[key]=value.trim().slice(0,90);
   }
-  const en=p.lang==="en", {t,label,pct,number}=local(en);
+  const en=p.lang==="en", {t,label,nd,currency}=local(en);
+  const {pct,money}=readings(en);
+  const emphasize=(v:ReactNode)=>typeof v==="string"?<b>{v}</b>:v;
   const view=views.includes(p.view)?p.view:"home";
   const kind=["mutual","etf"].includes(p.kind)?p.kind:"all";
   const code=p.code?.toUpperCase();
@@ -82,10 +84,10 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
   const rows=(data?.items??[]).map(r=><article key={r.code} className={s.row}>
     <div><span className={s.badge}>{r.code}</span> <small>{r.manager}</small>
       {link(open(r.code),r.name,false,s.title)}
-      <small>{r.series?t("Série ","Series ")+r.series:"ETF"} · {r.currency} · {label(r.category)}</small>
+      <small>{r.kind==="etf"?"ETF":t("Série ","Series ")+(r.series||nd)} · {r.currency?.trim()||nd} · {label(r.category)}</small>
     </div>
-    <div className={s.summary}>{r.series?<><span>{t("VL","NAV")} <b>{number(r.nav,r.currency)}</b></span>
-      <span>{t("RFG","MER")} <b>{pct(r.mer_pct)}</b></span>
+    <div className={s.summary}>{r.kind==="mutual"?<><div>{t("VL","NAV")} {emphasize(money(r.nav,r.currency))}</div>
+      <div>{t("RFG","MER")} {emphasize(pct(r.mer_pct))}</div>
       {r.nav_date&&<small>{t("VL au ","NAV as of ")+r.nav_date}</small>}
       <Source fund={r} en={en}/></>:link("/etf/"+r.code,t("Fiche ETF ↗","ETF details ↗"),false,s.textLink)}</div>
     <div className={s.actions}>{compare(r.code)}{link(open(r.code),t("Analyser","Analyze"))}</div>
@@ -124,7 +126,32 @@ export default async function FundsPage({searchParams}:{searchParams:Promise<Rec
           <div className={s.actions}><Source fund={f} en={en}/>{compare(f.code)}</div>
         </article>)}</div>
       </section>}
-      {kind!=="mutual"&&<EtfMap labels={SHORT_GROUP_LABELS}/>}
+      {kind!=="mutual"&&<EtfMap labels={SHORT_GROUP_LABELS} copy={{
+        mapTitle:t("Carte des ETF canadiens", "Canadian ETF map"),
+        loading:t("Chargement…", "Loading…"),
+        delayed:t("Cours de séance · délai possible", "Intraday prices · may be delayed"),
+        placeholder:t("Ticker, secteur, fournisseur ou exposition", "Ticker, sector, provider, or exposure"),
+        find:t("Rechercher un ETF", "Search ETFs"),
+        sector:t("SECTEUR", "SECTOR"),
+        sectors:t("Tous les secteurs", "All sectors"),
+        provider:t("FOURNISSEUR", "PROVIDER"),
+        all:t("Tous", "All"),
+        last:t("Les dernières données chargées restent affichées.", "The latest loaded data remains visible."),
+        sync:t("Répertoire éditorial Anatole et cotations publiques potentiellement différées. Dernière synchronisation", "Anatole editorial directory and potentially delayed public quotes. Last sync"),
+        pending:t("en cours", "in progress"),
+        eyebrow:t("CARTE DES ETF", "ETF MAP"),
+        etfs:t("ETF canadiens", "Canadian ETFs"),
+        empty:t("Aucun ETF n’est disponible pour la carte.", "No ETF is available for the map."),
+        legend:t("ETF affichés · couleur selon la variation · taille proportionnelle sur ordinateur.", "ETFs shown · colour reflects change · size is proportional on desktop."),
+        group:t("Regroupement", "Grouping"),
+        groupLabel:t("Regroupement de la carte des ETF", "ETF map grouping"),
+        full:t("Vue complète", "Full view"),
+        expand:t("Touchez un groupe pour l’agrandir", "Select a group to expand it"),
+        exact:t("Valeurs exactes de la carte","Exact map values"),
+        noCurrency:currency(),
+        awaiting:t("Cotation en attente","Quote pending"),
+        lag:t("différé", "delayed"),
+      }}/>}
     </>}
     {view==="screen"&&data&&<section className={s.block}>
       <div className={s.head}><h2>{t("Screener de fonds","Fund screener")} · {data.total}</h2>

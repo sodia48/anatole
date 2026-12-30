@@ -23,7 +23,7 @@ const modules = {
       "@/components/providers/AccountProvider": { useAccount: () => ({ user: null }) },
     }),
   }),
-  "./research": load("research.ts", { "server-only": {} }),
+  "./research": load("research.ts", { "server-only": {}, "./fund-number": load("fund-number.ts", {}) }),
   "./Tools": { Workspace: "main" },
   "./EtfMap": { default: "div" },
   "./funds.module.css": { default: {} },

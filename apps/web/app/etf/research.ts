@@ -1,4 +1,5 @@
 import "server-only";
+import { fundNumber } from "./fund-number";
 
 export type Weight={name:string;weight_pct:number};
 export type Fund={
@@ -53,11 +54,12 @@ const sectors:Record<string,string>={
   "Obligations et liquidités":"Bonds & cash","Portefeuilles tout-en-un":"All-in-one portfolios",
   "Matériaux et métaux":"Materials & metals","Revenu amélioré et options":"Enhanced income & options","Énergie et ressources":"Energy & resources",
 };
-export function local(en:boolean){
+export function local(en:boolean,exact=false){
   const t=(fr:string,eng:string)=>en?eng:fr, locale=t("fr-CA","en-CA"), nd=t("N/D","N/A");
-  const number=(v?:number|null,unit="")=>v==null||!Number.isFinite(v)?nd:new Intl.NumberFormat(locale,{maximumFractionDigits:4}).format(v)+(unit?" "+unit:"");
+  const currency=(code?:string|null)=>code?.trim()||t("devise N/D","currency N/A");
+  const number=(v?:number|null,unit="")=>Number.isFinite(v)?fundNumber(v,locale,exact)+(unit?" "+unit:""):nd;
   const label=(value?:string)=>value?labels[value]?.[en?1:0]??(en?sectors[value]??value:value):nd;
-  return {t,locale,nd,number,label,pct:(value?:number|null)=>number(value,"%")};
+  return {t,locale,nd,currency,number,label,pct:(value?:number|null)=>number(value,"%")};
 }
 export function pathFor(state:Query,changes:Query){
   const params=new URLSearchParams();

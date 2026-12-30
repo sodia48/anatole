@@ -577,3 +577,22 @@
   --heat-up: linear-gradient(145deg,rgba(11,154,112,calc(.44 + var(--intensity) * .48)),rgba(5,78,63,calc(.78 + var(--intensity) * .18)));
   --heat-down: linear-gradient(145deg,rgba(206,35,71,calc(.45 + var(--intensity) * .47)),rgba(103,35,50,calc(.78 + var(--intensity) * .18)));
 }
+
+.exact {
+  margin-block: 0 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.exact summary { min-height: 44px; }
+.exact > div {
+  max-height: 40vh;
+  overflow: auto;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  white-space: pre-line;
+  line-height: 1.7;
+}
+.exact > div:focus-visible { outline: 2px solid var(--accent-text); }
+.exact section { padding-block: 8px; }

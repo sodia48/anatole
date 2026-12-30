@@ -11,6 +11,7 @@ import {
 import {
   EtfHeatmap,
   type EtfHeatmapItem,
+  type HeatmapCopy,
 } from "../../components/etf/EtfHeatmap";
 import { getEtfDirectory } from "../../lib/api";
 import { usePreferences } from "../../components/providers/PreferencesProvider";
@@ -33,7 +34,7 @@ const EMPTY_DIRECTORY: DirectoryState = {
 };
 
 const ETF_DIRECTORY_CACHE_KEY =
-  "anatole:etf-directory:v3";
+  "anatole:etf-directory:v4";
 const ETF_DIRECTORY_CACHE_TTL_MS =
   12 * 60 * 60 * 1000;
 
@@ -96,6 +97,7 @@ function mergeDirectory(
         price: previous.price,
         changePercent:
           previous.changePercent,
+        missingChange: previous.missingChange,
         volume: previous.volume,
         currency: previous.currency,
         delayed: true,
@@ -219,6 +221,7 @@ function stringValue(
 function numberValue(
   item: RawObject,
   keys: string[],
+  fallback = 0,
 ): number {
   for (const key of keys) {
     const value = item[key];
@@ -230,7 +233,7 @@ function numberValue(
       return value;
     }
 
-    if (typeof value === "string") {
+    if (typeof value === "string" && value.trim()) {
       const parsed = Number(value);
 
       if (Number.isFinite(parsed)) {
@@ -239,7 +242,7 @@ function numberValue(
     }
   }
 
-  return 0;
+  return fallback;
 }
 
 function booleanValue(
@@ -262,6 +265,7 @@ function normalizeItem(
     ["ticker", "symbol"],
   ).toUpperCase();
 
+  const change=numberValue(item, ["change_percent","changePercent"], NaN);
   return {
     ticker,
     name: stringValue(
@@ -290,19 +294,10 @@ function normalizeItem(
       "Canada / Global",
     ),
     price: Math.max(0, numberValue(item, ["price"])),
-    changePercent: numberValue(
-      item,
-      [
-        "change_percent",
-        "changePercent",
-      ],
-    ),
+    changePercent: Number.isFinite(change) ? change : 0,
+    missingChange: item.missingChange===true || !Number.isFinite(change),
     volume: Math.max(0, numberValue(item, ["volume"])),
-    currency: stringValue(
-      item,
-      ["currency"],
-      "CAD",
-    ).toUpperCase(),
+    currency: stringValue(item, ["currency"]).toUpperCase(),
     delayed: booleanValue(
       item,
       "delayed",
@@ -358,7 +353,10 @@ function normalizeSnapshot(
   };
 }
 
-export default function EtfMap({labels}:{labels:Record<string,string>}) {
+export default function EtfMap({labels,copy}:{
+  labels:Record<string,string>;
+  copy:HeatmapCopy & Record<"mapTitle"|"loading"|"delayed"|"placeholder"|"find"|"sector"|"sectors"|"provider"|"all"|"last"|"sync"|"pending",string>;
+}) {
   const { preferences } = usePreferences();
   const language = preferences.language;
   const requestRef =
@@ -543,9 +541,9 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
   return (
     <section className={styles.map}>
       <div className={styles.liveBar}>
-        <h2>{pick(language, "Carte des ETF canadiens", "Canadian ETF map")}</h2>
-        <span>{loading && !directory.items.length ? pick(language, "Chargement…", "Loading…") :
-          pick(language, "Cours de séance · délai possible", "Intraday prices · may be delayed")}
+        <h2>{copy.mapTitle}</h2>
+        <span>{loading && !directory.items.length ? copy.loading :
+          copy.delayed}
           {" · "}{directory.refreshAfterSeconds} s
         </span>
       </div>
@@ -566,8 +564,8 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
                 event.target.value,
               )
             }
-            placeholder={pick(language, "Ticker, secteur, fournisseur ou exposition", "Ticker, sector, provider, or exposure")}
-            aria-label={pick(language, "Rechercher un ETF", "Search ETFs")}
+            placeholder={copy.placeholder}
+            aria-label={copy.find}
           />
         </label>
 
@@ -576,7 +574,7 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
             styles.selectField
           }
         >
-          <span>{pick(language, "SECTEUR", "SECTOR")}</span>
+          <span>{copy.sector}</span>
           <select
             value={selectedSector}
             onChange={(event) =>
@@ -586,7 +584,7 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
             }
           >
             <option value="Tous">
-              {pick(language, "Tous les secteurs", "All sectors")}
+              {copy.sectors}
             </option>
             {sectors.map(
               (sector) => (
@@ -606,7 +604,7 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
             styles.selectField
           }
         >
-          <span>{pick(language, "FOURNISSEUR", "PROVIDER")}</span>
+          <span>{copy.provider}</span>
           <select
             value={
               selectedProvider
@@ -618,7 +616,7 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
             }
           >
             <option value="Tous">
-              {pick(language, "Tous", "All")}
+              {copy.all}
             </option>
             {providers.map(
               (provider) => (
@@ -640,18 +638,18 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
             styles.errorBanner
           }
         >
-          {error} {pick(language, "Les dernières données chargées restent affichées.", "The latest loaded data remains visible.")}
+          {error} {filteredItems.length > 0 && copy.last}
         </div>
       ) : null}
 
-      <EtfHeatmap labels={labels}
+      <EtfHeatmap labels={labels} copy={copy}
         items={filteredItems}
       />
 
       <footer
         className={styles.footer}
       >
-        {pick(language, "Répertoire éditorial Anatole et cotations publiques potentiellement différées. Dernière synchronisation", "Anatole editorial directory and potentially delayed public quotes. Last sync")}{" "}
+        {copy.sync}{" "}
         {directory.generatedAt
           ? new Intl.DateTimeFormat(
               localeFor(language),
@@ -664,7 +662,7 @@ export default function EtfMap({labels}:{labels:Record<string,string>}) {
                 directory.generatedAt,
               ),
             )
-          : pick(language, "en cours", "in progress")}
+          : copy.pending}
         .
       </footer>
     </section>
