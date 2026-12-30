@@ -449,7 +449,7 @@ export function ProvinceSeriesInteractiveChart({
       const changes = historicalValue !== null && param.time === historyData.at(-1)?.time
         ? series.lookbacks.filter(item => item.to_period && parsePeriod(item.to_period) === param.time
           && Number.isFinite(item.change)).map(item =>
-            item.years + pick(language, " a", " y") + "  " + delta(item.change, item.change_kind, language))
+            item.years + pick(language, " a", " y") + "  " + delta(item.change, item.change_kind, language, series.unit, true))
         : [];
       tooltip.textContent = [
         series.province_name + " · " + series.metric_label,

@@ -1059,3 +1059,13 @@ a.sourceLink:hover {
   .page .comparatorRow {grid-template-columns: auto minmax(0,1fr)}
   .page .comparatorValue {grid-column:2; text-align:left}
 }
+
+.precision, .fx summary {
+  cursor: pointer;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.precision {display:flex;align-items:center;gap:8px;font-size:14px}
+.precision input {width:18px;height:18px;accent-color:var(--blue)}
+.fx summary {font-size:clamp(18px,1.7vw,24px);line-height:1.35;padding-block:8px}
+.fx[open] strong {display:block;color:var(--text);padding-block:6px;overflow-wrap:anywhere}

@@ -29,28 +29,12 @@ const RECENT_KEYS = [
   "housing_starts",
 ] as const;
 
-function valueLabel(
-  metric: Metric,
-  language: Canada360Language,
-): string {
-  if (metric.value === null || !Number.isFinite(metric.value)) return "N/D";
-  return amount(metric.value, metric.unit, language);
-}
-
-function changeLabel(
-  metric: Metric,
-  language: Canada360Language,
-): string {
-  if (metric.change === null || !Number.isFinite(metric.change)) {
-    return language === "fr" ? "Variation N/D" : "Change N/A";
-  }
-  return delta(metric.change, metric.change_kind, language, metric.unit);
-}
-
 export function RecentEconomicPulse({
   metrics,
   language,
+  full,
 }: {
+  full: boolean;
   metrics: Metric[];
   language: Canada360Language;
 }) {
@@ -83,10 +67,12 @@ export function RecentEconomicPulse({
         {recent.map((metric) => (
           <article className={styles.card} key={metric.key}>
             <small>{metric.label}</small>
-            <strong>{valueLabel(metric, language)}</strong>
-            <span>{changeLabel(metric, language)}</span>
+            <strong>{amount(metric.value, metric.unit, language, full)}</strong>
+            <span>{Number.isFinite(metric.change) ?
+              delta(metric.change, metric.change_kind, language, metric.unit, full) :
+              language === "fr" ? "Variation N/D" : "Change N/A"}</span>
             <footer>
-              <span>{formatMetricPeriod(metric, language) ?? "N/D"}</span>
+              <span>{formatMetricPeriod(metric, language) ?? (language === "fr" ? "N/D" : "N/A")}</span>
               <small>{metricCadence(metric, language)}</small>
             </footer>
           </article>
@@ -123,15 +109,15 @@ export function AnnualGdpContext({
 
   if (!latest) return null;
 
-  const period = formatMetricPeriod(latest, language) ?? latest.reference_period ?? "N/D";
+  const period = formatMetricPeriod(latest, language) ?? latest.reference_period ?? (language === "fr" ? "N/D" : "N/A");
 
   return (
     <div className={styles.context} data-testid="annual-gdp-context">
       <Info size={15} />
       <span>
         {language === "fr"
-          ? `Le PIB reel provincial est une serie annuelle. Derniere annee disponible dans la serie officielle chargee : ${period}. Le Pouls economique recent ci-dessus utilise des series plus frequentes.`
-          : `Provincial real GDP is an annual series. Latest year available in the loaded official series: ${period}. The Recent economic pulse above uses higher-frequency series.`}
+          ? `PIB réel provincial annuel · ${period}, dernière année officielle de ce portrait. Les autres séries du pouls sont plus fréquentes.`
+          : `Annual provincial real GDP · ${period}, the latest official year shown. The economic pulse uses more frequent series.`}
       </span>
     </div>
   );

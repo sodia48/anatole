@@ -105,12 +105,14 @@ function canada360Url(language: "fr" | "en"): string {
   return `/api/anatole/api/v1/canada/overview?lang=${language}`;
 }
 
-function metricValue(metric: Metric, language: "fr" | "en") {
-  return amount(metric.value, metric.unit, language);
+function metricValue(metric: Metric, language: "fr" | "en", full: boolean) {
+  // The 10Y minus 2Y spread is a difference of two yields already expressed in %.
+  const unit = metric.key === "curve_10y_2y" && metric.unit === "percent" ? "points" : metric.unit;
+  return amount(metric.value, unit, language, full);
 }
 
-function metricChange(metric: Metric, language: "fr" | "en") {
-  return Number.isFinite(metric.change) ? delta(metric.change, metric.change_kind, language, metric.unit) : null;
+function metricChange(metric: Metric, language: "fr" | "en", full: boolean) {
+  return Number.isFinite(metric.change) ? delta(metric.change, metric.change_kind, language, metric.unit, full) : null;
 }
 
 function changeTone({ key, change }: Metric) {
@@ -133,21 +135,10 @@ function sourceStatusLabel(
 }
 
 
-const PROVINCE_SUMMARY_KEYS = [
-  "real_gdp",
-  "unemployment_rate",
-  "inflation_yoy",
-  "population",
-] as const;
-
+const PROVINCE_SUMMARY_KEYS = ["real_gdp", "unemployment_rate", "inflation_yoy", "population"] as const;
 const PROVINCE_DETAIL_KEYS = [
-  "real_gdp",
-  "unemployment_rate",
-  "inflation_yoy",
-  "employment",
-  "retail_sales",
-  "housing_starts",
-  "population",
+  "real_gdp", "unemployment_rate", "inflation_yoy", "employment",
+  "retail_sales", "housing_starts", "population",
 ] as const;
 
 const NATIONAL_SIGNAL_KEYS = [
@@ -157,87 +148,14 @@ const NATIONAL_SIGNAL_KEYS = [
   "tsx_composite",
 ] as const;
 
-type ComparisonMetricKey =
-  | "real_gdp"
-  | "unemployment_rate"
-  | "inflation_yoy"
-  | "employment"
-  | "retail_sales"
-  | "housing_starts"
-  | "population";
+type ComparisonMetricKey = typeof PROVINCE_DETAIL_KEYS[number];
+type ComparisonMode = "level" | "change" | "per_capita";
 
-type ComparisonMode =
-  | "level"
-  | "change"
-  | "per_capita";
-
-const COMPARISON_METRIC_KEYS: ComparisonMetricKey[] = [
-  "real_gdp",
-  "unemployment_rate",
-  "inflation_yoy",
-  "employment",
-  "retail_sales",
-  "housing_starts",
-  "population",
-];
-
-function signalDirection(
-  metric: Metric,
-  language: "fr" | "en",
-): string {
-  if (
-    metric.change === null ||
-    !Number.isFinite(metric.change)
-  ) {
-    return pick(
-      language,
-      "Dernière observation disponible",
-      "Latest available observation",
-    );
-  }
-
-  const change = metricChange(metric, language);
-  if (metric.change > 0) {
-    return pick(
-      language,
-      `En hausse ${change ?? ""}`,
-      `Up ${change ?? ""}`,
-    );
-  }
-  if (metric.change < 0) {
-    return pick(
-      language,
-      `En baisse ${change ?? ""}`,
-      `Down ${change ?? ""}`,
-    );
-  }
-  return pick(
-    language,
-    "Stable sur la dernière observation",
-    "Flat on the latest observation",
-  );
-}
-
-function comparisonLabel(
-  key: ComparisonMetricKey,
-  language: "fr" | "en",
-): string {
-  return fallbackMetricLabel(key, language);
-}
-
-function perCapitaDisplay(
-  value: number,
-  population: number,
-  language: "fr" | "en",
-): string {
-  const locale =
-    language === "fr" ? "fr-CA" : "en-CA";
-
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "CAD",
-    maximumFractionDigits: 0,
-  }).format(value / population);
+function signalDirection(metric: Metric, language: "fr" | "en", full: boolean) {
+  const change = metricChange(metric, language, full);
+  if (!change) return pick(language, "Dernière observation disponible", "Latest available observation");
+  if (!metric.change) return pick(language, "Stable sur la dernière observation", "Flat on the latest observation");
+  return (metric.change > 0 ? pick(language, "En hausse ", "Up ") : pick(language, "En baisse ", "Down ")) + change;
 }
 
 function provinceMetric(
@@ -380,14 +298,14 @@ function MiniSparkline({
   );
 }
 
-function MetricCard({
-  metric,
-  language,
-}: {
+function MetricCard({metric, language, full}: {
   metric: Metric;
   language: "fr" | "en";
+  full: boolean;
 }) {
-  const change = metricChange(metric, language);
+  const change = metricChange(metric, language, full);
+  const value = metricValue(metric, language, full);
+  const exact = metricValue(metric, language, true);
 
   return (
     <article className={styles.metricCard}>
@@ -409,9 +327,11 @@ function MetricCard({
 
       <h3>{metric.label}</h3>
 
-      <div className={styles.metricValue} title={amount(metric.value, metric.unit, language, true)}>
-        {metricValue(metric, language)}
-      </div>
+      {metric.unit === "cad_per_usd" && value !== exact ?
+        <details className={styles.fx}>
+          <summary className={styles.metricValue}>{value}</summary>
+          <strong>{exact}</strong>
+        </details> : <div className={styles.metricValue} title={exact}>{value}</div>}
 
       <div className={styles.metricMeta}>
         {change ? (
@@ -461,10 +381,12 @@ function MetricCard({
 
       {metric.observed_at ? (
         <small className={styles.publicationDate}>
-          {pick(language, "Publié", "Published")}{" "}
+          {metric.official && metric.reference_period ? pick(language, "Publié", "Published") : pick(language, "Observé", "Observed")}{" "}
           {new Date(metric.observed_at).toLocaleDateString(
             language === "fr" ? "fr-CA" : "en-CA",
             {
+              // Valet encodes a civil observation day at midnight UTC.
+              timeZone: ["canada_2y", "canada_10y", "curve_10y_2y"].includes(metric.key) ? "UTC" : undefined,
               year: "numeric",
               month: "short",
               day: "numeric",
@@ -494,6 +416,8 @@ function MetricCard({
 export function Canada360Client({initialProvince=null}:{initialProvince?:string|null}) {
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const [full, setFull] = useState(false);
+  const nd = language === "fr" ? "N/D" : "N/A";
   const [snapshot, setSnapshot] =
     useState<Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -769,7 +693,7 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
             metric,
             sortValue: metric.change,
             displayValue:
-              metricChange(metric, language) ?? "N/D",
+              metricChange(metric, language, full) ?? nd,
             detail:
               formatMetricPeriod(metric, language) ?? "",
           }];
@@ -803,11 +727,7 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
             metric,
             sortValue:
               metric.value / population.value,
-            displayValue: perCapitaDisplay(
-              metric.value,
-              population.value,
-              language,
-            ),
+            displayValue: amount(metric.value / population.value, "currency", language, full),
             detail: pick(
               language,
               "Par habitant · population la plus recente",
@@ -820,12 +740,9 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
           province,
           metric,
           sortValue: metric.value,
-          displayValue: metricValue(
-            metric,
-            language,
-          ),
+          displayValue: metricValue(metric, language, full),
           detail: [
-            metricChange(metric, language),
+            metricChange(metric, language, full),
             formatMetricPeriod(metric, language),
           ]
             .filter(Boolean)
@@ -840,6 +757,8 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
     comparisonMetricKey,
     comparisonMode,
     language,
+    full,
+    nd,
     snapshot,
   ]);
 
@@ -906,6 +825,19 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
     );
   }
 
+  const metricGrid = (label:string, title:string, Icon:typeof Activity, items:Metric[], compact=true) => <>
+    <div className={styles.heading}>
+      <div><div className="eyebrow">{label}</div><h2>{title}</h2></div>
+      <Icon size={20} />
+    </div>
+    <div className={compact ? styles.indicatorGridCompact : styles.indicatorGrid}>
+      {items.map(item => <MetricCard key={item.key} metric={item} language={language} full={full} />)}
+      {!compact && !items.length && <div className={styles.empty}>
+        {pick(language,"Les statistiques nationales sont en cours de récupération.","National statistics are being retrieved.")}
+      </div>}
+    </div>
+  </>;
+
   const generated = new Date(
     snapshot.generated_at,
   ).toLocaleString(
@@ -955,6 +887,10 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                 )
               : generated}
           </small>
+          <label className={styles.precision}>
+            <input type="checkbox" checked={full} onChange={event=>setFull(event.target.checked)} />
+            {pick(language, "Valeurs exactes", "Exact values")}
+          </label>
           <button
             className={styles.refreshButton}
             type="button"
@@ -1028,20 +964,17 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
           {nationalSignals.length ? (
             nationalSignals.map((metric) => (
               <article
-                className={styles.pulseCard} title={amount(metric.value, metric.unit, language, true)}
+                className={styles.pulseCard} title={metricValue(metric, language, true)}
                 key={metric.key}
               >
                 <small>{metric.label}</small>
                 <strong>
-                  {metricValue(metric, language)}
+                  {metricValue(metric, language, full)}
                 </strong>
                 <span
                   className={changeTone(metric)}
                 >
-                  {signalDirection(
-                    metric,
-                    language,
-                  )}
+                  {signalDirection(metric, language, full)}
                 </span>
                 <em>
                   {formatMetricPeriod(metric, language) ??
@@ -1095,111 +1028,23 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
       </section>
 
       <RecentEconomicPulse
+        full={full}
         metrics={snapshot.macro}
         language={language}
       />
 
       <section className={styles.section}>
-        <div className={styles.heading}>
-          <div>
-            <div className="eyebrow">
-              {pick(language, "ÉCONOMIE", "ECONOMY")}
-            </div>
-            <h2>
-              {pick(
-                language,
-                "Macro Canada",
-                "Canada macro",
-              )}
-            </h2>
-          </div>
-          <Activity size={20} />
-        </div>
-        <div className={styles.indicatorGrid}>
-          {snapshot.macro.length ? (
-            snapshot.macro.map((item) => (
-              <MetricCard
-                key={item.key}
-                metric={item}
-                language={language}
-              />
-            ))
-          ) : (
-            <div className={styles.empty}>
-              {pick(
-                language,
-                "Les statistiques nationales sont en cours de récupération.",
-                "National statistics are being retrieved.",
-              )}
-            </div>
-          )}
-        </div>
+        {metricGrid(pick(language,"ÉCONOMIE","ECONOMY"),pick(language,"Macro Canada","Canada macro"),Activity,snapshot.macro,false)}
       </section>
 
       <section className={styles.twoColumns}>
         <div className={styles.section}>
-          <div className={styles.heading}>
-            <div>
-              <div className="eyebrow">
-                {pick(
-                  language,
-                  "TAUX & DEVISE",
-                  "RATES & FX",
-                )}
-              </div>
-              <h2>
-                {pick(
-                  language,
-                  "Conditions financières",
-                  "Financial conditions",
-                )}
-              </h2>
-            </div>
-            <Landmark size={20} />
-          </div>
-          <div className={styles.indicatorGridCompact}>
-            {[
-              ...snapshot.rates,
-              ...(usdCad ? [usdCad] : []),
-            ].map((item) => (
-              <MetricCard
-                key={item.key}
-                metric={item}
-                language={language}
-              />
-            ))}
-          </div>
+          {metricGrid(pick(language,"TAUX & DEVISE","RATES & FX"),pick(language,"Conditions financières","Financial conditions"),
+            Landmark,usdCad ? [...snapshot.rates,usdCad] : snapshot.rates)}
         </div>
-
         <div className={styles.section}>
-          <div className={styles.heading}>
-            <div>
-              <div className="eyebrow">
-                {pick(
-                  language,
-                  "MARCHÉS",
-                  "MARKETS",
-                )}
-              </div>
-              <h2>
-                {pick(
-                  language,
-                  "TSX & matières premières",
-                  "TSX & commodities",
-                )}
-              </h2>
-            </div>
-            <TrendingUp size={20} />
-          </div>
-          <div className={styles.indicatorGridCompact}>
-            {marketCore.map((item) => (
-              <MetricCard
-                key={item.key}
-                metric={item}
-                language={language}
-              />
-            ))}
-          </div>
+          {metricGrid(pick(language,"MARCHÉS","MARKETS"),pick(language,"TSX & matières premières","TSX & commodities"),
+            TrendingUp,marketCore)}
         </div>
       </section>
 
@@ -1331,10 +1176,10 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                   )
                 }
               >
-                {COMPARISON_METRIC_KEYS.map(
+                {PROVINCE_DETAIL_KEYS.map(
                   (key) => (
                     <option key={key} value={key}>
-                      {comparisonLabel(
+                      {fallbackMetricLabel(
                         key,
                         language,
                       )}
@@ -1419,7 +1264,7 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                         {formatMetricPeriod(
                           metric,
                           language,
-                        ) ?? "N/D"}
+                        ) ?? nd}
                       </small>
                     </span>
                   </button>
@@ -1493,21 +1338,15 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                       <dd>
                         <span>
                           {metric
-                            ? metricValue(
-                                metric,
-                                language,
-                              )
+                            ? metricValue(metric, language, full)
                             : province.metrics.length === 0
                               ? "…"
-                              : "N/D"}
+                              : nd}
                         </span>
                         {metric ? (
                           <>
                             <small>
-                              {metricChange(
-                                metric,
-                                language,
-                              ) ?? ""}
+                              {metricChange(metric, language, full) ?? ""}
                             </small>
                             <small
                               className={
@@ -1521,7 +1360,7 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                               {formatMetricPeriod(
                                 metric,
                                 language,
-                              ) ?? "N/D"}
+                              ) ?? nd}
                             </small>
                           </>
                         ) : null}
@@ -1624,11 +1463,8 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                       </div>
                       <strong>
                         {metric
-                          ? metricValue(
-                              metric,
-                              language,
-                            )
-                          : "N/D"}
+                          ? metricValue(metric, language, full)
+                          : nd}
                       </strong>
                     </div>
 
@@ -1665,10 +1501,7 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
                       </span>
                       <span>
                         {metric
-                          ? metricChange(
-                              metric,
-                              language,
-                            ) ??
+                          ? metricChange(metric, language, full) ??
                             pick(
                               language,
                               "Variation N/D",
@@ -1711,6 +1544,7 @@ export function Canada360Client({initialProvince=null}:{initialProvince?:string|
             </div>
 
             <ProvinceSeriesExplorer
+              full={full}
               provinceCode={selectedProvince.code}
               provinceName={selectedProvince.name}
               language={language}

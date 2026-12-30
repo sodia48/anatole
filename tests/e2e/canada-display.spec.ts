@@ -4,10 +4,11 @@ import { amount, delta } from "../../apps/web/components/canada/canada360-format
 test("Canada 360 keeps units, signs, precision and missing observations", () => {
   expect(amount(null, "percent", "fr")).toBe("N/D");
   expect(amount(0, "percent", "en")).toBe("0.00%");
-  expect(amount(-12500000000, "currency", "fr")).toMatch(/^−12,50\sG\$$/);
-  expect(amount(583240000000, "currency", "fr", true)).toMatch(/^583\s240\s000\s000\s\$$/);
+  expect(amount(-12500000000, "currency", "fr")).toMatch(/^−12,50\sG CAD$/);
+  expect(amount(583240000000, "currency", "fr", true)).toMatch(/^583\s240\s000\s000 CAD$/);
   expect(amount(9132456, "persons", "en", true)).toBe("9,132,456");
-  expect(delta(0.00025, "percent", "en")).toBe("+0.00025%");
+  expect(delta(0.00025, "percent", "en")).toBe("+<0.01%");
+  expect(delta(0.00025, "percent", "en", "", true)).toBe("+0.00025%");
   expect(delta(-0.3, "points", "fr")).toContain("−0,3");
   expect(delta(1.25, "percent", "fr")).toMatch(/^\+1,25\s%$/);
 });
