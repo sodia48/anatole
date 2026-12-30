@@ -1,7 +1,8 @@
 "use client";
 
 import { usePageCopy } from "@/components/workspace/PageCopy";
-import { getPsychologySnapshot } from "@/lib/api";
+import { useState } from "react";
+import { getCanadaContext, getPsychologySnapshot } from "@/lib/api";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { sentimentLabel } from "@/lib/i18n";
 import { MarketViews, metric, readingDate, useReading } from "../analysis/MarketViews";
@@ -14,7 +15,24 @@ const factors = {
   leadership: ["Leadership sectoriel", "Sector leadership", "TSX 60", 10],
 } as const;
 
+function Economy({ language }: { language: "fr" | "en" }) {
+  const w = usePageCopy("PsychologyClient", language);
+  const { data, loading } = useReading(getCanadaContext[language], 300);
+  return <div>
+    <p>{w.periods}</p>
+    {data?.rows.map(r => <details key={r.label}>
+      <summary>
+        <span>{r.label}<small>{r.period ?? w.na} · {r.source}{r.stale && w.earlier}</small></span>
+        <b>{metric(r.value, language)}{r.value != null && " " + r.unit}</b>
+      </summary>
+      {r.value != null && <span>{String(r.value).replace(".", language === "fr" ? "," : ".")} {r.unit} · </span>}
+      {w.release} {r.published ?? w.na} · <a href={r.url}>{r.source}</a>
+    </details>) ?? (loading ? "…" : <span role="status">{w.unavailable}</span>)}
+  </div>;
+}
+
 export function PsychologyClient() {
+  const [open, setOpen] = useState(false);
   const { language } = usePreferences().preferences;
   const fr = language === "fr";
   const words = usePageCopy("PsychologyClient", language);
@@ -48,6 +66,10 @@ export function PsychologyClient() {
         <p>{words.missing}</p>
         <button disabled={loading} onClick={retry}>{words.retry}</button>
       </div>}
+      <details className="panel sentiment-economy" onToggle={event => setOpen(event.currentTarget.open)}>
+        <summary>{words.economy}</summary>
+        {open && <Economy key={language} language={language} />}
+      </details>
       {data && <>
         <section className="sentiment-grid">
           {[

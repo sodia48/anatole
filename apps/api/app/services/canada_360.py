@@ -609,6 +609,16 @@ class Canada360Service:
 
         self._snapshot_refresh_tasks[lang] = asyncio.create_task(refresh())
 
+    def cached_national(self, lang: str) -> Canada360Snapshot | None:
+        """Use only the snapshot already warmed by Canada 360. Never schedule a refresh here."""
+        cached = self._cache.get(lang)
+        snapshot = cached[1] if cached else self._last_good.get(lang)
+        if (not snapshot or snapshot.language != lang or snapshot.status == "unavailable"
+                or snapshot.generated_at.tzinfo is None
+                or not 0 <= (datetime.now(UTC) - snapshot.generated_at).total_seconds() < 1800):
+            return None
+        return snapshot
+
     async def get_snapshot(
         self,
         lang: str | None = "fr",

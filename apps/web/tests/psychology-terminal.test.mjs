@@ -236,3 +236,40 @@ test("Terminal home clears Radar and Rotation locally, keeping real route change
     }
   }
 });
+
+test("economic context never replays a response body or retries, but keeps diagnostics", async t => {
+  const entries = new Map(), reads = [], writes = [];
+  const storage = {
+    getItem(key) { reads.push(key); return entries.get(key) ?? null; },
+    setItem(key, value) { writes.push([key, value]); entries.set(key, value); },
+  };
+  const browser = { window: {
+    sessionStorage: storage, localStorage: storage, dispatchEvent() {},
+    location: { pathname: "/psychologie" }, navigator: { userAgent: "fixture", sendBeacon: () => true },
+  } };
+  const transport = moduleUnderTest("lib/resilient-fetch.ts", {
+    "./version": { ANATOLE_VERSION: "test" },
+    "./reliability": moduleUnderTest("lib/reliability.ts", {}, browser),
+  }, browser);
+  const { getCanadaContext } = moduleUnderTest("lib/api.ts", { "./resilient-fetch": transport }, browser);
+  const calls = [];
+  let status = 200, fallback = false;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push([url, init.cache]);
+    return Response.json({ rows: ["synthetic-body"] }, {
+      status, headers: { "Cache-Control": "no-store", "X-Anatole-Stale": String(fallback) },
+    });
+  });
+  const read = () => getCanadaContext.fr(new AbortController().signal);
+  assert.deepEqual(await read(), { rows: ["synthetic-body"] });
+  status = 503;
+  await assert.rejects(read(), /503/);
+  status = 200;
+  fallback = true;
+  await assert.rejects(read());
+  assert.deepEqual(calls, Array(3).fill(["/api/anatole/api/v1/canada/market-context?lang=fr", "no-store"]));
+  assert.deepEqual(reads, []);
+  assert.deepEqual(writes.map(([key]) => key), Array(3).fill("anatole:last-api-trace"));
+  assert.deepEqual(writes.map(([, value]) => JSON.parse(value).attempts), [1, 1, 1]);
+  assert.ok(writes.every(([, value]) => !value.includes("synthetic-body")));
+});

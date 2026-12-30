@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.schemas.canada_360 import (
     Canada360AssistantConversation,
@@ -14,11 +14,21 @@ from app.schemas.canada_360 import (
 )
 from app.schemas.province_series import ProvinceSeriesSnapshot
 from app.services.canada_360 import canada_360_service
+from app.services.canada_context import CanadaContext, project_context
 from app.services.canada_360_assistant import canada_360_assistant_service
 from app.services.canada_360_document import DocumentValidationError, extract_pdf_text
 from app.services.province_series import province_series_service
 
 router = APIRouter()
+
+
+@router.get("/market-context", response_model=CanadaContext)
+async def market_context(response: Response, lang: str = Query("fr", pattern="^(fr|en)$")) -> CanadaContext:
+    response.headers["Cache-Control"] = "no-store"
+    snapshot = canada_360_service.cached_national(lang)
+    if snapshot is None:
+        raise HTTPException(status_code=503, detail="Context unavailable", headers={"Cache-Control": "no-store"})
+    return project_context(snapshot)
 
 
 @router.post("/assistant/feedback", status_code=204)

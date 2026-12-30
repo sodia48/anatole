@@ -9,6 +9,7 @@ import { readingInstant, timestampLabel } from "./readingFormat";
 const mockUseQuery = jest.fn();
 const mockCancelQueries = jest.fn(async () => undefined);
 const mockPsychology = jest.fn();
+const mockEconomy = jest.fn();
 let appStateHandler: ((state: string) => void) | undefined;
 let mockLanguage: "fr" | "en" = "fr";
 let refreshError = false;
@@ -16,7 +17,7 @@ let refreshError = false;
 let mockFocused = true;
 jest.mock("expo-router", () => ({ useNavigation: () => ({ isFocused: () => mockFocused, addListener: () => () => undefined }), router: { navigate: jest.fn(), push: jest.fn() } }));
 jest.mock("@/src/lib/i18n", () => ({ useLocale: () => ({ language: mockLanguage, pick: (fr: string, en: string) => mockLanguage === "fr" ? fr : en, t: (key: string) => key }) }));
-jest.mock("@/src/lib/api/market", () => ({ marketApi: { psychology: (...args: unknown[]) => mockPsychology(...args) } }));
+jest.mock("@/src/lib/api/market", () => ({ marketApi: { marketContext: (...args: unknown[]) => mockEconomy(...args), psychology: (...args: unknown[]) => mockPsychology(...args) } }));
 jest.mock("@tanstack/react-query", () => ({ useQuery: (options: unknown) => mockUseQuery(options), useQueryClient: () => ({ cancelQueries: mockCancelQueries }) }));
 
 const psychologySnapshot: PsychologySnapshot = {
@@ -86,6 +87,37 @@ describe("mobile market psychology", () => {
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/terminal", params: { view: "radar" } });
     expect(router.push).not.toHaveBeenCalled();
     for (const [options] of mockUseQuery.mock.calls) expect(options.queryKey).toEqual(["psychology"]);
+    await view.unmount();
+  });
+
+  it.each(["fr", "en"] as const)("loads economic context on demand, even without a score (%s)", async language => {
+    mockLanguage = language;
+    const fr = language === "fr";
+    const heading = fr ? /Économie canadienne · hors score/ : /Canadian economy · excluded from score/;
+    const row = { label: "Canada 2Y", period: "2026-12-29", published: null, source: "BoC", unit: "%", value: 1.234567 };
+    mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "economy"
+      ? { ...queryResult(), data: { generated_at: new Date().toISOString(), rows: [
+          row, { ...row, label: "Zero", value: 0 }, { ...row, label: "Gap", unit: "pp", value: -.004 },
+          { ...row, label: "Missing", value: null },
+        ] } }
+      : { ...queryResult(), data: null, isError: true, error: new Error("503") });
+    const view = await render(<PsychologyScreen />);
+    expect(view.queryByTestId("psychology-gauge")).toBeNull();
+    expect(mockUseQuery.mock.calls.some(([o]) => o.queryKey[1] === "economy")).toBe(false);
+    const user = userEvent.setup();
+    await user.press(view.getByRole("button", { name: heading }));
+    const options = mockUseQuery.mock.calls.find(([o]) => o.queryKey[1] === "economy")?.[0];
+    expect(options.queryKey).toEqual(["psychology", "economy", language]);
+    const signal = new AbortController().signal;
+    await options.queryFn({ signal });
+    expect(mockEconomy).toHaveBeenCalledWith(language, signal);
+    expect(view.getByText("Zero · 0 %")).toBeTruthy();
+    expect(view.getByText(fr ? "Gap · −<0,01 pp" : "Gap · −<0.01 pp")).toBeTruthy();
+    expect(view.getByText(fr ? "Missing · N/D" : "Missing · N/A")).toBeTruthy();
+    await user.press(view.getByText(fr ? "Canada 2Y · 1,23 %" : "Canada 2Y · 1.23 %"));
+    expect(view.getByText(fr ? /1,234567 % · Diffusion N\/D/ : /1.234567 % · Released N\/A/)).toBeTruthy();
+    await user.press(view.getByRole("button", { name: heading }));
+    expect(view.queryByText(/Canada 2Y/)).toBeNull();
     await view.unmount();
   });
 

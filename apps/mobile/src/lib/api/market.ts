@@ -87,6 +87,8 @@ export const marketApi = {
     getCockpitSnapshot(universe, signal),
   screener: (universe: ScreenerUniverse = "composite", signal?: AbortSignal) => apiRequest<ScreenerSnapshot>(`/api/v1/discovery/screener?universe=${universe}`, { timeoutMs: universe === "tsx60" ? 10_000 : 35_000, signal }),
   terminal: (signal?: AbortSignal) => apiRequest<unknown>("/api/v1/analysis/terminal", { timeoutMs: 15_000, signal }),
+  marketContext: (lang: "fr" | "en", signal?: AbortSignal) => apiRequest<import("@anatole/shared").CanadaMarketContext>(
+    "/api/v1/canada/market-context?lang=" + lang, { timeoutMs: 5_000, signal, rejectStale: true, cache: "no-store" }),
   psychology: (signal?: AbortSignal) => apiRequest<PsychologySnapshot>("/api/v1/discovery/psychology", { timeoutMs: 10_000, signal }),
   focus: (ticker: string, range = "1y", interval = "1d", signal?: AbortSignal) => apiRequest<FocusSnapshot>(`/api/v1/stocks/${encodeURIComponent(ticker)}/focus?range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`, { timeoutMs: 12_000, signal }),
   fundamentals: (ticker: string, signal?: AbortSignal) => apiRequest<FundamentalSnapshot>(`/api/v1/stocks/${encodeURIComponent(ticker)}/fundamentals`, { timeoutMs: 18_000, signal }),
