@@ -2,18 +2,10 @@
 
 import { usePageCopy } from "@/components/workspace/PageCopy";
 import { useState } from "react";
-import { getCanadaContext, getPsychologySnapshot } from "@/lib/api";
+import { getParticipation, getCanadaContext, getPsychologySnapshot } from "@/lib/api";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { sentimentLabel } from "@/lib/i18n";
 import { MarketViews, metric, readingDate, useReading } from "../analysis/MarketViews";
-
-const factors = {
-  breadth: ["Largeur", "Breadth", "TSX 60", 28],
-  momentum: ["Momentum", "Momentum", "Composite", 28],
-  volatility: ["Volatilité", "Volatility", "Composite", 18],
-  trend: ["Tendance", "Trend", "Composite", 16],
-  leadership: ["Leadership sectoriel", "Sector leadership", "TSX 60", 10],
-} as const;
 
 function Economy({ language }: { language: "fr" | "en" }) {
   const w = usePageCopy("PsychologyClient", language);
@@ -34,14 +26,33 @@ function Economy({ language }: { language: "fr" | "en" }) {
 export function PsychologyClient() {
   const [open, setOpen] = useState(false);
   const { language } = usePreferences().preferences;
-  const fr = language === "fr";
   const words = usePageCopy("PsychologyClient", language);
   const { data, loading, failed, retry } = useReading(getPsychologySnapshot, 45);
+  const { data: basket, failed: noBasket } = useReading(getParticipation, 30, true);
+  const [daily, setDaily] = useState(false);
+  const b = basket && (daily ? basket.day : basket.four_weeks);
   const na = words.na;
   const percent = (value: number, signed = false) => value == null ? na : metric(value, language, signed) + " %";
   return (
     <div className="sentiment-view">
       <MarketViews language={language} />
+      {(basket || noBasket) && <section className="panel participation">
+        <h2>{words.basket}</h2>
+        <div>
+          {[false, true].map(day => <button key={+day}
+            aria-pressed={daily === day} onClick={() => setDaily(day)}>{day ? words.day : words.weeks}</button>)}
+        </div>
+        <div aria-live="polite">
+          <strong>{b ? metric(b.score, language) : na}</strong> / 100
+          {b && <p>{b.start || (b.closed ? words.closed : words.opened)} {b.start ? "–" : "·"} {b.session}</p>}
+          <p>{b && b.score != null
+            ? words.up + b.advancers + words.down + b.decliners + words.flat + b.unchanged
+            : basket?.demo ? words.demo + words.unavailable : daily ? words.noBasket : words.noHistory}</p>
+          {b && <b>{b.valid === b.requested ? words.covered : words.partial} {b.valid}/{b.requested}</b>}
+        </div>
+        <small>{daily ? words.basketSource : words.windowSource}</small>
+        <details><summary>{words.method}</summary><p>{words.formula}</p></details>
+      </section>}
       <section className="panel sentiment-hero">
         <div>
           <span className="eyebrow">{words.group}</span>
@@ -83,9 +94,9 @@ export function PsychologyClient() {
           <h2>{words.composition}</h2>
           <p>{words.weights}</p>
           {data.components.map(item => {
-            const entry = factors[item.key as keyof typeof factors];
+            const entry = words[`factor_${item.key}` as keyof typeof words];
             return entry && <div key={item.key}>
-              <span>{entry[fr ? 0 : 1]}<small>{entry[2]} · {entry[3]} %</small></span>
+              <span>{entry}<small>{words[`scope_${item.key}` as keyof typeof words]}</small></span>
               <div className="component-track"><i style={{ width: item.score + "%" }} /></div>
               <b>{metric(item.score, language)}</b>
             </div>;

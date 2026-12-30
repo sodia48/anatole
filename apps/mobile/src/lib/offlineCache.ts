@@ -21,6 +21,7 @@ export const RECONNECT_STAGES = [
 
 export function shouldDehydrateMobileQuery(query: Query): boolean {
   return query.state.status === "success"
+    && !(query.queryKey[0] === "psychology" && query.queryKey[1] === "participation")
     && PERSISTED_QUERY_SCOPES.has(String(query.queryKey[0]));
 }
 

@@ -32,20 +32,22 @@ export function useActiveReading(scope: "psychology" | "terminal") {
 
 // Client cache retention is independent of the validity of the observation.
 // Never restart this clock when a refresh fails or the screen regains focus.
-export function useUnexpiredReading<T>(value: T, active: boolean): T | undefined {
+export function useUnexpiredReading<T>(value: T, active: boolean, expiresAt?: string): T | undefined {
   const stamp = value && typeof value === "object" && "generated_at" in value && typeof value.generated_at === "string"
     ? readingInstant(value.generated_at) : NaN;
+  const deadline = expiresAt === undefined
+    ? stamp + 1_800_000 : Math.min(stamp + 90_000, readingInstant(expiresAt));
   // Expose a stable boolean snapshot of the external clock. React also checks
   // it when focus returns, even if the expiry timer was suspended in background.
   const isValid = useCallback(() => {
     const age = Date.now() - stamp;
-    return age >= -60_000 && age < 1_800_000;
-  }, [stamp]);
+    return age >= -60_000 && stamp + age < deadline;
+  }, [stamp, deadline]);
   const subscribe = useCallback((notify: () => void) => {
     if (!active || !isValid()) return () => {};
-    const left = stamp + 1_800_000 - Date.now();
+    const left = deadline - Date.now();
     const timer = setTimeout(notify, Math.max(0, left));
     return () => clearTimeout(timer);
-  }, [active, stamp, isValid]);
+  }, [active, deadline, isValid]);
   return useSyncExternalStore(subscribe, isValid, () => false) ? value : undefined;
 }

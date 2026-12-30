@@ -475,6 +475,13 @@ class CockpitService:
             self._composite_cached_at = monotonic()
             return snapshot
 
+    def peek_composite(self) -> tuple[CockpitSnapshot, float] | None:
+        """Current in-process snapshot and remaining TTL. Never schedule a refresh."""
+        age = monotonic() - self._composite_cached_at
+        if self._composite_cached is not None and 0 <= age < self.composite_cache_ttl_seconds:
+            return self._composite_cached, self.composite_cache_ttl_seconds - age
+        return None
+
     async def get_composite(self) -> CockpitSnapshot:
         now = monotonic()
         if (

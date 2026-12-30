@@ -239,6 +239,15 @@ function awaitWithoutCancellingSharedRequest<T>(
   });
 }
 
+const psychologyPath = "/api/v1/discovery/psychology";
+const terminalPath = "/api/v1/analysis/terminal";
+const contextPath = "/api/v1/canada/market-context";
+const participationPath = psychologyPath + "/participation";
+
+export const getParticipation = (signal: AbortSignal) =>
+  apiRequest<import("@anatole/shared").BasketResponse>(participationPath, {}, signal, 5000)
+    .then(value => "disabled" in value ? null : value);
+
 async function apiNetworkRequest<T>(
   path: string,
   init: RequestInit,
@@ -246,7 +255,7 @@ async function apiNetworkRequest<T>(
   timeoutMs: number,
   idempotent: boolean,
 ): Promise<ApiNetworkResult<T>> {
-  const marketContext = path === "/api/v1/canada/market-context" || path.startsWith("/api/v1/canada/market-context?");
+  const strict = path === participationPath || path === contextPath || path.startsWith(contextPath + "?");
   const response = await resilientFetch(`${apiBaseUrl()}${path}`, {
     ...init,
     cache: "no-store",
@@ -258,7 +267,7 @@ async function apiNetworkRequest<T>(
     signal,
     timeoutMs,
     idempotent,
-    ...(marketContext || path === "/api/v1/discovery/psychology" || path === "/api/v1/analysis/terminal"
+    ...(strict || path === psychologyPath || path === terminalPath
       ? { allowStale: false, retries: 0 } : {}),
   });
 
@@ -267,7 +276,7 @@ async function apiNetworkRequest<T>(
   }
 
   const stale = response.headers.get("X-Anatole-Stale") === "true";
-  if (marketContext && stale) throw new Error("Stale market context");
+  if (strict && stale) throw new Error("Stale market context");
   const payload = await response.json();
   const value =
     stale &&
@@ -534,14 +543,14 @@ export async function getEarningsCalendarSnapshot(
 }
 
 const contextFor = (lang: string) => (signal: AbortSignal) =>
-  apiRequest<import("@anatole/shared").CanadaMarketContext>("/api/v1/canada/market-context?lang=" + lang, {}, signal, 5000);
+  apiRequest<import("@anatole/shared").CanadaMarketContext>(contextPath + "?lang=" + lang, {}, signal, 5000);
 export const getCanadaContext = { fr: contextFor("fr"), en: contextFor("en") };
 
 export function getPsychologySnapshot(
   signal?: AbortSignal,
 ): Promise<PsychologySnapshot> {
   return apiRequest<PsychologySnapshot>(
-    "/api/v1/discovery/psychology",
+    psychologyPath,
     {},
     signal,
     10_000,
@@ -839,7 +848,7 @@ export function getTerminalSnapshot(
   signal?: AbortSignal,
 ): Promise<unknown> {
   return apiRequest<unknown>(
-    "/api/v1/analysis/terminal",
+    terminalPath,
     {},
     signal,
     60_000,

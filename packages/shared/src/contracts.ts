@@ -1,3 +1,23 @@
+/** Equal-count participation of the current basket, never an index or forecast. */
+export type BasketWindow = {
+  start: string | null;
+  session: string;
+  closed: boolean;
+  valid: number;
+  requested: number;
+} & ({ score: null } | { score: number; advancers: number; decliners: number; unchanged: number });
+
+export type BasketParticipation = {
+  generated_at: string;
+  expires_at: string;
+  refresh_after_seconds: number;
+  demo: boolean;
+  four_weeks: BasketWindow | null;
+  day: BasketWindow | null;
+};
+
+export type BasketResponse = { disabled: true } | BasketParticipation;
+
 export type CanadaMarketContext = {
   generated_at: string;
   refresh_after_seconds: number;

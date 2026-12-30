@@ -60,11 +60,61 @@ function CanadianEconomy({ active }: { active: boolean }) {
   </View>;
 }
 
+function Basket({ value, loading }: { value?: import("@anatole/shared").BasketParticipation; loading: boolean }) {
+  const { language, pick } = useLocale();
+  const [open, setOpen] = useState(false);
+  const [daily, setDaily] = useState(false);
+  const b = value?.demo === false ? (daily ? value.day : value.four_weeks) : null;
+  return <View style={styles.notice} testID="anatole-basket">
+    <Text accessibilityRole="header" style={styles.kpiValue}>
+      {pick("Participation haussière · panier Anatole", "Bullish participation · Anatole basket")}
+    </Text>
+    <View style={styles.periods}>
+      {[false, true].map(day => <Pressable key={+day} accessibilityRole="button"
+        accessibilityState={{ selected: daily === day }} onPress={() => setDaily(day)}
+        style={[styles.economy, daily === day && styles.selectedPeriod]}>
+        <Text style={styles.componentScore}>{day ? pick("1 jour", "1 day") : pick("4 semaines · 20 séances", "4 weeks · 20 sessions")}</Text>
+      </Pressable>)}
+    </View>
+    <Text style={styles.componentScore} accessibilityLiveRegion="polite">
+      {b?.score != null ? readingValue(b.score, language) : loading ? "…" : pick("N/D", "N/A")} / 100
+    </Text>
+    {b && <Text style={styles.body}>
+      {b.start ? sessionLabel(b.start, language) + " – " : (b.closed
+        ? pick("Dernière séance terminée", "Last completed session") : pick("Séance en cours", "Open session")) + " · "}{sessionLabel(b.session, language)}
+    </Text>}
+    {b?.score != null ? <Text style={styles.body}>
+      {pick("Hausses", "Up")} {b.advancers} · {pick("Baisses", "Down")} {b.decliners} · {pick("Stables", "Flat")} {b.unchanged}
+    </Text> : !loading && <Text style={styles.body}>{value?.demo ? pick("Démonstration sans score", "Demo without score")
+      : daily ? pick("Relevé récent et suffisant indisponible", "No recent reading with sufficient coverage")
+        : pick("Historique ajusté vérifié insuffisant", "Insufficient verified adjusted history")}</Text>}
+    {b && <Text style={styles.body}>
+      {b.valid === b.requested ? pick("Couverture", "Coverage") : pick("Couverture partielle", "Partial coverage")} {b.valid}/{b.requested}
+    </Text>}
+    <Text style={styles.source}>{daily
+      ? pick("Cockpit · panier indicatif issu de XIC · cours Yahoo différés", "Cockpit · indicative basket based on XIC · delayed Yahoo quotes")
+      : pick("Cockpit · panier actuel issu de XIC · 21 clôtures comparables en CAD requises", "Cockpit · current XIC-based basket · requires 21 comparable CAD closes")}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={styles.economy}>
+      <Text style={styles.componentScore}>{pick("Comment lire ce score ?", "How to read this score")}</Text>
+    </Pressable>
+    {open && <Text style={styles.body}>{pick(
+      "100 × (hausses + ½ des titres stables) ÷ titres valides sur la même période. Sur 20 séances, la dernière clôture complète est comparée à celle de 20 séances plus tôt pour le panier actuel. Stables à ±0,001 %. Couverture minimale de 95 %, sans les titres absents. Repère distinct du S&P/TSX Composite officiel et du TSX 60, sans prévision.",
+      "100 × (advances + ½ of flat stocks) ÷ valid stocks over the same period. The 20-session view compares the latest completed close with the close 20 sessions earlier for the current basket. Flat within ±0.001%. At least 95% coverage, excluding missing stocks. Separate from the official S&P/TSX Composite and the TSX 60. Not a forecast.",
+    )}</Text>}
+  </View>;
+}
+
 export function PsychologyScreen() {
   const [economy, setEconomy] = useState(false);
   useMobileTheme();
   const { language, pick } = useLocale();
   const active = useActiveReading("psychology");
+  const basket = useQuery({
+    queryKey: ["psychology", "participation"], queryFn: ({ signal }) => marketApi.participation(signal),
+    enabled: active, subscribed: active, retry: false, staleTime: 0, gcTime: 0,
+    refetchInterval: ({ state }) => active && state.data !== null ? 30_000 : false, refetchIntervalInBackground: false,
+  });
+  const participation = useUnexpiredReading(basket.data ?? undefined, active, basket.data?.expires_at ?? "");
   const query = useQuery({
     queryKey: ["psychology"], queryFn: ({ signal }) => marketApi.psychology(signal),
     enabled: active, subscribed: active, retry: false, staleTime: 45_000,
@@ -72,11 +122,16 @@ export function PsychologyScreen() {
       ? Math.max(45, state.data?.refresh_after_seconds ?? 45) * 1000 : false,
     refetchIntervalInBackground: false,
   });
-  const refresh = () => { if (active) void query.refetch({ cancelRefetch: false }); };
+  const refresh = () => {
+    if (!active) return;
+    if (basket.data !== null) void basket.refetch({ cancelRefetch: false });
+    void query.refetch({ cancelRefetch: false });
+  };
   const snapshot = useUnexpiredReading(query.data, active);
   const components = useMemo(() => snapshot ? [...new Map(snapshot.components.map((item) => [item.key, item])).values()] : [], [snapshot]);
   const header = <View style={styles.header}>
     <ReadingTabs active="psychology" />
+    {basket.data !== null && (basket.isError || basket.data) && <Basket value={basket.isError ? undefined : participation} loading={basket.isLoading} />}
     <ScreenHeader eyebrow={pick("PSYCHOLOGIE DU MARCHÉ", "MARKET PSYCHOLOGY")} title={pick("INDICE ANATOLE CANADA", "ANATOLE CANADA INDEX")} subtitle={pick("Tendance du S&P/TSX Composite et participation des titres du TSX 60.", "S&P/TSX Composite trend and TSX 60 participation.")} />
     {snapshot ? <View testID="psychology-freshness">
       {snapshot.source?.startsWith("DEMO") ? <Text style={styles.stale}>{pick("Démonstration", "Demo")}</Text> : null}
@@ -105,6 +160,8 @@ export function PsychologyScreen() {
 }
 
 const styles = createThemedStyles((colors) => ({
+  periods: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+  selectedPeriod: { borderBottomWidth: 2, borderBottomColor: colors.cyan },
   economy: { minHeight: 48, paddingVertical: spacing.sm, justifyContent: "center", gap: spacing.xs },
   safe: { flex: 1, backgroundColor: colors.background }, content: { padding: spacing.lg, paddingBottom: 100, gap: spacing.md }, header: { gap: spacing.md }, overview: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.lg, backgroundColor: colors.surface }, gauge: { width: 132, height: 132, alignItems: "center", justifyContent: "center" }, gaugeCopy: { position: "absolute", width: 94, alignItems: "center" }, gaugeScore: { ...typography.title, color: colors.text }, gaugeLabel: { ...typography.caption, color: colors.primary, textAlign: "center", fontWeight: "800" }, scale: { minWidth: 110, flex: 1, gap: spacing.xs }, scaleText: { ...typography.caption, color: colors.textMuted }, kpis: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }, kpi: { minWidth: "46%", flexGrow: 1, gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, backgroundColor: colors.surfaceRaised }, kpiValue: { ...typography.section, color: colors.text }, kpiLabel: { ...typography.caption, color: colors.textMuted }, stale: { ...typography.caption, color: colors.warning, padding: spacing.sm, borderWidth: 1, borderColor: colors.warning, borderRadius: radius.sm }, heading: { ...typography.section, color: colors.primary, letterSpacing: 1 }, source: { ...typography.caption, color: colors.textSubtle }, component: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, componentTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }, componentTitle: { flex: 1, ...typography.section, color: colors.text }, componentScore: { ...typography.label, color: colors.primary }, track: { height: 8, overflow: "hidden", borderRadius: radius.pill, backgroundColor: colors.surfaceRaised }, fill: { height: "100%", backgroundColor: colors.cyan }, body: { ...typography.body, color: colors.textMuted }, notice: { padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface },
 }));

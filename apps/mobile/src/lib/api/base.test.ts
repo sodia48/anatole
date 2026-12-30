@@ -25,6 +25,25 @@ describe("mobile API client", () => {
     }
   });
 
+  it("requests the basket once per action and rejects stale transport", async () => {
+    globalThis.fetch = jest.fn()
+      .mockResolvedValueOnce(new Response('{"day":{"score":0},"four_weeks":{"score":null}}'))
+      .mockResolvedValueOnce(new Response('{"disabled":true}'))
+      .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+      .mockResolvedValueOnce(new Response("{}", { headers: { "X-Anatole-Stale": "true" } }));
+    await expect(marketApi.participation()).resolves.toEqual({ day: { score: 0 }, four_weeks: { score: null } });
+    await expect(marketApi.participation()).resolves.toBeNull();
+    await expect(marketApi.participation()).rejects.toMatchObject({ status: 503 });
+    await expect(marketApi.participation()).rejects.toThrow("Cached fallback");
+    const calls = jest.mocked(globalThis.fetch).mock.calls;
+    expect(calls).toHaveLength(4);
+    for (const [url, init] of calls) {
+      expect(String(url).endsWith("/api/v1/discovery/psychology/participation")).toBe(true);
+      expect(init?.cache).toBe("no-store");
+      expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+    }
+  });
+
   it("rejects a proxy fallback before evaluating thresholds", async () => {
     globalThis.fetch = jest.fn().mockResolvedValue(new Response("{}", { headers: { "X-Anatole-Stale": "true" } }));
     await expect(apiRequest("/api/v1/workspace/alerts/evaluate", { rejectStale: true })).rejects.toThrow("Cached fallback");

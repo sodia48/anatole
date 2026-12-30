@@ -161,6 +161,14 @@ class TSXCompositeUniverseService:
             as_of,
         )
 
+    def peek_tickers(self) -> tuple[list[str], float] | None:
+        """Do not accept the stale-on-error basket or trigger a holdings load."""
+        if self._cache is not None:
+            age = monotonic() - self._cache[0]
+            if 0 <= age < self.cache_ttl_seconds:
+                return [row.ticker for row in self._cache[1]], self.cache_ttl_seconds - age
+        return None
+
     async def get_constituents(self) -> list[CompositeConstituent]:
         now = monotonic()
         if (

@@ -1,4 +1,4 @@
-import { act, render, userEvent } from "@testing-library/react-native";
+import { act, render, userEvent, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { AppState } from "react-native";
 
@@ -86,7 +86,8 @@ describe("mobile market psychology", () => {
     expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(router.navigate).toHaveBeenCalledWith({ pathname: "/terminal", params: { view: "radar" } });
     expect(router.push).not.toHaveBeenCalled();
-    for (const [options] of mockUseQuery.mock.calls) expect(options.queryKey).toEqual(["psychology"]);
+    expect(mockUseQuery.mock.calls.map(([options]) => options.queryKey))
+      .toEqual([["psychology", "participation"], ["psychology"]]);
     await view.unmount();
   });
 
@@ -119,6 +120,87 @@ describe("mobile market psychology", () => {
     await user.press(view.getByRole("button", { name: heading }));
     expect(view.queryByText(/Canada 2Y/)).toBeNull();
     await view.unmount();
+  });
+
+  it.each(["fr", "en"] as const)("shows a separate synthetic basket and its scope (%s)", async language => {
+    mockLanguage = language;
+    const fr = language === "fr";
+    const reading = {
+      demo: false, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 89_000).toISOString(),
+      four_weeks: { start: "2026-11-27", session: "2026-12-29", closed: true, valid: 204, requested: 206,
+        advancers: 120, decliners: 80, unchanged: 4, score: 12200 / 204 },
+      day: { start: null, session: "2026-12-29", closed: true, valid: 204, requested: 206,
+        advancers: 0, decliners: 0, unchanged: 204, score: 50 },
+    };
+    let failed = false;
+    mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"
+      ? { ...queryResult(), data: reading, isError: failed }
+      : { ...queryResult(), data: undefined, isError: true });
+    const view = await render(<PsychologyScreen />);
+    const card = view.getByTestId("anatole-basket");
+    expect(within(card).getByText(fr ? "59,8 / 100" : "59.8 / 100")).toBeTruthy();
+    expect(within(card).getByText(fr ? "Couverture partielle 204/206" : "Partial coverage 204/206")).toBeTruthy();
+    expect(within(card).getByText("2026-11-27 – 2026-12-29")).toBeTruthy();
+    await userEvent.setup().press(view.getByRole("button", { name: fr ? "1 jour" : "1 day" }));
+    expect(within(card).getByText("50 / 100")).toBeTruthy();
+    expect(within(card).getByText(fr ? "Dernière séance terminée · 2026-12-29" : "Last completed session · 2026-12-29")).toBeTruthy();
+    await userEvent.setup().press(view.getByRole("button", { name: fr ? /4 semaines/ : /4 weeks/ }));
+    expect(view.queryByTestId("psychology-gauge")).toBeNull();
+    await userEvent.setup().press(view.getByRole("button", { name: fr ? /Comment lire/ : /How to read/ }));
+    expect(card).toHaveTextContent(/95.*TSX 60/);
+    Object.assign(reading.four_weeks, { score: 0, advancers: 0, decliners: 204, unchanged: 0 });
+    await view.rerender(<PsychologyScreen />);
+    expect(within(card).getByText("0 / 100")).toBeTruthy();
+    Object.assign(reading.four_weeks, { score: null, valid: 0 });
+    await view.rerender(<PsychologyScreen />);
+    expect(card).toHaveTextContent(fr ? /Historique ajusté/ : /Insufficient verified/);
+    expect(within(card).getByText(fr ? "Couverture partielle 0/206" : "Partial coverage 0/206")).toBeTruthy();
+    expect(within(card).getByText(fr ? "N/D / 100" : "N/A / 100")).toBeTruthy();
+    failed = true;
+    await view.rerender(<PsychologyScreen />);
+    expect(within(card).getByText(fr ? "N/D / 100" : "N/A / 100")).toBeTruthy();
+    expect(within(card).queryByText(/204.206/)).toBeNull();
+    await view.unmount();
+  });
+
+  it("does not expose the panel when disabled", async () => {
+    mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"
+      ? { ...queryResult(), data: null } : queryResult());
+    const view = await render(<PsychologyScreen />);
+    expect(view.queryByTestId("anatole-basket")).toBeNull();
+    expect(view.getByTestId("psychology-gauge")).toBeTruthy();
+    await view.unmount();
+  });
+
+  it.each([false, true])("expires a short-lived basket without the index expiring (background=%s)", async background => {
+    jest.useFakeTimers();
+    try {
+      const reading = {
+        demo: false, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 1200).toISOString(),
+        four_weeks: { start: "2026-11-27", session: "2026-12-29", closed: true, valid: 200, requested: 200,
+          advancers: 0, decliners: 0, unchanged: 200, score: 50 },
+      };
+      mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"
+        ? { ...queryResult(), data: reading } : queryResult());
+      const view = await render(<PsychologyScreen />);
+      await act(async () => { appStateHandler?.("active"); });
+      expect(mockUseQuery.mock.calls.at(-2)?.[0]).toMatchObject({
+        queryKey: ["psychology", "participation"], enabled: true, retry: false,
+      });
+      const interval = mockUseQuery.mock.calls.at(-2)?.[0].refetchInterval;
+      expect(interval({ state: { data: reading } })).toBe(30_000);
+      expect(interval({ state: { data: null } })).toBe(false);
+      await act(async () => { jest.advanceTimersByTime(1199); });
+      expect(within(view.getByTestId("anatole-basket")).getByText("50 / 100")).toBeTruthy();
+      if (background) await act(async () => { appStateHandler?.("background"); });
+      await act(async () => { jest.advanceTimersByTime(1); });
+      if (background) await act(async () => { appStateHandler?.("active"); });
+      expect(within(view.getByTestId("anatole-basket")).getByText("N/D / 100")).toBeTruthy();
+      expect(view.getByTestId("psychology-gauge")).toBeTruthy();
+      await view.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("renders deterministic English UI while keeping the backend index semantics", async () => {

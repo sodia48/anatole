@@ -62,7 +62,8 @@ describe("critical native screens", () => {
     await markets.unmount();
     mockObservedQueries.splice(0);
     const psychology = await render(<PsychologyScreen />);
-    expect(mockObservedQueries.map(({ queryKey }) => queryKey[0])).toEqual(["psychology"]);
+    expect(mockObservedQueries.map(({ queryKey }) => queryKey))
+      .toEqual([["psychology", "participation"], ["psychology"]]);
     await psychology.unmount();
   });
 

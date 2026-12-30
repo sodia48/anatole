@@ -43,6 +43,7 @@ it("persists only successful queries in an allowed scope", () => {
     queryFn: async () => ({ items: [] }),
   });
   client.setQueryData(["portfolio"], { total_market_value: 100 });
+  client.setQueryData(["psychology", "participation"], { score: 0 });
   client.setQueryData(["private-scope"], { secret: true });
 
   const snapshot = dehydrate(client, { shouldDehydrateQuery: shouldDehydrateMobileQuery });

@@ -15,6 +15,7 @@ from app.services.earnings_calendar import earnings_calendar_service
 from app.services.etf import etf_service
 from app.services.news import news_service
 from app.services.news_brief import news_brief_service
+from app.services.participation import Disabled, Participation, participation
 from app.services.psychology import psychology_service
 from app.services.screener import screener_service
 
@@ -104,3 +105,13 @@ async def psychology(response: Response) -> PsychologySnapshot:
             detail="Psychologie du marché temporairement indisponible.",
             headers={"Cache-Control": "no-store"},
         ) from error
+
+
+@router.get("/psychology/participation")
+async def basket_participation(response: Response) -> Participation | Disabled:
+    response.headers["Cache-Control"] = "no-store"
+    value = participation()
+    if value is None:
+        raise HTTPException(status_code=503, detail="Basket participation unavailable.",
+                            headers={"Cache-Control": "no-store"})
+    return value

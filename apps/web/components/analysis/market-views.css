@@ -9,6 +9,13 @@
 .sentiment-view h1 {font-size:clamp(23px,3.4vw,36px); line-height:1.15; margin:8px 0 16px}
 .sentiment-view h2 {font-size:19px}
 .sentiment-view p, .sentiment-view small {color:var(--text-secondary); font-size:14px; line-height:1.4}
+.participation>div:first-of-type {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.participation>div:first-of-type button {min-height:44px;padding:6px 10px;color:inherit;background:none;border:1px solid var(--border);border-radius:10px}
+.participation>div:first-of-type button[aria-pressed=true] {border-color:currentColor;font-weight:700;background:rgba(23,166,149,.14)}
+.participation strong {font-size:clamp(32px,4vw,48px);letter-spacing:-.03em}
+.participation small {display:block;margin-top:8px}
+.participation summary {cursor:pointer;min-height:44px;padding:12px 0;font-weight:650}
+.participation p {margin:6px 0}
 .sentiment-hero {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; background-image:linear-gradient(105deg,transparent 25%,rgba(23,166,149,.1))}
 .sentiment-value strong {font-size:clamp(46px,7vw,72px); line-height:1; letter-spacing:-.04em}
 .sentiment-value b {display:block; margin-top:8px; font-size:18px}
