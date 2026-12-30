@@ -190,9 +190,14 @@ for (const language of ["fr","en"]) {
       const destination=await link.getAttribute("href");
       expect(destination).toMatch(/meeting=\d{4}-\d{2}-\d{2}#ratewatch$/);
       await link.press("Enter");
-      await expect(page.locator(".rw-dates [aria-current=date]")).toHaveAttribute("href", destination!);
+      const current = page.locator("main #ratewatch");
+      await expect(current.locator(".rw-dates [aria-current=date]")).toHaveAttribute("href", destination!);
       await page.waitForLoadState("load");
-      await page.locator(".rw-open").click();
+      // React may still hold a hidden streaming copy outside main.
+      const openLinks = page.locator(".rw-open");
+      await expect(openLinks.filter({ visible: true })).toHaveCount(1);
+      await expect(openLinks.and(page.getByRole("link"))).toHaveCount(1);
+      await current.locator(".rw-open").and(page.getByRole("link")).click();
       await expect(page).toHaveURL(/detail=1#rw-more$/);
       await expect(page.locator("#rw-more td").first()).toHaveCSS("font-size","14px");
       expect(await page.locator("#rw-more tr > :first-child").evaluateAll(cells =>
