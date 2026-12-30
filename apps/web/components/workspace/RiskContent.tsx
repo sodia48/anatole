@@ -32,6 +32,55 @@ export function RiskContent() {
       <span className="rl-action">{t("Explorer", "Explore")}</span>
     </summary>
     <div className="rl-body">
+      <details className="rl-boot" data-state="none">
+        <summary>Bootstrap · {t("CSV indépendant", "Independent CSV")}
+          <small>{t("Calcul local sans envoi ni sauvegarde. Fermer le volet efface le fichier sélectionné.", "Calculated here without uploading or saving. Closing the panel clears the file selection.")}</small>
+        </summary>
+        <p>{t("Série de rendements totaux quotidiens fournie par vous, non vérifiée et distincte de vos positions.", "Your own unverified daily total returns, separate from your positions.")}</p>
+        <label>{t("Choisir un CSV (64 Kio max.)", "Choose CSV (64 KiB max.)")}
+          <input type="file" accept=".csv" data-b="file" autoComplete="off" />
+        </label>
+        <small>{t("En-tête", "Header")} <code>date,return_pct</code> · <code>2025-07-03,1.00</code> = 1 %.
+          {" "}{t("60 à 1 260 dates uniques croissantes, du lundi au vendredi, avant aujourd’hui à Toronto. Rendement supérieur à −100 %.", "60 to 1,260 unique ascending dates, Monday through Friday, before today in Toronto. Return above −100%.")}</small>
+        <div className="rl-fields">
+          <label>{t("Devise unique du fichier et des montants", "File and cash currency")}<select data-b="unit">{["CAD","USD","EUR","GBP"].map(c=><option key={c}>{c}</option>)}</select></label>
+          <label>{t("Capital initial", "Starting capital")}<input type="number" data-b="capital" autoComplete="off" step="any" /></label>
+          <label>{t("Croissance nette visée (%)", "Net growth goal (%)")}<input type="number" data-b="goalPct" defaultValue="0" autoComplete="off" step="any" /></label>
+          <label>{t("Retrait unique à la fin", "One final withdrawal")}<input type="number" data-b="draw" min="0" defaultValue="0" autoComplete="off" step="any" /></label>
+          <label>{t("Séances", "Trading days")}<select data-b="days">{[1,10,63,252].map(d=><option key={d}>{d}</option>)}</select></label>
+          <label>{t("Confiance VaR (%)", "VaR confidence (%)")}<select data-b="confidence"><option>95</option><option>99</option></select></label>
+        </div>
+        <p>{t("Minimum de rendements requis", "Minimum required returns")} · <b data-b="min"/></p>
+        <div hidden data-b="sample">
+          <p>{t("Observations et période", "Observations and period")} · <b data-b="dates"/></p>
+          <p>{t("Intervalles à vérifier / maximum en jours", "Intervals to check / longest in days")} · <b data-b="gaps"/></p>
+          <small>{t("Plus d’un jour entre les dates, ou plus de trois après un vendredi. Vérifiez les congés de votre bourse. Aucun calendrier déduit, aucun jour ajouté.", "More than one day between dates, or more than three after Friday. Check exchange holidays. No calendar inferred or days filled.")}</small>
+        </div>
+        <label><input type="checkbox" disabled data-b="rights"/>{t("Je peux utiliser ces données. Les rendements tiennent compte des dividendes, des fractionnements et des flux, dans la devise choisie, sans conversion.", "I have permission to use this data. Returns account for dividends, splits and cash flows in the selected currency, without conversion.")}</label>
+        <label><input type="checkbox" disabled data-b="complete"/>{t("J’ai vérifié les intervalles. Chaque ligne couvre une séance complète et aucune séance ne manque.", "I checked the intervals. Each row covers one full session and none are missing.")}</label>
+        <div className="rl-actions">
+          <button type="button" data-b="calculate" disabled>{t("Calculer", "Calculate")}</button>
+          <button type="button" data-b="clear">{t("Retirer le fichier", "Clear file")}</button>
+        </div>
+        <div className="rl-report" role="status">
+          <p data-msg="none">{t("N/D · Sélectionnez votre série.", "N/A · Select your series.")}</p>
+          <p data-msg="reading">{t("Lecture en cours…", "Reading…")}</p>
+          <p data-msg="file">{t("N/D · Vérifiez le format, la taille, les dates et les rendements du CSV.", "N/A · Check CSV format, size, dates and returns.")}</p>
+          <p data-msg="short">{t("N/D · Historique insuffisant pour cette configuration.", "N/A · Too few returns for these settings.")}</p>
+          <p data-msg="ready">{t("Confirmez les données et lancez le calcul.", "Confirm the data and calculate.")}</p>
+          <p data-msg="invalid">{t("N/D · Capital positif et retrait non négatif requis. Vérifiez les montants et les limites numériques.", "N/A · Positive capital and nonnegative draw required. Check inputs and numeric limits.")}</p>
+          <div data-msg="done">
+            <div className="rl-values">
+              <div>{t("Seuil de rendement", "Return threshold")}<b data-b="goal"/></div>
+              <div>{t("Risque de manquer la cible", "Probability of missing target")}<b data-b="miss"/></div>
+              <div>{t("VaR avant retrait", "VaR before withdrawal")}<b data-b="loss"/><b data-b="cash"/></div>
+            </div>
+            <details data-b="exact"><summary>{t("Valeurs exactes dans cet ordre", "Exact values in this order")}</summary><p data-b="full"/></details>
+          </div>
+        </div>
+        <small>{t("Seuil = croissance + retrait / capital. Sur 2 000 trajectoires simulées, les rendements composés strictement sous le seuil manquent la cible. VaR signée au rang supérieur des pertes avant retrait. Une VaR négative indique un gain à ce quantile.", "Threshold = growth + draw / capital. Across 2,000 simulated paths, compounded returns strictly below the threshold miss the target. Signed VaR uses the rounded-up rank of losses before withdrawal. Negative VaR means a gain at that quantile.")}</small>
+        <small>{t("Tirages indépendants avec remise (IID), graine fixe. Les séquences de crise ne sont pas conservées et les pertes rares sont incertaines. Ce scénario ne constitue ni une prévision ni un conseil.", "Independent draws with replacement (IID), fixed seed. Crisis sequences are lost and tail losses are uncertain. This scenario is neither a forecast nor advice.")}</small>
+      </details>
       <div className="rl-options">
         {choice("mode", t("Mes positions", "My positions"), "book", true)}
         {choice("mode", t("Simulation indépendante A–D", "Independent simulation A–D"), "manual")}

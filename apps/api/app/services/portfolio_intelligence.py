@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import math
 import statistics
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from app.services.portfolio_sectors import EXCLUDED
 from app.schemas.stocks import Candle
@@ -18,7 +19,7 @@ from app.schemas.workspace import (
 
 
 MINIMUM_OBSERVATIONS = 40
-MINIMUM_COVERAGE_PERCENT = 70.0
+MINIMUM_COVERAGE_PERCENT = 70
 HORIZONS = ("1d", "1w", "1m", "3m", "ytd", "1y")
 _SESSION_COUNTS = {"1w": 5, "1m": 21, "3m": 63, "1y": 252}
 
@@ -31,28 +32,59 @@ def daily_returns(candles: list[Candle]) -> dict[int, float]:
     return output
 
 
-def period_return(candles: list[Candle], horizon: str, now: datetime) -> float | None:
+def period_return(
+    candles: list[Candle], horizon: str, now: datetime, *, ytd_day: int | None = None,
+) -> float | None:
     ordered = sorted(candles, key=lambda item: item.time)
+    if horizon == "ytd":
+        # Daily bars use UTC civil dates. The first trading day is already a return.
+        # Require the last weekday close of December; never substitute an older bar.
+        instant = now.astimezone(UTC) if now.tzinfo else now.replace(tzinfo=UTC)
+        start = datetime(instant.year, 1, 1, tzinfo=UTC)
+        anchor = start - timedelta(days=1)
+        while anchor.weekday() >= 5:
+            anchor -= timedelta(days=1)
+        day = int(anchor.timestamp()) // 86_400
+        base = [bar.close for bar in ordered if bar.time // 86_400 == day]
+        lower, upper = start.timestamp(), instant.timestamp()
+        current = [bar for bar in ordered if lower <= bar.time <= upper]
+        if len(base) != 1 or not current or not all(
+            math.isfinite(value) and value > 0 for value in (base[0], current[-1].close)
+        ):
+            return None
+        if ytd_day is not None and current[-1].time // 86_400 != ytd_day:
+            return None
+        if len(current) > 1 and current[-2].time // 86_400 == current[-1].time // 86_400:
+            return None
+        result = current[-1].close / base[0] - 1
+        return result if math.isfinite(result) else None
     if len(ordered) < 2 or ordered[-1].close <= 0:
         return None
-    if horizon == "ytd":
-        year_start = int(datetime(now.year, 1, 1, tzinfo=UTC).timestamp())
-        eligible = [item for item in ordered if item.time >= year_start]
-        if len(eligible) < 2 or eligible[0].close <= 0:
-            return None
-        return eligible[-1].close / eligible[0].close - 1
     sessions = _SESSION_COUNTS.get(horizon)
     if sessions is None or len(ordered) <= sessions or ordered[-sessions - 1].close <= 0:
         return None
     return ordered[-1].close / ordered[-sessions - 1].close - 1
 
 
-def _coverage(expected: int, available: int, available_weight: float) -> PortfolioCoverage:
+def _coverage(
+    expected: int,
+    available: list[tuple[PortfolioPositionSnapshot, float]],
+    amounts: dict[tuple[str, str], Decimal] | None,
+) -> tuple[PortfolioCoverage, bool]:
+    if amounts is None:
+        # Weight-only callers already supply percentage points.
+        percent = math.fsum(row.weight_percent for row, _ in available)
+        sufficient = percent >= MINIMUM_COVERAGE_PERCENT
+    else:
+        total = sum(amounts.values(), Decimal(0))
+        covered = sum((amounts[row.market, row.symbol] for row, _ in available), Decimal(0))
+        sufficient = total > 0 and covered * 100 >= total * MINIMUM_COVERAGE_PERCENT
+        percent = float(covered * 100 / total) if total > 0 else 0.0
     return PortfolioCoverage(
         symbols_expected=expected,
-        symbols_available=available,
-        coverage_percent=round(max(0.0, min(100.0, available_weight * 100)), 2),
-    )
+        symbols_available=len(available),
+        coverage_percent=round(max(0.0, min(100.0, percent)), 2),
+    ), sufficient
 
 
 def build_horizon_results(
@@ -60,27 +92,35 @@ def build_horizon_results(
     histories: dict[str, list[Candle]],
     now: datetime,
     benchmark_history: list[Candle] | None = None,
+    *, coverage_amounts: dict[tuple[str, str], Decimal] | None = None,
 ) -> tuple[list[PortfolioHorizonResult], list[PortfolioContributionResult]]:
     performance: list[PortfolioHorizonResult] = []
     contributions: list[PortfolioContributionResult] = []
     expected = len(positions)
+    # Use the most recent observed portfolio day, independent of the benchmark.
+    # Never carry an earlier close into today's coverage, or mix YTD end dates.
+    cutoff = (now if now.tzinfo else now.replace(tzinfo=UTC)).timestamp()
+    ytd_day = max(
+        (bar.time // 86_400 for pos in positions for bar in histories.get(pos.symbol, []) if bar.time <= cutoff),
+        default=None,
+    )
     for horizon in HORIZONS:
         values: list[tuple[PortfolioPositionSnapshot, float]] = []
         for position in positions:
-            value = position.day_change_percent / 100 if horizon == "1d" else period_return(histories.get(position.symbol, []), horizon, now)
+            value = position.day_change_percent / 100 if horizon == "1d" else period_return(
+                histories.get(position.symbol, []), horizon, now, ytd_day=ytd_day,
+            )
             if value is not None and math.isfinite(value):
                 values.append((position, value))
-        available_weight = sum((position.weight_percent / 100) for position, _ in values)
-        coverage = _coverage(expected, len(values), available_weight)
-        sufficient = coverage.coverage_percent >= MINIMUM_COVERAGE_PERCENT
-        aggregate = sum(position.weight_percent / 100 * value for position, value in values) * 100 if sufficient else None
+        coverage, sufficient = _coverage(expected, values, coverage_amounts)
+        aggregate = math.fsum(position.weight_percent * value for position, value in values) if sufficient else None
         benchmark_return = None
         if aggregate is not None and benchmark_history:
             ordered_benchmark = sorted(benchmark_history, key=lambda item: item.time)
             benchmark_return = (
                 ordered_benchmark[-1].close / ordered_benchmark[-2].close - 1
                 if horizon == "1d" and len(ordered_benchmark) >= 2 and ordered_benchmark[-2].close > 0
-                else period_return(ordered_benchmark, horizon, now)
+                else period_return(ordered_benchmark, horizon, now, ytd_day=ytd_day)
             )
         methodology = "observed_day" if horizon == "1d" else "current_positions_reconstructed"
         portfolio_percent = round(aggregate, 2) if aggregate is not None else None
@@ -89,8 +129,8 @@ def build_horizon_results(
             horizon=horizon,
             return_percent=portfolio_percent,
             benchmark_return_percent=benchmark_percent,
-            excess_return_percent=round(portfolio_percent - benchmark_percent, 2)
-            if portfolio_percent is not None and benchmark_percent is not None else None,
+            excess_return_percent=round(aggregate - benchmark_return * 100, 2)
+            if aggregate is not None and benchmark_return is not None else None,
             coverage=coverage,
             methodology=methodology,
         ))
@@ -99,7 +139,7 @@ def build_horizon_results(
                 symbol=position.symbol,
                 contribution_percent=round(position.weight_percent / 100 * value * 100, 2),
                 security_return_percent=round(value * 100, 2),
-                current_weight_percent=position.weight_percent,
+                current_weight_percent=round(position.weight_percent, 2),
             )
             for position, value in values
         ] if sufficient else []
@@ -182,6 +222,7 @@ def build_stress_tests(
     positions: list[PortfolioPositionSnapshot],
     histories: dict[str, list[Candle]],
     canada_10y: list[tuple[int, float]],
+    *, coverage_amounts: dict[tuple[str, str], Decimal] | None = None,
 ) -> list[PortfolioStressTest]:
     factors = {
         "tsx": ("TSX -5 %", -0.05, "percent", daily_returns(histories.get("^GSPTSE", []))),
@@ -202,9 +243,8 @@ def build_stress_tests(
             sensitivity, _ = factor_sensitivity(security_returns[position.symbol], factor)
             if sensitivity is not None:
                 estimates.append((position, sensitivity))
-        available_weight = sum(position.weight_percent / 100 for position, _ in estimates)
-        coverage = _coverage(len(positions), len(estimates), available_weight)
-        estimate = sum(position.weight_percent / 100 * sensitivity * shock for position, sensitivity in estimates) * 100 if coverage.coverage_percent >= MINIMUM_COVERAGE_PERCENT else None
+        coverage, sufficient = _coverage(len(positions), estimates, coverage_amounts)
+        estimate = sum(position.weight_percent / 100 * sensitivity * shock for position, sensitivity in estimates) * 100 if sufficient else None
         output.append(PortfolioStressTest(
             key=key,
             label=label,

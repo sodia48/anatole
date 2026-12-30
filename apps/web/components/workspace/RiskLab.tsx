@@ -1,5 +1,7 @@
 import "./RiskLab.css";
-import { useEffect, useRef, type ReactNode } from "react";
+import { mountBootstrap } from "./risk-bootstrap.mjs";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useAccount } from "@/components/providers/AccountProvider";
 import { leaders, measure } from "./risk-math.mjs";
 import type { PortfolioSnapshot } from "@/lib/types";
 import { usePageCopy } from "./PageCopy";
@@ -11,6 +13,14 @@ export function RiskLab({ children, snapshot, language, excluded }: {
   excluded: boolean;
 }) {
   const root = useRef<HTMLDetailsElement>(null);
+  const { user, hydrated, syncState } = useAccount();
+  const connecting = !hydrated || syncState === "connecting";
+  // Clear the previous CSV before paint without resetting the rest of the lab.
+  useLayoutEffect(() => {
+    const panel = root.current!.querySelector<HTMLDetailsElement>(".rl-boot")!;
+    panel.inert = connecting;
+    if (!connecting) return mountBootstrap(panel, language);
+  }, [language, user?.id, connecting]);
   const copy = usePageCopy("RiskLabels", language);
   const sectors: Record<string,string> = usePageCopy("PortfolioSectors", language);
   useEffect(() => {
@@ -81,7 +91,8 @@ export function RiskLab({ children, snapshot, language, excluded }: {
       previous = unit.value = "CAD";
       update();
     }
-    function update() {
+    function update(event?: Event) {
+      if (event?.target instanceof Element && event.target.closest(".rl-boot")) return;
       const manual = radio("mode")==="manual";
       el.dataset.mode = manual ? "manual" : "book";
       el.dataset.available = String(ready);
