@@ -53,15 +53,11 @@ const HOLDINGS_PER_PAGE = 100;
 type HoldingSort = "weight" | "value" | "shares" | "percent";
 type HoldingFilter = "all" | InstitutionHoldingStatus;
 
-const STATUS_ORDER: InstitutionHoldingStatus[] = [
-  "new",
-  "increased",
-  "reduced",
-  "closed",
-  "unchanged",
-];
+const movements = ["new","increased","reduced","closed"] as const;
+const STATUS_ORDER: InstitutionHoldingStatus[] = [...movements,"unchanged"];
 
-import {formatMoney,formatNumber,formatSigned,formatPercent} from "./Amount";
+import {changeTone} from "./display";
+import {amount,formatMoney,formatNumber,formatSigned,formatPercent} from "./Amount";
 
 function options(items:string[][]) {
   return items.map(([value,label])=><option key={value} value={value}>{label}</option>);
@@ -235,9 +231,9 @@ function InstitutionRows({
                 <td data-label={tr.text13Fvalue}><strong>{formatMoney(institution.total_13f_value, locale)}</strong></td>
                 <td data-label={tr.valuechange}>{institution.comparison_available && institution.previous_total_13f_value != null ? formatPercent(institution.previous_total_13f_value === 0 ? null : (institution.total_13f_value / institution.previous_total_13f_value - 1) * 100, locale) : "—"}</td>
                 <td data-label={tr.holdings}>{formatNumber(institution.holdings_count, locale)}</td>
-                {(["new","increased","reduced","closed"] as const).map((status,i)=>
-                  <td key={status} data-label={tr[status]} className={i<2?styles.positive:styles.negative}>
-                    {formatNumber(institution[`${status}_positions_count`], locale)}
+                {movements.map((status,i)=>
+                  <td key={status} data-label={tr[status]} className={institution.comparison_available ? i<2?styles.positive:styles.negative : undefined}>
+                    {institution.comparison_available ? formatNumber(institution[`${status}_positions_count`], locale) : "—"}
                   </td>)}
                 <td data-label={tr.period}>{formatDate(institution.report_period, locale)}</td>
                 <td data-label={tr.filedon}>{formatDate(institution.filed_at, locale)}</td>
@@ -270,7 +266,7 @@ function Radar({
     <aside className={styles.radar}>
       <span className={styles.eyebrow}>{tr.gLOBALRADAR}</span>
       <h2>{tr.reportedchanges}</h2>
-      <p className={styles.radarContext}>{quarterLabel(snapshot.report_period, language)} · {tr.comparedwith} {quarterLabel(snapshot.previous_report_period, language)} · {snapshot.institutions_comparable ?? 0}/{snapshot.institutions_reporting ?? snapshot.institutions.length} {tr.comparablemanagers} · {tr.mixed}</p>
+      <p className={styles.radarContext}>{quarterLabel(snapshot.report_period, language)} · {tr.comparedwith} {quarterLabel(snapshot.previous_report_period, language)} · {snapshot.institutions_comparable ?? "—"}/{snapshot.institutions_reporting ?? snapshot.institutions.length} {tr.comparablemanagers} · {tr.mixed}</p>
       <div className={styles.tabList} role="tablist" aria-label={tr.radarcategory}>
         {(Object.keys(tabLabels) as RadarTab[]).map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
@@ -536,7 +532,7 @@ export function InstitutionsClient({ initialSecurity = "" }: { initialSecurity?:
         <div>
           <span className={styles.eyebrow}>INSTITUTIONS · SEC EDGAR</span>
           <h1>{tr.institutionalintellige}</h1>
-          <p>{snapshot.period_status === "published_edgar" ? tr.latestvalidatedquarter : tr.latestcompletequarter} : <strong>{quarterLabel(snapshot.report_period, language)}</strong> · {snapshot.period_status === "published_dataset" ? tr.publishedSECquarterlyd : snapshot.period_status === "published_edgar" ? tr.verifiedEDGARfilings : tr.coveragetoverify}</p>
+          <p>{snapshot.period_status === "published_edgar" ? tr.latestvalidatedquarter : snapshot.period_status === "published_dataset" ? tr.latestcompletequarter : tr.period} : <strong>{quarterLabel(snapshot.report_period, language)}</strong> · {snapshot.period_status === "published_dataset" ? tr.publishedSECquarterlyd : snapshot.period_status === "published_edgar" ? tr.verifiedEDGARfilings : tr.coveragetoverify}</p>
           {snapshot.period_status === "published_edgar" && snapshot.institutions_expected && <p>{snapshot.institutions_reporting ?? snapshot.institutions.length}/{snapshot.institutions_expected} {tr.verifiedmanagers} · {Math.max(0, snapshot.institutions_expected - (snapshot.institutions_reporting ?? snapshot.institutions.length))} {tr.withoutverifiedholding}</p>}
           {!!snapshot.reporting_exceptions?.length && <details>
             <summary>{tr.coveragedetails}</summary>
@@ -551,7 +547,7 @@ export function InstitutionsClient({ initialSecurity = "" }: { initialSecurity?:
               {item.source && <a href={item.source} target="_blank" rel="noreferrer"> · {item.form} · {item.filed_at} ↗</a>}
             </p>)}
           </details>}
-          {snapshot.partial_report_period && <p>{tr.quarterbeingcollected} : {quarterLabel(snapshot.partial_report_period, language)} · {snapshot.partial_institutions_reporting ?? 0} {snapshot.partial_institutions_reporting === 1 ? tr.managerreportedothersp : tr.managersreportedothers}</p>}
+          {snapshot.partial_report_period && <p>{tr.quarterbeingcollected} : {quarterLabel(snapshot.partial_report_period, language)} · {snapshot.partial_institutions_reporting ?? "—"} {snapshot.partial_institutions_reporting === 1 ? tr.managerreportedothersp : tr.managersreportedothers}</p>}
           {snapshot.last_sync_at && <p>{tr.lastsuccessfulsync} : {formatDate(snapshot.last_sync_at, locale)}</p>}
           {snapshot.next_check_at && <p>{tr.nextcheck} : {formatDate(snapshot.next_check_at, locale)}</p>}
           {snapshot.collection_error && <p role="status">{snapshot.collection_error}</p>}
@@ -561,9 +557,9 @@ export function InstitutionsClient({ initialSecurity = "" }: { initialSecurity?:
       <small>k = 10³ · M = 10⁶ · G / B = 10⁹ · T = 10¹²</small>
       <section className={styles.metrics} aria-label={tr.metrics}>
           {[
-            [tr.trackedinstitutions,snapshot.institutions_reporting ?? snapshot.institutions.length,(snapshot.institutions_comparable ?? 0)+" "+tr.comparable],
+            [tr.trackedinstitutions,snapshot.institutions_reporting ?? snapshot.institutions.length,(snapshot.institutions_comparable ?? "—")+" "+tr.comparable],
             [tr.reported13Fvalue,formatMoney(totalValue,locale),tr.sumincludesoverlaps],
-            [tr.newpositions,formatNumber(totalNew,locale)],
+            [tr.newpositions,snapshot.institutions.some(row=>row.comparison_available) ? formatNumber(totalNew,locale) : "—"],
             [tr.latestfilings,latestFilings.length],
           ].map(([title,value,note])=><div key={String(title)}><span>{title}</span><strong>{value}</strong>{note&&<small>{note}</small>}</div>)}
       </section>
@@ -666,14 +662,19 @@ export function InstitutionDetailClient() {
   if (detail === null) return <main data-institutions="" className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error}</p><Link href="/institutions">{tr.backtoinstitutions}</Link></section></main>;
 
   const institution = detail.institution;
+  const comparable = institution.comparison_available;
+  function changeCell(label:string, value:number|null, unit="") {
+    const change = comparable ? value : null;
+    const tone = changeTone(change);
+    return <td data-label={label} className={tone && styles[tone]}>{amount(change,locale,unit,true)}</td>;
+  }
   const metrics: Array<[string, React.ReactNode]> = [
     [tr.text13Fholdingsvalue, formatMoney(institution.total_13f_value, locale)],
     [tr.numberofholdings, formatNumber(institution.holdings_count, locale)],
-    [tr.top10concentration, formatPercent(institution.top10_concentration_percent, locale)],
-    [tr.newpositions, formatNumber(institution.new_positions_count, locale)],
-    [tr.increasedpositions, formatNumber(institution.increased_positions_count, locale)],
-    [tr.reducedpositions, formatNumber(institution.reduced_positions_count, locale)],
-    [tr.closedpositions, formatNumber(institution.closed_positions_count, locale)],
+    [tr.top10concentration, amount(institution.top10_concentration_percent, locale, "%")],
+    ...movements.map((key):[string,React.ReactNode] => [
+      tr[`${key}positions`], comparable ? formatNumber(institution[`${key}_positions_count`], locale) : "—"
+    ]),
   ];
 
   return (
@@ -686,7 +687,7 @@ export function InstitutionDetailClient() {
       </section>
       <section className={`${styles.metrics} ${styles.detailMetrics}`}>{metrics.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</section>
       <Link className={styles.backLink} href={`/institutions/${encodeURIComponent(cik)}/history`}>{tr.quarterlyhistory} →</Link>
-      {!institution.comparison_available && <div className={styles.staleBanner}><strong>{tr.cOMPARISONUNAVAILABLE}</strong><span>{tr.noofficialpriorquarter}</span></div>}
+      {!comparable && <div className={styles.staleBanner}><strong>{tr.cOMPARISONUNAVAILABLE}</strong><span>{tr.noofficialpriorquarter}</span></div>}
       {normalizedCountry(institution.country) === "canada" && <aside className={styles.canadaNote}>{tr.uS13Ffilingsmay}</aside>}
       <Disclosure language={language} />
       <section className={styles.holdingsPanel} aria-busy={loading}>
@@ -694,9 +695,12 @@ export function InstitutionDetailClient() {
         <div className={styles.holdingTabs} role="tablist" aria-label={tr.holdingstatus}>{(["all", ...STATUS_ORDER.slice(0, 4)] as HoldingFilter[]).map((status) => <button key={status} type="button" role="tab" aria-selected={filter === status} onClick={() => { setOffset(0); setFilter(status); }}>{status === "all" ? tr.all : statusLabel(status, language)}</button>)}</div>
         <div className={styles.filters}>
           <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{tr.searchaholding}</span><input aria-label={tr.searchaholding} value={query} maxLength={80} onChange={(event) => { setOffset(0); setQuery(event.target.value); }} placeholder={tr.tickerissuerorCUSIP} /></label>
-          <label><span>{tr.sortby}</span><select value={sort} onChange={(event) => { setOffset(0); setSort(event.target.value as HoldingSort); }}>{options([["weight",tr.weight],["value",tr.value],["shares","∆ {tr.shares}"],["percent","∆ %"]])}</select></label>
+          <label><span>{tr.sortby}</span><select value={sort} onChange={(event) => { setOffset(0); setSort(event.target.value as HoldingSort); }}>{options([["weight",tr.weight],["value",tr.value],["shares","∆ "+tr.shares],["percent","∆ %"]])}</select></label>
         </div>
-        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr>{["Ticker",tr.issuer,tr.quantity,tr.sharechange,tr.change,tr.reportedvalue,tr.portfolioweight,tr.status].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td data-label="Ticker"><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td data-label={tr.issuer}>{holding.issuer}<small>{holding.security_class==='COM'?tr.commonshares:holding.security_class}</small></td><td data-label={tr.quantity}>{formatNumber(holding.shares, locale)} {holding.amount_type==="SH"?tr.shares:holding.amount_type==="PRN"?tr.principal:""}</td><td data-label={tr.sharechange} className={holding.share_change >= 0 ? styles.positive : styles.negative}>{formatSigned(holding.share_change, locale)}</td><td data-label={tr.change} className={(holding.share_change_percent ?? 0) >= 0 ? styles.positive : styles.negative}>{formatPercent(holding.share_change_percent, locale)}</td><td data-label={tr.reportedvalue}>{formatMoney(holding.value, locale)}</td><td data-label={tr.portfolioweight}>{formatPercent(holding.portfolio_weight_percent, locale)}</td><td data-label={tr.status}><StatusBadge status={holding.status} language={language} /></td></tr>)}</tbody></table></div></> : <p className={styles.emptyInline}>{tr.noholdingmatchesthese}</p>}
+        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr>{["Ticker",tr.issuer,tr.quantity,tr.sharechange,tr.change,tr.reportedvalue,tr.portfolioweight,tr.status].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td data-label="Ticker"><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td data-label={tr.issuer}>{holding.issuer}<small>{holding.security_class==='COM'?tr.commonshares:holding.security_class}</small></td><td data-label={tr.quantity}>{formatNumber(holding.shares, locale)} {holding.amount_type==="SH"?tr.shares:holding.amount_type==="PRN"?tr.principal:""}</td>
+          {changeCell(tr.sharechange, holding.share_change)}
+          {changeCell(tr.change, holding.share_change_percent, "%")}
+          <td data-label={tr.reportedvalue}>{formatMoney(holding.value, locale)}</td><td data-label={tr.portfolioweight}>{amount(holding.portfolio_weight_percent, locale, "%")}</td><td data-label={tr.status}>{comparable ? <StatusBadge status={holding.status} language={language} /> : "—"}</td></tr>)}</tbody></table></div></> : <p className={styles.emptyInline}>{tr.noholdingmatchesthese}</p>}
         {typeof detail.holdings_total === "number" && (holdingsTotal > HOLDINGS_PER_PAGE || offset > 0) && <div className={styles.pager}><button type="button" disabled={loading || offset === 0} onClick={() => setOffset((current) => Math.max(0, current - HOLDINGS_PER_PAGE))}>{tr.previous}</button><span>{formatNumber(holdingsTotal ? offset + 1 : 0, locale)}–{formatNumber(Math.min(offset + HOLDINGS_PER_PAGE, holdingsTotal), locale)} / {formatNumber(holdingsTotal, locale)}</span><button type="button" disabled={loading || offset + HOLDINGS_PER_PAGE >= holdingsTotal} onClick={() => setOffset((current) => current + HOLDINGS_PER_PAGE)}>{tr.next}</button></div>}
       </section>
       <SourcePanel sources={detail.source_statuses} generatedAt={detail.generated_at} language={language} />

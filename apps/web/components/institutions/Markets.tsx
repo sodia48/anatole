@@ -142,7 +142,7 @@ export default function Markets({ language, managers, query, choose, refresh }: 
           {d.stale && <small>{tr.archived}</small>}
           {d.weight!=null&&<span>{d.kind === "fund" ? tr.fundweight : tr.undilutedstake} · {n(d.weight,"%")}</span>}
           {d.rank!=null&&<span>{tr.rank} · {d.rank}</span>}
-          {d.cad_millions!=null&&<span>{tr.exposure} · {d.cad_millions.toLocaleString(language === "fr" ? "fr-CA" : "en-CA")}</span>}
+          {d.cad_millions!=null&&<span>{tr.exposure} · {amount(d.cad_millions,language,"",false,false)}</span>}
           {d.shares != null && <span>{n(d.shares)} {shares} {d.change!=null&&n(d.change,"",true)}</span>}
           <a href={d.source} target="_blank" rel="noreferrer">{tr.disclosure} · {d.observed} ↗</a>
         </article>)}</div>

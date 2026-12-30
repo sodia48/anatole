@@ -1,8 +1,8 @@
 import {display} from "./display";
 import styles from "./InstitutionsClient.module.css";
 
-export function amount(value:number|string|null|undefined, locale:string, unit="", signed=false) {
-  const pair=display(value,locale,unit,signed);
+export function amount(value:number|string|null|undefined, locale:string, unit="", signed=false, compact=true) {
+  const pair=display(value,locale,unit,signed,compact);
   if(!pair) return "—";
   const [short,full]=pair;
   return short===full?full:<span className={styles.amount} tabIndex={0} aria-label={full} data-full={full}>{short}</span>;
