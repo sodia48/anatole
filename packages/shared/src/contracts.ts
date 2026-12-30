@@ -1,3 +1,18 @@
+export type CanadaMarketContext = {
+  generated_at: string;
+  refresh_after_seconds: number;
+  rows: {
+    label: string;
+    value: number | null;
+    unit: "%" | "pp";
+    period: string | null;
+    published: string | null;
+    source: string;
+    url: string;
+    stale: boolean;
+  }[];
+};
+
 export type MarketTile = {
   currency?: string | null; carried?: boolean; fallback?: boolean;
   ticker: string; symbol: string; name: string; sector: string; weight: number;

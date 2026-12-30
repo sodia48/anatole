@@ -1,10 +1,28 @@
 import * as SecureStore from "expo-secure-store";
 
 import { ApiError, apiRequest } from "./base";
+import { marketApi } from "./market";
 
 describe("mobile API client", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it("requests public Canadian context once without caching and rejects a stale 200", async () => {
+    globalThis.fetch = jest.fn()
+      .mockResolvedValueOnce(new Response('{"rows":[]}', { status: 200 }))
+      .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+      .mockResolvedValueOnce(new Response("{}", { headers: { "X-Anatole-Stale": "true" } }));
+    await expect(marketApi.marketContext("en")).resolves.toEqual({ rows: [] });
+    await expect(marketApi.marketContext("en")).rejects.toMatchObject({ status: 503 });
+    await expect(marketApi.marketContext("fr")).rejects.toThrow("Cached fallback");
+    const calls = jest.mocked(globalThis.fetch).mock.calls;
+    expect(calls).toHaveLength(3);
+    for (const [url, init] of calls) {
+      expect(String(url)).toMatch(/\/api\/v1\/canada\/market-context\?lang=(en|fr)$/);
+      expect(init?.cache).toBe("no-store");
+      expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+    }
   });
 
   it("rejects a proxy fallback before evaluating thresholds", async () => {

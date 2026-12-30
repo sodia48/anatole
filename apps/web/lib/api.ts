@@ -246,6 +246,7 @@ async function apiNetworkRequest<T>(
   timeoutMs: number,
   idempotent: boolean,
 ): Promise<ApiNetworkResult<T>> {
+  const marketContext = path === "/api/v1/canada/market-context" || path.startsWith("/api/v1/canada/market-context?");
   const response = await resilientFetch(`${apiBaseUrl()}${path}`, {
     ...init,
     cache: "no-store",
@@ -257,7 +258,7 @@ async function apiNetworkRequest<T>(
     signal,
     timeoutMs,
     idempotent,
-    ...(path === "/api/v1/discovery/psychology" || path === "/api/v1/analysis/terminal"
+    ...(marketContext || path === "/api/v1/discovery/psychology" || path === "/api/v1/analysis/terminal"
       ? { allowStale: false, retries: 0 } : {}),
   });
 
@@ -265,8 +266,9 @@ async function apiNetworkRequest<T>(
     throw await apiError(response);
   }
 
-  const payload = await response.json();
   const stale = response.headers.get("X-Anatole-Stale") === "true";
+  if (marketContext && stale) throw new Error("Stale market context");
+  const payload = await response.json();
   const value =
     stale &&
     payload &&
@@ -530,6 +532,10 @@ export async function getEarningsCalendarSnapshot(
   }
   return snapshot;
 }
+
+const contextFor = (lang: string) => (signal: AbortSignal) =>
+  apiRequest<import("@anatole/shared").CanadaMarketContext>("/api/v1/canada/market-context?lang=" + lang, {}, signal, 5000);
+export const getCanadaContext = { fr: contextFor("fr"), en: contextFor("en") };
 
 export function getPsychologySnapshot(
   signal?: AbortSignal,

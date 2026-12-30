@@ -1,6 +1,10 @@
 // Keep bilingual page copy on the server and pass only the requested section.
 export const discoveryCopy = {
   PsychologyClient: {
+    economy: ["Économie canadienne · hors score", "Canadian economy · excluded from score"],
+    periods: ["Périodes distinctes. Ouvrez une ligne pour voir la valeur exacte, la diffusion et la source.", "Reporting periods differ. Open a row for the exact value, release date and source."],
+    release: ["Diffusion", "Released"],
+    earlier: [" · relevé antérieur", " · earlier reading"],
     na: ["N/D", "N/A"],
     group: ["Psychologie & Terminal Pro", "Psychology & Terminal Pro"],
     title: ["Indice Anatole Canada", "Anatole Canada Index"],

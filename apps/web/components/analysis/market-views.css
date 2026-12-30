@@ -21,6 +21,12 @@
 .sentiment-factors b {text-align:right}
 .sentiment-factors .component-track {height:7px; background:rgba(128,147,158,.24); border-radius:5px}
 .sentiment-factors i {display:block; height:100%; border-radius:5px; background:#218b90}
+.sentiment-economy summary {cursor:pointer;min-height:44px;padding:10px 0;font-weight:650}
+.sentiment-economy details {padding:4px 0;overflow-wrap:anywhere;border-top:1px solid var(--border)}
+.sentiment-economy details summary {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sentiment-economy small {display:block;font-weight:400}
+.sentiment-economy b {white-space:nowrap}
+.sentiment-economy a {text-decoration:underline}
 .sentiment-retry button {padding:12px 18px; border:0; border-radius:10px}
 #rotation,#terminal-alerts,#terminal-radar {scroll-margin-block-start:105px}
 @media(max-width:760px){
