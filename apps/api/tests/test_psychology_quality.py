@@ -402,6 +402,63 @@ async def test_fresh_legacy_envelope_isolated_and_shared_with_terminal(monkeypat
 
 
 @pytest.mark.asyncio
+async def test_preclose_daily_cache_waits_for_provider_close_without_forcing_refresh(monkeypatch):
+    from copy import deepcopy
+
+    from app.core import resilience
+
+    close = NOW.replace(hour=21)  # 16:00 in Toronto on 29 December.
+    acquired = close - timedelta(seconds=1)
+    tick = 1000
+    monkeypatch.setattr(resilience, "monotonic", lambda: tick)
+    snapshot = await mock_breadth(monkeypatch)
+    cache, source = mock_chart(monkeypatch)
+    chart = source.return_value["chart"]["result"][0]
+    today = candle(close.date(), 151)
+    chart["timestamp"].append(today.time)
+    for key, values in chart["indicators"]["quote"][0].items():
+        values.append(getattr(today, key))
+    chart["meta"]["regularMarketTime"] = int(acquired.timestamp())
+    Clock.current = acquired
+    terminal = await market_data_service.get_history_many_strict([INDEX], range_="1y", interval="1d")
+    assert terminal[INDEX][-1].time == today.time
+    original = cache.peek(EVIDENCE)
+    assert original["_retrieved_at"] == acquired.timestamp()
+    source.assert_awaited_once()
+
+    service = PsychologyService()
+    for age in (2, 300, 301):
+        tick = 1000 + age
+        Clock.current = acquired + timedelta(seconds=age)
+        response = await request(monkeypatch, service)
+        assert response.status_code == 503 and response.headers["cache-control"] == "no-store"
+        assert set(response.json()) == {"detail"} and service._cached is None
+        if age <= 300:
+            assert cache.peek(EVIDENCE) is original
+            source.assert_awaited_once()
+    # A natural reload after TTL is insufficient if the feed still lags.
+    assert service._rejections == {"index_session": 3}
+    assert source.await_count == 2
+    assert cache.peek(EVIDENCE)["_retrieved_at"] == Clock.current.timestamp()
+    assert cache.peek(EVIDENCE)["meta"]["regularMarketTime"] == int(acquired.timestamp())
+
+    # Only the next normal load with an attested close can publish the new session.
+    source.return_value = deepcopy(source.return_value)
+    source.return_value["chart"]["result"][0]["meta"]["regularMarketTime"] = int(close.timestamp())
+    tick += 301
+    Clock.current += timedelta(seconds=301)
+    for tile in snapshot.constituents:
+        tile.timestamp = close
+    snapshot.quality = psychology.market_observation(
+        close, Clock.current, exchange="TSX", delayed=True, demo=False, fallback=False, currency="CAD",
+    )
+    response = await request(monkeypatch, service)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    assert response.json()["index_session"] == response.json()["breadth_session"] == "2026-12-29"
+    assert source.await_count == 3 and original["_retrieved_at"] == acquired.timestamp()
+
+
+@pytest.mark.asyncio
 async def test_remote_envelope_age_and_failed_refresh_preserve_origin(monkeypatch):
     from app.core import resilience
 

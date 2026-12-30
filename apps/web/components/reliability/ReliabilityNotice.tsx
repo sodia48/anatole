@@ -1,6 +1,5 @@
 "use client";
 
-import { WifiOff, X } from "@/components/layout/AppIcons";
 import { useEffect, useState } from "react";
 
 import type { ApiTrace } from "@/lib/reliability";
@@ -52,14 +51,14 @@ export function ReliabilityNotice() {
 
   return (
     <aside className={styles.notice} data-reliability-notice role="status" aria-live="polite">
-      <WifiOff size={17} aria-hidden="true" />
+      <strong aria-hidden="true">!</strong>
       <span>
         <b>{pick(language, "Mode résilient", "Resilient mode")}</b>
         <small>{notice.message}</small>
         {notice.requestId ? <code>{notice.requestId}</code> : null}
       </span>
       <button type="button" onClick={() => setNotice(null)} aria-label={pick(language, "Fermer", "Close")}>
-        <X size={16} />
+        ×
       </button>
     </aside>
   );
