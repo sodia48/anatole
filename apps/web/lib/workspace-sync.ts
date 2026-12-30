@@ -49,6 +49,7 @@ export type LocalWorkspaceSnapshot = {
   present: Record<keyof SyncedWorkspaceData, boolean>;
 };
 
+const PORTFOLIO_OWNER = "anatole:portfolio:owner";
 const KEYS = {
   watchlist: "anatole.watchlist.v1",
   portfolio: "anatole:portfolio:v1",
@@ -314,7 +315,7 @@ export function readLocalWorkspace(owner?: string): LocalWorkspaceSnapshot {
     Object.entries(KEYS).map(([key, storageKey]) => [key, window.localStorage.getItem(key === "pro_cockpit" ? cockpitKey(owner) : storageKey)]),
   ) as Record<keyof typeof KEYS, string | null>;
 
-  const activeOwner = window.localStorage.getItem("anatole:portfolio:owner");
+  const activeOwner = window.localStorage.getItem(PORTFOLIO_OWNER);
   if (activeOwner && activeOwner !== owner) raw.portfolio = null;
   const universe = raw.cockpit_universe === "composite" || raw.cockpit_universe === "tsxv"
     ? raw.cockpit_universe
@@ -417,39 +418,54 @@ function mergeById<T extends { id: string }>(
   return [...values.values()].slice(0, max);
 }
 
+function writeJson(key: string, value: unknown) {
+  window.localStorage.setItem(key, JSON.stringify(value));
+}
+
+// Focus/Terminal do not own the portfolio or the remainder of the workspace.
+export function saveWorkspaceField<K extends "focus_layouts" | "focus_scripts" | "terminal_presets" | "alerts">(
+  owner: string | undefined, field: K, value: SyncedWorkspaceData[K],
+): boolean {
+  if (!["focus_layouts", "focus_scripts", "terminal_presets", "alerts"].includes(field) || !Array.isArray(value)) return false;
+  if ((window.localStorage.getItem(PORTFOLIO_OWNER) ?? "") !== (owner ?? "")) return false;
+  writeJson(KEYS[field], value.slice(0, field === "alerts" ? 50 : 10));
+  window.dispatchEvent(new CustomEvent(WORKSPACE_SYNC_EVENT));
+  return true;
+}
+
 export function writeLocalWorkspace(data: SyncedWorkspaceData, owner?: string): void {
   if (typeof window === "undefined") return;
-  const active = window.localStorage.getItem("anatole:portfolio:owner");
+  const active = window.localStorage.getItem(PORTFOLIO_OWNER);
   if (owner && active !== null && active !== owner) return;
   checkedPortfolio(data.portfolio);
-  window.localStorage.setItem(KEYS.watchlist, JSON.stringify(data.watchlist));
-  window.localStorage.setItem(KEYS.portfolio, JSON.stringify(data.portfolio));
-  window.localStorage.setItem(KEYS.alerts, JSON.stringify(data.alerts));
-  window.localStorage.setItem(KEYS.preferences, JSON.stringify({
+  writeJson(KEYS.watchlist, data.watchlist);
+  writeJson(KEYS.portfolio, data.portfolio);
+  writeJson(KEYS.alerts, data.alerts);
+  writeJson(KEYS.preferences, {
     theme: data.preferences.theme,
     density: data.preferences.density,
     decimals: data.preferences.decimals,
     defaultRange: data.preferences.default_range,
     defaultUniverse: data.preferences.default_universe,
     language: data.preferences.language,
-  }));
+  });
   if (data.advisor_profile) {
-    window.localStorage.setItem(KEYS.advisor_profile, JSON.stringify(data.advisor_profile));
+    writeJson(KEYS.advisor_profile, data.advisor_profile);
   } else {
     window.localStorage.removeItem(KEYS.advisor_profile);
   }
-  window.localStorage.setItem(KEYS.advisor_workspace, JSON.stringify(data.advisor_workspace ?? {}));
+  writeJson(KEYS.advisor_workspace, data.advisor_workspace ?? {});
   window.localStorage.setItem(KEYS.cockpit_universe, data.cockpit_universe);
   if (data.pro_cockpit) {
     const key = cockpitKey(owner);
     if (data.pro_cockpit.updated >= parseCockpit(window.localStorage.getItem(key)).updated) {
-      window.localStorage.setItem(key, JSON.stringify(data.pro_cockpit));
+      writeJson(key, data.pro_cockpit);
     }
   }
-  window.localStorage.setItem(KEYS.comparator_symbols, JSON.stringify(data.comparator_symbols));
-  window.localStorage.setItem(KEYS.focus_layouts, JSON.stringify((data.focus_layouts ?? []).slice(0, 10)));
-  window.localStorage.setItem(KEYS.focus_scripts, JSON.stringify((data.focus_scripts ?? []).slice(0, 10)));
-  window.localStorage.setItem(KEYS.terminal_presets, JSON.stringify((data.terminal_presets ?? []).slice(0, 10)));
+  writeJson(KEYS.comparator_symbols, data.comparator_symbols);
+  writeJson(KEYS.focus_layouts, (data.focus_layouts ?? []).slice(0, 10));
+  writeJson(KEYS.focus_scripts, (data.focus_scripts ?? []).slice(0, 10));
+  writeJson(KEYS.terminal_presets, (data.terminal_presets ?? []).slice(0, 10));
   window.dispatchEvent(new Event("anatole-watchlist-change"));
   window.dispatchEvent(new CustomEvent(WORKSPACE_SYNC_EVENT));
 }
@@ -462,15 +478,14 @@ export function workspaceFingerprint(data: SyncedWorkspaceData): string {
 // Park unsent edits under their owner before switching the active workspace.
 export function switchPortfolio(owner = "") {
   const storage = window.localStorage;
-  const marker = "anatole:portfolio:owner";
-  const previous = storage.getItem(marker) ?? "";
+  const previous = storage.getItem(PORTFOLIO_OWNER) ?? "";
   if (previous === owner) return;
   const key = KEYS.portfolio;
   const saved = storage.getItem(key);
   if (previous && saved) storage.setItem(key + ":" + previous, saved);
   const next = owner ? storage.getItem(key + ":" + owner) : null;
   if (previous || next) storage.setItem(key, next || "[]");
-  storage.setItem(marker, owner);
+  storage.setItem(PORTFOLIO_OWNER, owner);
   for (const name of ["snapshot:v2", "history:v1", "snapshot:v3", "history:v2"]) storage.removeItem("anatole:portfolio:" + name);
   window.dispatchEvent(new CustomEvent(WORKSPACE_SYNC_EVENT));
 }

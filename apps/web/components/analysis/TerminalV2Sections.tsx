@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useAccount } from "@/components/providers/AccountProvider";
 import { pick, type AnatoleLanguage } from "@/lib/i18n";
 import type { TerminalAnomalyType, TerminalRadarFilters, TerminalRadarPreset, TerminalSnapshot } from "@/lib/types";
-import { readLocalWorkspace, writeLocalWorkspace } from "@/lib/workspace-sync";
+import { readLocalWorkspace, saveWorkspaceField } from "@/lib/workspace-sync";
 
 import { usePageCopy } from "@/components/workspace/PageCopy";
 import { metric } from "./MarketViews";
@@ -140,10 +140,10 @@ export function TerminalV2Sections({ snapshot, language }: { snapshot: TerminalS
   const allPresets = [...TERMINAL_RADAR_DEFAULT_PRESETS, ...presets];
 
   function selectPreset(preset: TerminalRadarPreset) { setActivePreset(preset.id); setFilters(preset.filters); setSort(preset.sort); }
-  async function persist(next: TerminalRadarPreset[]) {
+  async function persist(next: TerminalRadarPreset[], selected: string) {
+    if (!saveWorkspaceField(account.user?.id, "terminal_presets", next)) return;
     setPresets(next);
-    const workspace = readLocalWorkspace().data;
-    writeLocalWorkspace({ ...workspace, terminal_presets: next });
+    setActivePreset(selected);
     await account.syncNow().catch(() => undefined);
   }
   async function savePreset() {
@@ -151,13 +151,11 @@ export function TerminalV2Sections({ snapshot, language }: { snapshot: TerminalS
     if (!name) return;
     const id = activePreset && presets.some((item) => item.id === activePreset) ? activePreset : `terminal-${Date.now()}`;
     const now = new Date().toISOString();
-    await persist(upsertTerminalPreset(presets, { id, name: name.slice(0, 80), filters, sort, created_at: now, updated_at: now }));
-    setActivePreset(id);
+    await persist(upsertTerminalPreset(presets, { id, name: name.slice(0, 80), filters, sort, created_at: now, updated_at: now }), id);
   }
   async function removePreset() {
     if (!activePreset) return;
-    await persist(deleteTerminalPreset(presets, activePreset));
-    setActivePreset("");
+    await persist(deleteTerminalPreset(presets, activePreset), "");
   }
 
   return <div className={analysisClass("v2Stack")} data-testid="terminal-v2">

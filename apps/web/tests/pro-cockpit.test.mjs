@@ -111,3 +111,62 @@ test("Portfolio ownership, account and exchange survive reload and sync without 
     }
   }
 });
+
+const holdingsKey="anatole:portfolio:v1";
+const ownerKey="anatole:portfolio:owner";
+const focusFields = [
+  ["focus_layouts", "anatole:focus-layouts:v1"],
+  ["focus_scripts", "anatole:focus-scripts:v1"],
+  ["alerts", "anatole:alerts:v1"],
+  ["terminal_presets", "anatole:terminal-presets:v1"],
+];
+
+for (const [field,key] of focusFields) {
+  test(`Editing ${field} writes just its own key, even when an unscoped read hides positions`,()=>{
+    const {api,localStorage:store}=localBrowser();
+    api.switchPortfolio("A");
+    const portfolio=[{symbol:"AAA",market:"CA",quantity:1.234567,average_cost:21.98765,account:"Fixture"}];
+    api.writeLocalWorkspace({...api.emptyWorkspace(),portfolio},"A");
+    const notes={active:0,layouts:{},notes:{AAA:{note:"Preserve"}},updated:5};
+    for (const owner of [undefined,"A","B"]) store.setItem(api.cockpitKey(owner),JSON.stringify(notes));
+    assert.deepEqual(api.readLocalWorkspace().data.portfolio,[]);
+    const raw=store.getItem(holdingsKey);
+    const writes=[];
+    const set=store.setItem;
+    store.setItem=(k,v)=>{writes.push(k);set(k,v);};
+    store.removeItem=k=>assert.fail("unexpected deletion: "+k);
+    const rows=[{id:"fixture"}];
+    assert.equal(api.saveWorkspaceField("A",field,rows),true);
+    assert.deepEqual(writes,[key]);
+    assert.deepEqual(JSON.parse(store.getItem(key)),rows);
+    assert.equal(store.getItem(holdingsKey),raw);
+    assert.deepEqual(api.readLocalWorkspace("A").data.portfolio,portfolio);
+    for (const owner of [undefined,"A","B"]) assert.deepEqual(api.readLocalWorkspace(owner).data.pro_cockpit,notes);
+    assert.equal(api.saveWorkspaceField("B",field,[]),false);
+    assert.equal(api.saveWorkspaceField(undefined,field,[]),false);
+    assert.deepEqual(writes,[key]);
+  });
+}
+
+test("Focus and Terminal reject stale owners and unexpected fields without claiming guest data",()=>{
+  const {api,localStorage:store}=localBrowser();
+  store.setItem(holdingsKey,"unclaimed");
+  assert.equal(api.saveWorkspaceField("A","alerts",[]),false);
+  for(const field of ["portfolio","pro_cockpit","preferences","constructor","__proto__"]) {
+    assert.equal(api.saveWorkspaceField(undefined,field,[]),false);
+  }
+  assert.equal(api.saveWorkspaceField(undefined,"alerts",null),false);
+  assert.equal(store.getItem(ownerKey),null);
+  assert.equal(store.getItem(holdingsKey),"unclaimed");
+  assert.equal(store.getItem("anatole:alerts:v1"),null);
+  for (const [field,key] of focusFields) {
+    const rows=Array.from({length:51},(_,i)=>({id:String(i)}));
+    assert.equal(api.saveWorkspaceField(undefined,field,rows),true);
+    assert.deepEqual(JSON.parse(store.getItem(key)),rows.slice(0,field==="alerts"?50:10));
+    assert.equal(store.getItem(holdingsKey),"unclaimed");
+  }
+  store.setItem(ownerKey,"B");
+  assert.equal(api.saveWorkspaceField("A","alerts",[]),false);
+  assert.equal(store.getItem(ownerKey),"B");
+  assert.equal(store.getItem(holdingsKey),"unclaimed");
+});
