@@ -50,7 +50,7 @@ import type {
 import {
   readLocalWorkspace,
   WORKSPACE_SYNC_EVENT,
-  writeLocalWorkspace,
+  saveWorkspaceField,
 } from "@/lib/workspace-sync";
 
 import { aggregateIntraday } from "./chart/transforms";
@@ -384,15 +384,15 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
     };
     const workspace = readLocalWorkspace().data;
     const nextLayouts = [next, ...workspace.focus_layouts.filter((item) => item.id !== next.id)].slice(0, 10);
-    writeLocalWorkspace({ ...workspace, focus_layouts: nextLayouts });
+    if (!saveWorkspaceField(user?.id, "focus_layouts", nextLayouts)) return;
     setLayout(next);
     setLayouts(nextLayouts);
     postNative({ type: "layoutSaved" });
-  }, [drawingState.items, layout, postNative,link,mode,snapMode]);
+  }, [drawingState.items, layout, postNative,link,mode,snapMode,user?.id]);
 
   const saveAlert = (rule: AlertRule) => {
     const workspace = readLocalWorkspace().data;
-    writeLocalWorkspace({ ...workspace, alerts: [rule, ...workspace.alerts].slice(0, 50) });
+    if (!saveWorkspaceField(user?.id, "alerts", [rule, ...workspace.alerts].slice(0, 50))) return;
     setPanel(null);
     postNative({ type: "alertCreated" });
   };
@@ -406,7 +406,7 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
     };
     const workspace = readLocalWorkspace().data;
     const next = [item, ...workspace.focus_scripts].slice(0, 10);
-    writeLocalWorkspace({ ...workspace, focus_scripts: next });
+    if (!saveWorkspaceField(user?.id, "focus_scripts", next)) return;
     setScripts(next);
   };
   const validateScript = async () => {
@@ -534,7 +534,7 @@ export function FocusWorkspace({ initialSnapshot, initialChart, initialEcosystem
               {panel === "indicators" ? <FocusIndicatorPanel indicators={layout.indicators} language={language} onChange={(items) => setLayout({ ...layout, indicators: items })} onClose={() => setPanel(null)} /> : null}
               {panel === "compare" ? <FocusComparePanel ticker={ticker} comparisons={layout.comparisons} language={language} onChange={(items) => setLayout({ ...layout, comparisons: items })} onClose={() => setPanel(null)} /> : null}
               {panel === "alerts" ? <FocusAlertPanel ticker={ticker} price={quote.price} drawings={timeframeDrawings} language={language} onSave={saveAlert} onClose={() => setPanel(null)} /> : null}
-              {panel === "layouts" ? <FocusLayoutsPanel language={language} layouts={layouts.filter(l=>l.ticker===route)} currentId={layout.id} onLoad={restore} onCreate={() => { const item = { ...createDefaultFocusLayout(route), id: `layout-${crypto.randomUUID()}`, name: `Focus ${layouts.length + 1}` }; restore(item); }} onDelete={(id) => { const workspace = readLocalWorkspace().data; const next = workspace.focus_layouts.filter((item) => item.id !== id); writeLocalWorkspace({ ...workspace, focus_layouts: next }); setLayouts(next); }} onClose={() => setPanel(null)} /> : null}
+              {panel === "layouts" ? <FocusLayoutsPanel language={language} layouts={layouts.filter(l=>l.ticker===route)} currentId={layout.id} onLoad={restore} onCreate={() => { const item = { ...createDefaultFocusLayout(route), id: `layout-${crypto.randomUUID()}`, name: `Focus ${layouts.length + 1}` }; restore(item); }} onDelete={(id) => { const workspace = readLocalWorkspace().data; const next = workspace.focus_layouts.filter((item) => item.id !== id); if (saveWorkspaceField(user?.id, "focus_layouts", next)) setLayouts(next); }} onClose={() => setPanel(null)} /> : null}
               {panel === "strategy" ? <FocusStrategyPanel language={language} strategy={backtestRequest.strategy} parameters={backtestRequest.strategy_parameters} script={backtestRequest.script ?? ""} scripts={scripts} validation={scriptValidation} validating={validating} onStrategy={(strategy) => setBacktestRequest({ ...backtestRequest, strategy })} onParameters={(strategy_parameters) => setBacktestRequest({ ...backtestRequest, strategy_parameters })} onScript={(script) => { setBacktestRequest({ ...backtestRequest, script }); setScriptValidation(null); }} onValidate={validateScript} onSaveScript={saveScript} onLoadScript={(item) => setBacktestRequest({ ...backtestRequest, strategy: "anatole_script", script: item.source })} onRun={runBacktest} onClose={() => setPanel(null)} /> : null}
               {panel === "paper" ? <FocusPaperTrading ticker={ticker} language={language} authenticated={Boolean(user)} account={paperAccount} onAccount={onPaperAccount} /> : null}
             </aside> : null}
