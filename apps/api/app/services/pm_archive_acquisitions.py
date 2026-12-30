@@ -74,6 +74,10 @@ def disjoint(snapshot, today, identity, closed):
             LIKE '%complete%environ%' OR lower(e.info) LIKE '%babkirk%'
             OR lower(c.name) LIKE '%babkirk%' OR lower(e.company_id) LIKE '%babkirk%' OR lower(e.info) LIKE '%/14603/%'
             OR lower(e.info) LIKE '%2015 scc 3%' OR lower(e.info) LIKE '%2015 csc 3%'
+            OR EXISTS (
+                SELECT 1 FROM json_each(c.info, '$.aliases') AS a
+                WHERE a.type='text' AND (lower(a.value) LIKE '%complete%environ%' OR lower(a.value) LIKE '%babkirk%')
+            )
             LIMIT 1
         """, (identity,)).fetchone():
             raise ValueError("Review possible prior record")
