@@ -98,7 +98,7 @@ export function FocusPeers({ ticker }: { ticker: string }) {
           {[current.target, ...current.selected].map(tickerValue => { const value = item.values.find(point => point.ticker === tickerValue);
             return <td key={tickerValue} title={value ? exactFinancialNumber(value.value, language) : undefined}><b className={styles.cardTicker}>{code(tickerValue)}</b>{number(value?.value ?? null, item.unit, language)}{value ? <small>{value.period_end.slice(0, 10)}</small> : null}</td>; })}
           {current.selected.length === 1 ? <td><b className={styles.cardTicker}>{tr(language, "Écart cible – pair", "Target – peer difference")}</b>{comparableDelta(item.values.find(value => value.ticker === current.target)?.value,
-            item.values.find(value => value.ticker === current.selected[0])?.value, language, item.unit) ?? "N/D"}</td> : null}
+            item.values.find(value => value.ticker === current.selected[0])?.value, language, item.unit) ?? tr(language, "N/D", "N/A")}</td> : null}
           {showSectorStats ? <><td><b className={styles.cardTicker}>{tr(language, "Médiane", "Median")}</b>{number(item.median, item.unit, language)}</td><td><b className={styles.cardTicker}>{tr(language, "Rang", "Rank")}</b>{item.rank ?? "N/D"}</td></> : null}</tr>)}</tbody></table></div> : null}
       {mode === "charts" ? <div className={styles.cards}>{shown.map(item => {
         const bound = Math.max(...item.values.map(point => Math.abs(point.value)), 1);
@@ -109,7 +109,7 @@ export function FocusPeers({ ticker }: { ticker: string }) {
             <span>{code(value.ticker)} · <strong title={exactFinancialNumber(value.value, language)}>{number(value.value, item.unit, language)}</strong> · {value.period_end.slice(0, 10)}</span>
             {mode === "charts" ? <div className={styles.track} role="img" aria-label={`${code(value.ticker)} ${number(value.value, item.unit, language)}`}><div className={styles.zero} /><div className={`${styles.bar} ${value.value < 0 ? styles.negative : ""}`} style={signedBar(value.value, bound)} /></div> : null}
           </div>)}
-          {a != null && b != null ? <p>{tr(language, "Écart cible – pair", "Target – peer difference")} : {comparableDelta(a, b, language, item.unit)}</p> : null}
+          {a != null && b != null ? <p>{tr(language, "Écart cible – pair", "Target – peer difference")} : {comparableDelta(a, b, language, item.unit) ?? tr(language, "N/D", "N/A")}</p> : null}
           {item.median !== null ? <p>{tr(language, "Médiane", "Median")} : {number(item.median, item.unit, language)} · {tr(language, "Rang", "Rank")} : {item.rank}</p> : null}
           <p className={styles.muted}>{item.sample_size} {tr(language, "sociétés avec cette donnée", "companies with this value")} · {language === "fr" ? item.explanation_fr : item.explanation_en}</p>
         </article>;

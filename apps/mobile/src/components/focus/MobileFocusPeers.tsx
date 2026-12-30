@@ -30,7 +30,7 @@ function Metric({ measure, target, mode }: { measure: PeerMeasureComparison; tar
   return <Card title={pick(measure.label_fr, measure.label_en)}>
     <Text style={styles.value}>{pick("Cible", "Target")} : {display(latest?.value ?? null, measure.unit, language)}</Text>
     {mode === "cards" ? measure.values.map(value => <Text key={value.ticker} style={styles.label}>{code(value.ticker)} · {display(value.value, measure.unit, language)} · {value.period_end.slice(0, 10)}</Text>) : null}
-    {peer && latest ? <Text style={styles.note}>{pick("Écart cible – pair", "Target – peer difference")} : {comparableDelta(latest.value, peer.value, language, measure.unit)}</Text> : null}
+    {peer && latest ? <Text style={styles.note}>{pick("Écart cible – pair", "Target – peer difference")} : {comparableDelta(latest.value, peer.value, language, measure.unit) ?? pick("N/D", "N/A")}</Text> : null}
     {measure.median !== null ? <Text style={styles.note}>{pick("Médiane", "Median")} : {display(measure.median, measure.unit, language)} · {pick("Rang", "Rank")} : {measure.rank}</Text> : null}
     <Text style={styles.note}>{measure.sample_size} {pick("sociétés avec cette donnée", "companies with this value")}</Text>
     <Text style={styles.note}>{pick(measure.explanation_fr, measure.explanation_en)}</Text>
@@ -102,7 +102,7 @@ export function MobileFocusPeers({ comparison, loading, error, onRetry, selectio
       </Card> : null}
       {mode === "cards" || mode === "charts" ? shown.map(item => <Metric key={item.key} measure={item} target={comparison.target} mode={mode} />) : null}
       <Card title={pick("Sources et valeurs exactes", "Sources and exact values")}><Pressable accessibilityRole="button" onPress={() => setShowSources(!showSources)}><Text style={styles.link}>{showSources ? pick("Masquer", "Hide") : pick("Voir les sources", "View sources")}</Text></Pressable>
-        {showSources ? shown.flatMap(item => item.values.map(value => <View key={`${item.key}-${value.ticker}`}><Text style={styles.note}>{pick(item.label_fr, item.label_en)} · {code(value.ticker)} · {exactFinancialNumber(value.value, language)} · {value.source_confidence}</Text><Source value={value} /></View>)) : null}</Card>
+        {showSources ? shown.flatMap(item => item.values.map(value => <View key={`${item.key}-${value.ticker}`}><Text style={styles.note}>{pick(item.label_fr, item.label_en)} · {code(value.ticker)} · {exactFinancialNumber(value.value, language)} {item.unit === "percent" ? "%" : "×"} · {value.source_confidence}</Text><Source value={value} /></View>)) : null}</Card>
     </> : null}
   </View>;
 }

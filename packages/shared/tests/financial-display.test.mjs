@@ -12,7 +12,14 @@ test("financial display keeps scale, sign and exact access in both languages", (
   assert.equal(exactFinancialNumber(235.21309, "fr"), "235,21309");
   assert.equal(analystRecommendation("strong_buy", "fr"), "Achat fort");
   assert.equal(analystRecommendation("hold", "en"), "Hold");
-  assert.equal(comparableDelta(10, 8, "fr", "percent"), "2 % · 25 %");
+  assert.equal(comparableDelta(10, 8, "fr", "percent"), "2 pp · 25 %");
+  assert.equal(comparableDelta(-15, 12, "en", "percent"), "-27 pp");
+  assert.equal(comparableDelta(0, 0, "fr", "percent"), "0 pp");
+  assert.equal(comparableDelta(-0.004, 0, "fr", "percent"), "−<0,01 pp");
+  assert.equal(comparableDelta(1.23456, 0, "en", "percent"), "1.23 pp");
+  assert.equal(comparableDelta(10, 8, "en", "ratio"), "2× · 25 %");
+  assert.equal(comparableDelta(null, 0, "fr", "percent"), null);
+  assert.equal(comparableDelta(NaN, 0, "en", "percent"), null);
   assert.deepEqual(signedBar(-5, 10), { left: "25%", width: "25%" });
   assert.deepEqual(signedBar(5, 10), { left: "50%", width: "25%" });
 });

@@ -3,7 +3,7 @@ import { selectRepresentativeEtfsBySector } from "@anatole/shared/etf-ranking";
 import { useMemo, useState } from "react";
 import { Modal, Pressable, Text, useWindowDimensions, View } from "react-native";
 import Svg, { G, Rect, Text as SvgText } from "react-native-svg";
-import { compactNumberOrNd, moneyOrNd } from "@/src/components/focus/format";
+import { financialReading } from "@/src/lib/financialReading";
 import type { EtfDirectoryItem } from "@/src/lib/api/types";
 import { useLocale } from "@/src/lib/i18n";
 import { colors, radius, spacing, typography } from "@/src/theme/tokens";
@@ -20,9 +20,23 @@ function fillFor(tile: NormalizedEtfHeatmapTile): string {
   return "#40586a";
 }
 
-function changeLabel(tile: NormalizedEtfHeatmapTile): string {
-  if (!tile.available) return "N/D";
-  return `${tile.changePercent >= 0 ? "+" : ""}${tile.changePercent.toFixed(2)}%`;
+function readings(tile: NormalizedEtfHeatmapTile, item: EtfDirectoryItem, language: "fr" | "en") {
+  // The liquidity/layout normalizer supplies fallback zeros and CAD. Use only the received fields for text.
+  const quoted = tile.available && tile.source.toLowerCase() !== "unavailable";
+  const currency = item.currency?.trim().toUpperCase();
+  const unit = /^[A-Z]{3}$/.test(currency || "") ? currency : language === "fr" ? "devise N/D" : "currency N/A";
+  const price = quoted ? tile.price : null;
+  const change = quoted && Number.isFinite(item.change_percent) ? item.change_percent : null;
+  const volume = quoted && item.volume >= 0 ? item.volume : null;
+  return {
+    quoted,
+    price: financialReading(price, " " + unit, language),
+    change: (change != null && change >= 0.005 ? "+" : "") + financialReading(change, " %", language),
+    exactPrice: financialReading(price, " " + unit, language, true),
+    exactChange: financialReading(change, " %", language, true),
+    volume: financialReading(volume, "", language, true),
+    direction: change == null ? null : Math.sign(change),
+  };
 }
 
 function layoutGroups(groups: EtfHeatmapGroup[], width: number, height: number): TileLayout[] {
@@ -43,7 +57,8 @@ export function EtfHeatmap({ items, height = 500, onOpen, onViewAllSector }: { i
   const [width, setWidth] = useState(Math.max(320, window.width - spacing.lg * 2));
   const [mode, setMode] = useState<EtfHeatmapGroupingMode>("sector");
   const [drilldown, setDrilldown] = useState<string | null>(null);
-  const [selected, setSelected] = useState<NormalizedEtfHeatmapTile | null>(null);
+  const [detail, setDetail] = useState<{ tile: NormalizedEtfHeatmapTile; values: ReturnType<typeof readings> } | null>(null);
+  const selected = detail?.tile;
   const [fullscreen, setFullscreen] = useState(false);
   const labels = useMemo(() => ({
     otherProviders: pick("Autres fournisseurs", "Other providers"),
@@ -55,7 +70,11 @@ export function EtfHeatmap({ items, height = 500, onOpen, onViewAllSector }: { i
   }), [pick]);
   const sectorRepresentatives = useMemo(() => selectRepresentativeEtfsBySector(items), [items]);
   const mappedItems = useMemo(() => mode === "sector" ? [...sectorRepresentatives.values()].flat() : items, [items, mode, sectorRepresentatives]);
-  const normalized = useMemo(() => mappedItems.map((item) => normalizeEtfHeatmapTile(item, labels)), [labels, mappedItems]);
+  const labelsByTile = useMemo(() => new Map(mappedItems.map(item => {
+    const tile = normalizeEtfHeatmapTile(item, labels);
+    return [tile, readings(tile, item, language)] as const;
+  })), [language, labels, mappedItems]);
+  const normalized = useMemo(() => [...labelsByTile.keys()], [labelsByTile]);
   const allGroups = useMemo(() => groupEtfHeatmapTiles(normalized, mode, labels), [labels, mode, normalized]);
   const groups = useMemo(() => drilldown ? allGroups.filter((group) => group.key === drilldown) : allGroups, [allGroups, drilldown]);
   const visibleCount = groups.reduce((sum, group) => sum + group.tiles.length, 0);
@@ -69,12 +88,15 @@ export function EtfHeatmap({ items, height = 500, onOpen, onViewAllSector }: { i
         <SvgText fill="#d8efff" fontSize={Math.min(11, Math.max(8, rect.width / 14))} fontWeight="700" x={rect.x + 6} y={rect.y + 17}>{group.label.slice(0, Math.max(5, Math.floor(rect.width / 8)))}</SvgText>
       </G> : null)}
       {tileLayouts.map(({ tile, rect }) => {
-        const detail = heatmapTileDetailLevel(rect, visibleCount, true);
-        return <G key={`${tile.ticker}-${rect.x}-${rect.y}`} onLongPress={() => setSelected(tile)} onPress={() => onOpen(tile.ticker)} testID={`etf-heatmap-tile-${tile.ticker}`}>
-          <Rect fill={fillFor(tile)} height={Math.max(0, rect.height - 1)} rx={1} stroke="#07141e" strokeWidth={1} width={Math.max(0, rect.width - 1)} x={rect.x} y={rect.y} />
-          {detail >= 1 ? <SvgText fill="#fff" fontSize={detail === 1 ? 7 : 10} fontWeight="800" textAnchor="middle" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2 - (detail >= 2 ? 3 : 0)}>{tile.ticker.slice(0, 8)}</SvgText> : null}
-          {detail >= 2 ? <SvgText fill="#fff" fontSize={9} textAnchor="middle" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2 + 10}>{changeLabel(tile)}</SvgText> : null}
-          {detail >= 3 ? <SvgText fill="#d4ebf8" fontSize={8} textAnchor="middle" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2 + 22}>{tile.price === null ? "N/D" : tile.price.toFixed(2)}</SvgText> : null}
+        const label = labelsByTile.get(tile)!;
+        const level = heatmapTileDetailLevel(rect, visibleCount, true);
+        return <G key={`${tile.ticker}-${rect.x}-${rect.y}`} accessible accessibilityRole="button"
+          accessibilityLabel={`${tile.ticker}, ${label.exactPrice}, ${label.exactChange}`}
+          onLongPress={() => setDetail({ tile, values: label })} onPress={() => onOpen(tile.ticker)} testID={`etf-heatmap-tile-${tile.ticker}`}>
+          <Rect fill={label.direction === null ? "#334655" : fillFor(tile)} height={Math.max(0, rect.height - 1)} rx={1} stroke="#07141e" strokeWidth={1} width={Math.max(0, rect.width - 1)} x={rect.x} y={rect.y} />
+          {level >= 1 ? <SvgText fill="#fff" fontSize={level === 1 ? 7 : 10} fontWeight="800" textAnchor="middle" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2 - (level >= 2 ? 3 : 0)}>{tile.ticker.slice(0, 8)}</SvgText> : null}
+          {level >= 2 && rect.width >= label.change.length * 5 ? <SvgText fill="#fff" fontSize={9} textAnchor="middle" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2 + 10}>{label.change}</SvgText> : null}
+          {level >= 3 && rect.width >= label.price.length * 5 ? <SvgText fill="#d4ebf8" fontSize={8} textAnchor="middle" x={rect.x + rect.width / 2} y={rect.y + rect.height / 2 + 22}>{label.price}</SvgText> : null}
         </G>;
       })}
     </Svg>;
@@ -96,17 +118,17 @@ export function EtfHeatmap({ items, height = 500, onOpen, onViewAllSector }: { i
     <View onLayout={(event) => setWidth(Math.max(280, event.nativeEvent.layout.width))} style={styles.canvas}>{renderMap(width, height)}</View>
     <Text style={styles.help}>{pick("Touchez pour ouvrir l’ETF · appui long pour les détails", "Tap to open ETF · long press for details")}</Text>
 
-    <Modal animationType="slide" onRequestClose={() => setSelected(null)} transparent visible={selected !== null}>
-      <Pressable onPress={() => setSelected(null)} style={styles.scrim}>
+    <Modal animationType="slide" onRequestClose={() => setDetail(null)} transparent visible={detail !== null}>
+      <Pressable onPress={() => setDetail(null)} style={styles.scrim}>
         <Pressable onPress={(event) => event.stopPropagation()} style={styles.sheet}>
-          {selected ? <>
+          {selected && detail ? <>
             <Text style={styles.sheetTitle}>{selected.ticker} · {selected.name}</Text>
             <Text style={styles.sheetLine}>{selected.provider} · {selected.sector}</Text>
             <Text style={styles.sheetLine}>{selected.exposure}</Text>
-            <View style={styles.metrics}><Text style={styles.sheetMetric}>{selected.price === null ? "N/D" : moneyOrNd(selected.price, selected.currency, false, language)}</Text><Text style={[styles.sheetMetric, { color: selected.available ? selected.changePercent >= 0 ? colors.positive : colors.negative : colors.textMuted }]}>{changeLabel(selected)}</Text></View>
-            <Text style={styles.sheetLine}>{pick("Volume", "Volume")}: {compactNumberOrNd(selected.volume, language)}</Text>
-            <Text style={styles.sheetLine}>{selected.available ? selected.delayed ? pick("Donnée différée", "Delayed data") : pick("Temps réel", "Live") : pick("Indisponible", "Unavailable")}</Text>
-            <Pressable onPress={() => { setSelected(null); onOpen(selected.ticker); }} style={styles.action}><Text style={styles.actionText}>{pick("Ouvrir l’ETF", "Open ETF")}</Text></Pressable>
+            <View style={styles.metrics}><Text style={styles.sheetMetric}>{detail.values.exactPrice}</Text><Text style={[styles.sheetMetric, { color: detail.values.direction ? detail.values.direction > 0 ? colors.positive : colors.negative : colors.textMuted }]}>{detail.values.exactChange}</Text></View>
+            <Text style={styles.sheetLine}>{pick("Volume", "Volume")}: {detail.values.volume}</Text>
+            <Text style={styles.sheetLine}>{detail.values.quoted ? selected.delayed ? pick("Donnée différée", "Delayed data") : pick("Temps réel", "Live") : pick("Indisponible", "Unavailable")}</Text>
+            <Pressable onPress={() => { setDetail(null); onOpen(selected.ticker); }} style={styles.action}><Text style={styles.actionText}>{pick("Ouvrir l’ETF", "Open ETF")}</Text></Pressable>
           </> : null}
         </Pressable>
       </Pressable>
@@ -137,7 +159,7 @@ const styles = createThemedStyles((colors) => ({
   scrim: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,.58)" },
   sheet: { gap: spacing.sm, padding: spacing.xl, paddingBottom: spacing.xl * 2, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   sheetTitle: { ...typography.section, color: colors.text }, sheetLine: { ...typography.body, color: colors.textMuted },
-  metrics: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md }, sheetMetric: { ...typography.hero, color: colors.text, fontSize: 22 },
+  metrics: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing.md }, sheetMetric: { ...typography.hero, maxWidth: "100%", color: colors.text, fontSize: 22 },
   action: { minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.md, backgroundColor: colors.primary }, actionText: { ...typography.label, color: colors.text },
   fullscreen: { flex: 1, backgroundColor: colors.background }, close: { minHeight: 56, alignItems: "flex-end", justifyContent: "center", paddingHorizontal: spacing.lg }, fullscreenMap: { flex: 1, alignItems: "center", justifyContent: "center" },
 }));
