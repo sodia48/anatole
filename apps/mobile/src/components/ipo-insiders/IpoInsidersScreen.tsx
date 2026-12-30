@@ -1,4 +1,5 @@
 import { nextIpoCheck } from "@/src/lib/api/ipo-recovery";
+import { filingValues } from "@anatole/shared/ipo-display";
 import { completeIpoList, ipoDeadline, missingIpoSource } from "@anatole/shared/ipo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -15,7 +16,6 @@ import {
   dedupeInsiderTradesForRender,
   filterIpoItems,
   formatIpoPrice,
-  formatInsiderMoney,
   insiderCoverageUnavailable,
   insiderPriceLabel,
   insiderPreviewScanLimit,
@@ -59,15 +59,24 @@ function formatDate(value: string | null, language: Language): string {
     timeZone: /^\d{4}-\d{2}-\d{2}$/.test(value) ? "UTC" : "America/Toronto",
   }).format(date);
 }
-function formatNumber(value: number | null, language: Language): string {
-  return value === null || !Number.isFinite(value) ? "N/D" : new Intl.NumberFormat(locale(language), { maximumFractionDigits: 0 }).format(value);
+function usePrecision() {
+  const { pick } = useLocale();
+  const [exact, setExact] = useState(false);
+  const label = pick("Valeurs exactes", "Exact values");
+  const control = <Pressable accessibilityRole="switch" accessibilityLabel={label}
+    accessibilityState={{ checked: exact }} testID="filing-precision"
+    onPress={() => setExact(value => !value)} style={styles.actionSecondary}>
+    <Text style={styles.actionText}>{label} · {exact ? pick("Oui", "On") : pick("Non", "Off")}</Text>
+  </Pressable>;
+  return { exact, control };
 }
-function IpoCard({ item }: { item: IpoItem }) {
+
+function IpoCard({ item, exact }: { item: IpoItem; exact: boolean }) {
   useMobileTheme();
   const { language, pick } = useLocale();
   return <View style={styles.card} testID={`ipo-card-${item.id}`}>
     <View style={styles.cardTop}><View style={styles.symbol}><Text style={styles.symbolText}>{item.symbol || "—"}</Text></View><View style={styles.cardCopy}><Text style={styles.cardTitle}>{item.company}</Text><Text style={styles.meta}>{item.exchange || "—"} · {item.country} · {item.instrument_label}</Text></View>{item.official ? <Text style={styles.official}>{pick("Officiel", "Official")}</Text> : null}</View>
-    <View style={styles.cardGrid}><View><Text style={styles.caption}>{item.event_type} · {item.status}</Text><Text style={styles.body}>{formatDate(item.event_date, language)}</Text></View><View style={styles.priceBlock}><Text style={styles.caption}>{ipoPriceCaption(item, language)}</Text><Text style={styles.price}>{formatIpoPrice(item, language)}</Text></View></View>
+    <View style={styles.cardGrid}><View style={styles.cardCopy}><Text style={styles.caption}>{item.event_type} · {item.status}</Text><Text style={styles.body}>{formatDate(item.event_date, language)}</Text></View><View style={styles.priceBlock}><Text style={styles.caption}>{ipoPriceCaption(item, language)}</Text><Text style={styles.price}>{formatIpoPrice(item, language, exact)}</Text></View></View>
     <Text style={styles.meta}>{pick("Source", "Source")} : {item.source_name}</Text>
     <View style={styles.actions}>
       {item.focus_available && item.symbol ? <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/focus/[ticker]", params: { ticker: item.symbol } })} style={styles.action} testID={`ipo-focus-${item.symbol}`}><Text style={styles.actionText}>Focus</Text></Pressable> : null}
@@ -92,6 +101,7 @@ function useIpoExpiry(data: Parameters<typeof ipoDeadline>[0]) {
 
 function IpoPanel() {
   useMobileTheme();
+  const { exact, control } = usePrecision();
   const { pick } = useLocale();
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState<IpoCountryFilter>("all");
@@ -123,6 +133,7 @@ function IpoPanel() {
       {source.verified_at && " · " + new Date(source.verified_at).toLocaleString()}
     </Text>)}
     {data && query.isError ? <Text accessibilityRole="alert" style={styles.stale}>{pick("Dernières données disponibles", "Latest available data")}</Text> : null}
+    {control}
     <View style={styles.metrics}>
       <Metric label={pick("Événements", "Events")} value={metric(summary?.total)} /><Metric label="Canada" value={metric(summary?.canada)} /><Metric label={pick("États-Unis", "United States")} value={metric(summary?.united_states)} />
       <Metric label={pick("Nouvelles inscriptions", "New listings")} value={metric(summary?.newly_listed)} /><Metric label={pick("Dépôts réglementaires", "Regulatory filings")} value={metric(summary?.regulatory_filings)} /><Metric label={pick("Sociétés", "Companies")} value={metric(summary?.companies)} />
@@ -132,22 +143,23 @@ function IpoPanel() {
     <Text style={styles.filterLabel}>{pick("Instruments", "Instruments")}</Text><FilterRow>{(["all", "company", "etf", "cdr", "fund", "other"] as ("all" | IpoInstrumentType)[]).map((value) => <FilterChip active={instrument === value} key={value} label={{ all: pick("Tous", "All"), company: pick("Sociétés", "Companies"), etf: "ETF", cdr: "CDR", fund: pick("Fonds", "Funds"), other: pick("Autres", "Other") }[value]} onPress={() => setInstrument(value)} />)}</FilterRow>
     <QueryState error={!data ? query.error : null} loading={query.isLoading} onRetry={() => void query.refetch()} />
   </View>;
-  return <FlatList ListEmptyComponent={!query.isLoading && !query.error ? <Text style={styles.empty}>{(expired || partial) && !items.length ? pick("Sources indisponibles", "Sources unavailable") : pick("Aucun événement ne correspond aux filtres.", "No event matches these filters.")}</Text> : null} ListHeaderComponent={header} contentContainerStyle={styles.content} data={filtered} initialNumToRender={12} keyExtractor={(item) => item.id} maxToRenderPerBatch={16} refreshControl={<RefreshControl onRefresh={() => void query.refetch()} refreshing={query.isRefetching} tintColor={colors.primary} />} removeClippedSubviews renderItem={({ item }) => <IpoCard item={item} />} windowSize={7} />;
+  return <FlatList ListEmptyComponent={!query.isLoading && !query.error ? <Text style={styles.empty}>{(expired || partial) && !items.length ? pick("Sources indisponibles", "Sources unavailable") : pick("Aucun événement ne correspond aux filtres.", "No event matches these filters.")}</Text> : null} ListHeaderComponent={header} contentContainerStyle={styles.content} data={filtered} initialNumToRender={12} keyExtractor={(item) => item.id} maxToRenderPerBatch={16} refreshControl={<RefreshControl onRefresh={() => void query.refetch()} refreshing={query.isRefetching} tintColor={colors.primary} />} removeClippedSubviews renderItem={({ item }) => <IpoCard item={item} exact={exact} />} windowSize={7} />;
 }
 
-function InsiderCard({ trade }: { trade: InsiderTrade }) {
+function InsiderCard({ trade, exact }: { trade: InsiderTrade; exact: boolean }) {
   useMobileTheme();
   const { language, pick } = useLocale();
+  const values = filingValues(language, exact);
   const tone = trade.transaction_type === "buy" ? styles.positive : trade.transaction_type === "sell" ? styles.negative : styles.neutral;
   return <View style={styles.card} testID={`insider-card-${trade.id}`}>
     <View style={styles.cardTop}><Pressable accessibilityRole="button" onPress={() => router.push({ pathname: "/focus/[ticker]", params: { ticker: trade.ticker } })} style={styles.symbol} testID={`insider-focus-${trade.ticker}`}><Text style={styles.symbolText}>{trade.ticker}</Text></Pressable><View style={styles.cardCopy}><Text style={styles.cardTitle}>{trade.company}</Text><Text style={styles.meta}>{trade.insider_name}{trade.role ? ` · ${trade.role}` : ""}</Text></View>{trade.unusual ? <Text style={styles.unusual}>{pick("Inhabituelle", "Unusual")}</Text> : null}</View>
-    <View style={styles.cardGrid}><View><Text style={[styles.transaction, tone]}>{trade.transaction_label}</Text><Text style={styles.meta}>{pick("Transaction", "Trade")}: {formatDate(trade.trade_date, language)}</Text><Text style={styles.meta}>{pick("Dépôt", "Filing")}: {formatDate(trade.filing_date, language)}</Text></View><View style={styles.priceBlock}><Text style={styles.body}>{formatNumber(trade.shares, language)} {pick("actions", "shares")}</Text><Text style={styles.meta}>{insiderPriceLabel(trade.price_type, language)}: {formatInsiderMoney(trade.price, trade.price_currency, language, false)}</Text><Text style={styles.price}>{formatInsiderMoney(trade.value, trade.value_currency, language)}</Text></View></View>
-    <Text style={styles.meta}>{pick("Détention après", "Holdings after")}: {formatNumber(trade.holdings_after, language)}</Text>
+    <View style={styles.cardGrid}><View style={styles.cardCopy}><Text style={[styles.transaction, tone]}>{trade.transaction_label}</Text><Text style={styles.meta}>{pick("Transaction", "Trade")}: {formatDate(trade.trade_date, language)}</Text><Text style={styles.meta}>{pick("Dépôt", "Filing")}: {formatDate(trade.filing_date, language)}</Text></View><View style={styles.priceBlock}><Text style={styles.body}>{values.number(trade.shares)} {pick("actions", "shares")}</Text><Text style={styles.meta}>{insiderPriceLabel(trade.price_type, language)}: {values.money(trade.price, trade.price_currency, false)}</Text><Text style={styles.price}>{values.money(trade.value, trade.value_currency)}</Text></View></View>
+    <Text style={styles.meta}>{pick("Détention après", "Holdings after")}: {values.number(trade.holdings_after)}</Text>
     <Text style={styles.meta}>{pick("Donnée", "Data")} : {trade.source_name}</Text>
     <Text style={styles.meta}>{pick("Vérification officielle", "Official verification")} : {trade.regulatory_source_name ?? (trade.market === "Canada" ? "SEDI" : "SEC EDGAR")}</Text>
     <Text style={styles.meta}>{pick("Code", "Code")} : {trade.transaction_code || "N/D"}</Text>
     <Text style={styles.meta}>{trade.price_validation_detail ?? insiderValidationLabel(trade.price_validation, language)}</Text>
-    {trade.market_price_ranges?.map((item) => <Text key={`${trade.id}-${item.listing}`} style={styles.meta}>{item.listing}: {item.low.toFixed(2)}–{item.high.toFixed(2)} {item.currency}</Text>)}
+    {trade.market_price_ranges?.map((item) => <Text key={`${trade.id}-${item.listing}`} style={styles.meta}>{values.range(item)}</Text>)}
     <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(trade.official_verification_url)} style={styles.actionSecondary} testID={`insider-source-${trade.id}`}><Text style={styles.actionText}>{pick("Vérification officielle", "Official verification")}</Text></Pressable>
   </View>;
 }
@@ -156,6 +168,8 @@ function InsiderPanel({ initialTicker = "" }: { initialTicker?: string }) {
   useMobileTheme();
   const { language, pick } = useLocale();
   const queryClient = useQueryClient();
+  const { exact, control } = usePrecision();
+  const values = filingValues(language, exact);
   const [market, setMarket] = useState<InsiderMarket>("canada");
   const [days, setDays] = useState(180);
   const [tickerInput, setTickerInput] = useState(initialTicker);
@@ -206,11 +220,12 @@ function InsiderPanel({ initialTicker = "" }: { initialTicker?: string }) {
   const error = !snapshot ? preview.error : null;
   const progress = !ticker && enriched.isFetching ? pick("Analyse étendue en cours…", "Extended analysis in progress…") : preview.isFetching && snapshot ? pick("Actualisation en arrière-plan…", "Refreshing in the background…") : null;
   const header = <View style={styles.headerStack}>
+    {control}
     {stale ? <Text accessibilityRole="alert" style={styles.stale}>{pick("Dernières données disponibles", "Latest available data")}</Text> : null}
     <View style={styles.metrics}>
       <Metric label={pick("Transactions", "Transactions")} value={unavailable ? pick("Indisponible", "Unavailable") : summary?.transactions ?? "—"} /><Metric label={pick("Sociétés", "Companies")} value={unavailable ? "—" : summary?.companies ?? "—"} /><Metric label={pick("Achats", "Buys")} value={unavailable ? "—" : summary?.buys ?? "—"} tone="positive" /><Metric label={pick("Ventes", "Sells")} value={unavailable ? "—" : summary?.sells ?? "—"} tone="negative" />
-      <Metric label={pick("Attributions/exercices", "Grants/exercises")} value={unavailable ? "—" : summary?.grants_and_exercises ?? "—"} /><Metric label={pick("Valeur achats", "Buy value")} value={unavailable || !summary ? "—" : formatInsiderMoney(summary.buy_value, summary.buy_value_currency, language)} tone="positive" /><Metric label={pick("Valeur ventes", "Sell value")} value={unavailable || !summary ? "—" : formatInsiderMoney(summary.sell_value, summary.sell_value_currency, language)} tone="negative" /><Metric label={pick("Valeur nette", "Net value")} value={unavailable || !summary ? "—" : formatInsiderMoney(summary.net_value, summary.net_value_currency, language)} />
-      <Metric label={pick("Ratio achats", "Buy ratio")} value={unavailable || !summary ? "—" : `${summary.buy_ratio_percent.toFixed(1)} %`} /><Metric label={pick("Inhabituelles", "Unusual")} value={unavailable ? "—" : summary?.unusual_transactions ?? "—"} />
+      <Metric label={pick("Attributions/exercices", "Grants/exercises")} value={unavailable ? "—" : summary?.grants_and_exercises ?? "—"} /><Metric label={pick("Valeur achats", "Buy value")} value={unavailable || !summary?.buy_value_currency?.trim() ? "—" : values.money(summary.buy_value, summary.buy_value_currency)} tone="positive" /><Metric label={pick("Valeur ventes", "Sell value")} value={unavailable || !summary?.sell_value_currency?.trim() ? "—" : values.money(summary.sell_value, summary.sell_value_currency)} tone="negative" /><Metric label={pick("Valeur nette", "Net value")} value={unavailable || !summary?.net_value_currency?.trim() ? "—" : values.money(summary.net_value, summary.net_value_currency)} />
+      <Metric label={pick("Ratio achats", "Buy ratio")} value={unavailable || !summary || !(summary.buys + summary.sells) || !Number.isFinite(summary.buy_ratio_percent) ? "—" : values.number(summary.buy_ratio_percent) + " %"} /><Metric label={pick("Inhabituelles", "Unusual")} value={unavailable ? "—" : summary?.unusual_transactions ?? "—"} />
     </View>
     <Text style={styles.filterLabel}>{pick("Marché", "Market")}</Text><FilterRow><FilterChip active={market === "canada"} label="Canada" onPress={() => setMarket("canada")} testID="insider-market-canada" /><FilterChip active={market === "us"} label={pick("États-Unis", "USA")} onPress={() => setMarket("us")} testID="insider-market-us" /></FilterRow>
     <Text style={styles.filterLabel}>{pick("Période", "Period")}</Text><FilterRow>{[30, 90, 180, 365].map((value) => <FilterChip active={days === value} key={value} label={`${value} j`} onPress={() => setDays(value)} testID={`insider-days-${value}`} />)}</FilterRow>
@@ -222,7 +237,7 @@ function InsiderPanel({ initialTicker = "" }: { initialTicker?: string }) {
     {unavailable ? <Text accessibilityRole="alert" style={styles.unavailable}>{pick("Indisponible — les sources automatisées ne répondent pas.", "Unavailable — automated sources are not responding.")}</Text> : null}
   </View>;
   const refresh = () => { void preview.refetch(); if (enrichmentEnabled) void enriched.refetch(); };
-  return <FlatList ListEmptyComponent={snapshot && !loading && !unavailable ? <Text style={styles.empty}>{pick("Aucune transaction observée pour ces critères.", "No transaction observed for these filters.")}</Text> : null} ListHeaderComponent={header} contentContainerStyle={styles.content} data={trades} initialNumToRender={14} keyExtractor={(trade) => trade.id} maxToRenderPerBatch={18} refreshControl={<RefreshControl onRefresh={refresh} refreshing={preview.isRefetching || enriched.isRefetching} tintColor={colors.primary} />} removeClippedSubviews renderItem={({ item }) => <InsiderCard trade={item} />} windowSize={7} />;
+  return <FlatList ListEmptyComponent={snapshot && !loading && !unavailable ? <Text style={styles.empty}>{pick("Aucune transaction observée pour ces critères.", "No transaction observed for these filters.")}</Text> : null} ListHeaderComponent={header} contentContainerStyle={styles.content} data={trades} initialNumToRender={14} keyExtractor={(trade) => trade.id} maxToRenderPerBatch={18} refreshControl={<RefreshControl onRefresh={refresh} refreshing={preview.isRefetching || enriched.isRefetching} tintColor={colors.primary} />} removeClippedSubviews renderItem={({ item }) => <InsiderCard trade={item} exact={exact} />} windowSize={7} />;
 }
 
 export function IpoInsidersScreen({ initialTab = "ipo", initialTicker = "" }: { initialTab?: MainTab; initialTicker?: string } = {}) {

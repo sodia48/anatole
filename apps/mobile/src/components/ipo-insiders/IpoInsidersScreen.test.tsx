@@ -68,6 +68,47 @@ describe("mobile IPO and insider radar", () => {
     jest.restoreAllMocks();
   });
 
+  it.each(["fr", "en"])("shows staged IPO prices and precise filing amounts on demand in %s", async language => {
+    const fr = language === "fr";
+    mockEnglish = !fr;
+    const stamp = new Date().toISOString();
+    const row = { ...ipoSnapshot.items[0]!, offer_price:1.234567, offer_currency:" USD " };
+    mockUseQuery.mockImplementation(options => {
+      const state = resultFor(options);
+      return options.queryKey[0] === "ipo" ? { ...state, data:{ ...ipoSnapshot, items:[row], generated_at:stamp,
+        sources:["TMX","SEC S-1","SEC F-1"].map(source=>({ source, status:"available", count:1, verified_at:stamp })) } } : state;
+    });
+    const trade = { ...insiderSnapshot.trades[0]!, shares:0.004, holdings_after:1.23456, price:-0.004,
+      price_currency:" ", value:1_935_000.12345, value_currency:"CAD",
+      market_price_ranges:[{listing:"FXT",low:1.23456,high:2,currency:"USD"}] };
+    currentInsiders = { ...insiderSnapshot, generated_at:stamp, trades:[trade],
+      summary:{ ...insiderSnapshot.summary, buy_value:78123, buy_value_currency:" ", buy_ratio_percent:0.004 } };
+    const view = await render(<IpoInsidersScreen />);
+    const user = userEvent.setup();
+    const toggle = () => view.getByRole("switch",{name:fr ? "Valeurs exactes":"Exact values"});
+    expect(view.getByText(fr?"1,23 USD":"1.23 USD")).toBeTruthy();
+    expect(view.getByText(fr?"Prix IPO final":"Final IPO price")).toBeTruthy();
+    await user.press(toggle());
+    expect(view.getByText(fr?"1,234567 USD":"1.234567 USD")).toBeTruthy();
+    expect(view.getByText("Source : TSX")).toBeTruthy();
+    await user.press(view.getByTestId("insiders-tab"));
+    expect(view.getByText(fr?"<0,01 actions":"<0.01 shares")).toBeTruthy();
+    expect(view.getByText(fr?/−<0,01 — devise non fournie/:/−<0.01 — currency unavailable/)).toBeTruthy();
+    expect(view.getByText(fr?"<0,01 %":"<0.01 %")).toBeTruthy();
+    expect(view.getByText(fr?"FXT: 1,23–2,00 USD":"FXT: 1.23–2.00 USD")).toBeTruthy();
+    expect(view.queryByText(/78.123/)).toBeNull();
+    await user.press(toggle());
+    expect(view.getByText(fr?"0,004 actions":"0.004 shares")).toBeTruthy();
+    expect(view.getByText(fr?/1,23456$/:/1\.23456$/)).toBeTruthy();
+    expect(view.getByText(fr?/1\s935\s000,12345 CAD/:/1,935,000\.12345 CAD/)).toBeTruthy();
+    expect(view.queryByText(/78.123/)).toBeNull();
+    expect(mockInsiders).not.toHaveBeenCalled();
+    expect(mockIpo).not.toHaveBeenCalled();
+    expect(Linking.openURL).not.toHaveBeenCalled();
+    await user.press(toggle());
+    expect(view.getByText(fr?"<0,01 actions":"<0.01 shares")).toBeTruthy();
+  });
+
   it("distinguishes an English partial source from a verified zero", async () => {
     mockEnglish = true;
     let incomplete = true;

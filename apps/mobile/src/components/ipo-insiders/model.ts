@@ -1,3 +1,4 @@
+import { filingValues } from "@anatole/shared/ipo-display";
 import type { InsiderSnapshot, InsiderTrade, InsiderTransactionType, IpoInstrumentType, IpoItem } from "@/src/lib/api/types";
 import type { Language } from "@/src/lib/i18n";
 
@@ -42,23 +43,9 @@ export function formatInsiderMoney(
   currency: string | null | undefined,
   language: Language,
   compact = true,
+  exact = false,
 ): string {
-  if (value === null || !Number.isFinite(value)) return "N/D";
-  const notation = compact && Math.abs(value) >= 1_000_000 ? "compact" : "standard";
-  if (!currency) {
-    const formatted = new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", {
-      notation,
-      minimumFractionDigits: compact ? 0 : 2,
-      maximumFractionDigits: 2,
-    }).format(value);
-    return `${formatted} — ${language === "fr" ? "devise non fournie" : "currency unavailable"}`;
-  }
-  const formatted = new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", {
-    notation,
-    minimumFractionDigits: compact ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-  return `${formatted} ${currency}`;
+  return filingValues(language, exact).money(value, currency, compact);
 }
 
 export function insiderPriceLabel(priceType: string | undefined, language: Language): string {
@@ -87,14 +74,11 @@ export function insiderValidationLabel(value: string | undefined, language: Lang
     ?? fallback[language === "fr" ? 0 : 1];
 }
 
-export function formatIpoPrice(item: IpoItem, language: Language): string {
+export function formatIpoPrice(item: IpoItem, language: Language, exact = false): string {
   if (item.offer_price_status === "pending") return language === "fr" ? "En attente" : "Pending";
   if (item.offer_price_status === "not_checked") return language === "fr" ? "Non vérifié" : "Unchecked";
   if (item.offer_price_status === "unavailable") return language === "fr" ? "Indisponible" : "Unavailable";
-  const currency = item.offer_currency;
-  const format = (value: number) => new Intl.NumberFormat(language === "fr" ? "fr-CA" : "en-CA", {
-    minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(value) + " " + (currency || (language === "fr" ? "— devise non fournie" : "— currency unavailable"));
+  const format = (value: number) => formatInsiderMoney(value, item.offer_currency, language, false, exact);
   if (item.offer_price_status === "range" && item.offer_price_low !== null && item.offer_price_high !== null) return `${format(item.offer_price_low)} – ${format(item.offer_price_high)}`;
   if (item.offer_price !== null && (item.offer_price_status === "final" || item.offer_price_status === "reference")) return `${item.offer_price_status === "reference" ? "≈ " : ""}${format(item.offer_price)}`;
   return language === "fr" ? "Non publié" : "Not published";

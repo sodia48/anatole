@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { filingValues } from "@anatole/shared/ipo-display";
 import { completeIpoList, ipoDeadline, missingIpoSource, retainedList } from "@anatole/shared/ipo";
 import { useRouter } from "next/navigation";
 
@@ -25,7 +26,7 @@ import {
 
 import styles from "./IpoInsiders.module.css";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
-import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
+import { localeFor, pick } from "@/lib/i18n";
 
 type MainTab = "ipo" | "insiders";
 type IpoCountryFilter =
@@ -83,48 +84,6 @@ const EMPTY_INSIDERS: InsiderSnapshot = {
   refresh_after_seconds: 900,
   message: null,
 };
-
-function formatNumber(
-  value: number | null,
-  language: AnatoleLanguage,
-): string {
-  if (
-    value === null ||
-    !Number.isFinite(value)
-  ) {
-    return pick(language, "N/D", "N/A");
-  }
-
-  return new Intl.NumberFormat(localeFor(language), {
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function formatMoney(
-  value: number | null,
-  language: AnatoleLanguage,
-  currency: string | null | undefined,
-  compact = true,
-): string {
-  if (
-    value === null ||
-    !Number.isFinite(value)
-  ) {
-    return pick(language, "N/D", "N/A");
-  }
-
-  const notation = compact && Math.abs(value) >= 1_000_000
-    ? "compact"
-    : "standard";
-  const formatted = new Intl.NumberFormat(localeFor(language), {
-    notation,
-    minimumFractionDigits: compact ? 0 : 2,
-    maximumFractionDigits: compact ? 2 : 6,
-  }).format(value);
-  return currency?.trim()
-    ? `${formatted} ${currency.trim()}`
-    : `${formatted} — ${pick(language, "devise non fournie", "currency unavailable")}`;
-}
 
 const IPO_STATUS_EN: Record<IpoItem["status"], string> = {
   "Cotée": "Listed", "Dossier déposé": "Filed", "À venir": "Upcoming",
@@ -266,6 +225,8 @@ export function IpoInsidersClient({
   const router = useRouter();
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const [exact, setExact] = useState(false);
+  const values = filingValues(language, exact);
   const words = usePageCopy("IpoInsidersClient", language);
   const ipoAbortRef =
     useRef<AbortController | null>(null);
@@ -688,7 +649,7 @@ export function IpoInsidersClient({
   const t = (fr: string, en: string) => pick(language, fr, en);
   function formatIpoPrice(item: IpoItem) {
     const format = (value: number) =>
-      formatMoney(value, language, item.offer_currency, false);
+      values.money(value, item.offer_currency, false);
 
     if (
       item.offer_price_status === "range" &&
@@ -719,13 +680,20 @@ export function IpoInsidersClient({
   const priceLabel = (kind?: string) =>
     words[`type_${kind}` as keyof typeof words] ?? words.reported_price;
   const { summary } = insiders;
+  const noTotal = !summary.net_value_currency?.trim() && summary.buys + summary.sells > 0;
   const count = (n: number | string) => noFlow ? insidersLoading ? "…" : "—" : n;
   const money = (side: "net" | "buy" | "sell") => {
     const currency = summary[`${side}_value_currency`];
-    return count(currency ? formatMoney(summary[`${side}_value`], language, currency) : "—");
+    return count(currency?.trim() ? values.money(summary[`${side}_value`], currency) : "—");
   };
-  const options = (labels: Record<string, string>) =>
-    Object.entries(labels).map(([value, text]) => <option key={value} value={value}>{text}</option>);
+  function filter(label: string, value: string | number, change: (key: string) => void, labels: Record<string,string>) {
+    return <label className={styles.selectField}>
+      <span>{label}</span>
+      <select value={value} onChange={e => change(e.target.value)}>
+        {Object.entries(labels).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+      </select>
+    </label>;
+  }
   const metric = (label: string, value: number | string, color?: string) => (
     <article><span>{label}</span><strong className={color}>{value}</strong></article>
   );
@@ -872,42 +840,19 @@ export function IpoInsidersClient({
         className={styles.mainTabs}
         aria-label={words.ipo_and_insider}
       >
-        <button
-          type="button"
-          aria-pressed={tab === "ipo"}
-          className={
-            tab === "ipo"
-              ? styles.mainTabActive
-              : styles.mainTab
-          }
-          onClick={() =>
-            setTab("ipo")
-          }
-        >
-          <span>IPO</span>
-          <small>
-            {words.listings_and_pipeline}
-          </small>
-        </button>
-
-        <button
-          type="button"
-          aria-pressed={tab === "insiders"}
-          className={
-            tab === "insiders"
-              ? styles.mainTabActive
-              : styles.mainTab
-          }
-          onClick={() =>
-            setTab("insiders")
-          }
-        >
-          <span>{words.insiders_tab}</span>
-          <small>
-            {words.purchases_sales_and}
-          </small>
-        </button>
+        {(["ipo", "insiders"] as const).map(key => (
+          <button type="button" key={key} aria-pressed={tab === key}
+            className={tab === key ? styles.mainTabActive : styles.mainTab}
+            onClick={() => setTab(key)}>
+            <span>{key === "ipo" ? "IPO" : words.insiders_tab}</span>
+            <small>{key === "ipo" ? words.listings_and_pipeline : words.purchases_sales_and}</small>
+          </button>
+        ))}
       </nav>
+      <label className={styles.precision}>
+        <input type="checkbox" checked={exact} onChange={e => setExact(e.target.checked)} />
+        {t("Valeurs exactes", "Exact values")}
+      </label>
 
       {tab === "ipo" ? (
         <>
@@ -945,45 +890,13 @@ export function IpoInsidersClient({
               />
             </label>
 
-            <label
-              className={
-                styles.selectField
-              }
-            >
-              <span>{words.country}</span>
-              <select
-                value={ipoCountry}
-                onChange={(event) =>
-                  setIpoCountry(
-                    event.target
-                      .value as IpoCountryFilter,
-                  )
-                }
-              >
-                {options({
+            {filter(words.country, ipoCountry, key => setIpoCountry(key as IpoCountryFilter), {
                   "all": words.canada_united_states,
                   "Canada": "Canada",
                   "États-Unis": words.united_states,
                 })}
-              </select>
-            </label>
 
-            <label
-              className={
-                styles.selectField
-              }
-            >
-              <span>TYPE</span>
-              <select
-                value={ipoType}
-                onChange={(event) =>
-                  setIpoType(
-                    event.target
-                      .value as IpoTypeFilter,
-                  )
-                }
-              >
-                {options({
+            {filter("TYPE", ipoType, key => setIpoType(key as IpoTypeFilter), {
                   "company": words.companies_only,
                   "all": words.all_instruments,
                   "etf": "ETF",
@@ -991,8 +904,6 @@ export function IpoInsidersClient({
                   "fund": words.funds,
                   "other": words.others,
                 })}
-              </select>
-            </label>
           </section>
 
           <div className={styles.ipoProgress} role="status">
@@ -1169,7 +1080,7 @@ export function IpoInsidersClient({
                         </span>
                         <strong>
                           {
-                            item.confidence_score
+                            values.number(item.confidence_score)
                           }
                           /100
                         </strong>
@@ -1243,8 +1154,8 @@ export function IpoInsidersClient({
             {metric("Transactions", count(summary.transactions))}
             {metric(words.purchases, count(summary.buys), styles.positive)}
             {metric(words.sales, count(summary.sells), styles.negative)}
-            {metric(words.purchase_ratio, count(summary.buys + summary.sells ? summary.buy_ratio_percent.toFixed(0) + " %" : "—"))}
-            {metric(words.estimated_net_flow, money("net"), !summary.net_value_currency || !summary.net_value ? styles.neutral : summary.net_value > 0 ? styles.positive : styles.negative)}
+            {metric(words.purchase_ratio, count(summary.buys + summary.sells && Number.isFinite(summary.buy_ratio_percent) ? values.number(summary.buy_ratio_percent) + " %" : "—"))}
+            {metric(words.estimated_net_flow, money("net"), !summary.net_value_currency?.trim() || !summary.net_value ? styles.neutral : summary.net_value > 0 ? styles.positive : styles.negative)}
           </section>
 
           <section
@@ -1292,72 +1203,19 @@ export function IpoInsidersClient({
               ) : null}
             </form>
 
-            <label
-              className={
-                styles.selectField
-              }
-            >
-              <span>{t("MARCHÉ", "MARKET")}</span>
-              <select
-                value={insiderMarket}
-                onChange={(event) => {
-                  setInsiderMarket(
-                    event.target
-                      .value as InsiderMarket,
-                  );
-                  setActiveTicker("");
-                  setInsiderInput("");
-                }}
-              >
-                {options({
+            {filter(t("MARCHÉ", "MARKET"), insiderMarket, key => { setInsiderMarket(key as InsiderMarket); setActiveTicker(""); setInsiderInput(""); }, {
                   "canada": "Canada",
                   "us": words.united_states_sec,
                 })}
-              </select>
-            </label>
 
-            <label
-              className={
-                styles.selectField
-              }
-            >
-              <span>{t("PÉRIODE", "PERIOD")}</span>
-              <select
-                value={insiderDays}
-                onChange={(event) => {
-                  setInsiderDays(
-                    Number(
-                      event.target
-                        .value,
-                    ),
-                  );
-                }}
-              >
-                {options({
+            {filter(t("PÉRIODE", "PERIOD"), insiderDays, key => setInsiderDays(Number(key)), {
                   "30": words.days30,
                   "90": words.days90,
                   "180": words.days180,
                   "365": words.year,
                 })}
-              </select>
-            </label>
 
-            <label
-              className={
-                styles.selectField
-              }
-            >
-              <span>TRANSACTION</span>
-              <select
-                value={insiderType}
-                onChange={(event) =>
-                  setInsiderType(
-                    event.target
-                      .value as InsiderTypeFilter,
-                  )
-                }
-              >
-                {options({
+            {filter("TRANSACTION", insiderType, key => setInsiderType(key as InsiderTypeFilter), {
                   "all": t("Toutes", "All"),
                   "buy": words.purchases,
                   "sell": words.sales,
@@ -1366,16 +1224,13 @@ export function IpoInsidersClient({
                   "tax": words.tax_withholding,
                   "other": words.others,
                 })}
-              </select>
-            </label>
           </section>
 
-          {insiders.trades.length > 0 && (yahooUsed || insiders.message ||
-              (!summary.net_value_currency && summary.buys + summary.sells > 0)) && (
+          {insiders.trades.length > 0 && (yahooUsed || insiders.message || noTotal) && (
             <div role="status" className={styles.coverage}>
               {yahooUsed && <span>{words.fallback_source_yahoo}</span>}
               {insiders.message && <span>{t(insiders.message, "Coverage is partial or includes cached observations.")}</span>}
-              {!insiders.summary.net_value_currency && insiders.summary.buys + insiders.summary.sells > 0 &&
+              {noTotal &&
                 <span>{words.no_total_for}</span>}
             </div>
           )}
@@ -1543,25 +1398,17 @@ export function IpoInsidersClient({
                       </span>
 
                       <span>
-                        {formatNumber(
-                          trade.shares,
-                          language,
-                        )}
+                        {values.number(trade.shares)}
                       </span>
                       <span>
-                        <strong>{formatMoney(
-                          trade.price,
-                          language,
-                          trade.price_currency,
-                          false,
-                        )}</strong>
+                        <strong>{values.money(trade.price, trade.price_currency, false)}</strong>
                         <small>
                           {priceLabel(trade.price_type)}
                           {trade.currency_source === "source"
                             ? ` · ${words.source_filing}`
                             : trade.currency_source === "verified"
                               ? ` · ${words.verified_currency}`
-                              : !trade.price_currency
+                              : !trade.price_currency?.trim()
                                 ? ` · ${words.currency_to_confirm}`
                                 : trade.currency_source === "inferred"
                                   ? ` · ${words.inferred_currency}`
@@ -1573,11 +1420,7 @@ export function IpoInsidersClient({
                           trade.transaction_type,
                         )}
                       >
-                        {formatMoney(
-                          trade.value,
-                          language,
-                          trade.value_currency,
-                        )}
+                        {values.money(trade.value, trade.value_currency)}
                         {trade.unusual ? (
                           <small
                             className={
@@ -1625,9 +1468,9 @@ export function IpoInsidersClient({
                             [words.transaction_code, trade.transaction_code || t("N/D", "N/A")],
                             [words.classification, words[`classification_${trade.classification_source ?? "unknown"}`]],
                             [t("Type", "Type"), priceLabel(trade.price_type)],
-                            [words.reported_price, formatMoney(trade.price, language, trade.price_currency, false)],
+                            [words.reported_price, values.money(trade.price, trade.price_currency, false)],
                             [words.market_range_that, trade.market_price_ranges?.length
-                            ? trade.market_price_ranges.map((item) => `${item.listing}: ${item.low.toFixed(2)}–${item.high.toFixed(2)} ${item.currency}`).join(" · ")
+                            ? trade.market_price_ranges.map(values.range).join(" · ")
                             : words.unavailable_1],
                             [t("Statut", "Status"), (language === "fr" && trade.price_validation_detail) || words[`check_${trade.price_validation ?? "unavailable"}`]],
                           ].map(([term, value]) => (

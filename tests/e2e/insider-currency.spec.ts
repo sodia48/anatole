@@ -123,8 +123,8 @@ test("insider prices always show their currency or explicit uncertainty", async 
   await expect(page.getByText(/8 sept\. 2026/)).toHaveCount(0);
   await expect(page.getByText(/^129\s*\$$/)).toHaveCount(0);
   await page.getByText("Détails de la transaction").first().click();
-  await expect(page.getByText(/SHOP\.TO: 174\.00–180\.00 CAD/)).toBeVisible();
-  await expect(page.getByText(/SHOP: 127\.00–131\.00 USD/)).toBeVisible();
+  await expect(page.getByText(/SHOP\.TO: 174,00–180,00 CAD/)).toBeVisible();
+  await expect(page.getByText(/SHOP: 127,00–131,00 USD/)).toBeVisible();
   await expect(page.getByText("Prix cohérent avec SHOP (USD).")).toBeVisible();
   await expect(page.getByRole("combobox", { name: "MARCHÉ" }).locator("option:checked"))
     .toHaveText(/^Canada$/);
@@ -239,7 +239,7 @@ test("Canada starts at 180 days, filters mixed currencies and clears the ticker 
 });
 
 type IpoScenario = {
-  rename?: boolean; epoch?: number; size?: number;
+  rename?: boolean; epoch?: number; size?: number; precise?: boolean;
   mode?: "pending" | "rotation" | "failed" | "empty" | "offline" | "missing";
 };
 
@@ -258,7 +258,7 @@ async function mockIpoPages(page: Page, state: IpoScenario = {}) {
     ...us, id: "tmx-1", event_date: "2026-09-09T00:00:00Z", company: "Énergie Boréale", symbol: "EBL",
     symbols: ["EBL", "EBL.WT"], exchange: "TSX", country: "Canada", event_type: "Nouvelle inscription",
     status: "Cotée", source_name: "TMX", source_url: "https://www.tsx.com/en/news/new-company-listings",
-    offer_price: 12, offer_price_low: null, offer_price_high: null, offer_currency: "CAD",
+    offer_price: state.precise ? 1.234567 : 12, offer_price_low: null, offer_price_high: null, offer_currency: "CAD",
     offer_price_status: "final", offer_price_label: "Prix final",
   };
   // Fill the first page to place the Canadian company beyond offset 220.
@@ -495,5 +495,55 @@ for (const language of ["fr", "en"] as const) test.describe("IPO recovery " + la
     await expect(type).toHaveValue("company");
     await expect(search).toHaveValue("EBL.WT");
     await info.attach("recovery", { contentType: "image/png", body: await page.screenshot() });
+  });
+});
+
+for (const language of ["fr", "en"] as const) test.describe("IPO amount precision " + language, () => {
+  test.use({ locale: language + "-CA" });
+  test("exact values stay linked to the filing and are available on demand", async ({page, isMobile}, info) => {
+    const fr = language === "fr";
+    const offsets = await mockIpoPages(page, {size: 2, precise: true});
+    const observed = trade({
+      id: "fixture-precision", ticker: "FXT", company: "Test instrument", insider_name: "Fixture",
+      price: -0.004, price_currency: " ", currency_source: "unknown", price_validation: "unavailable",
+      price_validation_detail: null, shares: 1.234567, value: 1_935_000.12345, value_currency: "CAD",
+      source_name: "Fixture", source_url: "https://example.invalid/fixture", official_verification_url: "https://example.invalid/registry",
+      market_price_ranges: [{listing:"FXT", low:1.23456, high:2, currency:"USD"}],
+    });
+    await page.route("**/api/anatole/api/v1/discovery/insiders**", route => route.fulfill({json: {
+      trades:[observed], sources:[], market:"Canada", requested_ticker:null, scanned_symbols:1,
+      generated_at:new Date().toISOString(), refresh_after_seconds:900, message:null,
+      summary: {transactions:1, companies:1, buys:0, sells:1, grants_and_exercises:0,
+        buy_value:0, sell_value:observed.value, net_value:-98765, buy_value_currency:"CAD",
+        sell_value_currency:null, net_value_currency:" ", buy_ratio_percent:0.004, unusual_transactions:1},
+    }}));
+    await page.goto("/ipo-insiders");
+    const card = page.locator('[data-ipo-id="tmx-1"]');
+    const range = page.locator('[data-ipo-id="sec-1"]');
+    const control = page.getByRole("checkbox", { name: fr ? "Valeurs exactes" : "Exact values" });
+    const toggle = async () => isMobile ? control.tap() : control.press("Space");
+    await expect(card).toContainText(fr ? "1,23 CAD" : "1.23 CAD");
+    await expect(card).toContainText(fr ? "Prix IPO final" : "Final IPO price");
+    await expect(range).toContainText(fr ? "Fourchette indicative" : "Indicative range");
+    await expect(control).not.toBeChecked();
+    await toggle();
+    await expect(card).toContainText(fr ? "1,234567 CAD" : "1.234567 CAD");
+    await expect(card.locator('a[href="https://www.tsx.com/en/news/new-company-listings"]')).toBeVisible();
+    await toggle();
+    await expect(card).not.toContainText(/1[,.]234567/);
+    expect(offsets).toEqual([0]);
+    await page.getByRole("navigation", {name:fr ? "Sections IPO et initiés" : "IPO and insider sections"})
+      .getByRole("button", {name:fr ? /Initiés/ : /Insiders/}).click();
+    await expect(page.getByText(fr ? "1,23" : "1.23", {exact:true})).toBeVisible();
+    await expect(page.locator("strong").filter({hasText:fr ? /−<0,01 — devise non fournie/ : /−<0\.01 — currency unavailable/})).toBeVisible();
+    await expect(page.getByText(fr ? /Total indisponible/ : /No total for missing/)).toBeVisible();
+    await expect(page.getByText(fr ? "<0,01 %" : "<0.01 %", {exact:true})).toBeVisible();
+    await toggle();
+    await expect(page.getByText(fr ? "1,234567" : "1.234567", {exact:true})).toBeVisible();
+    await expect(page.getByText(fr ? /1\s935\s000,12345 CAD/ : /1,935,000\.12345 CAD/)).toBeVisible();
+    await page.getByText(fr ? "Détails de la transaction" : "Transaction details").click();
+    await expect(page.getByText(fr ? /FXT: 1,23456–2 USD/ : /FXT: 1\.23456–2 USD/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await info.attach("filing-precision-" + language,{body:await page.screenshot(),contentType:"image/png"});
   });
 });
