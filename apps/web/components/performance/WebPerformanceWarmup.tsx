@@ -63,6 +63,8 @@ export function WebPerformanceWarmup() {
     if (!backgroundWarmupAllowed() || pathname === "/psychologie" || pathname === "/terminal") return;
     // The observatory already requests its own charts. Do not issue unrelated
     // snapshots or prefetch a private portfolio while reading public data.
+    // Settings must not start unrelated market or portfolio work during account navigation.
+    if (pathname === "/parametres") return;
     if (pathname === "/canada/observatoire" || pathname === "/taux-obligations/marches") return;
 
     const sessionKey = `anatole:warmup:v3iz:${language}`;
