@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAssistantContext } from "@/components/assistant/AssistantContextProvider";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import s from "./funds.module.css";
+import { fundNumber } from "./fund-number";
 
 // A streamed input must not accept edits before its React handlers attach.
 const subscribe = () => () => {};
@@ -42,6 +43,16 @@ export function Ask({code, etf, label}:{code:string; etf:boolean; label:string})
   })}>{label}</button>;
 }
 
+function result(label:string, value:number, locale:string, unit:string, change?:number, borderColor?:string) {
+  const text=(n:number,u:string,exact=false)=>fundNumber(n,locale,exact)+(Number.isFinite(n)?" "+u:"");
+  return <details key={label} style={{borderColor}} className={s.figure}>
+    <summary><output>{label}{change!==undefined&&" · "+text(change,"%")}
+      <strong>{text(value,unit)}</strong>
+    </output></summary>
+    <small>{change!==undefined&&text(change,"%",true)+" · "}{text(value,unit,true)}</small>
+  </details>;
+}
+
 type Labels = {amount:string; growth:string; years:string; fee:string; gross:string; net:string; impact:string; invalid:string};
 export function Simulator({fee, labels:l, locale, currency}:{fee?:number; labels:Labels; locale:string; currency:string}) {
   const hydrated=useReady();
@@ -51,17 +62,16 @@ export function Simulator({fee, labels:l, locale, currency}:{fee?:number; labels
     Math.abs(growth)<=100 && Number.isInteger(years) && years>0 && years<=60 && cost>=0 && cost<100;
   const gross=amount*(1+growth/100)**years;
   const net=gross*(1-cost/100)**years;
-  const format=new Intl.NumberFormat(locale,{style:"currency",currency,maximumFractionDigits:0});
   return <>
     <div className={s.fields}>{[l.amount,l.growth,l.years,l.fee].map((label,i)=>
       <label key={label}>{label}<input disabled={!hydrated} type="number" step={i===2?1:"any"} value={values[i]}
         onChange={e=>{const value=e.target.value; set(previous=>previous.map((v,j)=>i===j?value:v));}}/></label>)}</div>
-    <output className={s.values}>{ready ? [l.gross,l.net,l.impact].map((k,i)=>
-      <span key={k}>{k}<strong>{format.format([gross,net,gross-net][i])}</strong></span>) : l.invalid}</output>
+    <div className={s.values}>{ready ? [l.gross,l.net,l.impact].map((k,i)=>
+      result(k,[gross,net,gross-net][i],locale,currency)) : <output>{l.invalid}</output>}</div>
   </>;
 }
 
-export function Threshold({code, value, labels:l, field}:{code:string;value?:number;labels:string[];field:string}) {
+export function Threshold({code, value, labels:l, field, locale}:{code:string;locale:string;value?:number;labels:string[];field:string}) {
   const key="anatole:funds:watch:v1:"+code+":"+field;
   const [limit,set]=useState<string>();
   const [saved,save]=useState("");
@@ -78,7 +88,10 @@ export function Threshold({code, value, labels:l, field}:{code:string;value?:num
     <label>{l[0]}<input type="number" min="0" step="any" disabled={limit===undefined} value={limit??""} onChange={e=>set(e.target.value)} /></label>
     <button className={s.action} disabled={!limit||!(Number(limit)>0)||!Number.isFinite(Number(limit))} onClick={()=>change(limit??"")}>{l[1]}</button>
     {saved && <button className={s.action} onClick={()=>change("")}>{l[2]}</button>}
-    <output>{error?l[3]:saved?l[value==null?4:value>=Number(saved)?5:6]+" · "+saved:""}</output>
+    {error?<output>{l[3]}</output>:saved&&<details className={s.figure}>
+      <summary><output>{l[value==null||!Number.isFinite(value)?4:value>=Number(saved)?5:6]} · {fundNumber(+saved,locale)}</output></summary>
+      <small>{saved}</small>
+    </details>}
   </div>;
 }
 
@@ -94,7 +107,6 @@ export function HistoricalCapital({dates,lines,locale,currency,colors,label,date
   const end=dates.length-1;
   const i=Math.min(end,Number(day||end));
   const amount=Number(capital);
-  const format=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
   return <figure className={s.chart}>
     <div className={s.fields}>
       <label>{label} · {currency}<input type="number" disabled={!ready} min="0.01" max="10000000000" step="any" value={capital} onChange={e=>set(e.target.value)}/></label>
@@ -104,9 +116,9 @@ export function HistoricalCapital({dates,lines,locale,currency,colors,label,date
       <i style={{left:100*i/end+"%"}}/>
       <input disabled={!ready} type="range" min={0} max={end} value={i} aria-label={dateLabel} aria-valuetext={dates[i]} onChange={e=>move(e.target.value)}/>
     </div>
-    <output className={s.values}>{Object.entries(lines).map(([code,values],index)=>
-      <span key={code} style={{borderColor:colors[index]}}>{code} · {format.format((values[i]-1)*100)} %
-        <strong>{amount>0&&amount<=1e10?format.format(amount*values[i])+" "+currency:"—"}</strong>
-      </span>)}</output>
+    <div className={s.values}>{Object.entries(lines).map(([code,values],index)=>{
+      const factor=Number.isFinite(values[i])?values[i]:NaN;
+      return result(code,amount>0&&amount<=1e10?amount*factor:NaN,locale,currency,(factor-1)*100,colors[index]);
+    })}</div>
   </figure>;
 }

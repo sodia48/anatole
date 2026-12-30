@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 
+import { fundNumber } from "@/app/etf/fund-number";
 import styles from "./EtfHeatmap.module.css";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { localeFor, pick, type AnatoleLanguage } from "@/lib/i18n";
@@ -22,6 +23,7 @@ export type EtfHeatmapItem = {
   region: string;
   price: number;
   changePercent: number;
+  missingChange?: boolean;
   volume: number;
   currency: string;
   delayed: boolean;
@@ -371,57 +373,11 @@ function binaryTreemap<T>(
 }
 
 function tileColor(item: EtfHeatmapItem): CSSProperties {
-  const state = item.price <= 0 ? "missing" : item.changePercent > .005 ? "up" : item.changePercent < -.005 ? "down" : "flat";
+  const state = item.price <= 0 || item.missingChange ? "missing" : item.changePercent > .005 ? "up" : item.changePercent < -.005 ? "down" : "flat";
   return {
     "--intensity": clamp(Math.abs(item.changePercent) / 5, .16, 1),
     background: `var(--heat-${state})`,
   } as CSSProperties;
-}
-
-function formatGroupChange(
-  group: Group,
-): string {
-  return group.quotedCount > 0
-    ? formatChange(
-        group.changePercent,
-      )
-    : "N/D";
-}
-
-function formatChange(
-  value: number,
-): string {
-  return `${
-    value >= 0 ? "+" : ""
-  }${value.toFixed(2)}%`;
-}
-
-function formatItemChange(
-  item: EtfHeatmapItem,
-): string {
-  return item.price > 0
-    ? formatChange(item.changePercent)
-    : "N/D";
-}
-
-function formatPrice(
-  item: EtfHeatmapItem,
-  language: AnatoleLanguage,
-): string {
-  if (item.price <= 0) {
-    return pick(language, "Cotation en attente", "Quote pending");
-  }
-
-  return item.price.toLocaleString(
-    localeFor(language),
-    {
-      style: "currency",
-      currency:
-        item.currency || "CAD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    },
-  );
 }
 
 function detailLevel(
@@ -517,15 +473,39 @@ function useTreemapViewport(): Viewport {
   return viewport;
 }
 
+export type HeatmapCopy = Record<"eyebrow"|"etfs"|"empty"|"legend"|"group"|"groupLabel"|"full"|"expand"|"exact"|"noCurrency"|"awaiting"|"lag",string>;
+
 export function EtfHeatmap({
-  items, labels,
+  items, labels, copy,
 }: {
+  copy: HeatmapCopy;
   labels: Record<string,string>;
   items: EtfHeatmapItem[];
 }) {
   const shortGroupLabel = (label:string) => labels[label] ?? label;
   const { preferences } = usePreferences();
   const language = preferences.language;
+  const locale = localeFor(language);
+  const change = (n:number, exact:boolean) =>
+    (n > 0 && (exact || n >= .005) ? "+" : "") + fundNumber(n,locale,exact) + "%";
+  const unknown = fundNumber(null,locale);
+  const covered = (group: Group) => group.quotedCount > 0 && !group.items.some(i => i.price>0 && i.missingChange);
+  const formatGroupChange = (group: Group, exact=false) => covered(group) ? change(group.changePercent,exact) : unknown;
+  const formatItemChange = (item: EtfHeatmapItem, exact=false) => item.price > 0 && !item.missingChange && Number.isFinite(item.changePercent)
+    ? change(item.changePercent,exact) : unknown;
+  const formatPrice = (item: EtfHeatmapItem, exact=false) => item.price > 0
+    ? fundNumber(item.price,locale,exact)+" "+(item.currency || copy.noCurrency)
+    : copy.awaiting;
+  const precise = (item:EtfHeatmapItem) =>
+    [item.ticker,item.name,formatItemChange(item,true),formatPrice(item,true),...(item.delayed?[copy.lag]:[])].join(", ");
+  const tileLink = (item:EtfHeatmapItem) => {
+    const label=precise(item);
+    return {
+      href:"/etf/"+encodeURIComponent(item.ticker),
+      "aria-label":label,
+      title:label+" · "+item.provider+" · "+item.sector,
+    };
+  };
   const [grouping, setGrouping] =
     useState<GroupingMode>("sector");
   const [expandedGroup, setExpandedGroup] =
@@ -655,13 +635,13 @@ export function EtfHeatmap({
         <div className={styles.heading}>
           <div>
             <span className="eyebrow">
-              {pick(language, "CARTE DES ETF", "ETF MAP")}
+              {copy.eyebrow}
             </span>
-            <h2>{pick(language, "ETF canadiens", "Canadian ETFs")}</h2>
+            <h2>{copy.etfs}</h2>
           </div>
         </div>
         <p className={styles.empty}>
-          {pick(language, "Aucun ETF n’est disponible pour la carte.", "No ETF is available for the map.")}
+          {copy.empty}
         </p>
       </section>
     );
@@ -674,11 +654,11 @@ export function EtfHeatmap({
       <div className={styles.heading}>
         <div>
           <span className="eyebrow">
-            {pick(language, "CARTE DES ETF", "ETF MAP")}
+            {copy.eyebrow}
           </span>
-          <h2>{pick(language, "ETF canadiens", "Canadian ETFs")}</h2>
+          <h2>{copy.etfs}</h2>
           <p>
-            {items.length} {pick(language, "ETF affichés · couleur selon la variation · taille proportionnelle sur ordinateur.", "ETFs shown · colour reflects change · size is proportional on desktop.")}
+            {items.length} {copy.legend}
           </p>
         </div>
 
@@ -686,9 +666,9 @@ export function EtfHeatmap({
           <label
             className={styles.selectLabel}
           >
-            <span>{pick(language, "Regroupement", "Grouping")}</span>
+            <span>{copy.group}</span>
             <select
-              aria-label={pick(language, "Regroupement de la carte des ETF", "ETF map grouping")}
+              aria-label={copy.groupLabel}
               value={grouping}
               onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                 setExpandedGroup(null);
@@ -716,15 +696,25 @@ export function EtfHeatmap({
                 setExpandedGroup(null)
               }
             >
-              {pick(language, "Vue complète", "Full view")}
+              {copy.full}
             </button>
           ) : (
             <span className={styles.hint}>
-              {pick(language, "Touchez un groupe pour l’agrandir", "Select a group to expand it")}
+              {copy.expand}
             </span>
           )}
         </div>
       </div>
+
+      <details className={styles.exact}>
+        <summary>{copy.exact}</summary>
+        <div role="region" aria-label={copy.exact} tabIndex={0}>
+          {visibleGroups.map(group=><section key={group.key}>
+            <strong>{shortGroupLabel(group.label)} · {formatGroupChange(group,true)}</strong>
+            <div>{group.items.map(precise).join("\n")}</div>
+          </section>)}
+        </div>
+      </details>
 
       <div
         className={styles.mobileMap}
@@ -751,7 +741,7 @@ export function EtfHeatmap({
               </span>
               <b
                 className={
-                  group.changePercent >= 0
+                  !covered(group) ? undefined : group.changePercent >= 0
                     ? styles.groupPositive
                     : styles.groupNegative
                 }
@@ -762,25 +752,17 @@ export function EtfHeatmap({
 
             <div className={styles.mobileTileGrid}>
               {group.items.map((item) => {
-                const accessibleLabel = `${item.ticker}, ${item.name}, ${formatItemChange(
-                  item,
-                )}`;
-
                 return (
                   <Link
-                    href={`/etf/${encodeURIComponent(item.ticker)}`}
+                    {...tileLink(item)}
                     className={styles.mobileTile}
                     data-quoted={item.price > 0 ? "true" : "false"}
                     style={tileColor(item)}
-                    aria-label={accessibleLabel}
-                    title={`${item.name} · ${item.provider} · ${formatItemChange(
-                      item,
-                    )}`}
                     key={`mobile-${group.key}-${item.ticker}`}
                   >
                     <span>{item.ticker}</span>
                     <strong>{formatItemChange(item)}</strong>
-                    <small>{formatPrice(item, language)}</small>
+                    <small>{formatPrice(item)}</small>
                   </Link>
                 );
               })}
@@ -871,7 +853,7 @@ export function EtfHeatmap({
                   </strong>
                   <span
                     className={
-                      group.changePercent >= 0
+                      !covered(group) ? undefined : group.changePercent >= 0
                         ? styles.groupPositive
                         : styles.groupNegative
                     }
@@ -910,9 +892,6 @@ export function EtfHeatmap({
                       ),
                       ...tileColor(item),
                     } as CSSProperties;
-                    const accessibleLabel = `${item.ticker}, ${item.name}, ${formatItemChange(
-                      item,
-                    )}`;
 
                     if (detail === 0) {
                       const showMicroChange =
@@ -921,19 +900,11 @@ export function EtfHeatmap({
 
                       return (
                         <Link
-                          href={`/etf/${encodeURIComponent(
-                            item.ticker,
-                          )}`}
+                          {...tileLink(item)}
                           className={
                             styles.microTile
                           }
                           style={relativeStyle}
-                          aria-label={
-                            accessibleLabel
-                          }
-                          title={
-                            accessibleLabel
-                          }
                           key={item.ticker}
                         >
                           <span
@@ -960,19 +931,11 @@ export function EtfHeatmap({
 
                     return (
                       <Link
-                        href={`/etf/${encodeURIComponent(
-                          item.ticker,
-                        )}`}
+                        {...tileLink(item)}
                         className={styles.tile}
                         data-detail={detail}
                         style={relativeStyle}
                         key={item.ticker}
-                        aria-label={
-                          accessibleLabel
-                        }
-                        title={`${item.name} · ${item.provider} · ${item.sector} · ${formatItemChange(
-                          item,
-                        )}`}
                       >
                         <span
                           className={
@@ -993,7 +956,7 @@ export function EtfHeatmap({
                         {detail >= 3 ? (
                           <>
                             <small>
-                              {formatPrice(item, language)}
+                              {formatPrice(item)}
                             </small>
                             <span
                               className={
@@ -1012,7 +975,7 @@ export function EtfHeatmap({
                               styles.delayed
                             }
                           >
-                            {pick(language, "différé", "delayed")}
+                            {copy.lag}
                           </span>
                         ) : null}
                       </Link>
