@@ -91,7 +91,9 @@ export function ProvinceSeriesExplorer({
   provinceName,
   language,
   metrics,
+  full,
 }: {
+  full: boolean;
   provinceCode: string;
   provinceName: string;
   language: Lang;
@@ -355,15 +357,15 @@ export function ProvinceSeriesExplorer({
                         {delta(
                           item.change,
                           item.change_kind,
-                          language,
+                          language, series.unit, full,
                         )}
                       </strong>
                       <span>
                         {periodLabel(item.from_period) ??
-                          "N/D"}{" "}
+                          (language === "fr" ? "N/D" : "N/A")}{" "}
                         →{" "}
                         {periodLabel(item.to_period) ??
-                          "N/D"}
+                          (language === "fr" ? "N/D" : "N/A")}
                       </span>
                     </article>
                   ),
@@ -406,14 +408,14 @@ export function ProvinceSeriesExplorer({
                         {amount(
                           item.value,
                           series.unit,
-                          language,
+                          language, full,
                         )}
                       </strong>
                       <span>
                         {delta(
                           item.change_from_latest,
                           item.change_kind,
-                          language,
+                          language, series.unit, full,
                         )}
                       </span>
                     </article>
