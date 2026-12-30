@@ -29,8 +29,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: apps/api/pyproject.toml
       - name: Install API
         run: python -m pip install -e "apps/api[dev]"
       - name: Run FastAPI tests
@@ -82,7 +80,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: pnpm
       - name: Install workspace
         run: pnpm install --frozen-lockfile
       - name: Typecheck mobile
@@ -92,19 +89,23 @@ jobs:
       - name: Test mobile
         run: pnpm test:mobile
 
-  e2e:
-    # Playwright's WebKit dependencies target a supported LTS image. Keep this
-    # fixed so ubuntu-latest cannot switch the E2E job to a new OS mid-rollout.
+  e2e-one:
+    # Same browser image, process user, TLS setup, API and installation as the original job.
     runs-on: ubuntu-24.04
-    # Match the pinned @playwright/test version. The official image includes
-    # the browsers and OS libraries, avoiding slow apt mirror downloads.
-    # Run the test process as a non-root user, as in Playwright's CI example.
-    container:
+    container: &browser
       image: mcr.microsoft.com/playwright:v1.62.0-noble
       options: --user 1001
     timeout-minutes: 45
     needs: [api-tests, web-build, mobile-quality]
-    steps:
+    env:
+      PILOT_SHA: ${{ github.sha }}
+      PILOT_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+      PILOT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      PILOT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      PILOT_GROUP: "1"
+    outputs: &digests
+      sha256: ${{ steps.seal.outputs.sha256 }}
+    steps: &journeys
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
@@ -119,15 +120,79 @@ jobs:
         run: |
           python -m pip install -e "apps/api[dev]"
           pnpm install --frozen-lockfile
-      - name: Run critical journeys
-        env:
-          MARKET_DATA_PROVIDER: demo
-        run: pnpm test:e2e
-      - name: Verify fixed-income SSR, exports and sensitivity on all three devices
-        run: pnpm exec playwright test --config tests/e2e/fixed-income.config.ts --workers=2 --reporter=list
+      - id: native
+        name: Check native Chromium and WebKit connectivity against local HTTPS
+        timeout-minutes: 3
+        run: node ci/e2e-coverage/native.cjs
+      - id: journeys
+        name: Discover, verify partition and run critical journeys (fixed income only in group 1)
+        run: python ci/e2e-coverage/pilot.py run
+      - id: seal
+        name: Measure and verify the complete report before upload
+        run: python ci/e2e-coverage/envelope.py seal
+      - id: diagnose
+        if: failure() && !cancelled() && steps.journeys.outcome == 'failure'
+        run: python ci/e2e-coverage/envelope.py diagnose
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() && (steps.seal.outcome == 'success' || steps.diagnose.outcome == 'success') }}
         with:
-          name: playwright-report
-          path: playwright-report
-          retention-days: 14
+          name: pilot-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.PILOT_GROUP }}
+          path: ${{ runner.temp }}/handoff/pilot-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.PILOT_GROUP }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  e2e-two:
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 45
+    needs: [api-tests, web-build, mobile-quality]
+    env:
+      PILOT_SHA: ${{ github.sha }}
+      PILOT_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+      PILOT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      PILOT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      PILOT_GROUP: "2"
+    outputs: *digests
+    steps: *journeys
+
+  e2e:
+    if: always()
+    needs: [api-tests, web-build, mobile-quality, e2e-one, e2e-two]
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 10
+    env:
+      PILOT_SHA: ${{ github.sha }}
+      PILOT_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+      PILOT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+      PILOT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      JOB_RESULTS: ${{ needs.api-tests.result }},${{ needs.web-build.result }},${{ needs.mobile-quality.result }},${{ needs.e2e-one.result }},${{ needs.e2e-two.result }}
+      SHA_ONE: ${{ needs.e2e-one.outputs.sha256 }}
+      SHA_TWO: ${{ needs.e2e-two.outputs.sha256 }}
+    steps:
+      - name: Require all five jobs and both receipts
+        run: |
+          test "$JOB_RESULTS" = success,success,success,success,success
+          test -n "$SHA_ONE" && test -n "$SHA_TWO" && test "$SHA_ONE" != "$SHA_TWO"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Independently inventory this checkout without running tests
+        run: |
+          pnpm install --frozen-lockfile
+          python ci/e2e-coverage/pilot.py list
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pilot-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/drops
+          merge-multiple: false
+      - name: Check both reports, retries, exclusions and the exact union
+        run: python ci/e2e-coverage/envelope.py verdict
