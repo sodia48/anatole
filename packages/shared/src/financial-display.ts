@@ -47,7 +47,8 @@ export function analystRecommendation(key: string | null, language: FinancialLan
 export function comparableDelta(a: number | null | undefined, b: number | null | undefined, language: FinancialLanguage,
                                 unit: "percent" | "ratio"): string | null {
   if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b)) return null;
-  const absolute = formatFinancialNumber(a - b, { language, unit });
+  const absolute = unit === "percent" ? formatFinancialNumber(a - b, { language }) + " pp"
+    : formatFinancialNumber(a - b, { language, unit });
   const relative = Math.abs(b) > 1e-9 && Math.sign(a) === Math.sign(b)
     ? ` · ${formatFinancialNumber((a - b) / Math.abs(b) * 100, { language, unit: "percent" })}` : "";
   return `${absolute}${relative}`;

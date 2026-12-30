@@ -10,4 +10,4 @@ export function comparisonDatesAreAligned(snapshot: ComparisonSnapshot): boolean
   const reference = snapshot.series[0]?.points.map((item) => item.time).join(",") ?? "";
   return snapshot.series.every((series) => series.points.map((item) => item.time).join(",") === reference);
 }
-export function comparisonValue(value: number | null | undefined, suffix = ""): string { return value == null || !Number.isFinite(value) ? "N/D" : `${value.toFixed(2)}${suffix}`; }
+export { financialReading as comparisonValue } from "@/src/lib/financialReading";

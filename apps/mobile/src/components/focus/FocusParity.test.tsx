@@ -160,6 +160,7 @@ describe("mobile Focus parity", () => {
     const view = await render(<MobileFocusPeers comparison={comparison} error={null} loading={false} onRetry={jest.fn()} onSelect={onSelect} />);
     expect(view.getByText(/Échantillon insuffisant/)).toBeTruthy();
     await fireEvent.press(view.getByText("Voir les sources"));
+    expect(view.getByText(/RY · 10 % · official/)).toBeTruthy();
     expect(view.getAllByText(/Issuer report/).length).toBeGreaterThan(0);
     await fireEvent.press(view.getByText(/Choisir ou remplacer les sociétés/));
     await fireEvent.press(view.getByText(/BMO · Bank of Montreal/));
@@ -167,6 +168,7 @@ describe("mobile Focus parity", () => {
     await fireEvent.press(view.getByText("Tableau"));
     expect(view.getByText("Indicateur")).toBeTruthy();
     await fireEvent.press(view.getByText("Graphiques"));
+    expect(view.getByText(/2 pp · 25 %/)).toBeTruthy();
     expect(view.getByText("RY · 10 %")).toBeTruthy();
   });
   it("keeps scenario assumptions editable and values distinct from market prices", async () => {
