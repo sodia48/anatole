@@ -51,6 +51,7 @@ for (const language of ["fr", "en"]) {
           ...common,
           id: "G2",
           title: "Studio Janvier",
+          owner: "Atelier B",
           horizon: "2027-01-31",
           actual,
           measured,
@@ -73,6 +74,7 @@ for (const language of ["fr", "en"]) {
       if (browserName === "webkit") await entry.tap();
       else await entry.press("Enter");
       await expect(hero).toContainText(status);
+      await expect(hero).toContainText(fr ? "Équipe responsable · Atelier B" : "Accountable team · Atelier B");
       if (actual === 11999999) await expect(progress).toHaveText(/^< 100\s*%$/);
       if (measured === "2027-01-31") await expect(hero).not.toContainText(/En retard|Overdue/);
       if (actual === 12000000) await expect(progress).toHaveText(/^100\s*%$/);
@@ -94,6 +96,8 @@ for (const language of ["fr", "en"]) {
         await expect(details).toContainText(status);
       }
       await root.locator("#exec .ex-actions select").selectOption("G1");
+      await expect(hero).toContainText("Studio A");
+      await expect(hero).not.toContainText("Atelier B");
       const mission = root.locator('[data-job="M1"]');
       await mission.locator("summary").click();
       const confirmed = actual === 12000000 && measured === "2027-01-31";

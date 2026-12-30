@@ -800,6 +800,7 @@ export function Execution({
         {block(
           <small className="ex-kicker">{t("myGoal")}</small>,
           heading(tr(g.title)),
+          caption(t("~43" /* uiAccountableTeam */), " · ", g.owner),
           <div className="ex-kpi">
             <strong data-testid="progress">{ratio}</strong>
             {inline(
