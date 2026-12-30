@@ -289,6 +289,19 @@ def validate(rows, group, lane, sha, run):
 
 
 
+def html_summary(details):
+    # Playwright 1.62 sorts the summary only, stably placing unexpected and flaky cases first.
+    order = {'unexpected': 0, 'flaky': 1, 'expected': 2, 'skipped': 2}
+    summary = []
+    for case in sorted(details, key=lambda t: order[t['outcome']]):
+        attempts = []
+        for r in case['results']:
+            files = [{k: a[k] for k in ('name', 'contentType', 'path') if k in a} for a in r['attachments']]
+            attempts.append(dict(startTime=r['startTime'], workerIndex=r['workerIndex'], attachments=files))
+        summary.append(dict(case, results=attempts))
+    return summary
+
+
 def verify_html(directory, results, group):
     """Verify Playwright's report as a second source, including the original three attachments."""
     import base64
@@ -310,12 +323,14 @@ def verify_html(directory, results, group):
         check(not meta.get('errors'), 'report errors')
         for file in meta['files']:
             details = read(archive.read(file['fileId']+'.json'))['tests']
-            check([t['testId'] for t in details] == [t['testId'] for t in file['tests']], 'summary drift')
+            check(html_summary(details) == file['tests'], 'summary drift')
             for case in details:
                 k = case['testId']
                 check(k in results and k not in seen and p['ids'][k] == [file['fileName'],case['projectName']],
                       'HTML identity')
                 seen.add(k)
+                outcome = 'skipped' if k in p['skips'] else 'flaky' if len(results[k]) > 1 else 'expected'
+                check(case['outcome'] == outcome, 'HTML outcome drift')
                 actual = case['results']
                 check([(r['retry'],r['status']) for r in actual] ==
                       [(r['retry'],r['status']) for r in results[k]], 'HTML result drift')
