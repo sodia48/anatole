@@ -619,3 +619,35 @@ async def test_rejection_never_renews_original_snapshot(monkeypatch, age):
     with pytest.raises(RuntimeError):
         await service._refresh_task
     assert service._cached is original and service._rejections == {"index_provenance": 1}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", [
+    "symbol", "instrumentType", "dataGranularity", "currency", "exchangeTimezoneName", "exchangeName",
+])
+@pytest.mark.parametrize("state", ["missing", "mismatch"])
+async def test_bounded_identity_detail(monkeypatch, caplog, field, state):
+    _, bars = await inputs(monkeypatch)
+    marker = "UNTRUSTED_META\nFORGED_LOG"
+    bars.meta[marker] = marker
+    bars.meta["exchangeName"] = marker  # only first failure should be reported
+    bars.meta[field] = None if state == "missing" else marker
+    service = PsychologyService()
+    replies = await asyncio.gather(request(monkeypatch, service), request(monkeypatch, service))
+    for response in replies:
+        assert response.status_code == 503 and response.headers["cache-control"] == "no-store"
+        assert set(response.json()) == {"detail"} and "UNTRUSTED" not in response.text
+        assert "field=" not in response.text and "index_identity" not in response.text
+    assert service._rejections == {"index_identity": 1} and service._cached is None
+    assert caplog.messages.count("psychology_refresh_rejected reason=index_identity total=1") == 1
+    assert "UNTRUSTED" not in caplog.text and "FORGED_LOG" not in caplog.text
+    details = [m for m in caplog.messages if m.startswith("psychology_index_identity ")]
+    assert details == [f"psychology_index_identity field={field} state={state}"]
+
+
+@pytest.mark.parametrize("venue", ["TOR", " tsx ", "Toronto Stock Exchange"])
+def test_accepted_identity_is_quiet(caplog, venue):
+    bars = history()
+    bars.meta["exchangeName"] = venue
+    assert psychology._closed_bars(bars, NOW, CLOSE, NOW.date()) == bars
+    assert "psychology_index_identity" not in caplog.text

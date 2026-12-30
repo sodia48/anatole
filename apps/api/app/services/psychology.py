@@ -68,10 +68,22 @@ def _closed_bars(
     if not isinstance(bars, NativeBars):
         raise _Rejected(_Reason.INDEX_PROVENANCE, "Missing native Composite history")
     meta = bars.meta
-    if (meta.get("symbol") != _INDEX or meta.get("instrumentType") != "INDEX"
-            or meta.get("dataGranularity") != "1d" or meta.get("currency") != "CAD"
-            or meta.get("exchangeTimezoneName") != "America/Toronto"
-            or str(meta.get("exchangeName")).strip().upper() not in {"TOR", "TSX", "TORONTO STOCK EXCHANGE"}):
+    # Report the first failed field only. Never log provider values or arbitrary keys.
+    for field, expected in (
+        ("symbol", _INDEX), ("instrumentType", "INDEX"), ("dataGranularity", "1d"),
+        ("currency", "CAD"), ("exchangeTimezoneName", "America/Toronto"),
+        ("exchangeName", None),
+    ):
+        value = meta.get(field)
+        if field == "exchangeName":
+            if str(value).strip().upper() in {"TOR", "TSX", "TORONTO STOCK EXCHANGE"}:
+                continue
+        elif value == expected:
+            continue
+        logger.warning(
+            "psychology_index_identity field=%s state=%s",
+            field, "missing" if value is None else "mismatch",
+        )
         raise _Rejected(_Reason.INDEX_IDENTITY, "Unverified Composite identity")
     # Neither a daily bucket timestamp nor retrieval after the bell is sufficient
     # alone. A delayed feed must itself have advanced at least through the close.
