@@ -31,49 +31,59 @@ export function toCSV(days, columns, keys = []) {
   return [header.join(","), ...lines].join("\r\n");
 }
 
+const fixed={minimumFractionDigits:2,maximumFractionDigits:2}, exact={maximumSignificantDigits:21};
 function local(out, fr, en) {
   out.querySelector("[data-fr]").textContent = fr;
   out.querySelector("[data-en]").textContent = en;
 }
 function updateBond(form) {
-  const fields = ["face", "coupon", "years", "yield", "shock"].map(name => form.elements.namedItem(name));
-  const [face,coupon,years,rate,shock] = fields.map(el => el.valueAsNumber);
-  const base = valueBond(face,coupon,years,rate);
-  const next = valueBond(face,coupon,years,rate + shock/100);
-  const ok = base && next && fields.every(el => el.validity.valid);
-  form.querySelector("[data-results]").hidden = !ok;
-  form.querySelector("[data-warning]").hidden = !!ok;
-  if (!ok) return;
-  const {labels,widths}=scenario(face,coupon,years,rate,shock);
-  for (const [key,values] of labels) local(form.querySelector('[data-result="'+key+'"]'), ...values);
-  for (const [shift,width] of widths) form.querySelector('[data-shift="'+shift+'"]').style.width=width;
+  const fields = ["face","coupon","years","yield","shock"].map(name=>form.elements[name]);
+  let result;
+  if(fields.every(el=>el.validity.valid)){
+    try {result=scenario(...fields.map(el=>el.valueAsNumber),form.elements.exact.checked)}
+    catch(e){if(!(e instanceof RangeError)) throw e}
+  }
+  form.querySelector("[data-results]").hidden=!result;
+  form.querySelector("[data-warning]").hidden=!!result;
+  if (!result) return;
+  for (const [key,values] of result.labels) local(form.querySelector('[data-result="'+key+'"]'), ...values);
+  for (const [shift,width] of result.widths) form.querySelector('[data-shift="'+shift+'"]').style.width=width;
 }
 
-export function scenario(face,coupon,years,rate,shock) {
+export function scenario(face,coupon,years,rate,shock,full=false) {
   const base = valueBond(face,coupon,years,rate);
   const next = valueBond(face,coupon,years,rate + shock/100);
   if (!base || !next) throw new RangeError("Invalid bond");
-  const money = {style:"currency", currency:"CAD", currencyDisplay:"narrowSymbol"};
-  const fixed = {minimumFractionDigits:2, maximumFractionDigits:2};
-  const labels = new Map();
-  const widths = new Map();
-  const put = (key,n,opts=money,suffix="") => labels.set(key,[
-    n.toLocaleString("fr-CA",opts)+suffix,n.toLocaleString("en-CA",opts)+suffix]);
+  const money={style:"currency",currency:"CAD",currencyDisplay:"narrowSymbol"};
+  const signed={...money,signDisplay:"exceptZero"};
+  const labels=new Map(), widths=new Map();
+  const put=(key,n,opts=money,suffix="")=>{
+    const tiny=!full && n && Math.abs(n)<.01;
+    const sign=tiny?(n<0?"−<":opts.signDisplay?"+<":"<"):"";
+    labels.set(key,["fr-CA","en-CA"].map(l=>sign+(tiny ? .01 : n||0).toLocaleString(l,
+      full?{...opts,...exact}:tiny?{...opts,signDisplay:"never"}:opts)+suffix));
+  };
   put("price",base.price);
   put("interest",base.interest);
   put("duration",base.duration,fixed);
-  put("rate",rate+shock/100,{...fixed,maximumFractionDigits:3}," %");
+  put("rate",+(rate+shock/100).toFixed(3),fixed," %");
   put("scenario",next.price);
-  put("gain",next.price-base.price,{...money,signDisplay:"exceptZero"});
+  put("gain",next.price-base.price,signed);
   put("change",100*(next.price/base.price-1),{...fixed,signDisplay:"exceptZero"}," %");
-  const shifts = [-100,-50,-25,0,25,50,100];
+  const shifts=[-100,-50,-25,0,25,50,100];
   const moves = shifts.map(bp => valueBond(face,coupon,years,rate+bp/100).price-base.price);
   const scale = Math.max(0.01,...moves.map(Math.abs));
   moves.forEach((move,i) => {
     widths.set(shifts[i],(49*Math.abs(move)/scale)+"%");
-    put("move"+shifts[i],move,{...money,signDisplay:"exceptZero"});
+    put("move"+shifts[i],move,signed);
   });
   return {labels,widths};
+}
+
+export function displayBp(a,b){
+  const places=n=>String(n).split(".")[1]?.length||0;
+  const d=(a-b)*100;
+  return /e/.test([a,b])?d:+d.toFixed(Math.max(2,places(a),places(b))-2);
 }
 
 const cache = new WeakMap();
@@ -82,8 +92,8 @@ function series(box) {
   return cache.get(box);
 }
 function inspect(box,i) {
-  const {days,columns,keys} = series(box);
-  const [day,...values] = days[i];
+  const {days,columns,keys}=series(box);
+  const [day,...values]=days[i];
   const x = 100 * (Date.parse(day)-Date.parse(days[0][0])) / (Date.parse(days.at(-1)[0])-Date.parse(days[0][0]));
   const cursor = box.querySelector("[data-cursor]");
   if (!cursor) return;
@@ -95,34 +105,38 @@ function inspect(box,i) {
     const fr=locale==="fr-CA";
     const rate=(k,n)=>{
       const term=k==="Long"?(fr?"Long terme":"Long term"):fr?k.replace("Y"," ans"):k;
-      return term+"  "+(Number.isFinite(n)?n.toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6})+" %":"—");
+      return term+"  "+(Number.isFinite(n)?n.toLocaleString(locale,Number(n.toFixed(2))===n?fixed:exact)+" %":"—");
     };
     const date=new Date(day).toLocaleDateString(locale,{timeZone:"UTC",dateStyle:"long"});
-    const spread=Number.isFinite(a)&&Number.isFinite(b)?((a-b)*100).toLocaleString(locale,{maximumFractionDigits:6,signDisplay:"exceptZero"})+(fr?" pb":" bp"):"";
+    const spread=Number.isFinite(a)&&Number.isFinite(b)?displayBp(a,b).toLocaleString(locale,{...exact,signDisplay:"exceptZero"})+(fr?" pb":" bp"):"";
     return [date,rate(keys[0],a),keys[1]?rate(keys[1],b):"",spread].filter(Boolean).join("\n");
   };
-  local(cursor,describe("fr-CA"),describe("en-CA"));
-  const slider = box.querySelector("[data-scrub]");
+  const fr=describe("fr-CA"),en=describe("en-CA");
+  local(cursor,fr,en);
+  const slider=box.querySelector("[data-scrub]");
   slider.value = String(i);
-  slider.setAttribute("aria-valuetext",day+" · "+describe(document.documentElement.dataset.language==="en"?"en-CA":"fr-CA"));
+  slider.setAttribute("aria-valuetext",day+" · "+(document.documentElement.dataset.language==="en"?en:fr));
 }
 
 if (typeof document !== "undefined") {
-  document.addEventListener("focusin",e=>{
-    if (e.target.matches("[data-scrub]")) inspect(e.target.closest("[data-rates]"),e.target.valueAsNumber);
-  });
-  document.addEventListener("focusout",e=>{
-    if (e.target.matches("[data-scrub]")) e.target.closest("[data-rates]").querySelector("[data-cursor]").hidden=true;
-  });
-  document.addEventListener("input",e=>{
+  const on=(event,fn)=>document.addEventListener(event,fn);
+  function scrub({target:t,type}){
+    if(!t.matches("[data-scrub]")) return;
+    const box=t.closest("[data-rates]");
+    if(type==="focusout") box.querySelector("[data-cursor]").hidden=true;
+    else inspect(box,t.valueAsNumber);
+  }
+  on("focusin",scrub);
+  on("focusout",scrub);
+  on("input",e=>{
     const form=e.target.closest("[data-bond]");
     if (form) updateBond(form);
-    if (e.target.matches("[data-scrub]")) inspect(e.target.closest("[data-rates]"),e.target.valueAsNumber);
+    scrub(e);
   });
-  document.addEventListener("submit",e=>{
+  on("submit",e=>{
     if (e.target.matches("[data-bond]")) { e.preventDefault(); updateBond(e.target); }
   });
-  document.addEventListener("reset",e=>{
+  on("reset",e=>{
     if (e.target.matches("[data-bond]")) requestAnimationFrame(()=>updateBond(e.target));
   });
   function point(e) {
@@ -142,13 +156,13 @@ if (typeof document !== "undefined") {
     if(left && goal-Date.parse(days[left-1][0])<Date.parse(days[left][0])-goal) left--;
     inspect(box,left);
   }
-  document.addEventListener("pointermove",point);
-  document.addEventListener("pointerdown",point);
-  document.addEventListener("pointerout",e=>{
+  on("pointermove",point);
+  on("pointerdown",point);
+  on("pointerout",e=>{
     const graph=e.target.closest("[data-timeplot]");
     if(graph && e.pointerType==="mouse" && !graph.contains(e.relatedTarget)) graph.querySelector("[data-cursor]").hidden=true;
   });
-  document.addEventListener("click",e=>{
+  on("click",e=>{
     const control=e.target.closest("[data-csv]");
     if (!control) return;
     const {days,columns,keys}=series(control.closest("[data-rates]"));

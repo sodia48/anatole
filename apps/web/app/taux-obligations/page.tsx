@@ -1,6 +1,6 @@
 import { Explore } from "@/components/EconomicLab";
-import { scenario } from "../../public/anatole-bonds.mjs";
-import { BenchmarkChart, HistoryChart, observation, pct, periodRows, tenors, term } from "./Charts";
+import { displayBp, scenario } from "../../public/anatole-bonds.mjs";
+import { BenchmarkChart, HistoryChart, observation, pct, measure, precision, rounded, periodRows, tenors, term } from "./Charts";
 import type { ReactNode } from "react";
 import type { BondIssue, CanadaCurve, CurveHistory, CurvePoint, DataQuality, MunicipalityProfile, ProvinceProfile } from "@/lib/fixed-income";
 import styles from "@/components/fixed-income/FixedIncomeClient.module.css";
@@ -14,10 +14,10 @@ const HOSTS = ["bankofcanada.ca", "canada.ca", "toronto.ca", "montreal.ca", "van
 function bi(fr: ReactNode, en: ReactNode) { return <><span className={styles.fr}>{fr}</span><span className={styles.en}>{en}</span></>; }
 function missing() { return bi("N/D", "N/A"); }
 function rangeLabel(period: string) { return bi(period.replace("D", "J").replace("W", "S").replace("Y", "A"), period); }
-function bp(n: number | null | undefined) {
-  if (n == null || !Number.isFinite(n)) return missing();
-  const opts = { signDisplay: "exceptZero", maximumFractionDigits: 6 } as const;
-  return bi(n.toLocaleString("fr-CA", opts) + " pb", n.toLocaleString("en-CA", opts) + " bp");
+const bp = (n: number | null | undefined) => measure(n, "bp");
+function exactToggle() {
+  return <label className={styles.precision}><input type="checkbox" name="exact" autoComplete="off"/>
+    {bi("Valeurs exactes", "Exact values")}</label>;
 }
 function direction(n: number | null) {
   return n == null ? undefined : n > 0 ? styles.rise : n < 0 ? styles.fall : styles.neutral;
@@ -50,10 +50,10 @@ function quality(q: DataQuality | null | undefined) {
 function amount(value: number, currency = "CAD") {
   if (!Number.isFinite(value)) return missing();
   const display = (lang: "fr" | "en") => {
-    const full = value.toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", {maximumFractionDigits: 2}) +
-      " " + (currency || (lang === "fr" ? "· devise inconnue" : "· currency unknown"));
-    return Math.abs(value) < 1_000_000 ? full :
-      <span title={full}>{formatDebtAmount(value, lang, currency)}{!currency && (lang === "fr" ? " · devise inconnue" : " · currency unknown")}</span>;
+    const unit = currency ? " " + currency : lang === "fr" ? " · devise inconnue" : " · currency unknown";
+    const full = (value || 0).toLocaleString(lang === "fr" ? "fr-CA" : "en-CA", {maximumSignificantDigits:21}) + unit;
+    const brief = Math.abs(value) < 1_000_000 ? rounded(value, Number(lang === "en")) : formatDebtAmount(value, lang, "");
+    return precision(brief + unit, full);
   };
   return bi(display("fr"), display("en"));
 }
@@ -89,7 +89,7 @@ function profileCards(rows: ProvinceProfile[] | MunicipalityProfile[]) {
       <p>{quality(row.quality)}</p>
       {row.borrowing_program_amount != null && <p>{bi("Programme d’emprunt", "Borrowing program")}: <strong>{amount(row.borrowing_program_amount)}</strong>{row.fiscal_year && <> · {row.fiscal_year}</>}</p>}
       {row.debt_outstanding != null && <p>{bi("Dette en cours", "Debt outstanding")}: <strong>{amount(row.debt_outstanding)}</strong></p>}
-      {provincial && row.average_term != null && <p>{bi("Terme moyen", "Average term")} <strong>{bi(row.average_term.toLocaleString("fr-CA")+" ans",row.average_term.toLocaleString("en-CA")+" years")}</strong></p>}
+      {provincial && row.average_term != null && <p>{bi("Terme moyen", "Average term")} <strong>{measure(row.average_term, "years")}</strong></p>}
       {!provincial && row.recent_issues.length > 0 && <p>{bi("Émissions vérifiées", "Verified issues")}: <strong>{row.recent_issues.length}</strong></p>}
       {latestIssue(row.recent_issues)}
       {row.recent_issues.length > 0 && <a href={"/taux-obligations?tab=issues&" + (provincial ? "province=" + row.code : "city=" + encodeURIComponent(row.city))}>{bi("Voir les émissions", "View issues")} →</a>}
@@ -179,6 +179,7 @@ function simulator() {
       <div>
         <p role="status" data-warning hidden>{bi("Vérifiez les montants et les taux. La durée doit être un multiple de six mois.", "Check the amounts and rates. Use six-month increments for the term.")}</p>
         <div data-results>
+          {exactToggle()}
           <h3>{bi("Résultats simulés", "Simulation results")} · CAD</h3>
           <div className={styles.results} aria-live="polite">
             <div>{bi("Prix initial", "Initial price")}{result("price")}</div>
@@ -259,7 +260,7 @@ function canadaPanel(curve: CanadaCurve | null, history: CurveHistory | null, pe
       {hasCurve && curve ? <>
         {sameDay && curve.spread_2s10s_bps != null && <p className={styles.reading}>
           {curve.spread_2s10s_bps === 0 ? bi("Les taux à 2 et 10 ans sont identiques.", "The 2Y and 10Y yields are equal.") :
-            <>{bi("Le taux à 10 ans est", "The 10Y yield is")} <b>{bi(Math.abs(curve.spread_2s10s_bps).toLocaleString("fr-CA")+" pb",Math.abs(curve.spread_2s10s_bps).toLocaleString("en-CA")+" bp")}</b>{" "}
+            <>{bi("Le taux à 10 ans est", "The 10Y yield is")} <b>{measure(Math.abs(curve.spread_2s10s_bps), "distance")}</b>{" "}
             {curve.spread_2s10s_bps > 0 ? bi("au-dessus du taux à 2 ans.", "above the 2Y yield.") : bi("sous le taux à 2 ans.", "below the 2Y yield.")}</>}
           {" "}{bi("Sélectionnez une échéance pour explorer son historique.", "Select a term to explore its history.")}
         </p>}
@@ -310,14 +311,14 @@ function canadaPanel(curve: CanadaCurve | null, history: CurveHistory | null, pe
       {series.length > 0 && <div className={styles.metrics}>
         <span>{bi("Dernier taux", "Last yield")} <strong>{pct(series[series.length-1])}</strong> {observation(validRows[series.length-1].observed_at)}</span>
         <span>Min <strong>{pct(Math.min(...series))}</strong></span><span>Max <strong>{pct(Math.max(...series))}</strong></span>
-        {series.length > 1 && <span>{bi("Variation depuis le", "Change since")} {observation(validRows[0].observed_at)} <strong>{bp(Math.round((series[series.length-1] - series[0]) * 10000)/100)}</strong></span>}
+        {series.length > 1 && <span>{bi("Variation depuis le", "Change since")} {observation(validRows[0].observed_at)} <strong>{bp(displayBp(series[series.length-1], series[0]))}</strong></span>}
       </div>}
       <div className={styles.toolbar}>
         <div className={styles.legend}>
           <span>{term(tenor)}</span>
           {compare && <span>{term(compare)}</span>}
         </div>
-        {common ? <small>{observation(common.observed_at)} · {term(tenor)} − {term(compare)} <b>{bp(Math.round((common.yields_percent[tenor] - common.yields_percent[compare])*10000)/100)}</b></small>
+        {common ? <small>{observation(common.observed_at)} · {term(tenor)} − {term(compare)} <b>{bp(displayBp(common.yields_percent[tenor], common.yields_percent[compare]))}</b></small>
          : compare && rows.length > 0 ? <small>{bi("Aucune date commune","No common date")}</small> : null}
         {rows.length > 0 && <button type="button" className={styles.exportCsv} data-csv>{bi("Exporter","Export")} CSV ↓</button>}
       </div>
@@ -366,7 +367,7 @@ export default async function FixedIncomePage({ searchParams }: { searchParams: 
     <nav className={styles.tabs} aria-label="Rates and bonds sections / Taux et obligations">{(["canada", "provinces", "municipalities", "issues", "simulator"]).map((item) => <a key={item} href={"/taux-obligations?tab=" + item} aria-current={tab === item ? "page" : undefined}>{item === "canada" ? "Canada" : item === "provinces" ? "Provinces" : item === "municipalities" ? bi("Municipalités", "Municipalities") : item === "simulator" ? bi("Simulateur", "Simulator") : bi("Émissions", "Issues")}</a>)}</nav>
     <Explore markets="deals" links={["curve","decisions","heatmap","international","registry","auctions","wall","risk","ladder","funds","finance","transmission","alerts"]} />
     {(tab === "canada" || tab === "simulator") && <script type="module" async src="/anatole-bonds.mjs" />}
-    {tab === "simulator" && simulator()}
+    {tab === "simulator" ? simulator() : exactToggle()}
     {tab === "canada" && canadaPanel(curve, history, period, params)}
     {tab === "provinces" && <section className={styles.section}><h2>{bi("Profils de dette provinciale", "Provincial debt profiles")}</h2><p>{bi("Rendements secondaires provinciaux : source de marché non configurée. Seules les données officielles vérifiées sont présentées.", "Provincial secondary-market yields: no market source configured. Only verified official data is shown.")}</p>{profileCards(provinces?.length ? provinces : fallbackProvinceProfiles)}{!provinces && <p role="status">{quality(null)}</p>}</section>}
     {tab === "municipalities" && <section className={styles.section}><h2>{bi("Dette municipale", "Municipal debt")}</h2><p>{bi("Programmes et émissions publiés par les villes. La couverture dépend des données officielles disponibles.", "Programs and issues published by cities. Coverage depends on available official data.")}</p>{profileCards(municipalities?.length ? municipalities : fallbackMunicipalityProfiles)}{!municipalities && <p role="status">{quality(null)}</p>}</section>}

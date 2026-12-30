@@ -105,6 +105,16 @@ test("Filtres cumulés, coupon et rendement publié distincts du rendement march
   const cells = rows.locator("td");
   await expect(cells.nth(3)).toContainText("3,50 %");
   await expect(cells.nth(6)).toHaveText("FIX000101");
+  const toggle = hub.getByRole("checkbox", { name: "Valeurs exactes", exact:true });
+  const reported = isMobile ? hub.locator("p b") : cells.nth(7);
+  await expect(toggle).not.toBeChecked();
+  await expect(reported.getByText("3,86 %", { exact:true })).toBeVisible();
+  await expect(reported.getByText("3,862 %", { exact:true })).toBeHidden();
+  if (isMobile) await toggle.tap();
+  else await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await expect(reported.getByText("3,86 %", { exact:true })).toBeHidden();
+  await expect(reported.getByText("3,862 %", { exact:true })).toBeVisible();
   await expect(cells.nth(7)).toContainText("3,862 %");
   await expect(cells.nth(8)).toHaveText("—");
   if (isMobile) {
@@ -160,10 +170,19 @@ test("Simulator uses two discounted payments and seven independently priced shoc
     expect(width > 0).toBe(bp !== 0);
   }
   await checkWidth(page);
+  await form.locator("[name=yield]").fill("3.101");
+  await form.locator("[name=shock]").fill("50");
+  const toggle = form.getByRole("checkbox", { name: "Exact values", exact:true });
+  await expect(result("rate")).toHaveText("3.60 %");
+  await toggle.press("Space");
+  await expect(result("rate")).toHaveText("3.601 %");
+  await expect(form.locator("[name=yield]")).toHaveValue("3.101");
+  await checkWidth(page);
   await form.locator("[name=years]").fill("1.25");
   await expect(form.locator("[data-warning]")).toBeVisible();
   await expect(form.locator("[data-results]")).toBeHidden();
   await form.getByRole("button", { name: "Reset" }).click();
   await expect(form.locator("[data-warning]")).toBeHidden();
+  await expect(toggle).not.toBeChecked();
   await expect(result("price")).toContainText("10,000.00");
 });
