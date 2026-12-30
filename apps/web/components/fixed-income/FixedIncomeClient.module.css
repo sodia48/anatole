@@ -436,3 +436,18 @@
   .headlines, .metrics, .results, .tabs { grid-template-columns:minmax(0,1fr); }
   .headlines > div > div:first-child { min-height:auto; }
 }
+
+.precision {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.precision input { width: 19px; height: 19px; accent-color: var(--fi-blue); }
+.full, .page:has(.precision input:checked) .brief { display: none; }
+.page:has(.precision input:checked) .full { display: inline; }
+.full, .brief, .page [data-result] { overflow-wrap: anywhere; }
+.page:has(.precision input:checked) .headlines strong:has(.full) { font-size: 18px; }
+.ladder > div:has(.full) { grid-template-columns: minmax(0,1.3fr) repeat(2,minmax(0,1fr)); }

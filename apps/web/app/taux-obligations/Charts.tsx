@@ -22,13 +22,34 @@ export function observation(raw?: string | null, clock = false) {
     <span className={styles.en}>{en.format(date)}</span>
   </time>;
 }
-const formats = ["fr-CA","en-CA"].map(locale => new Intl.NumberFormat(locale, {
-  minimumFractionDigits: 2, maximumFractionDigits: 6,
-}));
-export function pct(n: Value) {
-  if (!valid(n)) return <><span className={styles.fr}>N/D</span><span className={styles.en}>N/A</span></>;
-  return <><span className={styles.fr}>{formats[0].format(n || 0)} %</span><span className={styles.en}>{formats[1].format(n || 0)} %</span></>;
+type Unit = "rate" | "bp" | "distance" | "years" | "axis";
+const locales = ["fr-CA", "en-CA"] as const;
+const units = {rate:[" %"," %"], bp:[" pb"," bp"], distance:[" pb"," bp"], years:[" ans"," years"], axis:[" pb"," bp"]};
+const exact = locales.map(locale => new Intl.NumberFormat(locale, { maximumSignificantDigits:21 }));
+const short = [0, 1, 2].map(mode => locales.map(locale => new Intl.NumberFormat(locale, {
+  minimumFractionDigits: mode === 2 ? 2 : 0, maximumFractionDigits: 2,
+  signDisplay: mode === 1 ? "exceptZero" : "auto",
+})));
+
+export function rounded(n: number, i: number, signed = false, rate = false) {
+  if (n && Math.abs(n) < 0.01) return (n < 0 ? "−" : signed ? "+" : "") + (i ? "<0.01" : "<0,01");
+  return short[rate ? 2 : Number(signed)][i].format(n || 0);
 }
+export function precision(brief: string, full: string) {
+  if (brief === full) return brief;
+  return <><span className={styles.brief}>{brief}</span><span className={styles.full}>{full}</span></>;
+}
+export function measure(n: Value, unit: Unit = "rate", detail = true) {
+  if (!valid(n)) return <><span className={styles.fr}>N/D</span><span className={styles.en}>N/A</span></>;
+  const value = (i: number) => {
+    const brief = rounded(n, i, unit === "bp", unit === "rate") + units[unit][i];
+    if (!detail || Number(n.toFixed(2)) === n) return brief;
+    const full = (unit === "bp" && n > 0 ? "+" : "") + exact[i].format(n) + units[unit][i];
+    return precision(brief, full);
+  };
+  return <><span className={styles.fr}>{value(0)}</span><span className={styles.en}>{value(1)}</span></>;
+}
+export const pct = (n: Value) => measure(n);
 export function term(key: string) {
   const interval = key.replace("-", "–").replace(">", "> ");
   return <><span className={styles.fr}>{key === "Long" ? "Long terme" : interval.replace("Y", " ans")}</span>
@@ -82,7 +103,8 @@ function Plot({ values, reference, dates, title, period, day, referenceDay }: {
     {[0,1,2,3,4].map(i => {
       const tick = Number((top - i * step).toFixed(unit === 0.001 ? 3 : 2));
       return <div className={styles.tick} style={{top: i * 25 + "%"}} key={i}>
-        <span>{pct(tick)}</span>
+        {/* The same grid can be 0.001 percentage points apart. Use bp to keep labels distinct. */}
+        <span>{unit === 0.001 ? measure(Math.round(tick * 1000) / 10, "axis", false) : measure(tick, "rate", false)}</span>
       </div>;
     })}
     {y(0) >= 0 && y(0) <= 100 && <div className={styles.zero} style={{top: y(0) + "%"}}/>}
@@ -98,8 +120,8 @@ function Plot({ values, reference, dates, title, period, day, referenceDay }: {
       href={"/taux-obligations?tab=canada&period=" + period + "&tenor=" + tenors[i] + "&p=1#historique"}
       style={{left: x(i) + "%", top: y(v) + "%", "--ratio":x(i)/100, "--level":y(v)/100} as CSSProperties}
       data-below={y(v) < 48 || undefined}
-      aria-label={tenors[i] + " · " + day + " · " + formats[1].format(v) + " %" +
-        (valid(reference?.[i]) ? " · " + referenceDay + " · " + formats[1].format(reference[i]) + " %" : "")}>
+      aria-label={tenors[i] + " · " + day + " · " + exact[1].format(v) + " %" +
+        (valid(reference?.[i]) ? " · " + referenceDay + " · " + exact[1].format(reference[i]) + " %" : "")}>
       <span className={styles.tip}>
         <b>Canada · {term(tenors[i])}</b>
         <span><time dateTime={day}>{day}</time><strong>{pct(v)}</strong></span>

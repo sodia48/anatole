@@ -177,7 +177,9 @@ test("discounted cash flows match the annuity formula and the numerical price se
   const after = valueBond(10000, 4, 5, 4.5);
   assert.ok(Math.abs(after.price - price(0.045)) < 1e-8);
   const { labels } = scenario(10000, 4, 5, 3.101, 50);
-  assert.deepEqual(labels.get("rate"), ["3,601 %", "3.601 %"]);
+  assert.deepEqual(labels.get("rate"), ["3,60 %", "3.60 %"]);
+  const exact = scenario(10000, 4, 5, 3.101, 50, true);
+  assert.deepEqual(exact.labels.get("rate"), ["3,601 %", "3.601 %"]);
   assert.equal(labels.get("gain")[1], labels.get("move50")[1]);
 });
 
