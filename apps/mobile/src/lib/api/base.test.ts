@@ -27,11 +27,13 @@ describe("mobile API client", () => {
 
   it("requests the basket once per action and rejects stale transport", async () => {
     globalThis.fetch = jest.fn()
-      .mockResolvedValueOnce(new Response('{"day":{"score":0},"four_weeks":{"score":null}}'))
+      .mockResolvedValueOnce(new Response('{"day":{"score":0},"four_weeks":{"score":null,"realized_volatility_pct":null},"three_months":{"score":47.5,"realized_volatility_pct":0}}'))
       .mockResolvedValueOnce(new Response('{"disabled":true}'))
       .mockResolvedValueOnce(new Response("{}", { status: 503 }))
       .mockResolvedValueOnce(new Response("{}", { headers: { "X-Anatole-Stale": "true" } }));
-    await expect(marketApi.participation()).resolves.toEqual({ day: { score: 0 }, four_weeks: { score: null } });
+    await expect(marketApi.participation()).resolves.toEqual({
+      day: { score: 0 }, four_weeks: { score: null, realized_volatility_pct: null }, three_months: { score: 47.5, realized_volatility_pct: 0 },
+    });
     await expect(marketApi.participation()).resolves.toBeNull();
     await expect(marketApi.participation()).rejects.toMatchObject({ status: 503 });
     await expect(marketApi.participation()).rejects.toThrow("Cached fallback");
@@ -42,6 +44,22 @@ describe("mobile API client", () => {
       expect(init?.cache).toBe("no-store");
       expect(new Headers(init?.headers).has("Authorization")).toBe(false);
     }
+  });
+
+  it.each([404, 200])("disables participation on %i at first read and after rollback, never for a 503", async status => {
+    const disabled = () => new Response(status === 404 ? "Not found" : '{"disabled":true}', { status });
+    globalThis.fetch = jest.fn()
+      .mockResolvedValueOnce(disabled())
+      .mockResolvedValueOnce(new Response('{"three_months":{"score":50}}'))
+      .mockResolvedValueOnce(new Response("{}", { status: 503 }))
+      .mockResolvedValueOnce(disabled())
+      .mockResolvedValueOnce(new Response("{}", { status: 404 }));
+    await expect(marketApi.participation()).resolves.toBeNull();
+    await expect(marketApi.participation()).resolves.toEqual({ three_months: { score: 50 } });
+    await expect(marketApi.participation()).rejects.toMatchObject({ status: 503 });
+    await expect(marketApi.participation()).resolves.toBeNull();
+    await expect(marketApi.psychology()).rejects.toMatchObject({ status: 404 });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(5);
   });
 
   it("rejects a proxy fallback before evaluating thresholds", async () => {

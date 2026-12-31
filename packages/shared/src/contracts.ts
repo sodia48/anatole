@@ -5,6 +5,8 @@ export type BasketWindow = {
   closed: boolean;
   valid: number;
   requested: number;
+  realized_volatility_pct?: number | null;
+  volatility_valid?: number | null;
 } & ({ score: null } | { score: number; advancers: number; decliners: number; unchanged: number });
 
 export type BasketParticipation = {
@@ -12,6 +14,7 @@ export type BasketParticipation = {
   expires_at: string;
   refresh_after_seconds: number;
   demo: boolean;
+  three_months?: BasketWindow | null;
   four_weeks: BasketWindow | null;
   day: BasketWindow | null;
 };

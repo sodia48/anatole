@@ -245,8 +245,7 @@ const contextPath = "/api/v1/canada/market-context";
 const participationPath = psychologyPath + "/participation";
 
 export const getParticipation = (signal: AbortSignal) =>
-  apiRequest<import("@anatole/shared").BasketResponse>(participationPath, {}, signal, 5000)
-    .then(value => "disabled" in value ? null : value);
+  apiRequest<import("@anatole/shared").BasketParticipation | null>(participationPath, {}, signal, 5000);
 
 async function apiNetworkRequest<T>(
   path: string,
@@ -255,7 +254,8 @@ async function apiNetworkRequest<T>(
   timeoutMs: number,
   idempotent: boolean,
 ): Promise<ApiNetworkResult<T>> {
-  const strict = path === participationPath || path === contextPath || path.startsWith(contextPath + "?");
+  const basket = path === participationPath;
+  const strict = basket || path === contextPath || path.startsWith(contextPath + "?");
   const response = await resilientFetch(`${apiBaseUrl()}${path}`, {
     ...init,
     cache: "no-store",
@@ -271,6 +271,8 @@ async function apiNetworkRequest<T>(
       ? { allowStale: false, retries: 0 } : {}),
   });
 
+  // An older API may lack this optional route. Stop only its polling on rollback.
+  if (basket && response.status === 404) return { value: null as T, stale: false };
   if (!response.ok) {
     throw await apiError(response);
   }
@@ -286,7 +288,7 @@ async function apiNetworkRequest<T>(
       ? ({ ...payload, stale: true } as T)
       : (payload as T);
 
-  return { value, stale };
+  return { value: basket && payload.disabled === true ? null as T : value, stale };
 }
 
 async function apiRequest<T>(

@@ -63,17 +63,26 @@ function CanadianEconomy({ active }: { active: boolean }) {
 function Basket({ value, loading }: { value?: import("@anatole/shared").BasketParticipation; loading: boolean }) {
   const { language, pick } = useLocale();
   const [open, setOpen] = useState(false);
-  const [daily, setDaily] = useState(false);
-  const b = value?.demo === false ? (daily ? value.day : value.four_weeks) : null;
+  const periods = [
+    ["three_months", pick("3 mois · 60 séances", "3 months · 60 sessions")],
+    ["four_weeks", pick("4 semaines · 20 séances", "4 weeks · 20 sessions")],
+    ["day", pick("1 jour", "1 day")],
+  ] as const;
+  const [period, setPeriod] = useState<typeof periods[number][0]>("three_months");
+  const daily = period === "day";
+  const closes = period === "three_months" ? 61 : 21;
+  const b = value?.demo === false ? value[period] : null;
+  const volatility = b?.realized_volatility_pct;
+  const available = typeof volatility === "number" && Number.isFinite(volatility) && volatility >= 0;
   return <View style={styles.notice} testID="anatole-basket">
     <Text accessibilityRole="header" style={styles.kpiValue}>
       {pick("Participation haussière · panier Anatole", "Bullish participation · Anatole basket")}
     </Text>
     <View style={styles.periods}>
-      {[false, true].map(day => <Pressable key={+day} accessibilityRole="button"
-        accessibilityState={{ selected: daily === day }} onPress={() => setDaily(day)}
-        style={[styles.economy, daily === day && styles.selectedPeriod]}>
-        <Text style={styles.componentScore}>{day ? pick("1 jour", "1 day") : pick("4 semaines · 20 séances", "4 weeks · 20 sessions")}</Text>
+      {periods.map(([key, label]) => <Pressable key={key} accessibilityRole="button"
+        accessibilityState={{ selected: period === key }} onPress={() => setPeriod(key)}
+        style={[styles.economy, styles.period, period === key && styles.selectedPeriod]}>
+        <Text style={styles.componentScore}>{label}</Text>
       </Pressable>)}
     </View>
     <Text style={styles.componentScore} accessibilityLiveRegion="polite">
@@ -91,15 +100,24 @@ function Basket({ value, loading }: { value?: import("@anatole/shared").BasketPa
     {b && <Text style={styles.body}>
       {b.valid === b.requested ? pick("Couverture", "Coverage") : pick("Couverture partielle", "Partial coverage")} {b.valid}/{b.requested}
     </Text>}
+    {!daily && <View testID="basket-volatility">
+      <Text style={styles.componentScore} accessibilityLiveRegion="polite">
+        {pick("Volatilité réalisée Anatole", "Anatole realized volatility")} · {readingValue(available ? volatility : null, language, "%")}{available && b?.volatility_valid ? " (n=" + b.volatility_valid + ")" : ""}
+      </Text>
+      <Text style={styles.source}>{pick(
+        "Panier équipondéré chaque jour · volatilité annualisée (× √252) · hors score. Mêmes titres (n) pour comparer les volatilités.",
+        "Daily equal weights · annualized volatility (× √252) · excluded from score. Both volatilities use the same stocks (n) when available.",
+      )}</Text>
+    </View>}
     <Text style={styles.source}>{daily
       ? pick("Cockpit · panier indicatif issu de XIC · cours Yahoo différés", "Cockpit · indicative basket based on XIC · delayed Yahoo quotes")
-      : pick("Cockpit · panier actuel issu de XIC · 21 clôtures comparables en CAD requises", "Cockpit · current XIC-based basket · requires 21 comparable CAD closes")}</Text>
+      : pick(`Cockpit · panier actuel issu de XIC · ${closes} clôtures comparables en CAD requises · cours ajustés Yahoo`, `Cockpit · current XIC-based basket · requires ${closes} comparable CAD closes · Yahoo adjusted prices`)}</Text>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={styles.economy}>
       <Text style={styles.componentScore}>{pick("Comment lire ce score ?", "How to read this score")}</Text>
     </Pressable>
     {open && <Text style={styles.body}>{pick(
-      "100 × (hausses + ½ des titres stables) ÷ titres valides sur la même période. Sur 20 séances, la dernière clôture complète est comparée à celle de 20 séances plus tôt pour le panier actuel. Stables à ±0,001 %. Couverture minimale de 95 %, sans les titres absents. Repère distinct du S&P/TSX Composite officiel et du TSX 60, sans prévision.",
-      "100 × (advances + ½ of flat stocks) ÷ valid stocks over the same period. The 20-session view compares the latest completed close with the close 20 sessions earlier for the current basket. Flat within ±0.001%. At least 95% coverage, excluding missing stocks. Separate from the official S&P/TSX Composite and the TSX 60. Not a forecast.",
+      "100 × (hausses + ½ des titres stables) ÷ titres valides sur la même période. Pour le panier actuel, les vues à 60 et 20 séances comparent la dernière clôture complète à celle de 60 ou 20 séances plus tôt. Stables à ±0,001 %. Couverture minimale de 95 %, sans les titres absents. Repère distinct du S&P/TSX Composite officiel et du TSX 60, sans prévision.",
+      "100 × (advances + ½ of flat stocks) ÷ valid stocks over the same period. For the current basket, the 60- and 20-session views compare the latest completed close with the close 60 or 20 sessions earlier. Flat within ±0.001%. At least 95% coverage, excluding missing stocks. Separate from the official S&P/TSX Composite and the TSX 60. Not a forecast.",
     )}</Text>}
   </View>;
 }
@@ -149,7 +167,7 @@ export function PsychologyScreen() {
     <View style={styles.notice}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: economy }} style={styles.economy}
         onPress={() => setEconomy(!economy)}>
-        <Text style={styles.componentTitle}>{economy ? "− " : "+ "}{pick("Économie canadienne · hors score", "Canadian economy · excluded from score")}</Text>
+        <Text style={styles.componentTitle}>{economy ? "− " : "+ "}{pick("Économie canadienne · hors score. Mêmes titres (n) pour comparer les volatilités.", "Canadian economy · excluded from score")}</Text>
       </Pressable>
       {economy && <CanadianEconomy key={language} active={active} />}
     </View>
@@ -161,6 +179,7 @@ export function PsychologyScreen() {
 
 const styles = createThemedStyles((colors) => ({
   periods: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+  period: { minWidth: 48, maxWidth: "100%" },
   selectedPeriod: { borderBottomWidth: 2, borderBottomColor: colors.cyan },
   economy: { minHeight: 48, paddingVertical: spacing.sm, justifyContent: "center", gap: spacing.xs },
   safe: { flex: 1, backgroundColor: colors.background }, content: { padding: spacing.lg, paddingBottom: 100, gap: spacing.md }, header: { gap: spacing.md }, overview: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.lg, backgroundColor: colors.surface }, gauge: { width: 132, height: 132, alignItems: "center", justifyContent: "center" }, gaugeCopy: { position: "absolute", width: 94, alignItems: "center" }, gaugeScore: { ...typography.title, color: colors.text }, gaugeLabel: { ...typography.caption, color: colors.primary, textAlign: "center", fontWeight: "800" }, scale: { minWidth: 110, flex: 1, gap: spacing.xs }, scaleText: { ...typography.caption, color: colors.textMuted }, kpis: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }, kpi: { minWidth: "46%", flexGrow: 1, gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, backgroundColor: colors.surfaceRaised }, kpiValue: { ...typography.section, color: colors.text }, kpiLabel: { ...typography.caption, color: colors.textMuted }, stale: { ...typography.caption, color: colors.warning, padding: spacing.sm, borderWidth: 1, borderColor: colors.warning, borderRadius: radius.sm }, heading: { ...typography.section, color: colors.primary, letterSpacing: 1 }, source: { ...typography.caption, color: colors.textSubtle }, component: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface }, componentTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md }, componentTitle: { flex: 1, ...typography.section, color: colors.text }, componentScore: { ...typography.label, color: colors.primary }, track: { height: 8, overflow: "hidden", borderRadius: radius.pill, backgroundColor: colors.surfaceRaised }, fill: { height: "100%", backgroundColor: colors.cyan }, body: { ...typography.body, color: colors.textMuted }, notice: { padding: spacing.lg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface },

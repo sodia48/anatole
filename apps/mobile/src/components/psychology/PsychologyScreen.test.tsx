@@ -127,8 +127,10 @@ describe("mobile market psychology", () => {
     const fr = language === "fr";
     const reading = {
       demo: false, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 89_000).toISOString(),
+      three_months: { start: "2026-10-01", session: "2026-12-29", closed: true, valid: 200, requested: 206,
+        advancers: 90, decliners: 100, unchanged: 10, score: 47.5, realized_volatility_pct: 12.3456, volatility_valid: 200 },
       four_weeks: { start: "2026-11-27", session: "2026-12-29", closed: true, valid: 204, requested: 206,
-        advancers: 120, decliners: 80, unchanged: 4, score: 12200 / 204 },
+        advancers: 120, decliners: 80, unchanged: 4, score: 12200 / 204, realized_volatility_pct: 0, volatility_valid: 200 },
       day: { start: null, session: "2026-12-29", closed: true, valid: 204, requested: 206,
         advancers: 0, decliners: 0, unchanged: 204, score: 50 },
     };
@@ -138,11 +140,29 @@ describe("mobile market psychology", () => {
       : { ...queryResult(), data: undefined, isError: true });
     const view = await render(<PsychologyScreen />);
     const card = view.getByTestId("anatole-basket");
+    expect(within(card).getByRole("button", { name: fr ? /3 mois · 60 séances/ : /3 months · 60 sessions/, selected: true })).toBeTruthy();
+    expect(within(card).getByText(fr ? "47,5 / 100" : "47.5 / 100")).toBeTruthy();
+    expect(within(card).getByText("2026-10-01 – 2026-12-29")).toBeTruthy();
+    expect(within(card).getByText(fr ? "Couverture partielle 200/206" : "Partial coverage 200/206")).toBeTruthy();
+    const volatility = () => within(card).getByTestId("basket-volatility");
+    expect(within(volatility()).getByText(fr ? "Volatilité réalisée Anatole · 12,35 % (n=200)" : "Anatole realized volatility · 12.35 % (n=200)")).toBeTruthy();
+    expect(volatility()).toHaveTextContent(fr ? /équipondéré.*√252.*hors score/ : /equal weights.*√252.*excluded from score/);
+    for (const invalid of [null, -1, Infinity, NaN]) {
+      Object.assign(reading.three_months, { realized_volatility_pct: invalid });
+      await view.rerender(<PsychologyScreen />);
+      expect(within(volatility()).getByText(fr ? "Volatilité réalisée Anatole · N/D" : "Anatole realized volatility · N/A")).toBeTruthy();
+      expect(within(card).getByText(fr ? "47,5 / 100" : "47.5 / 100")).toBeTruthy();
+    }
+    expect(card).toHaveTextContent(/XIC.*61.*CAD/);
+    await userEvent.setup().press(within(card).getByRole("button", { name: fr ? /4 semaines/ : /4 weeks/ }));
+    expect(card).toHaveTextContent(/XIC.*21.*CAD/);
+    expect(within(volatility()).getByText(fr ? "Volatilité réalisée Anatole · 0 % (n=200)" : "Anatole realized volatility · 0 % (n=200)")).toBeTruthy();
     expect(within(card).getByText(fr ? "59,8 / 100" : "59.8 / 100")).toBeTruthy();
     expect(within(card).getByText(fr ? "Couverture partielle 204/206" : "Partial coverage 204/206")).toBeTruthy();
     expect(within(card).getByText("2026-11-27 – 2026-12-29")).toBeTruthy();
     await userEvent.setup().press(view.getByRole("button", { name: fr ? "1 jour" : "1 day" }));
     expect(within(card).getByText("50 / 100")).toBeTruthy();
+    expect(within(card).queryByTestId("basket-volatility")).toBeNull();
     expect(within(card).getByText(fr ? "Dernière séance terminée · 2026-12-29" : "Last completed session · 2026-12-29")).toBeTruthy();
     await userEvent.setup().press(view.getByRole("button", { name: fr ? /4 semaines/ : /4 weeks/ }));
     expect(view.queryByTestId("psychology-gauge")).toBeNull();
@@ -163,11 +183,77 @@ describe("mobile market psychology", () => {
     await view.unmount();
   });
 
+  it.each(["fr", "en"] as const)("never substitutes a shorter period for missing or insufficient 60-session coverage (%s)", async language => {
+    mockLanguage = language;
+    const fr = language === "fr";
+    const reading = {
+      demo: false, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 89_000).toISOString(),
+      four_weeks: { start: "2026-11-27", session: "2026-12-29", closed: true, valid: 200, requested: 200,
+        advancers: 0, decliners: 0, unchanged: 200, score: 50 },
+      day: { start: null, session: "2026-12-29", closed: true, valid: 200, requested: 200,
+        advancers: 200, decliners: 0, unchanged: 0, score: 100 },
+    };
+    mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"
+      ? { ...queryResult(), data: reading } : queryResult());
+    const view = await render(<PsychologyScreen />);
+    const card = within(view.getByTestId("anatole-basket"));
+    expect(card.getByText(fr ? "N/D / 100" : "N/A / 100")).toBeTruthy();
+    expect(card.queryByText(/2026-11-27/)).toBeNull();
+    Object.assign(reading, { three_months: { start: "2026-10-01", session: "2026-12-29", closed: true,
+      valid: 189, requested: 200, score: null } });
+    await view.rerender(<PsychologyScreen />);
+    expect(card.getByText(fr ? "N/D / 100" : "N/A / 100")).toBeTruthy();
+    expect(card.getByText(/189\/200/)).toBeTruthy();
+    expect(card.getByText("2026-10-01 – 2026-12-29")).toBeTruthy();
+    await userEvent.setup().press(card.getByRole("button", { name: fr ? /4 semaines/ : /4 weeks/ }));
+    expect(card.getByText("50 / 100")).toBeTruthy();
+    expect(within(card.getByTestId("basket-volatility")).getByText(fr ? "Volatilité réalisée Anatole · N/D" : "Anatole realized volatility · N/A")).toBeTruthy();
+    await userEvent.setup().press(card.getByRole("button", { name: fr ? /3 mois/ : /3 months/ }));
+    expect(card.getByText(fr ? "N/D / 100" : "N/A / 100")).toBeTruthy();
+    await view.unmount();
+  });
+
   it("does not expose the panel when disabled", async () => {
     mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"
       ? { ...queryResult(), data: null } : queryResult());
     const view = await render(<PsychologyScreen />);
+    await act(async () => { appStateHandler?.("active"); });
+    expect(mockUseQuery.mock.calls.at(-2)?.[0]).toMatchObject({ queryKey: ["psychology", "participation"], enabled: true });
     expect(view.queryByTestId("anatole-basket")).toBeNull();
+    expect(mockUseQuery.mock.calls.at(-2)?.[0].refetchInterval({ state: { data: null } })).toBe(false);
+    expect(view.getByTestId("psychology-gauge")).toBeTruthy();
+    await view.unmount();
+  });
+
+  it("clears the reading but keeps polling on 503, then hides and stops on rollback", async () => {
+    const reading = {
+      demo: false, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 89_000).toISOString(),
+      three_months: { start: "2026-10-01", session: "2026-12-29", closed: true, valid: 200, requested: 200,
+        advancers: 0, decliners: 0, unchanged: 200, score: 50, realized_volatility_pct: 12.34 },
+    };
+    let data: typeof reading | null = reading;
+    let isError = false;
+    mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"
+      ? { ...queryResult(), data, isError, error: isError ? { status: 503 } : null } : queryResult());
+    const view = await render(<PsychologyScreen />);
+    await act(async () => { appStateHandler?.("active"); });
+    expect(mockUseQuery.mock.calls.at(-2)?.[0]).toMatchObject({ queryKey: ["psychology", "participation"], enabled: true });
+    const card = () => within(view.getByTestId("anatole-basket"));
+    const interval = () => mockUseQuery.mock.calls.at(-2)?.[0].refetchInterval({ state: { data, status: isError ? "error" : "success" } });
+    expect(card().getByText("50 / 100")).toBeTruthy();
+    expect(card().getByText(/12,34 %/)).toBeTruthy();
+    isError = true; // React Query retains the preceding data on a failed refetch.
+    await view.rerender(<PsychologyScreen />);
+    expect(card().getByText("N/D / 100")).toBeTruthy();
+    expect(card().queryByText(/50 \/ 100|12,34 %|200\/200/)).toBeNull();
+    expect(interval()).toBe(30_000);
+    isError = false;
+    await view.rerender(<PsychologyScreen />);
+    expect(card().getByText("50 / 100")).toBeTruthy();
+    data = null; // Both HTTP 404 and HTTP 200 disabled normalize to null.
+    await view.rerender(<PsychologyScreen />);
+    expect(view.queryByTestId("anatole-basket")).toBeNull();
+    expect(interval()).toBe(false);
     expect(view.getByTestId("psychology-gauge")).toBeTruthy();
     await view.unmount();
   });
@@ -177,7 +263,7 @@ describe("mobile market psychology", () => {
     try {
       const reading = {
         demo: false, generated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 1200).toISOString(),
-        four_weeks: { start: "2026-11-27", session: "2026-12-29", closed: true, valid: 200, requested: 200,
+        three_months: { start: "2026-10-01", session: "2026-12-29", closed: true, valid: 200, requested: 200,
           advancers: 0, decliners: 0, unchanged: 200, score: 50 },
       };
       mockUseQuery.mockImplementation(({ queryKey }) => queryKey[1] === "participation"

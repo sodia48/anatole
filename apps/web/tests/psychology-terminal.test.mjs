@@ -57,6 +57,27 @@ for (const language of ["fr", "en"]) {
     }
   });
 
+  test("basket volatility is annualized upstream, optional and independent of participation " + language, () => {
+    const fr = language === "fr";
+    const basket = { three_months: { start: "2026-10-01", session: "2026-12-29", score: 50, valid: 200, requested: 200,
+      advancers: 100, decliners: 100, unchanged: 0 } };
+    const getParticipation = () => {};
+    const { PsychologyClient } = moduleUnderTest("components/discovery/PsychologyClient.tsx", {
+      ...deps, "@/lib/api": { getParticipation },
+      "@/components/providers/PreferencesProvider": { usePreferences: () => ({ preferences: { language } }) },
+      "@/components/workspace/PageCopy": { usePageCopy: section => Object.fromEntries(Object.entries(words[section]).map(([k, v]) => [k, v[fr ? 0 : 1]])) },
+      "../analysis/MarketViews": { ...views, useReading: read => ({ data: read === getParticipation ? basket : null }) },
+    });
+    for (const value of [undefined, null, NaN, Infinity, -0.01, "12", false, 0, 0.001, 12.3456]) {
+      basket.three_months.realized_volatility_pct = value;
+      const html = renderToStaticMarkup(React.createElement(PsychologyClient));
+      const expected = value === 0 ? "0 %" : value === 0.001 ? (fr ? "&lt;0,01 %" : "&lt;0.01 %")
+        : value === 12.3456 ? (fr ? "12,35 %" : "12.35 %") : (fr ? "N/D" : "N/A");
+      assert.ok(html.includes(words.PsychologyClient.rv[fr ? 0 : 1] + " " + expected + "</p>"));
+      assert.match(html, /<strong>50<\/strong>/);
+    }
+  });
+
   test("real sentiment component, dates, weights and unavailable state " + language, () => {
     const fr = language === "fr";
     const reading = { data: {
@@ -307,4 +328,58 @@ test("disabled basket clears a previous reading and stops polling even after ret
   assert.equal(reads, 2);
   assert.equal(h.timers.size, 0);
   h.unmount();
+});
+
+for (const status of [404, 200]) for (const initial of [true, false]) {
+  test(`basket ${status === 404 ? "missing" : "disabled"} on ${initial ? "mount" : "rollback"} hides and stops polling`, async () => {
+    let calls = 0;
+    const transport = { resilientFetch: async () => {
+      if (++calls === 1 && !initial) return Response.json({
+        generated_at: new Date(0).toISOString(), expires_at: new Date(89_000).toISOString(), demo: false,
+      });
+      return status === 404 ? new Response("not found", { status }) : Response.json({ disabled: true });
+    } };
+    const { getParticipation } = moduleUnderTest("lib/api.ts", { "./resilient-fetch": transport });
+    const h = harness(getParticipation, true);
+    const tick = async ms => { await h.advance(ms); await new Promise(resolve => setImmediate(resolve)); };
+    await tick(0);
+    if (!initial) {
+      assert.ok(h.values[0]);
+      await tick(45_000);
+    }
+    assert.equal(h.values[0], null);
+    assert.equal(h.values[2], false);
+    h.toggle(true);
+    h.toggle(false);
+    h.ui.retry();
+    await tick(120_000);
+    assert.equal(calls, initial ? 1 : 2);
+    assert.equal(h.timers.size, 0);
+    h.unmount();
+  });
+}
+
+test("basket 503 clears an active reading without disabling polling, and context 404 still fails", async () => {
+  let status = 200, calls = 0;
+  const transport = { resilientFetch: async () => {
+    calls++;
+    return Response.json({
+      generated_at: new Date(0).toISOString(), expires_at: new Date(89_000).toISOString(),
+    }, { status });
+  } };
+  const { getParticipation, getCanadaContext } = moduleUnderTest("lib/api.ts", { "./resilient-fetch": transport });
+  const h = harness(getParticipation, true);
+  const tick = async ms => { await h.advance(ms); await new Promise(resolve => setImmediate(resolve)); };
+  await tick(0);
+  assert.ok(h.values[0]);
+  status = 503;
+  await tick(45_000);
+  assert.equal(h.values[0], null);
+  assert.equal(h.values[2], true);
+  assert.equal(calls, 2);
+  await tick(45_000);
+  assert.equal(calls, 3);
+  h.unmount();
+  status = 404;
+  await assert.rejects(getCanadaContext.fr(new AbortController().signal), /404/);
 });

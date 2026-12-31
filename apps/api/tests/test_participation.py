@@ -3,6 +3,8 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 
+from app.core.resilience import AsyncStaleCache
+
 import httpx
 import pytest
 
@@ -47,6 +49,11 @@ def isolated(monkeypatch):
     for obj, name in [(universe, "get_constituents"), (cockpit_service, "get_composite"),
                       (cockpit_service, "get_tsx60"), (market_data_service, "get_quotes")]:
         monkeypatch.setattr(obj, name, fetch)
+    cache = AsyncStaleCache()
+    monkeypatch.setattr(market_data_service.yahoo, "_chart_cache", cache)
+    monkeypatch.setattr(cache, "get_or_load", fetch)
+    monkeypatch.setattr(market_data_service.yahoo, "_load_chart", fetch)
+    monkeypatch.setattr(market_data_service.yahoo, "_cache_policy", lambda *args: (300, 86400))
     yield
     fetch.assert_not_awaited()
     cockpit_service._schedule_composite_refresh.assert_not_called()
@@ -227,6 +234,9 @@ async def test_lock_precedes_cache_and_ignores_request(monkeypatch, env, flag):
     monkeypatch.setattr(settings, "local_participation_review", flag)
     for obj, key in ((cockpit_service, "peek_composite"), (universe, "peek_tickers")):
         monkeypatch.setattr(obj, key, Mock(side_effect=AssertionError))
+    cache = market_data_service.yahoo._chart_cache
+    monkeypatch.setattr(cache, "peek", Mock(side_effect=AssertionError))
+    monkeypatch.setattr(cache, "_age", Mock(side_effect=AssertionError))
     assert await request(raw=True) == {"disabled": True}
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         r = await client.get(PATH + "?local_participation_review=true", headers={"X-App-Env": "test"})
@@ -351,3 +361,172 @@ async def test_twenty_completed_sessions_across_the_year_end_holidays():
     assert window(dec30) == (datetime(2026, 11, 30, 21, tzinfo=UTC), dec30, 21, 21)
     assert window(dec31) == (datetime(2026, 12, 1, 21, tzinfo=UTC), dec31, 21, 21)
     assert window(jan04) == (datetime(2026, 12, 2, 21, tzinfo=UTC), jan04, 21, 21)
+
+def chart_snapshot(ticker, ends, prices):
+    stamps = [int(t.timestamp()) for t in ends]
+    return {
+        "meta": {"currency": "CAD", "exchangeName": "TOR", "instrumentType": "EQUITY",
+                 "symbol": ticker, "dataGranularity": "1d", "range": "3mo",
+                 "exchangeTimezoneName": "America/Toronto", "regularMarketTime": stamps[-1]},
+        "timestamp": stamps,
+        "indicators": {"adjclose": [{"adjclose": prices.copy()}], "quote": [{
+            **{key: prices.copy() for key in ("open", "high", "low", "close")},
+            "volume": [0] * len(stamps),
+        }]},
+    }
+
+
+async def test_sixty_tsx_boundaries_and_exact_sessions():
+    days = participation.completed_closes(NOW, 60)
+    assert len(days) == len(set(days)) == 61
+    assert days[0] == datetime(2026, 10, 1, 20, tzinfo=UTC)
+    assert days[-1] == datetime(2026, 12, 29, 21, tzinfo=UTC)
+    assert days[-2] == datetime(2026, 12, 24, 18, tzinfo=UTC)
+    assert not {"2026-10-12", "2026-12-25", "2026-12-28"} & {str(t.date()) for t in days}
+    latest = participation.completed_closes(NOW.replace(hour=21), 60)
+    assert latest[0] == datetime(2026, 10, 2, 20, tzinfo=UTC)
+    assert latest[-1] == NOW.replace(hour=21)
+    assert participation.completed_closes(NOW.replace(day=31, hour=21), 60)[0] == datetime(2026, 10, 5, 20, tzinfo=UTC)
+    assert not participation.completed_closes(NOW.replace(year=2028), 60)
+
+
+@pytest.mark.parametrize("n", [20, 60])
+@pytest.mark.parametrize("pair", ["same", "opposite", "constant"])
+async def test_equal_weight_daily_path_precedes_sample_volatility(n, pair):
+    ends = participation.completed_closes(NOW, n)
+    # A single non-zero daily return r has sample sd = |r| / sqrt(n).
+    prices = [100] * n
+    last = {"same": (110, 110), "opposite": (110, 90), "constant": (100, 100)}[pair]
+    series = {
+        k: participation.ReviewSeries(k + ".TO", "CAD", tuple(zip(ends, prices + [p])),
+                                      NOW, True, True, "adjusted-close")
+        for k, p in zip(("AA", "BB"), last)
+    }
+    w = participation._period(set(series), ends, NOW, series)
+    assert w.score == (100 if pair == "same" else 50)
+    assert w.realized_volatility_pct == pytest.approx(10 * (252 / n)**0.5 if pair == "same" else 0)
+    if pair != "same":
+        assert w.realized_volatility_pct == 0
+
+
+@pytest.mark.parametrize("count", [194, 195, 199])
+async def test_cache_only_native_response_coverage_and_no_leak(monkeypatch, count):
+    await seed(monkeypatch, [-1] * 205, total=205)
+    ends = participation.completed_closes(NOW, 60)
+    cache = market_data_service.yahoo._chart_cache
+    for i in range(200):
+        ticker = f"QA{i}.TO"
+        selected = ends if i < count else ends[-21:]
+        chart = chart_snapshot(ticker, selected, [100] * (len(selected)-1) + [101 if i < 104 else 99])
+        cache.store((ticker, "3mo", "1d"), chart, age_seconds=600)
+    entries = dict(cache._entries)
+    monkeypatch.setattr(cache, "store", Mock(side_effect=AssertionError))
+    data = await request(raw=True)
+    assert cache._entries == entries and not cache._inflight and not cache._background_tasks
+    assert data["day"]["score"] == 0 and data["day"]["realized_volatility_pct"] is None
+    assert data["four_weeks"]["score"] == 52
+    cohort = count if count >= 195 else 200
+    assert data["four_weeks"]["volatility_valid"] == cohort
+    assert data["four_weeks"]["realized_volatility_pct"] == pytest.approx((208-cohort)/cohort*(252/20)**0.5)
+    q = data["three_months"]
+    assert (q["start"], q["session"], q["valid"], q["requested"]) == ("2026-10-01", "2026-12-29", count, 205)
+    assert all(x not in str(data) for x in ("adjclose", "regularMarketTime", ".TO", "timestamp", "dividends"))
+    if count < 195:
+        assert q["score"] is q["realized_volatility_pct"] is q["advancers"] is None
+    else:
+        assert q["score"] == pytest.approx(10400 / count)
+        assert q["realized_volatility_pct"] == pytest.approx((208-count)/count*(252/60)**0.5)
+    # New close, old intraday histories. Never backdate or fill the missing last session.
+    Clock.current = NOW.replace(hour=21)
+    await seed(monkeypatch, [1] * 205, total=205)
+    new = await request(raw=True)
+    for k in ("three_months", "four_weeks"):
+        assert new[k]["session"] == "2026-12-30"
+        assert new[k]["score"] is new[k]["realized_volatility_pct"] is None
+
+
+@pytest.mark.parametrize("n,answer", [(20, 16.2869014), (60, 9.2424958)])
+async def test_alternating_daily_returns(n, answer):
+    ends = participation.completed_closes(NOW, n)
+    series = {}
+    for key, sign in (("A", 1), ("B", -1)):
+        prices = [100.0] * (n-19)
+        for k in range(20):
+            prices.append(prices[-1] * (1 + sign * (-1)**k * 0.01))
+        series[key] = participation.ReviewSeries(key + ".TO", "CAD", tuple(zip(ends, prices)),
+                                                NOW, True, True, "adjusted-close")
+    assert participation._period({"A"}, ends, NOW, series).realized_volatility_pct == pytest.approx(answer)
+    assert participation._period(set(series), ends, NOW, series).realized_volatility_pct == pytest.approx(0)
+
+
+async def test_confirmed_cache_age_and_adjustments(monkeypatch):
+    await seed(monkeypatch, [1] * 205, total=205)
+    cache = market_data_service.yahoo._chart_cache
+    ends = participation.completed_closes(NOW, 60)
+    ticker = "QA1.TO"
+    key = ticker, "3mo", "1d"
+    chart = chart_snapshot(ticker, ends, [100] * 60 + [99])
+    chart["events"] = {"dividends": {"d": {"date": chart["timestamp"][-1], "amount": 1}}}
+    cache.store(key, chart)
+    assert (await request(raw=True))["three_months"]["valid"] == 0
+    chart["indicators"]["adjclose"][0]["adjclose"] = [99] * 61
+    assert (await request(raw=True))["three_months"]["valid"] == 1
+    exposed = participation._chart_series(ticker, chart, NOW, ends)
+    assert all(p == 99 for _, p in exposed.closes)
+    cache.store(key, chart, age_seconds=86400)
+    assert (await request(raw=True))["three_months"]["valid"] == 0
+    cache.store(key, chart)
+    cache._entries[key].stored_at += 10
+    assert (await request(raw=True))["three_months"]["valid"] == 0
+
+
+@pytest.mark.parametrize("case", [
+    "symbol", "currency", "exchangeName", "instrumentType", "exchangeTimezoneName", "range",
+    "dataGranularity", "bad_price", "zero", "gap", "duplicate", "split", "unknown_action",
+    "wrong_factor", "missing_adjusted", "no_volume", "market_open", "future", "fallback",
+    "early_close", "carried", "premature", "unadjusted", "wrong_dividend", "intraday",
+])
+async def test_non_comparable_cache_ineligible(case):
+    ends = participation.completed_closes(NOW, 60)
+    ticker = "QA1.TO"
+    chart = chart_snapshot(ticker, ends, [100] * 61)
+    stored = NOW
+    times = chart["timestamp"]
+    ind = chart["indicators"]
+    if case in chart["meta"]:
+        chart["meta"][case] = "wrong"
+    elif case in ("bad_price", "zero"):
+        ind["adjclose"][0]["adjclose"][7] = float("nan") if case == "bad_price" else 0
+    elif case == "gap":
+        times.pop(8)
+    elif case == "duplicate":
+        times[8] = times[7]
+    elif case in ("split", "unknown_action"):
+        chart["events"] = {"splits" if case == "split" else "other": {"entry": {}}}
+    elif case == "wrong_factor":
+        ind["adjclose"][0]["adjclose"][50] = 101
+    elif case == "missing_adjusted":
+        del ind["adjclose"]
+    elif case == "no_volume":
+        ind["quote"][0]["volume"][0] = None
+    elif case == "market_open":
+        chart["meta"]["regularMarketTime"] -= 60
+    elif case == "future":
+        chart["meta"]["regularMarketTime"] = stored.timestamp()+3600
+    elif case in ("fallback", "carried"):
+        chart[case] = True
+    elif case == "early_close":
+        times[-2] += 60
+    elif case == "premature":
+        stored = ends[-1] - timedelta(minutes=3)
+    elif case in ("unadjusted", "wrong_dividend"):
+        chart["events"] = {"dividends": {"d": {"date": times[3], "amount": 1,
+                            "currency": "USD" if case == "wrong_dividend" else "CAD"}}}
+    elif case == "intraday":
+        stored = ends[-1] + timedelta(minutes=5)
+    else:
+        raise AssertionError
+    cache = market_data_service.yahoo._chart_cache
+    cache.store((ticker, "3mo", "1d"), chart, age_seconds=(NOW-stored).total_seconds())
+    q, _, _ = participation._history({"QA1"}, NOW, NOW + timedelta(seconds=90))
+    assert q.valid == 0 and q.score is q.realized_volatility_pct is None
