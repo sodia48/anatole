@@ -75,6 +75,9 @@ import {
   activeDeal,
 } from "./crm";
 type Props = {
+  icons: ReactNode[];
+  sources: string[];
+  menu: ReactNode;
   examples: Examples;
   tabs: string[];
   groups: Forms;
@@ -104,8 +107,6 @@ const sourceLink = (href: string, title: string) => (
     {title} ↗
   </a>
 );
-const dataset = (id: string, title: string) =>
-  sourceLink("https://open.canada.ca/data/en/dataset/" + id, title);
 const empty: Book = { version: 2, format: "anatole-pme", demo: false, rows: [] };
 
 function action(caption: string, run: () => void, primary = false) {
@@ -131,6 +132,9 @@ export default function PrivateWorkspace(props: Props) {
   return <Workspace key={user?.id ?? "guest"} {...props} />;
 }
 function Workspace({
+  menu,
+  sources,
+  icons,
   examples,
   statements,
   support,
@@ -708,8 +712,8 @@ function Workspace({
       function goTeam() {
         return action(text.at /* crmTeam */ + " →", () => {
           move(0);
-          expand(true);
-          reveal("exec");
+          expand(linked?.goal || true);
+          reveal(linked ? "job-" + linked.id : "exec");
         });
       }
       return moreInfo(
@@ -898,11 +902,12 @@ function Workspace({
       contracts = rows("contract");
     const display = ({ sums, missing }: ReturnType<typeof pipeline>) =>
       [...sums].map(([c, n]) => total(n, c)).join(sep) || (missing ? na : text.aV /* crmKnown */);
-    function breakdown(sale: Row) {
+    function breakdown(sale: Row, detail?: ReactNode) {
       const quote = sale.offer && ref(sale.offer);
       return moreInfo(
         summaryLine(sale.direction === "out" ? text.tie : text.readOrder),
         paragraph(ref(sale.partner).name, sep, sale.invoice || na),
+        detail,
         quote &&
           paragraph(
             text.aW /* winValue */,
@@ -1036,35 +1041,39 @@ function Workspace({
       const firstTasks = tasks.slice(0, d ? 2 : 3);
       const option = firstTasks.find((x) => x.rank === 0);
       const low = (c: ReturnType<typeof cash>) => dollars(c.min) + sep + time.exact(c.lowPeriod);
-      const when = (date: string) => caption(due(date), sep, time.exact(date));
+      const when = (date: string, ...note: ReactNode[]) => caption(date && due(date), date && sep, ...note);
       const people = study.people.filter((x) => x.consent);
+      // A closed partner profile may still be pinned. The desk always covers the whole book.
+      const pipelineAll = pipeline(deals), ar = books[0];
       return (
         <section id="office" tabIndex={-1}>
-          <div className="ledger">
-            {block(caption(text.bj /* executive */, isDemo && sep + text.demo), titleLine(time.exact(study.date)))}
-            {!d &&
-              group(
-                block(
-                  caption(text.bk /* cashOnHand */, sep, time.exact(p.openingDate)),
-                  valueText(amount(p.opening)),
-                ),
-                daily
-                  ? block(
-                      caption(text.bl /* trough */, sep, time.exact(weekly.lowPeriod)),
-                      valueText(dollars(weekly.min)),
-                      weekly.threshold !== null && caption(text.cW /* floor */, sep, dollars(weekly.threshold)),
-                      weekly.gap ? bold(text.bm /* below */, " ", dollars(weekly.gap)) : null,
-                    )
-                  : bold(text.bn /* checkPlan */),
-                option
-                  ? action(text.linkTest + option.item.sku + " →", () => reveal("office-test"))
-                  : action(
-                      daily ? text.bo /* reviewPlan */ : text.profile,
-                      daily ? () => move(3) : editProfile,
-                    ),
+          {!d && (
+            <div className="ledger">
+              {block(
+                caption(text.eE /* deskPriority */, isDemo && inline(sep, text.demo)),
+                titleLine(option ? text.linkTest + option.item.sku : daily ? text.bo : text.bn),
+                daily && paragraph(text.bl, sep, low(weekly), weekly.gap ? bold(sep, text.bm /* below */, " ", dollars(weekly.gap)) : null),
               )}
+              {action(text.eO /* deskCta */ + " →", option ? () => reveal("office-test") : daily ? () => move(3) : editProfile)}
+            </div>
+          )}
+          <div className="desk-stats">
+            {block(caption(text.bk), valueText(amount(p.opening)), caption(time.exact(p.openingDate)))}
+            {block(
+              caption(text.eJ /* deskCollections */),
+              valueText(!ar.unknown && ar.sums ? dollars(ar.sums.reduce((a, b) => a + b)) : na),
+              caption(time.exact(p.openingDate)),
+            )}
+            {block(
+              caption(text.eI /* deskPipeline */),
+              valueText(pipelineAll.missing || !pipelineAll.sums.size ? na : display(pipelineAll)),
+              caption(text.bs /* noCash */),
+            )}
+            {goalEntry}
           </div>
           <div className="dispatch">
+            {titleLine(text.eF /* deskActions */)}
+            {caption(text.eG /* deskOrder */)}
             {firstTasks.map(({ item: r, date, why, rank }) => {
               const who = r.owner || text.aM /* notAssigned */;
               if (r.type === "mission") {
@@ -1072,8 +1081,9 @@ function Workspace({
                 const closed = deals.some((x) => x.job === j.id && !activeDeal(x));
                 return (
                   <article key={"job:" + r.id}>
-                    {when(date)}
                     {heading(closed ? text.reviewJob : name(j.title))}
+                    {when(date, time.exact(date))}
+                    {caption(text.eK /* deskGoal */, sep, name(study.goals.find((g) => g.id === j.goal)!.title))}
                     {paragraph(
                       people.find((x) => x.id === j.person)?.alias || text.aM /* notAssigned */,
                       sep,
@@ -1094,26 +1104,14 @@ function Workspace({
                 test = rank === 0 && preview;
               return (
                 <article key={r.id}>
-                  {when(date)}
-                  {heading(sale ? r.sku : r.name)}
-                  {caption(who, sep, test ? text.bp /* collectNow */ : text[why])}
+                  {heading(
+                    sale ? r.sku : r.name,
+                    !sale && r.action && sep + sampleLabel(r.action),
+                    f ? sep + dollars(f.balance) : lead && sep + total(money(r.amount), r.currency),
+                  )}
+                  {when(date, who, sep, test ? text.bp /* collectNow */ : text[why])}
                   {f
                     ? group(
-                        valueText(dollars(f.balance)),
-                        caption(text.bc /* orderDue */, sep, r.due ? time.exact(r.due) : na),
-                        r.settle && bold(text.aY /* expectedCash */, sep, time.exact(r.settle)),
-                        paragraph(
-                          r.direction === "out" ? text.left : text.inbound,
-                          sep,
-                          f.left ?? na,
-                          " / ",
-                          r.quantity,
-                          " ",
-                          r.unit,
-                          r.expected && sep,
-                          r.expected && time.exact(r.expected),
-                        ),
-                        r.direction === "out" && caption(text.bd /* grossDeal */, sep, dollars(margin(r))),
                         test && (
                           <details className="test-date">
                             <summary id="office-test">{text.bridge + time.exact(test.day)}</summary>
@@ -1132,18 +1130,30 @@ function Workspace({
                             )}
                           </details>
                         ),
-                        breakdown(r),
+                        breakdown(
+                          r,
+                          group(
+                            caption(text.bc /* orderDue */, sep, r.due ? time.exact(r.due) : na),
+                            paragraph(
+                              r.direction === "out" ? text.left : text.inbound,
+                              sep,
+                              f.left ?? na,
+                              " / ",
+                              r.quantity,
+                              " ",
+                              r.unit,
+                              r.expected && sep,
+                              r.expected && time.exact(r.expected),
+                            ),
+                            r.direction === "out" && caption(text.bd /* grossDeal */, sep, dollars(margin(r))),
+                          ),
+                        ),
                       )
                     : group(
-                        lead &&
-                          group(valueText(total(money(r.amount), r.currency)), caption(text.bs /* noCash */)),
-                        paragraph(
-                          sampleLabel(r.action) || text.a1 /* checkClose */,
-                          lead && r.follow && r.follow !== date && group(sep, due(r.follow)),
-                        ),
+                        !r.action && paragraph(text.a1 /* checkClose */),
                         lead
                           ? group(
-                              why === "crmFuture" && r.follow && caption(text.a5 /* afterClose */),
+                              why === "crmFuture" && r.follow && caption(text.a5 /* afterClose */, sep, time.exact(r.follow)),
                               team(r),
                             )
                           : caption(text.bt /* noEffect */),
@@ -1162,6 +1172,13 @@ function Workspace({
             {!tasks.length && paragraph(text.bv /* emptyOffice */)}
           </div>
           <div className="office-foot">
+            {titleLine(text.eH /* deskWatch */)}
+            {caption(text.bA /* crmStudy */, sep, time.exact(study.date))}
+            {daily && block(
+              bold(text.bl, sep, dollars(weekly.min)),
+              caption(time.exact(weekly.lowPeriod)),
+              weekly.threshold !== null && inline(text.cW, sep, dollars(weekly.threshold)),
+            )}
             {people.length > 0 &&
               block(
                 bold(text.bw /* teamRoom */),
@@ -1183,11 +1200,8 @@ function Workspace({
                   sep,
                   time.exact(p.through < weekly.rows[12].to ? p.through : weekly.rows[12].to),
                 ),
-              action(text.bz /* followUps */, () => {
-                move(4);
-                crmView(2);
-              }),
             )}
+            {action(text.eP /* deskAll */ + " →", () => visit(2))}
           </div>
         </section>
       );
@@ -1700,20 +1714,48 @@ function Workspace({
       </Fragment>
     );
   }
+  const inOffice = !expanded && !preview && !editing && !tab && execution && (queueable || execution.jobs.length > 0);
+  function visit(i: number) {
+    if (tab !== 4) move(4);
+    crmView(i);
+  }
+  function showGoal(target = "exec") {
+    begin();
+    if (tab !== 0 && tab !== 3) move(0);
+    expand(true);
+    reveal(target);
+  }
+  const goalEntry = !expanded && (tab === 0 || tab === 3) && execution && (
+    <Entry words={examples.words} plan={execution} fr={fr} open={() => showGoal()} />
+  );
+  const shortcuts = [text.today, text.tab1, text.tab2, text.tab3, text.eQ /* deskClient */];
+  const shortcut = (i: number, title: string, run: () => void) =>
+    <button onClick={run}>{icons[i]}{title}</button>;
   return (
-    <div className="pme" data-testid="pme">
+    <div
+      className="pme"
+      data-testid="pme"
+      // A folded proposal is still a draft. Keep the marker scoped to its mounted form.
+      onChangeCapture={(e) => (e.target as Element).closest("form")?.setAttribute("data-draft", "")}
+      onClickCapture={(e) => {
+        if ((e.target as Element).closest(".desk-rail button,#execution-entry,.office-foot button,.dispatch article>button") &&
+          e.currentTarget.querySelector("form[data-draft]") && !confirm(text.eR /* deskLeave */)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+    >
       {issue && <p role="alert">{issue}</p>}
       {header(
-        block(
-          caption("ANATOLE PME 2.0 · ", text.cn /* local */),
-          <h1>{p?.name || text.bj /* executive */}</h1>,
-        ),
+        block(bold("Anatole PME"), inline(" / ", expanded ? text.eK /* deskGoal */ : shortcuts[tab])),
         ctl,
       )}
-      <p className="privacy">
-        {book.demo && bold(text.demo, sep)}
-        {text.privacy}
-      </p>
+      <div className="desk-intro">
+        {caption(expanded ? "06 / " : ["01 / ", "", "09 / ", "10 / ", pane ? "03 / " : focus ? "04 / " : "05 / "][tab], "ANATOLE PME")}
+        <h1>{inOffice && !d ? text.eC /* deskHello */ : expanded ? text.eS /* deskGoalsTitle */ : p?.name || text.bj /* executive */}</h1>
+        {inOffice && !d && paragraph(text.eD /* deskLead */)}
+        {bold(isDemo ? text.demo : text.cn /* local */)}
+      </div>
       {preview ? (
         section(
           titleLine(text.co /* preview */),
@@ -1835,33 +1877,32 @@ function Workspace({
         </form>
       ) : (
         group(
-          <nav aria-label={fr ? "PME" : "SME"}>
-            {tabs.map((s, i) => (
-              <button key={i} aria-label={tr(s)} aria-pressed={tab === i} onClick={() => move(i)}>
-                <small aria-hidden="true">0{i + 1}</small>
-                {inline(tr(s))}
-                {bold(text["tab" + i])}
-              </button>
-            ))}
-          </nav>,
+          <div className="desk-rail">
+            {menu}
+            {block(bold(p?.name || text.bj /* executive */), caption(p ? [p.province, p.staff && p.staff + text.cN].filter(Boolean).join(sep) : text.cn /* local */))}
+            {caption(text.eB /* officeLabel */)}
+            <nav aria-label={fr ? "PME" : "SME"}>
+              {tabs.map((s, i) => (
+                <button key={i} aria-label={shortcuts[i]} title={tr(s)} aria-pressed={!expanded && tab === i} onClick={() => move(i)}>
+                  {icons[i]}{inline(shortcuts[i])}
+                </button>
+              ))}
+            </nav>
+            {p && group(
+              shortcut(5, text.eN /* deskCash */, () => {
+                move(0);
+                reveal("office-cash");
+              }),
+              shortcut(6, "CRM", () => visit(1)),
+              shortcut(7, text.eK /* deskGoal */, () => showGoal()),
+              !!execution?.goals.length && group(
+                shortcut(8, text.eL /* deskJobs */, () => showGoal("office-jobs")),
+                shortcut(9, text.eM /* deskTeam */, () => showGoal("office-team")),
+              ),
+            )}
+          </div>,
           !expanded && today(),
-          !expanded &&
-            !tab &&
-            execution &&
-            (queueable || execution.jobs.length > 0) &&
-            relations(execution, true),
-          (tab === 0 || tab === 3) && !expanded && execution && (
-            <Entry
-              words={examples.words}
-              plan={execution}
-              fr={fr}
-              open={() => {
-                begin();
-                expand(true);
-                reveal("exec");
-              }}
-            />
-          ),
+          inOffice ? relations(execution, true) : goalEntry,
           expanded && p && execution && (tab === 0 || tab === 3) ? (
             <Execution
               firstGoal={typeof expanded === "string" ? expanded : ""}
@@ -1939,7 +1980,10 @@ function Workspace({
                   ),
                   (tab === 0 || scenario) &&
                     group(
-                      header(scenario ? infoTab : titleLine(text.tab0), toolbar(scenario && add("scenario"))),
+                      <header id="office-cash" tabIndex={-1}>
+                        {scenario ? infoTab : titleLine(text.tab0)}
+                        {toolbar(scenario && add("scenario"))}
+                      </header>,
                       view.skipped > 0 && (
                         <p className="info" role="status">
                           {text.cO /* skipped */} · {view.skipped}
@@ -2354,7 +2398,7 @@ function Workspace({
                         names[p.naics] &&
                         action(national ? p.province : text.dt /* canada */, () => widen(!national)),
                       go(3),
-                      paragraph(dataset("3f9e1080-4a08-4c0f-ace7-1b94a1afd61d", text.du /* ised */)),
+                      paragraph(sourceLink(sources[0], text.du /* ised */)),
                     ),
                   tab === 2 &&
                     section(
@@ -2401,7 +2445,7 @@ function Workspace({
                           </article>
                         )),
                       paragraph(text.dB /* noMatch */),
-                      dataset("4e75337e-70d0-4ed7-92d1-3b85192ec6b1", text.dC /* fundingSource */),
+                      sourceLink(sources[1], text.dC /* fundingSource */),
                       go(3),
                     ),
                   tab === 4 &&
@@ -2510,6 +2554,7 @@ function Workspace({
           ),
         )
       )}
+      <p className="privacy">{text.privacy}</p>
       <footer>{text.dM /* disclaimer */}</footer>
     </div>
   );

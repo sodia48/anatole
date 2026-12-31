@@ -10,6 +10,12 @@ import wordsExecution from "./execution.json";
 import "./workspace.css";
 import "./execution.css";
 import "./profile.css";
+import "./desk.css";
+import { House, ChartNoAxesCombined, CircleDollarSign, Sparkles, Copy, ChartLine, Columns3, Target, SquareCheck, UserRound, Menu } from "lucide-react";
+
+// Icons are static and stay server-rendered. The local workspace handles all actions.
+const icons = [House, ChartNoAxesCombined, CircleDollarSign, Sparkles, Copy, ChartLine, Columns3, Target, SquareCheck, UserRound]
+  .map((Icon, i) => <Icon key={i} aria-hidden="true" size={21} strokeWidth={1.5} />);
 
 // Localize only literal, built-in demo strings, including previously exported fixtures.
 // Short, stable wire keys on fixed captions only. Human-readable names
@@ -108,6 +114,20 @@ export default function Page() {
   return (
     <Workspace
       {...{
+        icons,
+        sources: [
+          "https://open.canada.ca/data/en/dataset/3f9e1080-4a08-4c0f-ace7-1b94a1afd61d",
+          "https://open.canada.ca/data/en/dataset/4e75337e-70d0-4ed7-92d1-3b85192ec6b1",
+        ],
+        menu: (
+          <details className="desk-menu">
+            <summary aria-label="Anatole · Menu">
+              <b>A</b>
+              <span>anatole<small>PME / PTI</small></span>
+              <Menu size={19} strokeWidth={1.5} aria-hidden="true" />
+            </summary>
+          </details>
+        ),
         examples: {
           sales: commercialExample(),
           book: studio(),

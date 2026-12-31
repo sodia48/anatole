@@ -12,7 +12,6 @@ import {
   fieldLabel,
   heading,
   subtitle,
-  titleLine,
   moreInfo,
   tickBox,
   flexRow,
@@ -53,7 +52,7 @@ import {
 } from "./engine";
 import { calendar, agenda, nextStep } from "./direction";
 import { Profile } from "./Profile";
-import { goal, person, task, week } from "./example";
+import { goal, person, task, week } from "./defaults";
 
 type Words = Record<string, string[]>;
 export type Examples = {
@@ -96,13 +95,15 @@ export function Entry({
   open: () => void;
 }) {
   const { tr, t, percent } = local(fr, words),
-    g = plan.goals[0];
+    g = plan.goals[0],
+    [ratio, note] = g ? percent(g) : [];
   const count = plan.jobs.filter((j) => active(j) && issue(plan, j)).length;
   return (
     <button id="execution-entry" className="exec-entry" onClick={open}>
       {inline(
         bold(t("~1" /* uiGoalsExecution */)),
-        caption(g ? tr(g.title) + " · " + percent(g).join(" · ") : t("~2" /* uiCreateAPlan */)),
+        g && ui.valueText(ratio),
+        caption(g ? tr(g.title) + (note ? " · " + note : "") : t("~2" /* uiCreateAPlan */)),
       )}
       {inline(count > 0 && count + " " + t("~3" /* uiToReview */), " →")}
     </button>
@@ -154,7 +155,6 @@ export function Execution({
   const cash = (v: Amount) => fmt(v, ccy);
   const alias = (id: string) =>
     p.people.find((e) => e.id === id)?.alias || (id ? t("cardReview") : t("noOwner"));
-  const lab = t("~1" /* uiGoalsExecution */);
   const hours = (a: Amount) => fmt(a, "h");
   function run(fn: () => Plan, close = false) {
     try {
@@ -203,7 +203,7 @@ export function Execution({
     </p>
   );
   const banner = execHead(
-    block(caption(t("exDate"), " ", exact(p.date)), titleLine(lab)),
+    caption(t("exDate"), " ", exact(p.date)),
     button(t("~5" /* uiBack */), back, "back"),
   );
   const controls = (
@@ -803,6 +803,7 @@ export function Execution({
           caption(t("~43" /* uiAccountableTeam */), " · ", g.owner),
           <div className="ex-kpi">
             <strong data-testid="progress">{ratio}</strong>
+            {progress(g) !== null && <progress aria-hidden="true" value={progress(g)!} />}
             {inline(
               result ||
                 t(
@@ -885,7 +886,7 @@ export function Execution({
           button(t("~97" /* uiGoalAlt */), addGoal, "new-goal"),
         )}
       </div>
-      <div className="ex-columns">
+      <div className="ex-columns" id="office-jobs" tabIndex={-1}>
         {exPanel(
           execHead(heading(t("myTasks")), button(t("~98" /* uiTaskAlt */), addJob, "new-job")),
           <div className="ex-filters" role="group" aria-label={t("myTasks")}>
@@ -934,7 +935,7 @@ export function Execution({
         )}
         {exPanel(
           execHead(
-            heading(t("myTeam")),
+            <h3 id="office-team" tabIndex={-1}>{t("myTeam")}</h3>,
             button(
               t("exProfile"),
               () => launch({ type: "person", data: { ...person(nextId("P")), weeks: [] } }),
