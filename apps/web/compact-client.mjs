@@ -16,6 +16,7 @@ const views = new Set([
   "discovery/CalendarClient.tsx",
   "discovery/EarningsCalendarPanel.tsx",
   "discovery/NewsClient.tsx",
+  "discovery/PsychologyClient.tsx",
   "discovery/ResearchTable.tsx",
   "focus-pro/FocusBacktestPanel.tsx",
   "focus-pro/FocusWorkspace.tsx",

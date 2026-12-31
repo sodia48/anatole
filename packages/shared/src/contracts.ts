@@ -1,3 +1,26 @@
+/** Equal-count participation of the current basket, never an index or forecast. */
+export type BasketWindow = {
+  start: string | null;
+  session: string;
+  closed: boolean;
+  valid: number;
+  requested: number;
+  realized_volatility_pct?: number | null;
+  volatility_valid?: number | null;
+} & ({ score: null } | { score: number; advancers: number; decliners: number; unchanged: number });
+
+export type BasketParticipation = {
+  generated_at: string;
+  expires_at: string;
+  refresh_after_seconds: number;
+  demo: boolean;
+  three_months?: BasketWindow | null;
+  four_weeks: BasketWindow | null;
+  day: BasketWindow | null;
+};
+
+export type BasketResponse = { disabled: true } | BasketParticipation;
+
 export type CanadaMarketContext = {
   generated_at: string;
   refresh_after_seconds: number;

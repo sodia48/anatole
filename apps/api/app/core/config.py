@@ -7,6 +7,8 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_env: str = "development"
+    # Synthetic review only. Never sufficient on its own, including in preview.
+    local_participation_review: bool = False
     cors_origins: str = "http://localhost:3000"
     cors_origin_regex: str = r"^https://anatole(?:-[a-z0-9-]+)*\.vercel\.app$"
     market_data_provider: str = "yahoo"

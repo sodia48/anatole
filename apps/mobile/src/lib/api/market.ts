@@ -1,6 +1,6 @@
 import { retainedList, retainUntil } from "./ipo-recovery";
 import { completeIpoList, ipoDeadline, missingIpoSource, readIpoPages } from "@anatole/shared/ipo";
-import { apiRequest } from "./base";
+import { ApiError, apiRequest } from "./base";
 import type { FundamentalDiagnostic, PeerComparison } from "@anatole/shared/fundamental-intelligence";
 import type { ScenarioRequest, ScenarioSimulation } from "@anatole/shared/fundamental-scenarios";
 import type { FundamentalDocumentResearch } from "@anatole/shared/fundamental-documents";
@@ -89,6 +89,13 @@ export const marketApi = {
   terminal: (signal?: AbortSignal) => apiRequest<unknown>("/api/v1/analysis/terminal", { timeoutMs: 15_000, signal }),
   marketContext: (lang: "fr" | "en", signal?: AbortSignal) => apiRequest<import("@anatole/shared").CanadaMarketContext>(
     "/api/v1/canada/market-context?lang=" + lang, { timeoutMs: 5_000, signal, rejectStale: true, cache: "no-store" }),
+  participation: (signal?: AbortSignal) => apiRequest<import("@anatole/shared").BasketResponse>(
+    "/api/v1/discovery/psychology/participation", { timeoutMs: 5_000, signal, rejectStale: true, cache: "no-store" })
+    .then(payload => "disabled" in payload ? null : payload)
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }),
   psychology: (signal?: AbortSignal) => apiRequest<PsychologySnapshot>("/api/v1/discovery/psychology", { timeoutMs: 10_000, signal }),
   focus: (ticker: string, range = "1y", interval = "1d", signal?: AbortSignal) => apiRequest<FocusSnapshot>(`/api/v1/stocks/${encodeURIComponent(ticker)}/focus?range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`, { timeoutMs: 12_000, signal }),
   fundamentals: (ticker: string, signal?: AbortSignal) => apiRequest<FundamentalSnapshot>(`/api/v1/stocks/${encodeURIComponent(ticker)}/fundamentals`, { timeoutMs: 18_000, signal }),

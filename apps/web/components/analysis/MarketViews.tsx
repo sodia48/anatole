@@ -57,7 +57,7 @@ type Reading = { generated_at: string; refresh_after_seconds: number; stale?: bo
 
 // One owner per mounted route. A suspended tab cannot keep refreshing or
 // publish a cancelled result. Bound retention by generation, not arrival.
-export function useReading<T extends Reading>(read: (signal: AbortSignal) => Promise<T>, seconds: number) {
+export function useReading<T extends Reading>(read: (signal: AbortSignal) => Promise<T | null>, seconds: number, requireExpiry = false) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -68,12 +68,13 @@ export function useReading<T extends Reading>(read: (signal: AbortSignal) => Pro
     let expiry: number;
     let validUntil = 0;
     let due = 0;
+    let stopped = false;
     const expire = () => {
       setData(null);
       setFailed(true);
     };
     const load = async () => {
-      if (document.hidden || current) return;
+      if (document.hidden || current || stopped) return;
       window.clearTimeout(timer);
       const request = new AbortController();
       due = 0;
@@ -83,10 +84,23 @@ export function useReading<T extends Reading>(read: (signal: AbortSignal) => Pro
       try {
         const value = await read(request.signal);
         if (request.signal.aborted) return;
+        // A disabled basket carries no observation. Stop polling, including on refocus.
+        if (value === null && requireExpiry) {
+          stopped = true;
+          window.clearTimeout(expiry);
+          setData(null);
+          setFailed(false);
+          return;
+        }
+        if (!value) throw Error();
         const now = Date.now();
         const age = now - readingTime(value.generated_at, false);
         if (!Number.isFinite(age) || age < -60_000 || age >= 1_800_000) throw Error();
         validUntil = now + Math.min(1_800_000, 1_800_000 - age);
+        if (requireExpiry) {
+          validUntil = Math.min(now + 90_000 - age, readingTime((value as Reading & { expires_at?: string }).expires_at, false));
+          if (!(validUntil > now)) throw Error();
+        }
         window.clearTimeout(expiry);
         expiry = window.setTimeout(expire, validUntil - Date.now());
         setData(value);
@@ -99,7 +113,7 @@ export function useReading<T extends Reading>(read: (signal: AbortSignal) => Pro
           current = undefined;
           setLoading(false);
           due = Date.now() + delay * 1000;
-          timer = window.setTimeout(load, delay * 1000);
+          if (!stopped) timer = window.setTimeout(load, delay * 1000);
         }
       }
     };
@@ -110,7 +124,7 @@ export function useReading<T extends Reading>(read: (signal: AbortSignal) => Pro
     };
     const visibility = () => {
       pause();
-      if (document.hidden) return;
+      if (document.hidden || stopped) return;
       if (validUntil && Date.now() >= validUntil) expire();
       timer = window.setTimeout(load, Math.max(0, Math.min(validUntil, due) - Date.now()));
     };
@@ -122,6 +136,6 @@ export function useReading<T extends Reading>(read: (signal: AbortSignal) => Pro
       window.clearTimeout(expiry);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [read, seconds]);
+  }, [read, seconds, requireExpiry]);
   return { data, loading, failed, retry: () => retry.current() };
 }

@@ -239,6 +239,14 @@ function awaitWithoutCancellingSharedRequest<T>(
   });
 }
 
+const psychologyPath = "/api/v1/discovery/psychology";
+const terminalPath = "/api/v1/analysis/terminal";
+const contextPath = "/api/v1/canada/market-context";
+const participationPath = psychologyPath + "/participation";
+
+export const getParticipation = (signal: AbortSignal) =>
+  apiRequest<import("@anatole/shared").BasketParticipation | null>(participationPath, {}, signal, 5000);
+
 async function apiNetworkRequest<T>(
   path: string,
   init: RequestInit,
@@ -246,7 +254,8 @@ async function apiNetworkRequest<T>(
   timeoutMs: number,
   idempotent: boolean,
 ): Promise<ApiNetworkResult<T>> {
-  const marketContext = path === "/api/v1/canada/market-context" || path.startsWith("/api/v1/canada/market-context?");
+  const basket = path === participationPath;
+  const strict = basket || path === contextPath || path.startsWith(contextPath + "?");
   const response = await resilientFetch(`${apiBaseUrl()}${path}`, {
     ...init,
     cache: "no-store",
@@ -258,16 +267,18 @@ async function apiNetworkRequest<T>(
     signal,
     timeoutMs,
     idempotent,
-    ...(marketContext || path === "/api/v1/discovery/psychology" || path === "/api/v1/analysis/terminal"
+    ...(strict || path === psychologyPath || path === terminalPath
       ? { allowStale: false, retries: 0 } : {}),
   });
 
+  // An older API may lack this optional route. Stop only its polling on rollback.
+  if (basket && response.status === 404) return { value: null as T, stale: false };
   if (!response.ok) {
     throw await apiError(response);
   }
 
   const stale = response.headers.get("X-Anatole-Stale") === "true";
-  if (marketContext && stale) throw new Error("Stale market context");
+  if (strict && stale) throw new Error("Stale market context");
   const payload = await response.json();
   const value =
     stale &&
@@ -277,7 +288,7 @@ async function apiNetworkRequest<T>(
       ? ({ ...payload, stale: true } as T)
       : (payload as T);
 
-  return { value, stale };
+  return { value: basket && payload.disabled === true ? null as T : value, stale };
 }
 
 async function apiRequest<T>(
@@ -534,14 +545,14 @@ export async function getEarningsCalendarSnapshot(
 }
 
 const contextFor = (lang: string) => (signal: AbortSignal) =>
-  apiRequest<import("@anatole/shared").CanadaMarketContext>("/api/v1/canada/market-context?lang=" + lang, {}, signal, 5000);
+  apiRequest<import("@anatole/shared").CanadaMarketContext>(contextPath + "?lang=" + lang, {}, signal, 5000);
 export const getCanadaContext = { fr: contextFor("fr"), en: contextFor("en") };
 
 export function getPsychologySnapshot(
   signal?: AbortSignal,
 ): Promise<PsychologySnapshot> {
   return apiRequest<PsychologySnapshot>(
-    "/api/v1/discovery/psychology",
+    psychologyPath,
     {},
     signal,
     10_000,
@@ -839,7 +850,7 @@ export function getTerminalSnapshot(
   signal?: AbortSignal,
 ): Promise<unknown> {
   return apiRequest<unknown>(
-    "/api/v1/analysis/terminal",
+    terminalPath,
     {},
     signal,
     60_000,
