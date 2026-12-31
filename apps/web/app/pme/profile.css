@@ -206,3 +206,52 @@
   margin: 0;
   padding: 0;
 }
+
+/* A profile never infers a skill or availability from the presentation. */
+#exec .cv-top {
+  border:var(--edge);padding:clamp(14px,1.5vw,20px);
+  color:var(--text);background:var(--panel);gap:16px;
+}
+#exec .cv-top .ex-avatar {width:65px;height:65px;font-size:24px}
+#exec .cv-top h3 {font-size:25px}
+#exec .cv-top > div {flex:1 1 205px}
+#exec .cv-top p, #exec .cv-top small {color:var(--muted)}
+#exec .cv-top button {font-weight:700;background:#e3f1fb;border:0;color:#08648b}
+#exec .cv-top button:hover {background:#d1e9f8}
+#exec .cv-profile > .ex-flex {justify-content:flex-end}
+#exec .cv-grid {grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch}
+#exec .cv-grid .cv-card {margin:0;border:var(--edge);padding:clamp(13px,1.45vw,21px);border-radius:16px}
+#exec .cv-grid .cv-card:last-child {grid-column:1/-1}
+#exec .cv-grid .cv-card:nth-child(2) strong {
+  font-size:clamp(22px,2vw,28px);display:block;font-weight:700;letter-spacing:-.025em;margin:13px 0;
+}
+#exec .cv-grid progress {margin:12px 0}
+#exec .cv-grid progress::-webkit-progress-value {background:#086d97}
+#exec .cv-grid progress::-moz-progress-bar {background:#086d97}
+#exec .cv-grid .cv-card:nth-child(2) > small:last-child {
+  display:block;border-radius:8px;background:var(--panel-2);padding:8px 12px;
+  font-size:13px;font-weight:600;
+}
+#exec .cv-skill {
+  display:flex;align-items:center;gap:11px;
+  padding:11px 4px;border-bottom:var(--edge);font-size:16px;
+}
+#exec .cv-skill::before {
+  content:"";height:14px;width:14px;background:#1a9d8a;flex:none;border-radius:50%;
+}
+#exec .cv-grid h4 {font-size:21px}
+#exec .cv-mission {
+  display:grid;grid-template-columns:1.2fr 1.4fr 1fr;
+  align-items:center;gap:8px 18px;padding:13px 4px;font-size:14px;
+}
+#exec .cv-mission small {font-size:13px;font-weight:500}
+#exec .cv-mission b {color:var(--accent-text)}
+@media (max-width:760px) {
+  #exec .cv-grid {grid-template-columns:minmax(0,1fr);gap:12px}
+  #exec .cv-mission {grid-template-columns:minmax(0,1fr);gap:3px}
+  #exec .cv-top button {width:100%}
+  #exec .cv-top .ex-avatar {width:46px;height:46px;font-size:20px}
+  #exec .cv-top > div {flex-basis:140px}
+  #exec .cv-top h3 {font-size:21px}
+  #exec .cv-profile > .ex-flex {justify-content:flex-start}
+}

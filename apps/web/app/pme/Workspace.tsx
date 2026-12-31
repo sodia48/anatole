@@ -75,6 +75,7 @@ import {
   activeDeal,
 } from "./crm";
 type Props = {
+  views: Record<string, string[]>;
   icons: ReactNode[];
   sources: string[];
   menu: ReactNode;
@@ -133,6 +134,7 @@ export default function PrivateWorkspace(props: Props) {
 }
 function Workspace({
   menu,
+  views,
   sources,
   icons,
   examples,
@@ -161,6 +163,7 @@ function Workspace({
   const [execution, setExecution] = useState<Plan | null>(null);
   const [pendingPlan, stagePlan] = useState<Plan | null>(null);
   const [expanded, expand] = useState<boolean | string>(false);
+  const [panel, showPanel] = useState("");
   const [solutions, disclose] = useState(false);
   const [expandedReport, showReport] = useState(false);
   const [selected, pick] = useState("");
@@ -223,6 +226,7 @@ function Workspace({
   };
   const move = (i: number) => {
     reset();
+    showPanel("");
     select(i);
     expand(false);
     scrollTop();
@@ -253,6 +257,7 @@ function Workspace({
         crmView(0, "", false);
         pick("");
         expand(false);
+        showPanel("");
         disclose(false);
         showReport(false);
       }
@@ -637,6 +642,8 @@ function Workspace({
     </div>
   );
   const d = tab === 0 && weekly ? brief(book, weekly) : undefined;
+  const balance = ({ unknown, sums }: ReturnType<typeof ageing>[number]) =>
+    !unknown && sums ? dollars(sums.reduce((a, b) => a + b)) : na;
   const humanDate = (date: string) =>
     new Date(day(date)).toLocaleDateString(locale, {
       day: "numeric",
@@ -645,7 +652,7 @@ function Workspace({
       timeZone: "UTC",
     });
   function diagnostic(...children: ReactNode[]) {
-    if (!d) return group(...children);
+    if (!d || screen === "02") return group(...children);
     return (
       <details
         className="report-more"
@@ -1061,7 +1068,7 @@ function Workspace({
             {block(caption(text.bk), valueText(amount(p.opening)), caption(time.exact(p.openingDate)))}
             {block(
               caption(text.eJ /* deskCollections */),
-              valueText(!ar.unknown && ar.sums ? dollars(ar.sums.reduce((a, b) => a + b)) : na),
+              valueText(balance(ar)),
               caption(time.exact(p.openingDate)),
             )}
             {block(
@@ -1207,9 +1214,39 @@ function Workspace({
       );
     }
     const end = plus(monday(study.date), 6);
+    const history = rows("touch").filter((x) => x.partner === focus).sort((a, b) => b.dated.localeCompare(a.dated));
+    const stat = (title: string, n: number) => metric(title, numbers.format(n));
     return (
       <section id="relations" tabIndex={-1}>
-        {header(infoTab, caption(text.bA /* crmStudy */, sep, time.exact(study.date)))}
+        {caption(text.bA /* crmStudy */, sep, time.exact(study.date))}
+        {pane !== 2 && !!contacts.length && (
+          <div className="desk-stats">
+            {person || pane ? group(
+              <div className="crm-total">
+                {caption(text.a3 /* crmPotential */)}
+                {valueText(display({ sums, missing }))}
+                {!!missing && caption(text.a4 /* crmUnknown */, sep, missing)}
+                {caption(text.bi /* crmSeparate */)}
+              </div>,
+              stat(text.eT /* openQuotes */, selected.filter(activeDeal).length),
+              person ? stat(text.eU /* deskOrders */, orders.filter((r) => r.partner === focus).length) : stat(text.eV /* sentQuotes */, selected.filter((x) => x.stage === "quote").length),
+              person ? metric(text.eW /* lastContact */, history.length ? time.exact(history[0].dated) : na) : stat(text.eX /* signedQuotes */, selected.filter((x) => x.stage === "won").length),
+            ) : group(
+              stat(text.eQ, contacts.length), stat(text.eU, orders.length),
+              metric(text.eJ, balance(books[0]), time.exact(ageDate)),
+              metric(text.eY /* toPay */, balance(books[1]), time.exact(ageDate)),
+            )}
+          </div>
+        )}
+        {!pane && !person && !!orders.length && section(
+          titleLine(text.bI),
+          asTable(text.eZ /* orderHeadings */.split("|"), orders.map((r) => {
+            const q = fulfil(r);
+            return [customer(r), r.sku + sep + (r.invoice || r.id), format(+r.quantity, " " + r.unit),
+              format(q.accepted), format(q.left), q.left === null ? na : !q.left ? text.dI : r.expected && r.expected < ageDate ? text.c9 : text.delivery,
+              r.expected ? time.exact(r.expected) : na];
+          })),
+        )}
         {!pane && !person && (deals.length || contracts.length || sales.length || next) ? cockpit() : null}
         <div className="crm-switch">
           {[text.relations, text.a7 /* opps */, text.bz /* followUps */].map((x, i) => (
@@ -1263,7 +1300,6 @@ function Workspace({
                     toolbar(
                       action(text.bD /* newOffer */, () => create("deal"), true),
                       action(text.ba /* addContract */, () => create("contract")),
-                      action(text.bF /* addNote */, () => create("touch")),
                       update(person),
                       add("order"),
                     ),
@@ -1275,12 +1311,10 @@ function Workspace({
                           {r.owner} · {choice(spec(r, "state")[3], r.state)} {update(r)}
                         </p>
                       )),
-                    <details open>
-                      {summaryLine(text.bG /* touches */)}
-                      {rows("touch")
-                        .filter((x) => x.partner === focus)
-                        .sort((a, b) => b.dated.localeCompare(a.dated))
-                        .map((x) => (
+                    <details className="history" open>
+                      {summaryLine(text.bG /* touches */, sep, history.length)}
+                      {!history.length && paragraph(text.fa /* noTouches */)}
+                      {history.map((x) => (
                           <div key={x.id} className="entry">
                             {block(
                               caption(time.exact(x.dated), sep, choice(spec(x, "channel")[3], x.channel)),
@@ -1289,6 +1323,7 @@ function Workspace({
                             {update(x)}
                           </div>
                         ))}
+                      {action(text.bF /* addNote */, () => create("touch"))}
                     </details>,
                     selected.length > 0 &&
                       group(
@@ -1302,7 +1337,7 @@ function Workspace({
                       ),
                     !!sales.length &&
                       paragraph(text.bH /* clientGross */, sep, bold(dollars(customerMargin(sales)))),
-                    !!orders.some((x) => x.partner === focus) && heading(text.bI /* crmOrders */),
+                    orders.some((x) => x.partner === focus) && heading(text.bI /* crmOrders */),
                   )
                 : !!contacts.length &&
                     group(
@@ -1341,20 +1376,15 @@ function Workspace({
           : pane === 1
             ? group(
                 person && action(text.bD /* newOffer */, () => create("deal"), true),
-                <div className="crm-total">
-                  {caption(text.a3 /* crmPotential */)}
-                  {valueText(display({ sums, missing }))}
-                  {!!missing && caption(text.a4 /* crmUnknown */, sep, missing)}
-                  {caption(text.bi /* crmSeparate */)}
-                </div>,
                 !selected.length && paragraph(text.bK /* crmEmpty */),
                 <div className="crm-board">
                   {stages.map((s) => {
-                    const list = selected.filter((x) => x.stage === s[0]);
+                    const list = selected.filter((x) => x.stage === s[0]), totals = pipeline(list, true);
                     return (
                       !!list.length && (
                         <div key={s[0]} data-stage={s[0]}>
                           {heading(choice(spec(list[0], "stage")[3], s[0]), sep, list.length)}
+                          {!totals.missing && caption(display(totals))}
                           {list.map(deal)}
                         </div>
                       )
@@ -1714,31 +1744,37 @@ function Workspace({
       </Fragment>
     );
   }
-  const inOffice = !expanded && !preview && !editing && !tab && execution && (queueable || execution.jobs.length > 0);
+  const screen = !p || editing || preview ? "" : expanded ? panel || "06" :
+    [panel || "01", "", "09", "10", pane ? "03" : focus ? "04" : "05"][tab];
+  const description = views[screen];
+  const inOffice = screen === "01" && execution && (queueable || execution.jobs.length > 0);
   function visit(i: number) {
     if (tab !== 4) move(4);
     crmView(i);
   }
-  function showGoal(target = "exec") {
+  function showGoal(target = "06") {
     begin();
     if (tab !== 0 && tab !== 3) move(0);
+    showPanel(target);
     expand(true);
-    reveal(target);
+    reveal("exec");
   }
   const goalEntry = !expanded && (tab === 0 || tab === 3) && execution && (
     <Entry words={examples.words} plan={execution} fr={fr} open={() => showGoal()} />
   );
-  const shortcuts = [text.today, text.tab1, text.tab2, text.tab3, text.eQ /* deskClient */];
-  const shortcut = (i: number, title: string, run: () => void) =>
-    <button onClick={run}>{icons[i]}{title}</button>;
+  const shortcuts = [text.today, text.tab1, text.tab2, text.tab3, text.eQ /* deskClient */, text.eN /* deskCash */, "CRM", text.eK /* deskGoal */, text.eL /* deskJobs */, text.eM /* deskTeam */];
+  const current = screen === "04" ? 6 : ["01", "", "09", "10", "05", "02", "03", "06", "07", "08"].indexOf(screen);
+  const shortcut = (i: number, run: () => void) =>
+    <button onClick={run} aria-pressed={current === i}>{icons[i]}{shortcuts[i]}</button>;
   return (
     <div
       className="pme"
       data-testid="pme"
+      data-screen={screen}
       // A folded proposal is still a draft. Keep the marker scoped to its mounted form.
       onChangeCapture={(e) => (e.target as Element).closest("form")?.setAttribute("data-draft", "")}
       onClickCapture={(e) => {
-        if ((e.target as Element).closest(".desk-rail button,#execution-entry,.office-foot button,.dispatch article>button") &&
+        if ((e.target as Element).closest(".desk-rail button,#execution-entry,.office-foot button,.dispatch article>button,.ex-goals button,.crm-switch button,.crm-people button") &&
           e.currentTarget.querySelector("form[data-draft]") && !confirm(text.eR /* deskLeave */)) {
           e.preventDefault();
           e.stopPropagation();
@@ -1747,13 +1783,13 @@ function Workspace({
     >
       {issue && <p role="alert">{issue}</p>}
       {header(
-        block(bold("Anatole PME"), inline(" / ", expanded ? text.eK /* deskGoal */ : shortcuts[tab])),
+        block(bold("Anatole PME"), inline(" / ", shortcuts[screen ? current : tab])),
         ctl,
       )}
       <div className="desk-intro">
-        {caption(expanded ? "06 / " : ["01 / ", "", "09 / ", "10 / ", pane ? "03 / " : focus ? "04 / " : "05 / "][tab], "ANATOLE PME")}
-        <h1>{inOffice && !d ? text.eC /* deskHello */ : expanded ? text.eS /* deskGoalsTitle */ : p?.name || text.bj /* executive */}</h1>
-        {inOffice && !d && paragraph(text.eD /* deskLead */)}
+        {caption(screen && screen + " / ", "ANATOLE PME")}
+        <h1>{inOffice && !d ? text.eC /* deskHello */ : screen === "04" ? byId.get(focus)?.name : tab === 4 && pane === 2 ? text.bz : description?.[l] || p?.name || text.bj /* executive */}</h1>
+        {description ? paragraph(tab === 4 && pane === 2 ? text.eG : description[l + 2]) : inOffice && !d && paragraph(text.eD /* deskLead */)}
         {bold(isDemo ? text.demo : text.cn /* local */)}
       </div>
       {preview ? (
@@ -1883,28 +1919,30 @@ function Workspace({
             {caption(text.eB /* officeLabel */)}
             <nav aria-label={fr ? "PME" : "SME"}>
               {tabs.map((s, i) => (
-                <button key={i} aria-label={shortcuts[i]} title={tr(s)} aria-pressed={!expanded && tab === i} onClick={() => move(i)}>
+                <button key={i} aria-label={shortcuts[i]} title={tr(s)} aria-pressed={(screen ? current : tab) === i} onClick={() => move(i)}>
                   {icons[i]}{inline(shortcuts[i])}
                 </button>
               ))}
             </nav>
             {p && group(
-              shortcut(5, text.eN /* deskCash */, () => {
+              shortcut(5, () => {
                 move(0);
-                reveal("office-cash");
+                showPanel("02");
               }),
-              shortcut(6, "CRM", () => visit(1)),
-              shortcut(7, text.eK /* deskGoal */, () => showGoal()),
+              shortcut(6, () => visit(1)),
+              shortcut(7, () => showGoal()),
               !!execution?.goals.length && group(
-                shortcut(8, text.eL /* deskJobs */, () => showGoal("office-jobs")),
-                shortcut(9, text.eM /* deskTeam */, () => showGoal("office-team")),
+                shortcut(8, () => showGoal("07")),
+                shortcut(9, () => showGoal("08")),
               ),
             )}
           </div>,
-          !expanded && today(),
-          inOffice ? relations(execution, true) : goalEntry,
+          screen === "01" && today(),
+          inOffice ? relations(execution, true) : screen === "01" && goalEntry,
           expanded && p && execution && (tab === 0 || tab === 3) ? (
             <Execution
+              screen={screen}
+              key={screen}
               firstGoal={typeof expanded === "string" ? expanded : ""}
               examples={examples}
               plan={execution}
@@ -1917,6 +1955,7 @@ function Workspace({
               }}
               resetDemo={startExample}
               back={() => {
+                showPanel("");
                 expand(false);
                 reveal(typeof expanded === "string" ? "office" : "execution-entry");
               }}
@@ -2031,7 +2070,7 @@ function Workspace({
                                     {bold(x[1 + l])}
                                     {caption(text.gap)}
                                     {valueText(dollars(c.gap))}
-                                    {caption(text.bl /* trough */, sep, c.lowPeriod || na)}
+                                    {caption(text.bl /* trough */, sep, c.lowPeriod ? humanDate(c.lowPeriod) : na)}
                                     {caption(
                                       "Δ ",
                                       text.cash,
@@ -2052,6 +2091,7 @@ function Workspace({
                             </div>,
                             section(
                               heading(text.cT /* assumptions */, sep, planName),
+                              !rows("scenario").some((r) => r.plan === plan) && paragraph(text.fb /* noHypothesis */),
                               rows("scenario")
                                 .filter((r) => r.plan === plan)
                                 .map((r) =>
@@ -2552,6 +2592,7 @@ function Workspace({
               ),
             )
           ),
+          scenario && goalEntry,
         )
       )}
       <p className="privacy">{text.privacy}</p>

@@ -2,13 +2,13 @@
 // line must match end to end. Never retain names, filenames or free excerpts.
 export const bytes = 32768;
 export const actions = {
-  manage: ["CRM", "Gestion d’un CRM", "Managed a CRM"],
-  migrate: ["CRM", "Migration du pipeline CRM", "Migrated a CRM pipeline"],
-  prospect: ["prospecting", "Prospection commerciale", "Sales prospecting"],
-  analyse: ["data", "Analyse de données", "Data analysis"],
-  quality: ["qualityControl", "Contrôle qualité", "Quality control"],
-  sales: ["validation", "Validation des ventes", "Sales validation"],
-  certificate: ["CRM", "Certification CRM déclarée", "CRM certification claimed"],
+  manage: "CRM",
+  migrate: "CRM",
+  prospect: "prospecting",
+  analyse: "data",
+  quality: "qualityControl",
+  sales: "validation",
+  certificate: "CRM",
 } as const;
 export type Code = keyof typeof actions;
 export type Evidence = { code: Code; from: string; to: string; months: number | null };
@@ -52,7 +52,7 @@ function validateItem(i: Evidence, asOf: string) {
         (i.code !== "certificate" && Number.isInteger(i.months) && i.months > 0 && i.months <= 600),
     );
 }
-function validItems(items: Evidence[], asOf: string) {
+export function validItems(items: Evidence[], asOf: string) {
   ensure(Array.isArray(items) && items.length > 0 && items.length <= 24);
   for (const item of items) validateItem(item, asOf);
   ensure(new Set(items.map((i) => [i.code, i.from, i.to, i.months].join("/"))).size === items.length);
@@ -73,7 +73,7 @@ export function checkRecords(records: RecordCV[], owner: Owner, asOf: string) {
     );
     validItems(record.items, record.on);
     ensure(
-      record.items.every((i) => actions[i.code][0] === record.skill) &&
+      record.items.every((i) => actions[i.code] === record.skill) &&
         record.items.some((i) => i.code !== "certificate"),
     );
   }
@@ -162,7 +162,7 @@ export function extract(text: string, owner: Owner, asOf: string): Draft {
 }
 export function candidates(draft: Draft) {
   return Array.from(
-    new Set(draft.items.filter((i) => i.code !== "certificate").map((i) => actions[i.code][0])),
+    new Set(draft.items.filter((i) => i.code !== "certificate").map((i) => actions[i.code])),
   );
 }
 export function review(owner: Owner, asOf: string, draft: Draft, confirm: Consent, prior: RecordCV[]) {
@@ -190,7 +190,7 @@ export function review(owner: Owner, asOf: string, draft: Draft, confirm: Consen
       on: asOf,
       employee: true,
       lead: true,
-      items: draft.items.filter((i) => actions[i.code][0] === skill),
+      items: draft.items.filter((i) => actions[i.code] === skill),
     });
   }
   checkRecords(next, owner, asOf);

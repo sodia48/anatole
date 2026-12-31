@@ -1,0 +1,267 @@
+/* Local projections and programmes. The three views share the desk palette.
+   Keep the chart series, the ledger and the native selectors in the same flow. */
+.pme:is([data-screen="02"],[data-screen="09"],[data-screen="10"]) {
+  --plan-gap: clamp(10px, 1.1vw, 16px);
+  --plan-pad: clamp(13px, 1.45vw, 21px);
+  --plan-warm: #fff1db;
+  --plan-ochre: #854f0d;
+  --plan-cool: #e4f1fa;
+  --plan-blue: #09638b;
+  --plan-mint: #e1f4ee;
+  --plan-green: #096c65;
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph {
+  --accent: var(--accent-text);
+  padding: var(--plan-pad);
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph header small {
+  color: var(--muted); font-size: 14px; font-weight: 550; letter-spacing: normal;
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph h3,
+.pme[data-screen="02"] .queue h3,
+.pme[data-screen="10"] .variants + section h3 {
+  font-size: clamp(19px, 1.45vw, 22px);
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph button[aria-pressed="true"],
+.pme[data-screen="02"] .queue > button:last-child,
+.pme[data-screen="09"] .context + section > article:first-of-type a,
+.pme[data-screen="10"] .variants + section > button {
+  background: var(--desk-sea); border-color: transparent; color: white;
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph .tools { margin: 4px 0 }
+.pme:is([data-screen="02"],[data-screen="10"]) .graph figure { margin: 6px 0 }
+.pme:is([data-screen="02"],[data-screen="10"]) .graph circle {
+  fill: var(--panel); stroke: var(--accent); stroke-width: 1.6; r: 3px;
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph path {
+  vector-effect: non-scaling-stroke;
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph figcaption {
+  margin-top: 8px; color: var(--muted);
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .graph > small:last-child {
+  background: var(--panel-2); border-radius: 9px; padding: 9px 12px;
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .closes button:not(.risk) {
+  background: var(--panel); border-color: var(--border); color: var(--accent-text);
+}
+.pme:is([data-screen="02"],[data-screen="10"]) .closes button:enabled:hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* 02. Four live readings, projection and queue of linked decisions. */
+.pme[data-screen="02"] > .context {
+  margin: 0; text-align: right; line-height: 1.45;
+}
+.pme[data-screen="02"] #office-cash h2 {
+  color: var(--muted); font-size: 15px; letter-spacing: normal; margin: 0;
+}
+.pme[data-screen="02"] .kpis, .pme[data-screen="02"] .board {
+  gap: var(--plan-gap); margin: 12px 0 var(--plan-gap);
+}
+.pme[data-screen="02"] .kpis article {
+  background: var(--panel); box-shadow: none; padding: 14px var(--plan-pad);
+}
+.pme[data-screen="02"] .kpis small:first-child { font-size: 15px; font-weight: 650 }
+.pme[data-screen="02"] .kpis strong {
+  margin: 5px 0; color: var(--text); font-size: clamp(21px, 2vw, 30px);
+}
+.pme[data-screen="02"] .kpis small:last-child { color: var(--accent-text); font-weight: 600 }
+.pme[data-screen="02"] .queue {
+  display: flex; flex-direction: column; padding: var(--plan-pad);
+}
+.pme[data-screen="02"] .queue > small:first-child {
+  color: var(--muted); font-size: 13px; letter-spacing: normal;
+}
+.pme[data-screen="02"] .queue h3 { margin-bottom: 14px }
+.pme[data-screen="02"] .queue .task {
+  margin: 0; padding: 8px 2px; color: var(--text); background: none;
+  border-width: 0 0 1px; border-radius: 0; font-size: 15px;
+}
+.pme[data-screen="02"] .queue .task > span { flex: 1 }
+.pme[data-screen="02"] .queue .task small {
+  text-align: right; color: var(--accent-text); font-size: 14px; font-weight: 650;
+}
+.pme[data-screen="02"] .queue .task.risk {
+  padding: 16px; border: none; border-radius: 11px;
+  background: var(--plan-warm); color: var(--plan-ochre); font-size: 19px;
+}
+.pme[data-screen="02"] .queue .task.risk small { color: inherit; text-align: left }
+.pme[data-screen="02"] .queue .bridge {
+  display: block; background: var(--panel-2); color: var(--text);
+  padding: 14px; margin: 7px 0; border-radius: 10px;
+}
+.pme[data-screen="02"] .queue > button:last-child { margin: auto 0 0; width: 100% }
+.pme[data-screen="02"] .queue > :nth-last-child(2) { margin-bottom: 10px }
+@container (min-width: 920px) {
+  .pme[data-screen="02"] .board { grid-template-columns: minmax(0,2fr) minmax(0,1fr) }
+  .pme[data-screen="02"] .graph svg { height: clamp(180px, 16vw, 255px) }
+}
+@container (min-width: 660px) {
+  .pme[data-screen="02"] > .context { margin-left: 145px }
+  .pme[data-screen="02"] > .context + #office-cash { margin-top: -20px; width: 140px }
+  .pme[data-screen="02"] > #office-cash .tools:empty { display: none }
+}
+
+/* 09. Retain directory vintage, caveats and source links even with zero matches. */
+.pme[data-screen="09"] > .context, .pme[data-screen="10"] > .context {
+  background: var(--desk-navy); color: #abe1d9; margin: 0;
+  padding: 16px var(--plan-pad) 0; font-size: 13px;
+  border-radius: 15px 15px 0 0; font-weight: 600;
+}
+.pme[data-screen="09"] > .context + section {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  column-gap: var(--plan-gap); border: none; background: none; padding: 0; margin: 0;
+}
+.pme[data-screen="09"] > .context + section > :not(article) {
+  grid-column: 1 / -1; margin: 0; padding-inline: var(--plan-pad);
+}
+.pme[data-screen="09"] .context + section > h2 {
+  background: var(--desk-navy); color: white; padding-top: 6px;
+}
+.pme[data-screen="09"] .context + section > h2 + p {
+  background: var(--desk-navy); color: #d0e6e8;
+  padding-block: 3px 16px; border-radius: 0 0 15px 15px;
+}
+.pme[data-screen="09"] .context + section > h2 + p + p {
+  margin-top: var(--plan-gap); background: var(--panel); border: var(--edge);
+  border-bottom: none; border-radius: 15px 15px 0 0; font-size: 14px; padding-top: 12px;
+}
+.pme[data-screen="09"] .context + section > small {
+  background: var(--panel); border-inline: var(--edge); padding-top: 4px;
+}
+.pme[data-screen="09"] .context + section > .tools {
+  background: var(--panel); border: var(--edge); border-top: none;
+  border-radius: 0 0 15px 15px; gap: 12px 24px; padding-block: 8px 12px;
+}
+.pme[data-screen="09"] .context + section > .tools label {
+  display: flex; flex: 0 1 auto; align-items: center; gap: 10px; font-weight: 650;
+}
+.pme[data-screen="09"] .context + section > .tools select {
+  margin: 0; width: auto; border-radius: 22px; border: 1px solid transparent;
+  background: var(--plan-mint); color: var(--plan-green); font-weight: 600;
+}
+.pme[data-screen="09"] .context + section > article {
+  display: flex; flex-direction: column; align-items: flex-start;
+  margin: var(--plan-gap) 0 0; background: var(--panel); padding: var(--plan-pad);
+}
+.pme[data-screen="09"] .context + section > article h3 {
+  font-size: 19px; margin: 13px 0 0; line-height: 1.28;
+}
+.pme[data-screen="09"] .context + section > article p {
+  color: var(--muted); padding-bottom: 15px; border-bottom: var(--edge);
+  margin: 12px 0; width: 100%;
+}
+.pme[data-screen="09"] .context + section > article small {
+  background: var(--plan-warm); color: var(--plan-ochre);
+  border-radius: 12px; font-weight: 600; padding: 7px 12px; margin-bottom: 22px;
+}
+.pme[data-screen="09"] .context + section > article small:first-child {
+  background: var(--plan-cool); color: var(--plan-blue); font-size: 12px; margin: 0;
+}
+.pme[data-screen="09"] .context + section > article a {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--plan-cool); color: var(--plan-blue); border: none;
+  margin-top: auto; width: 100%; font-weight: 700; text-decoration: none; text-align: center;
+}
+.pme[data-screen="09"] .context + section > p:last-of-type {
+  margin: var(--plan-gap) 0 10px; background: var(--panel);
+  padding-block: 16px; border-radius: 14px; border: var(--edge); font-weight: 600;
+}
+.pme[data-screen="09"] .context + section > :is(a,button) {
+  margin-top: 5px; justify-self: start; text-align: center; color: var(--accent-text);
+}
+@container (max-width: 900px) {
+  .pme[data-screen="09"] > .context + section { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@container (max-width: 630px) {
+  .pme[data-screen="09"] > .context + section { grid-template-columns: 1fr }
+  .pme[data-screen="09"] .context + section > .tools label { width: 100%; justify-content: space-between }
+  .pme[data-screen="09"] .context + section > .tools select { flex: 1 }
+}
+
+/* 10. Current inputs are dated assumptions. Edits stay in their native form. */
+.pme[data-screen="10"] > #office-cash {
+  margin: 0 0 12px; padding: 4px var(--plan-pad) 14px; color: white;
+  background: var(--desk-navy); border-radius: 0 0 15px 15px;
+}
+.pme[data-screen="10"] #office-cash .tools { margin: 0 }
+.pme[data-screen="10"] #office-cash button {
+  min-width: min(100%,205px); background: #138072; color: white; border: none;
+}
+.pme[data-screen="10"] > p:has(+ .variants) {
+  font-size: 14px; color: var(--muted); margin: 0 0 12px;
+}
+.pme[data-screen="10"] .variants + section {
+  display: flex; flex-direction: column; margin: 0 0 var(--plan-gap); padding: var(--plan-pad);
+}
+.pme[data-screen="10"] .variants + section h3 { margin: 0 0 13px }
+.pme[data-screen="10"] .variants + section .entry {
+  border: 0; background: var(--panel-2); margin-bottom: 12px; padding: 12px; border-radius: 9px;
+}
+.pme[data-screen="10"] .variants + section .entry > span { flex-basis: 100% }
+.pme[data-screen="10"] .variants + section .entry small { margin-top: 6px }
+.pme[data-screen="10"] .variants + section .entry button {
+  width: 100%; color: var(--accent-text); background: var(--panel);
+}
+.pme[data-screen="10"] .variants + section > button { width: 100%; margin-top: auto }
+.pme[data-screen="10"] .variants {
+  margin: 0; padding: var(--plan-pad); border: var(--edge); border-bottom: none;
+  background: var(--panel); border-radius: 16px 16px 0 0;
+}
+.pme[data-screen="10"] .variants button {
+  background: var(--plan-mint); color: var(--plan-green);
+  border: 2px solid transparent; border-radius: 12px; padding: 12px;
+}
+.pme[data-screen="10"] .variants button:first-child {
+  background: var(--plan-warm); color: var(--plan-ochre);
+}
+.pme[data-screen="10"] .variants button:last-child {
+  background: var(--plan-cool); color: var(--plan-blue);
+}
+.pme[data-screen="10"] .variants button[aria-pressed="true"] {
+  border-color: currentColor; box-shadow: inset 0 -3px currentColor;
+}
+.pme[data-screen="10"] .variants :is(b,small) { color: inherit; line-height: 1.45 }
+.pme[data-screen="10"] .variants b { font-size: 16px; margin: 0 0 4px }
+.pme[data-screen="10"] .variants strong {
+  font-size: clamp(19px, 1.6vw, 25px); margin: 4px 0 8px; color: #102b36;
+}
+.pme[data-screen="10"] .graph svg { height: clamp(160px, 12vw, 200px) }
+.pme[data-screen="10"] .graph > small:last-child {
+  background: var(--plan-mint); color: var(--plan-green);
+}
+@media screen and (min-width: 1000px) {
+  .pme[data-screen="10"]:has(> .variants) {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.95fr);
+    grid-auto-flow: row dense; column-gap: var(--plan-gap);
+  }
+  .pme[data-screen="10"] > * { grid-column: 1 / -1 }
+  .pme[data-screen="10"] > .variants { grid-column: 2 }
+  .pme[data-screen="10"] > .variants + section { grid-column: 1; grid-row: span 2; align-self:start; margin: 0 }
+  .pme[data-screen="10"] > .variants + section + div { grid-column: 2 }
+  .pme[data-screen="10"] .graph {
+    margin: 0; height: 100%; border-top: none; border-radius: 0 0 16px 16px; padding-top: 0;
+  }
+}
+@media screen and (max-width: 999px) {
+  .pme[data-screen="10"] .variants {
+    border: var(--edge); border-radius: 16px; margin-bottom: var(--plan-gap);
+  }
+}
+@container (max-width: 660px) {
+  .pme[data-screen="02"] > .context { text-align: left; margin-bottom: 6px }
+  .pme[data-screen="02"] .kpis article { padding: 10px }
+  .pme[data-screen="02"] .kpis small { font-size: 12px; line-height: 1.3 }
+  .pme[data-screen="02"] .kpis strong { font-size: clamp(17px, 5vw, 21px) }
+  .pme[data-screen="10"] .variants { grid-template-columns: 1fr; gap: 8px }
+  .pme[data-screen="10"] .variants button { margin: 0; padding: 10px }
+  .pme[data-screen="10"] .variants button b { margin: 0 }
+  .pme[data-screen="10"] .variants button strong { margin: 0; font-size: 18px }
+}
+@media (hover: hover) {
+  .pme[data-screen="02"] .queue button:hover, .pme[data-screen="09"] .context + section > article a:hover,
+  .pme[data-screen="10"] :is(.variants, .variants + section, #office-cash) button:hover {
+    box-shadow: inset 0 0 0 2px var(--accent-text);
+  }
+}

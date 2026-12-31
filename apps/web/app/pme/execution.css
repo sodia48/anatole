@@ -397,3 +397,145 @@
   #exec .ex-person span:last-child {flex-basis:100%;}
   #exec .ex-person small {font-size:13px}
 }
+
+/* One agenda, three entry points. Keep all decisions reachable from each. */
+.pme #exec .ex-hero {
+  grid-template-columns: minmax(0,1fr) minmax(180px,24%);
+  padding: 18px 22px;
+  gap: 14px;
+}
+.pme #exec .ex-hero .ex-kpi {
+  display: grid;
+  text-align: right;
+  gap: 5px;
+  justify-self: center;
+  width: min(100%,250px);
+}
+.pme #exec .ex-kpi strong {font-size:34px;color:white;letter-spacing:-.02em}
+.pme #exec .ex-hero .ex-numbers {max-width:none;margin-top:4px;gap:0 14px}
+.pme #exec .ex-hero .ex-numbers > div {display:flex;gap:6px;flex:0 1 auto;flex-wrap:wrap}
+.pme #exec .ex-hero .ex-numbers b {color:#f3faf9;font-size:14px}
+.pme #exec .ex-hero .ex-due {margin-top:0}
+.pme #exec .ex-hero h3 {margin:4px 0;font-size:clamp(21px,2vw,28px)}
+#exec progress {
+  display:block;appearance:none;border:none;border-radius:10px;overflow:hidden;
+  width:100%;height:10px;background:#e6edef;color:var(--desk-sea);
+}
+#exec progress::-webkit-progress-bar {background:#e6edef}
+#exec progress::-webkit-progress-value {background:var(--desk-sea);border-radius:8px}
+#exec progress::-moz-progress-bar {background:var(--desk-sea)}
+#exec .ex-goals {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+  gap:15px;margin-top:16px;
+}
+.pme #exec .ex-goals > button, .pme #exec .ex-next {
+  display:flex;flex-direction:column;align-items:stretch;
+  background:var(--panel);border:var(--edge);border-radius:16px;
+  padding:clamp(14px,1.5vw,20px);text-align:left;gap:8px;
+}
+#exec .ex-goals > button:hover {border-color:var(--desk-sea)}
+#exec .ex-goals > button > b:first-child {font-size:20px;line-height:1.35}
+#exec .ex-goals > button > strong {font-size:35px;letter-spacing:-.02em;line-height:1.2}
+#exec .ex-goals > button > span {
+  align-self:start;background:var(--panel-2);padding:5px 12px;color:var(--accent-text);
+  font-size:13px;border-radius:18px;font-weight:700;
+}
+#exec .ex-goals > button > small {font-size:15px}
+#exec .ex-goals > button > b:last-child {padding-top:8px;margin-top:auto;color:var(--accent-text)}
+#exec .ex-next .ex-kicker {font-size:19px;font-weight:700;color:var(--text)}
+.pme #exec .ex-goals .ex-next button {
+  flex:1;border:0;border-radius:10px;background:var(--panel-2);color:var(--text);
+}
+#exec .ex-goals .ex-next button span {color:var(--accent-text)}
+.pme[data-screen="06"] #exec .ex-goals .ex-next button:hover {outline:2px solid var(--desk-sea);background:var(--panel-2);color:var(--text)}
+#exec .ex-columns {grid-template-columns:minmax(0,1fr);gap:0}
+#exec .ex-columns > .ex-panel {padding:clamp(13px,1.5vw,21px)}
+#exec .ex-filters button {border-radius:22px}
+#exec .ex-job {margin:0}
+#exec .ex-job summary, #exec .ex-headings {
+  grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1.35fr) minmax(0,.86fr);
+  display:grid;gap:12px;padding:10px 2px;font-size:14px;
+}
+#exec .ex-headings {font-weight:650;color:var(--muted)}
+#exec .ex-job .ex-pill {
+  font-weight:700;justify-self:start;padding:0;background:transparent;color:var(--accent-text);
+}
+#exec .ex-watch .ex-pill {color:var(--negative-text)}
+#exec .ex-job summary b {font-size:14px}
+#exec .ex-detail {margin:0 0 15px}
+#exec .ex-avatar {
+  display:grid;place-items:center;width:49px;height:49px;flex:none;
+  border-radius:50%;background:#e2f4ef;color:#10756e;font-size:18px;font-weight:700;
+}
+#exec .ex-fits .ex-line:nth-of-type(even) .ex-avatar,
+#exec .ex-person:nth-of-type(odd) .ex-avatar,
+#exec .cv-top .ex-avatar {background:#e3f1fb;color:#066e95}
+#exec .ex-fits .ex-line {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;
+  border:var(--edge);border-radius:13px;background:var(--panel);
+  padding:16px;margin:12px 0;
+}
+#exec .ex-fits .ex-line > div, #exec .ex-fits .ex-avatar {grid-row:span 2;align-self:start}
+#exec .ex-fits .ex-line > div > b {font-size:17px}
+#exec .ex-fits .ex-line > div > small {margin-top:6px}
+#exec .ex-fits button {font-size:14px;font-weight:650}
+#exec .ex-fits button[data-do^="offer-"] {background:var(--desk-sea);color:white;border-color:transparent}
+#exec .ex-fits button[data-do^="offer-"]:hover {background:#095952}
+#exec .ex-fits h4 {font-size:21px}
+#exec button.ex-person {align-items:center;gap:13px}
+#exec .ex-person > span:nth-child(2) {flex:1 1 45%}
+#exec .ex-person > span:nth-child(2) > b {display:block;font-size:18px}
+#exec .ex-person > span:last-child {padding:8px 14px;border-radius:12px;background:var(--panel-2)}
+
+.pme:is([data-screen="07"],[data-screen="08"]) #exec {display:flex;flex-direction:column}
+.pme:is([data-screen="07"],[data-screen="08"]) #exec > :is(.exec-head,.urgent) {order:-4}
+.pme[data-screen="07"] #exec .ex-goals {order:-3;margin:0 0 16px}
+.pme[data-screen="07"] #exec .ex-next {
+  background:var(--desk-navy);color:#fff;gap:0;border:0;
+  padding:16px 22px;
+}
+.pme[data-screen="07"] #exec .ex-next small {color:#abdcd6;font-size:13px}
+.pme[data-screen="07"] #exec .ex-kicker {text-transform:uppercase}
+.pme[data-screen="07"] #exec .ex-next button {background:transparent;color:white;padding:0;text-align:left}
+.pme[data-screen="07"] #exec .ex-next button b {display:inline;font-size:21px}
+.pme[data-screen="07"] #exec .ex-next button span {
+  padding:10px 22px;border-radius:9px;background:var(--desk-sea);color:white;
+  text-align:center;width:fit-content;
+}
+.pme[data-screen="07"] #exec .ex-columns {order:-2}
+.pme[data-screen="08"] #exec .ex-columns {display:contents}
+.pme[data-screen="08"] #exec .ex-columns > .ex-panel:last-child {order:-2}
+.pme[data-screen="08"] #exec button.ex-person {padding:17px 4px}
+.pme[data-screen="08"] #exec .ex-person > span:nth-child(2) > b {font-size:22px}
+@media(min-width:1000px) {
+  .pme[data-screen="07"] #exec .ex-next button {
+    display:grid;grid-template-columns:max-content auto minmax(170px,27%);
+    align-items:center;gap:3px 2px;
+  }
+  .pme[data-screen="07"] #exec .ex-next button b:first-of-type {max-width:40vw}
+  .pme[data-screen="07"] #exec .ex-next button small {grid-column:1/3}
+  .pme[data-screen="07"] #exec .ex-next button span {
+    grid-column:3;grid-row:1/4;justify-self:end;margin:0;min-width:min(100%,196px);
+  }
+  #exec .ex-detail:has(.ex-fits) {
+    display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:10px 16px;
+    align-content:start;background:var(--panel-2);padding:15px;
+  }
+  #exec .ex-detail:has(.ex-fits) > * {grid-column:2;align-self:start}
+  #exec .ex-detail .ex-fits {grid-column:1;grid-row:1/8;padding:15px;background:var(--panel);border-radius:14px}
+  #exec .ex-detail:has(.ex-fits) > p {margin:0}
+}
+@media(max-width:760px) {
+  .pme #exec .ex-hero {grid-template-columns:minmax(0,1fr)}
+  .pme #exec .ex-hero .ex-kpi {justify-self:start;text-align:left;width:100%}
+  #exec .ex-headings {display:none}
+  #exec .ex-job summary {grid-template-columns:1fr 1fr;gap:6px}
+  #exec .ex-job summary > span:first-child {grid-column:1/-1}
+  #exec .ex-job .ex-pill {grid-column:1/-1}
+  #exec .ex-fits .ex-line {grid-template-columns:minmax(0,1fr);padding:12px}
+  #exec .ex-fits .ex-line > div, #exec .ex-fits .ex-avatar {grid-row:auto}
+  #exec .ex-goals {grid-template-columns:minmax(0,1fr)}
+  .pme #exec .ex-hero .ex-numbers > div {flex-basis:100%}
+}
+html[data-theme="blue"] #exec .ex-goals > button > span {background:#e2f4ef}
+html[data-theme="blue"] #exec .ex-goals > button:has(progress[value^="-"]) > span {background:#fff1dd;color:#875710}

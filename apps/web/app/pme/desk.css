@@ -10,6 +10,7 @@ html[data-theme="blue"] .app-main:has(> .pme) {
   --text: #102b36;
   --muted: #536a74;
   --accent-text: #0b6d67;
+  --accent: #10756e;
   --panel: #fff;
   --panel-2: #f2f6f7;
   --border: #d9e3e6;
@@ -39,7 +40,7 @@ html[data-theme="blue"] .app-main:has(> .pme) {
 .pme > #office .ledger small span { display:none }
 .pme .desk-rail svg { flex:none;width:21px;height:21px }
 .pme .desk-rail nav button { justify-content:center }
-.pme .desk-rail nav button[aria-pressed=true] { color:var(--accent-text); box-shadow:inset 0 -3px var(--accent-text) }
+.pme .desk-rail button[aria-pressed=true] { color:var(--accent-text); box-shadow:inset 0 -3px var(--accent-text) }
 .pme .simple-start { background: var(--panel); border-radius:16px; border:var(--edge) }
 .pme .simple-start .tools button.primary { background:#10756e; color:white; border-color:transparent }
 .pme .simple-start .tools button.primary:hover { background:#095952 }
@@ -110,10 +111,7 @@ html[data-theme="blue"] .app-main:has(> .pme) {
   }
   .pme .desk-rail button svg {display:block}
   .pme .desk-rail button:hover {background:#163c49;color:white}
-  .pme .desk-rail nav button[aria-pressed=true] {
-    background:#1c4851; color:white; box-shadow:inset 5px 0 var(--desk-leaf); font-weight:650;
-  }
-  .pme:has(#exec .ex-hero) .desk-rail > button:nth-of-type(3) {
+  .pme .desk-rail nav button[aria-pressed=true], .pme .desk-rail > button[aria-pressed=true] {
     background:#1c4851;color:white;box-shadow:inset 5px 0 var(--desk-leaf);font-weight:650;
   }
   .pme .desk-rail :is(button,summary):focus-visible {outline:3px solid var(--desk-leaf); outline-offset:-3px}
@@ -157,7 +155,7 @@ html[data-theme="blue"] .app-main:has(> .pme) {
   min-width: min(100%,200px); min-height:44px; padding:10px; border:none; border-radius:10px;
   background:#138072; color:white; font-weight:700;
 }
-.pme #office .ledger button:hover {background:#0e6b60}
+.pme #office .ledger button:hover, .pme #office:has(.test-date) .ledger button:hover {background:#0e6b60;color:white}
 .pme .desk-stats {grid-column:1/-1; display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); gap:15px}
 .pme #office .desk-stats > *, .pme #office :is(.dispatch,.office-foot) {
   border:var(--edge);border-radius:16px; background:var(--panel);color:var(--text);padding:14px 20px;
