@@ -1,67 +1,10 @@
 import { demo } from "./demo";
 import { type Book } from "./model";
-import { type Plan, type Person, type Goal, type Job, type Week } from "./engine";
+import type { Plan, Goal, Job } from "./engine";
+import { week, start, person, goal, task } from "./defaults";
+export { week, person, goal, task };
 
-const start = "2027-06-07",
-  end = "2027-06-11";
-export function week(monday: string, h: number | null = null): Week {
-  return { monday, capacity: Array(5).fill(h === null ? null : h * 20), busy: Array(5).fill(0) };
-}
-export const person = (id: string, alias = "", skills: string[] = [], h: number | null = null): Person => ({
-  id,
-  alias,
-  role: "",
-  consent: !!alias,
-  skills,
-  weeks: [week(start, h)],
-});
-export function goal(id: string): Goal {
-  return {
-    id,
-    title: "",
-    indicator: "",
-    owner: "",
-    criteria: "",
-    unit: "CAD",
-    from: "",
-    horizon: "",
-    baseline: null,
-    target: null,
-    ceiling: null,
-    actual: null,
-    measured: "",
-    source: "",
-    forecast: null,
-    scenario: null,
-    requires: [],
-  };
-}
-export function task(id: string, goal: string, from: string, to: string): Job {
-  return {
-    id,
-    goal,
-    title: "",
-    start: from,
-    end: to,
-    effort: 0,
-    must: [],
-    nice: [],
-    needs: [],
-    result: "",
-    contribution: "",
-    documented: false,
-    status: "proposal",
-    hold: false,
-    person: "",
-    proof: "",
-    finished: "",
-    mode: "unknown",
-    amount: null,
-    link: "",
-    payment: "",
-    source: "",
-  };
-}
+const end = "2027-06-11";
 export function studio(): Book {
   return {
     version: 2,

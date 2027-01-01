@@ -119,6 +119,13 @@ for (const language of ["fr", "en"]) {
         atlas = cards.nth(2),
         preview = crm.locator(".test-date");
       await expect(cards).toHaveCount(3);
+      const metrics = crm.locator(".desk-stats > *");
+      await expect(metrics).toHaveCount(4);
+      await expect(metrics.nth(0)).toContainText(/8[,\s]200 CAD/);
+      await expect(metrics.nth(1)).toContainText(/7[,\s]000 CAD/);
+      await expect(metrics.nth(2)).toContainText(/25[,\s]000 CAD/);
+      await expect(metrics.nth(2)).toContainText(text("hors trésorerie", "excluded from cash"));
+      await expect(metrics.last()).toContainText(/40\s*%/);
       await expect(crm.locator(".ledger")).toContainText(/700 CAD.*300 CAD/);
       await expect(risk).toContainText(/Horizon.*25[,\s]000 CAD/);
       await expect(renew).toContainText(/Orbe.*Alex/);
@@ -208,6 +215,22 @@ for (const language of ["fr", "en"]) {
       };
       await restoreFixture(exportLocal(b, p));
       expect(await backup()).toEqual(snap);
+      // Folding a draft must not let any new shortcut silently discard it.
+      const proposal = risk.locator("details").first();
+      await proposal.locator("summary").click();
+      const effort = proposal.locator('[name="effort"]');
+      await effort.fill("3");
+      await proposal.locator("summary").click();
+      for (const link of [tabs.last(), root.locator("#execution-entry"), crm.locator(".office-foot button")]) {
+        let asked = false;
+        page.once("dialog", async (d) => {
+          asked = d.type() === "confirm";
+          await d.dismiss();
+        });
+        await link.click();
+        expect(asked).toBe(true);
+        await expect(effort).toHaveValue("3");
+      }
       const z = structuredClone(p);
       z.jobs.push({
         ...z.jobs.find((j) => j.id === "M4")!,
@@ -219,6 +242,7 @@ for (const language of ["fr", "en"]) {
       });
       await restoreFixture(exportLocal(b, z));
       await expect(risk).toContainText("TSTCRM");
+      await expect(risk).toContainText(text("Objectifs", "Goals"));
       await risk.locator("button").click();
       await expect(root.locator("#job-NEW")).toHaveAttribute("open", "");
       await root.locator('[data-do="back"]').first().click();

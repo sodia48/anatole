@@ -12,7 +12,6 @@ import {
   fieldLabel,
   heading,
   subtitle,
-  titleLine,
   moreInfo,
   tickBox,
   flexRow,
@@ -53,10 +52,11 @@ import {
 } from "./engine";
 import { calendar, agenda, nextStep } from "./direction";
 import { Profile } from "./Profile";
-import { goal, person, task, week } from "./example";
+import { goal, person, task, week } from "./defaults";
 
 type Words = Record<string, string[]>;
 export type Examples = {
+  cv: import("./evidence").Draft;
   sales: { book: Book; plan: Plan };
   words: Words;
   study: Plan;
@@ -96,13 +96,15 @@ export function Entry({
   open: () => void;
 }) {
   const { tr, t, percent } = local(fr, words),
-    g = plan.goals[0];
+    g = plan.goals[0],
+    [ratio, note] = g ? percent(g) : [];
   const count = plan.jobs.filter((j) => active(j) && issue(plan, j)).length;
   return (
     <button id="execution-entry" className="exec-entry" onClick={open}>
       {inline(
         bold(t("~1" /* uiGoalsExecution */)),
-        caption(g ? tr(g.title) + " · " + percent(g).join(" · ") : t("~2" /* uiCreateAPlan */)),
+        g && ui.valueText(ratio),
+        caption(g ? tr(g.title) + (note ? " · " + note : "") : t("~2" /* uiCreateAPlan */)),
       )}
       {inline(count > 0 && count + " " + t("~3" /* uiToReview */), " →")}
     </button>
@@ -110,6 +112,7 @@ export function Entry({
 }
 
 type Props = {
+  screen?: string;
   examples: Examples;
   plan: Plan;
   book: Book;
@@ -128,6 +131,7 @@ const split = (s: string) =>
     .filter(Boolean);
 const jump = ui.reveal;
 export function Execution({
+  screen = "06",
   examples,
   plan: p,
   book: b,
@@ -154,7 +158,6 @@ export function Execution({
   const cash = (v: Amount) => fmt(v, ccy);
   const alias = (id: string) =>
     p.people.find((e) => e.id === id)?.alias || (id ? t("cardReview") : t("noOwner"));
-  const lab = t("~1" /* uiGoalsExecution */);
   const hours = (a: Amount) => fmt(a, "h");
   function run(fn: () => Plan, close = false) {
     try {
@@ -203,7 +206,7 @@ export function Execution({
     </p>
   );
   const banner = execHead(
-    block(caption(t("exDate"), " ", exact(p.date)), titleLine(lab)),
+    caption(t("exDate"), " ", exact(p.date)),
     button(t("~5" /* uiBack */), back, "back"),
   );
   const controls = (
@@ -217,6 +220,7 @@ export function Execution({
   const review = (id: string) =>
     b.rows.some((r) => r.job === id && (r.stage === "won" || r.stage === "lost"));
   const next = live[0];
+  const executing = screen === "07";
   const blocked = live.filter((x) => x.blocked);
   const members = p.people.filter((x) => x.consent);
   const addJob = () => {
@@ -249,20 +253,22 @@ export function Execution({
   const skill = (s: string) => s.split(",").map(tr).join(", ");
   function decision({ job: j, note, blocked }: (typeof tasks)[number]) {
     const owner = alias(j.person);
-    const eligible = p.people.filter((x) => !match(p, j, x).reason);
+    const eligible = members.some((x) => !match(p, j, x).reason);
     return (
       <details
         key={j.id}
         id={"job-" + j.id}
         data-job={j.id}
+        open={executing && next?.job === j}
         className={"ex-job " + (blocked ? "ex-watch" : "")}
       >
         {summaryLine(
-          <span className="ex-id" aria-hidden="true" />,
           inline(
             bold(review(j.id) && active(j) ? t("reviewJob") : tr(j.title)),
-            caption(owner, " · ", hours(j.effort), active(j) && " · " + due(j.end)),
+            caption(hours(j.effort), active(j) && " · " + due(j.end)),
           ),
+          inline(owner),
+          inline(active(j) && t(nextStep(j, note))),
           <span className="ex-pill">{blocked ? t("blocked") : note ? tr(note) : tr(j.status)}</span>,
         )}
         <div className="ex-detail">
@@ -292,17 +298,16 @@ export function Execution({
             j.needs.length > 0 && " / " + t("~13" /* uiAfter */) + " " + j.needs.join(", "),
           )}
           {j.status === "proposal" && (
-            <Part>
+            <div className="ex-fits">
               {subtitle(t("~14" /* uiTaskSpecificCompatibility */))}
-              {!eligible.length && urgentLine(t("~15" /* uiNoConfirmedFitReviewDeclarations */))}
-              {p.people
-                .filter((x) => x.consent)
-                .map((x) => {
+              {!eligible && urgentLine(t("~15" /* uiNoConfirmedFitReviewDeclarations */))}
+              {members.map((x) => {
                   const m = match(p, j, x);
                   const deltas = m.reason === "skills" ? m.missing.map(tr).join(", ") : "";
                   const allowed = !m.reason && j.end <= g.horizon;
                   return (
                     <div key={x.id} className="ex-line" data-fit={x.id}>
+                      <span className="ex-avatar" aria-hidden="true">{x.alias[0]}</span>
                       {block(
                         bold(alias(x.id), " · ", hours(m.free), " / ", hours(j.effort)),
                         caption(
@@ -338,7 +343,7 @@ export function Execution({
                   );
                 })}
               {caption(t("~22" /* uiOptInDeclarationsNoRanking */))}
-            </Part>
+            </div>
           )}
           {j.status === "offered" &&
             flexRow(
@@ -739,6 +744,7 @@ export function Execution({
         {banner}
         {status}
         <Profile
+          cv={examples.cv}
           key={owner.id + "-" + p.audit.length}
           p={p}
           b={b}
@@ -792,6 +798,10 @@ export function Execution({
         ? t("~90" /* uiReviewNeeded */)
         : t("~91" /* uiTracking */);
   const dollars = (v: Amount) => fmt(v, g.unit);
+  const bar = (x: Goal) => {
+    const value = progress(x);
+    return value !== null && <progress aria-hidden="true" value={value} />;
+  };
   return (
     <div id="exec" tabIndex={-1}>
       {banner}
@@ -801,18 +811,8 @@ export function Execution({
           <small className="ex-kicker">{t("myGoal")}</small>,
           heading(tr(g.title)),
           caption(t("~43" /* uiAccountableTeam */), " · ", g.owner),
-          <div className="ex-kpi">
-            <strong data-testid="progress">{ratio}</strong>
-            {inline(
-              result ||
-                t(
-                  g.target != null && g.baseline != null && g.target > g.baseline
-                    ? "gain"
-                    : "uiOfTheTargetChange",
-                ),
-            )}
-          </div>,
           exNumbers(
+            block(caption(t("~45" /* uiBaseline */)), bold(dollars(g.baseline))),
             block(caption(t("currentValue")), bold(dollars(g.actual))),
             block(caption(t("~46" /* uiTarget */)), bold(dollars(g.target))),
           ),
@@ -822,12 +822,41 @@ export function Execution({
             </small>
           ),
         )}
+        <div className="ex-kpi">
+          <strong data-testid="progress">{ratio}</strong>
+          {bar(g)}
+          {inline(result || t(g.target != null && g.baseline != null && g.target > g.baseline ? "gain" : "uiOfTheTargetChange"))}
+        </div>
+      </div>
+      <div className="ex-goals">
+        {screen === "06" && p.goals.map((x) => {
+          const task = x === g ? next : agenda(p, x.id).find((a) => a.group <= 2);
+          return (
+            <button key={x.id} type="button" onClick={() => {
+              simulate(null);
+              if (task) openJob(task.job.id);
+              else {
+                pick(x.id);
+                setFilter(0);
+                jump("exec");
+              }
+            }}>
+              {bold(tr(x.title))}
+              <strong>{percent(x)[0]}</strong>
+              {inline(percent(x)[1] || (x === g ? phase : x.owner))}
+              {caption(fmt(x.actual, x.unit), " / ", fmt(x.target, x.unit))}
+              {bar(x)}
+              {bold(task ? review(task.job.id) ? t("reviewJob") : tr(task.job.title) : t("targetDetail"), " →")}
+            </button>
+          );
+        })}
         <div className="ex-next">
           <small className="ex-kicker">{t("nextMove")}</small>
           {next ? (
             <button type="button" data-do={"open-" + next.job.id} onClick={() => openJob(next.job.id)}>
               {caption(due(next.job.end), " · ", alias(next.job.person))}
               {bold(review(next.job.id) ? t("reviewJob") : tr(next.job.title))}
+              {executing && bold(" · ", hours(next.job.effort))}
               {next.blocked && caption(t("blocked"), " · ", tr(next.note))}
               {inline(review(next.job.id) ? t("reviewWhy") : t(nextStep(next.job, next.note)), " →")}
             </button>
@@ -885,7 +914,7 @@ export function Execution({
           button(t("~97" /* uiGoalAlt */), addGoal, "new-goal"),
         )}
       </div>
-      <div className="ex-columns">
+      <div className="ex-columns" id="office-jobs" tabIndex={-1}>
         {exPanel(
           execHead(heading(t("myTasks")), button(t("~98" /* uiTaskAlt */), addJob, "new-job")),
           <div className="ex-filters" role="group" aria-label={t("myTasks")}>
@@ -897,6 +926,9 @@ export function Execution({
                 </button>
               ) : null;
             })}
+          </div>,
+          <div className="ex-headings">
+            {inline(t("step"))}{inline(t("assignedTo"))}{inline(t("nextMove"))}{inline(t("taskState"))}
           </div>,
           tasks.some((x) => !filter || filter === x.group)
             ? tasks.filter((x) => !filter || filter === x.group).map(decision)
@@ -934,7 +966,7 @@ export function Execution({
         )}
         {exPanel(
           execHead(
-            heading(t("myTeam")),
+            <h3 id="office-team" tabIndex={-1}>{t("myTeam")}</h3>,
             button(
               t("exProfile"),
               () => launch({ type: "person", data: { ...person(nextId("P")), weeks: [] } }),
@@ -955,6 +987,7 @@ export function Execution({
                 data-person={x.id}
                 onClick={() => launch({ type: "person", data: x })}
               >
+                <span className="ex-avatar" aria-hidden="true">{x.alias[0]}</span>
                 {inline(
                   bold(alias(x.id)),
                   " ",
@@ -1085,8 +1118,10 @@ export function Execution({
                   x.date = d;
                 }),
               )
-            )
+            ) {
+              e.currentTarget.removeAttribute("data-draft");
               setWeek("");
+            }
           }}
         >
           {fieldLabel(

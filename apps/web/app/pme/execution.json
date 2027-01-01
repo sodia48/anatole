@@ -1339,8 +1339,39 @@
     "Profil à revoir",
     "Review profile"
   ],
+  "step": ["Étape", "Step"],
+  "assignedTo": ["Responsable", "Owner"],
+  "taskState": ["État", "Status"],
   "gain": [
     "du gain visé",
     "of the planned increase"
+  ],
+  "cv_manage": [
+    "Gestion d’un CRM",
+    "Managed a CRM"
+  ],
+  "cv_migrate": [
+    "Migration du pipeline CRM",
+    "Migrated a CRM pipeline"
+  ],
+  "cv_prospect": [
+    "Prospection commerciale",
+    "Sales prospecting"
+  ],
+  "cv_analyse": [
+    "Analyse de données",
+    "Data analysis"
+  ],
+  "cv_quality": [
+    "Contrôle qualité",
+    "Quality control"
+  ],
+  "cv_sales": [
+    "Validation des ventes",
+    "Sales validation"
+  ],
+  "cv_certificate": [
+    "Certification CRM déclarée",
+    "CRM certification claimed"
   ]
 }

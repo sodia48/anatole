@@ -3,13 +3,10 @@
 import {useCopy} from "./Copy";
 import Link from "next/link";
 import Markets from "./Markets";
-import { useParams } from "next/navigation";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Building2,
   ExternalLink,
-  Info,
   RefreshCw,
   Search,
 } from "@/components/layout/AppIcons";
@@ -24,177 +21,26 @@ import {
 
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
-  getInstitutionDetail,
   getInstitutionSecurityActivity,
   getInstitutionSecurityHoldings,
   getInstitutionsSnapshot,
 } from "@/lib/api";
 import { localeFor, pick } from "@/lib/i18n";
 import type {
-  InstitutionDetail,
   InstitutionFlow,
-  InstitutionHoldingStatus,
   InstitutionSecuritySearch, SecurityLookup,
-  InstitutionSourceStatus,
   InstitutionSummary,
   InstitutionsSnapshot,
 } from "@/lib/types";
 
 import styles from "./InstitutionsClient.module.css";
+import { formatMoney, formatNumber, formatSigned, formatPercent } from "./Amount";
+import { type CountryFilter, movements, options, formatDate, quarterLabel, normalizedCountry, countryLabel, statusLabel, Disclosure, SourcePanel } from "./FilingUI";
 
-
-
-type CountryFilter = "all" | "canada" | "usa" | "other";
 type InstitutionSort = "value" | "new" | "increased" | "reduced";
 type RadarTab = "increased" | "new" | "reduced" | "closed";
 type InstitutionView = "overview" | "managers" | "securities" | "radar";
 const MANAGERS_PER_PAGE = 20;
-const HOLDINGS_PER_PAGE = 100;
-type HoldingSort = "weight" | "value" | "shares" | "percent";
-type HoldingFilter = "all" | InstitutionHoldingStatus;
-
-const movements = ["new","increased","reduced","closed"] as const;
-const STATUS_ORDER: InstitutionHoldingStatus[] = [...movements,"unchanged"];
-
-import {changeTone} from "./display";
-import {amount,formatMoney,formatNumber,formatSigned,formatPercent} from "./Amount";
-
-function options(items:string[][]) {
-  return items.map(([value,label])=><option key={value} value={value}>{label}</option>);
-}
-
-function formatDate(value: string | null, locale: string): string {
-  if (!value) return "—";
-  const date = new Date(`${value.slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
-}
-
-function quarterLabel(value: string | null, language: "fr" | "en"): string {
-  if (!value) return "—";
-  const [year, month] = value.split("-").map(Number);
-  if (!year || !month) return value;
-  const quarter = Math.ceil(month / 3);
-  return `${language === "fr" ? "T" : "Q"}${quarter} ${year}`;
-}
-
-function normalizedCountry(country: string): CountryFilter {
-  const normalized = country
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-  if (normalized === "canada") return "canada";
-  if (normalized.includes("etats-unis") || normalized.includes("united states")) {
-    return "usa";
-  }
-  return "other";
-}
-
-function countryLabel(country: string, language: "fr" | "en"): string {
-  const normalized = normalizedCountry(country);
-  if (normalized === "canada") return "Canada";
-  if (normalized === "usa") {
-    return language === "fr" ? "États-Unis" : "United States";
-  }
-  if (country === "Non déterminé" || !country) {
-    return language === "fr" ? "Non déterminé" : "Undetermined";
-  }
-  return country;
-}
-
-function statusLabel(status: InstitutionHoldingStatus, language: "fr" | "en"): string {
-  const labels: Record<InstitutionHoldingStatus, [string, string]> = {
-    new: ["Nouvelle position", "New position"],
-    increased: ["Position augmentée", "Increased position"],
-    reduced: ["Position réduite", "Reduced position"],
-    closed: ["Position fermée", "Closed position"],
-    unchanged: ["Position inchangée", "Unchanged position"],
-  };
-  return pick(language, ...labels[status]);
-}
-
-function StatusBadge({
-  status,
-  language,
-}: {
-  status: InstitutionHoldingStatus;
-  language: "fr" | "en";
-}) {
-  return (
-    <span className={`${styles.statusBadge} ${styles[`status_${status}`]}`}>
-      {statusLabel(status, language)}
-    </span>
-  );
-}
-
-function Disclosure({ language }: { language: "fr" | "en" }) {
-  const tr=useCopy(language);
-  return (
-    <aside className={styles.disclosure}>
-      <Info aria-hidden="true" size={17} />
-      <div>
-        <strong>
-          {tr.readingchanges}
-        </strong>
-        <p>
-          {tr.sharechangescomparetwo}
-        </p>
-        <details>
-          <summary>{tr.text13Ffiling}</summary>
-          <p>
-            {tr.a13Freportscertain}
-          </p>
-        </details>
-      </div>
-    </aside>
-  );
-}
-
-function SourcePanel({
-  sources,
-  generatedAt,
-  extractedAt,
-  validatedAt,
-  language,
-}: {
-  sources: InstitutionSourceStatus[];
-  generatedAt: string;
-  extractedAt?: string | null;
-  validatedAt?: string | null;
-  language: "fr" | "en";
-}) {
-  const tr=useCopy(language);
-  const locale = localeFor(language);
-  return (
-    <section className={styles.sources} aria-label={"Sources"}>
-      <div>
-        <span className={styles.eyebrow}>{tr.oFFICIALSOURCES}</span>
-        <h2>SEC EDGAR — Form 13F-HR</h2>
-        <p>
-          {tr.generatedon} {formatDate(generatedAt, locale)}
-        </p>
-        {extractedAt && <p>{tr.dataextractedon} {formatDate(extractedAt, locale)}</p>}
-        {validatedAt && <p>{tr.validatedon} {formatDate(validatedAt, locale)}</p>}
-      </div>
-      <div className={styles.sourceList}>
-        {sources.map((source) => (
-          <a key={`${source.source}-${source.url}`} href={source.url} target="_blank" rel="noreferrer">
-            <span className={`${styles.sourceStatus} ${styles[`source_${source.status}`]}`}>
-              {source.status.toUpperCase()}
-            </span>
-            <span>{source.source}</span>
-            <ExternalLink aria-hidden="true" size={14} />
-          </a>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function InstitutionRows({
   institutions,
@@ -591,119 +437,6 @@ export function InstitutionsClient({ initialSecurity = "" }: { initialSecurity?:
       {view === "radar" && <Radar snapshot={snapshot} language={language} locale={locale} onInspect={(flow) => { setSelectedSecurity(flow.cusip); setView("securities"); }} />}
       <Disclosure language={language} />
       <SourcePanel sources={snapshot.sources} generatedAt={snapshot.generated_at} extractedAt={snapshot.extracted_at} validatedAt={snapshot.validated_at} language={language} />
-    </main>
-  );
-}
-
-export function InstitutionDetailClient() {
-  const params = useParams<{ cik: string }>();
-  const cik = decodeURIComponent(params.cik ?? "");
-  const { preferences } = usePreferences();
-  const language = preferences.language;
-  const tr=useCopy(language);
-  const locale = localeFor(language);
-  const [detail, setDetail] = useState<InstitutionDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<HoldingFilter>("all");
-  const [sort, setSort] = useState<HoldingSort>("weight");
-  const [offset, setOffset] = useState(0);
-
-  const load = useCallback(async (refresh = false, signal?: AbortSignal) => {
-    if (!cik) return;
-    if (refresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const nextDetail = await getInstitutionDetail(cik, refresh, signal, {
-        limit: HOLDINGS_PER_PAGE, offset, query: query.trim(), status: filter, sort,
-      });
-      if (signal?.aborted) return;
-      setDetail(nextDetail);
-      setError(null);
-    } catch (caught) {
-      if (!signal?.aborted) setError(caught instanceof Error ? caught.message : tr.text13Fdataunavailable);
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  }, [cik, tr, offset, query, filter, sort]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      void load(false, controller.signal);
-    }, query ? 200 : 0);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [load, query]);
-
-  const holdings = useMemo(() => {
-    if (typeof detail?.holdings_total === "number") return detail.holdings;
-    const needle = query.trim().toLowerCase();
-    return [...(detail?.holdings ?? [])]
-      .filter((holding) => filter === "all" || holding.status === filter)
-      .filter((holding) => !needle || holding.issuer.toLowerCase().includes(needle) || holding.cusip.toLowerCase().includes(needle) || holding.ticker?.toLowerCase().includes(needle))
-      .sort((left, right) => {
-        if (sort === "weight") return right.portfolio_weight_percent - left.portfolio_weight_percent;
-        if (sort === "value") return right.value - left.value;
-        if (sort === "shares") return Math.abs(right.share_change) - Math.abs(left.share_change);
-        return Math.abs(right.share_change_percent ?? 0) - Math.abs(left.share_change_percent ?? 0);
-      });
-  }, [detail?.holdings, detail?.holdings_total, filter, query, sort]);
-  const holdingsTotal = typeof detail?.holdings_total === "number" ? detail.holdings_total : holdings.length;
-
-  if (loading && detail === null) return <main data-institutions="" className={styles.page}><section className={styles.loading}><span className={styles.spinner} /><div><h1>{tr.loading13Fholdings}</h1><p>SEC EDGAR</p></div></section></main>;
-  if (detail === null) return <main data-institutions="" className={styles.page}><section className={styles.failure}><Building2 aria-hidden="true" size={34} /><h1>{tr.dataunavailable}</h1><p>{error}</p><Link href="/institutions">{tr.backtoinstitutions}</Link></section></main>;
-
-  const institution = detail.institution;
-  const comparable = institution.comparison_available;
-  function changeCell(label:string, value:number|null, unit="") {
-    const change = comparable ? value : null;
-    const tone = changeTone(change);
-    return <td data-label={label} className={tone && styles[tone]}>{amount(change,locale,unit,true)}</td>;
-  }
-  const metrics: Array<[string, React.ReactNode]> = [
-    [tr.text13Fholdingsvalue, formatMoney(institution.total_13f_value, locale)],
-    [tr.numberofholdings, formatNumber(institution.holdings_count, locale)],
-    [tr.top10concentration, amount(institution.top10_concentration_percent, locale, "%")],
-    ...movements.map((key):[string,React.ReactNode] => [
-      tr[`${key}positions`], comparable ? formatNumber(institution[`${key}_positions_count`], locale) : "—"
-    ]),
-  ];
-
-  return (
-    <main data-institutions="" className={styles.page}>
-      {(detail.stale || detail.message || error) && <div className={styles.staleBanner}><strong>{detail.stale ? "STALE" : tr.cOLLECTING}</strong><span>{detail.message ?? error ?? tr.lastreliablesnapshotsh}</span></div>}
-      <Link className={styles.backLink} href="/institutions"><ArrowLeft aria-hidden="true" size={16} />{tr.allinstitutions}</Link>
-      <section className={`${styles.hero} ${styles.detailHero}`}>
-        <div><span className={styles.eyebrow}>{countryLabel(institution.country, language)} · FORM 13F</span><h1>{institution.name}</h1><p>CIK {institution.cik} · {tr.report}: {formatDate(institution.report_period, locale)} · {tr.filed}: {formatDate(institution.filed_at, locale)}</p><a className={styles.secLink} href={institution.filing_url} target="_blank" rel="noreferrer">SEC EDGAR — Form 13F-HR <ExternalLink aria-hidden="true" size={14} /></a></div>
-        <button className={styles.refreshButton} type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw aria-hidden="true" size={15} className={refreshing ? styles.spinning : undefined} />{tr.refresh}</button>
-      </section>
-      <section className={`${styles.metrics} ${styles.detailMetrics}`}>{metrics.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</section>
-      <Link className={styles.backLink} href={`/institutions/${encodeURIComponent(cik)}/history`}>{tr.quarterlyhistory} →</Link>
-      {!comparable && <div className={styles.staleBanner}><strong>{tr.cOMPARISONUNAVAILABLE}</strong><span>{tr.noofficialpriorquarter}</span></div>}
-      {normalizedCountry(institution.country) === "canada" && <aside className={styles.canadaNote}>{tr.uS13Ffilingsmay}</aside>}
-      <Disclosure language={language} />
-      <section className={styles.holdingsPanel} aria-busy={loading}>
-        <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{tr.rEPORTEDHOLDINGS}</span><h2>{tr.quarterlycomparison}</h2><p>{formatDate(detail.previous_report_period, locale)} → {formatDate(institution.report_period, locale)}</p></div><strong>{formatNumber(holdingsTotal, locale)}</strong></div>
-        <div className={styles.holdingTabs} role="tablist" aria-label={tr.holdingstatus}>{(["all", ...STATUS_ORDER.slice(0, 4)] as HoldingFilter[]).map((status) => <button key={status} type="button" role="tab" aria-selected={filter === status} onClick={() => { setOffset(0); setFilter(status); }}>{status === "all" ? tr.all : statusLabel(status, language)}</button>)}</div>
-        <div className={styles.filters}>
-          <label className={styles.searchBox}><Search aria-hidden="true" size={17} /><span className={styles.srOnly}>{tr.searchaholding}</span><input aria-label={tr.searchaholding} value={query} maxLength={80} onChange={(event) => { setOffset(0); setQuery(event.target.value); }} placeholder={tr.tickerissuerorCUSIP} /></label>
-          <label><span>{tr.sortby}</span><select value={sort} onChange={(event) => { setOffset(0); setSort(event.target.value as HoldingSort); }}>{options([["weight",tr.weight],["value",tr.value],["shares","∆ "+tr.shares],["percent","∆ %"]])}</select></label>
-        </div>
-        {holdings.length > 0 ? <><div className={styles.desktopTable}><table><thead><tr>{["Ticker",tr.issuer,tr.quantity,tr.sharechange,tr.change,tr.reportedvalue,tr.portfolioweight,tr.status].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{holdings.map((holding) => <tr key={`${holding.cusip}-${holding.put_call ?? "shares"}`}><td data-label="Ticker"><strong>{holding.ticker ?? "—"}</strong>{holding.put_call && <span className={styles.optionBadge}>{holding.put_call}</span>}<small>CUSIP {holding.cusip}</small></td><td data-label={tr.issuer}>{holding.issuer}<small>{holding.security_class==='COM'?tr.commonshares:holding.security_class}</small></td><td data-label={tr.quantity}>{formatNumber(holding.shares, locale)} {holding.amount_type==="SH"?tr.shares:holding.amount_type==="PRN"?tr.principal:""}</td>
-          {changeCell(tr.sharechange, holding.share_change)}
-          {changeCell(tr.change, holding.share_change_percent, "%")}
-          <td data-label={tr.reportedvalue}>{formatMoney(holding.value, locale)}</td><td data-label={tr.portfolioweight}>{amount(holding.portfolio_weight_percent, locale, "%")}</td><td data-label={tr.status}>{comparable ? <StatusBadge status={holding.status} language={language} /> : "—"}</td></tr>)}</tbody></table></div></> : <p className={styles.emptyInline}>{tr.noholdingmatchesthese}</p>}
-        {typeof detail.holdings_total === "number" && (holdingsTotal > HOLDINGS_PER_PAGE || offset > 0) && <div className={styles.pager}><button type="button" disabled={loading || offset === 0} onClick={() => setOffset((current) => Math.max(0, current - HOLDINGS_PER_PAGE))}>{tr.previous}</button><span>{formatNumber(holdingsTotal ? offset + 1 : 0, locale)}–{formatNumber(Math.min(offset + HOLDINGS_PER_PAGE, holdingsTotal), locale)} / {formatNumber(holdingsTotal, locale)}</span><button type="button" disabled={loading || offset + HOLDINGS_PER_PAGE >= holdingsTotal} onClick={() => setOffset((current) => current + HOLDINGS_PER_PAGE)}>{tr.next}</button></div>}
-      </section>
-      <SourcePanel sources={detail.source_statuses} generatedAt={detail.generated_at} language={language} />
     </main>
   );
 }

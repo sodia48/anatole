@@ -85,6 +85,9 @@ test("Fictional CV yields only coded claims and no candidate without both approv
     ),
   );
   a.deepEqual(read(p, V.exampleText("S", "Sam", false)), d);
+  // The same pre-parsed sample can only be shown in a sufficiently recent study.
+  a.doesNotThrow(() => V.validItems(d.items, p.date));
+  a.throws(() => V.validItems(d.items, "2026-04-30"));
 });
 test("Consent is separate from employment data and identity cannot be selected by name alone", () => {
   const p = F.study(),

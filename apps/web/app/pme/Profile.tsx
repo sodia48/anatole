@@ -21,8 +21,7 @@ import { calendar } from "./direction";
 import {
   actions,
   candidates,
-  exampleText,
-  extract,
+  validItems,
   type Evidence,
   type Draft,
   type RecordCV,
@@ -41,6 +40,7 @@ import {
 import type { Book } from "./model";
 
 type Props = {
+  cv: Draft;
   p: Plan;
   b: Book;
   owner: Person;
@@ -52,7 +52,7 @@ type Props = {
   slot: string;
   open: (id: string) => void;
 };
-export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: Props) {
+export function Profile({ cv, p, b, owner, fr, tr, save, back, edit, slot, open }: Props) {
   const [editing, setEditing] = useState(false),
     [consent, setConsent] = useState(false);
   const [draft, stage] = useState<Draft | null>(null),
@@ -91,7 +91,9 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
     if (!consent || !eligible) return;
     try {
       setProblem("");
-      stage(extract(exampleText("S", "Sam", fr), owner, p.date));
+      if (!owner.consent || cv.id !== owner.id) throw Error("identity");
+      validItems(cv.items, p.date);
+      stage(cv);
       ui.reveal("cv-review");
     } catch (e) {
       error(e);
@@ -110,7 +112,7 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
       <ul>
         {items.map((i, n) => (
           <li key={n}>
-            {actions[i.code][fr ? 1 : 2]}
+            {tr("cv_" + i.code)}
             {i.months !== null && " · " + i.months + t("~134" /* uiMonthsReported */)}
             {i.from && " · " + i.from + " → " + i.to}
             {!i.from && i.months === null && " · " + t("~135" /* uiDateUnspecified */)}
@@ -137,16 +139,18 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
   return (
     <div className="cv-profile" id="cv-profile" tabIndex={-1}>
       <div className="cv-top">
+        <span className="ex-avatar" aria-hidden="true">{owner.alias[0]}</span>
         {block(
           caption(t("~139" /* uiFictionalProfile */), " · ", t("profitWeeks"), " ", exact(slot)),
           heading(owner.alias),
           paragraph(owner.role || t("~140" /* uiRoleUnspecified */)),
         )}
-        {block(
-          caption(t("~141" /* uiLeftThisWeek */)),
-          <strong data-cv="free">{conflict ? tr("hours") : hours(free)}</strong>,
-          caption(hours(reserved), " ", t("~104" /* uiReserved */)),
-        )}
+        <button data-do="schedule" onClick={() => {
+          reset();
+          setEditing(true);
+        }}>
+          {t("~144" /* uiDetailsHoursAndConsent */)}
+        </button>
       </div>
       {flexRow(
         <button data-do="close" onClick={back}>
@@ -158,15 +162,6 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
           onClick={() => document.getElementById("cv-import")?.focus()}
         >
           {t("~143" /* uiReviewACv */)}
-        </button>,
-        <button
-          data-do="schedule"
-          onClick={() => {
-            reset();
-            setEditing(true);
-          }}
-        >
-          {t("~144" /* uiDetailsHoursAndConsent */)}
         </button>,
       )}
       {p.audit.length === 400 && (
@@ -193,8 +188,9 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
             t("~150" /* uiSeparateManualDeclarations */),
             " ·",
             " ",
-            owner.skills.map(tr).join(" · ") || t("~151" /* uiUnconfirmed */),
+            !owner.skills.length && t("~151" /* uiUnconfirmed */),
           ),
+          owner.skills.map((s) => <b className="cv-skill" key={s}>{tr(s)}</b>),
           records.length === 0 && paragraph(t("~152" /* uiNoCvEvidenceRetainedUndocumented */)),
           records.map((r) => (
             <div key={r.skill} className="cv-record" data-cv-skill={r.skill}>
@@ -215,6 +211,16 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
               </button>
             </Part>
           ),
+        )}
+        {cvCard(
+          subtitle(t("~141" /* uiLeftThisWeek */)),
+          <strong data-cv="free">{conflict ? tr("hours") : hours(free)}</strong>,
+          free !== null && !conflict && free + reserved > 0 && (
+            <progress aria-hidden="true" max={free + reserved} value={reserved} />
+          ),
+          caption(hours(reserved), " ", t("~104" /* uiReserved */)),
+          paragraph(t("profitWeeks"), " ", exact(slot)),
+          caption(t("~22" /* uiOptInDeclarationsNoRanking */)),
         )}
         {cvCard(
           subtitle(t("~157" /* uiTasksToReview */)),
@@ -311,7 +317,7 @@ export function Profile({ p, b, owner, fr, tr, save, back, edit, slot, open }: P
             {candidates(draft).map((skill) => (
               <fieldset key={skill} data-proposed={skill}>
                 <legend>{tr(skill)}</legend>
-                {lines(draft.items.filter((i) => actions[i.code][0] === skill))}
+                {lines(draft.items.filter((i) => actions[i.code] === skill))}
                 {targets(skill)}
                 {tickBox(
                   <input name="employee" type="checkbox" value={skill} />,

@@ -460,8 +460,8 @@
     "None in period"
   ],
   "baseline": [
-    "Clôtures documentées en bleu, réserve en orange si renseignée.",
-    "Blue shows documented closes. Orange shows reserve if supplied."
+    "Clôtures documentées en vert, réserve en orange si renseignée.",
+    "Green shows documented closes. Orange shows reserve if supplied."
   ],
   "dG missingCount": [
     "Incomplètes (n)",
@@ -576,8 +576,8 @@
     "Partial forecast. Check the balance and dates of excluded commitments"
   ],
   "legend": [
-    "Encaisse · base en pointillé, sélection en bleu et seuil en orange",
-    "Cash · dashed base, selected in blue and floor in orange"
+    "Encaisse · base en pointillé, sélection en vert et seuil en orange",
+    "Cash · dashed base, selected in green and floor in orange"
   ],
   "bridge": [
     "Tester un règlement le ",
@@ -1450,5 +1450,109 @@
   "lateRisk": [
     "Un jour de retard",
     "One day late"
+  ],
+  "eB officeLabel": [
+    "Espace du dirigeant",
+    "Owner’s workspace"
+  ],
+  "eC deskHello": [
+    "Bonjour !",
+    "Welcome!"
+  ],
+  "eD deskLead": [
+    "Vos décisions du jour, par ordre de priorité.",
+    "Your decisions for the day, in priority order."
+  ],
+  "eE deskPriority": [
+    "Votre priorité du jour",
+    "Your priority today"
+  ],
+  "eF deskActions": [
+    "Décisions à prendre",
+    "Decisions to make"
+  ],
+  "eG deskOrder": [
+    "Échéances et engagements en premier",
+    "Earliest deadlines and commitments first"
+  ],
+  "eH deskWatch": [
+    "À surveiller",
+    "Watchlist"
+  ],
+  "eI deskPipeline": [
+    "Pipeline commercial",
+    "Sales pipeline"
+  ],
+  "eJ deskCollections": [
+    "Factures à recevoir",
+    "Outstanding invoices"
+  ],
+  "eK deskGoal": [
+    "Objectifs",
+    "Goals"
+  ],
+  "eL deskJobs": [
+    "Exécution",
+    "Execution"
+  ],
+  "eM deskTeam": [
+    "Équipe",
+    "Team"
+  ],
+  "eN deskCash": [
+    "Trésorerie",
+    "Cash flow"
+  ],
+  "eO deskCta": [
+    "Examiner",
+    "Review"
+  ],
+  "eP deskAll": [
+    "Suivis CRM",
+    "CRM follow-ups"
+  ],
+  "eQ deskClient": [
+    "Partenaires",
+    "Partners"
+  ],
+  "eR deskLeave": [
+    "Quitter le formulaire sans enregistrer les modifications ?",
+    "Leave the form without saving changes?"
+  ],
+  "eT openQuotes": [
+    "Occasions ouvertes",
+    "Open opportunities"
+  ],
+  "eU deskOrders": [
+    "Commandes",
+    "Orders"
+  ],
+  "eV sentQuotes": [
+    "Devis envoyés",
+    "Quotes sent"
+  ],
+  "eW lastContact": [
+    "Dernier échange",
+    "Last interaction"
+  ],
+  "eX signedQuotes": [
+    "Occasions gagnées",
+    "Won opportunities"
+  ],
+  "eY toPay": [
+    "Factures à payer",
+    "Outstanding bills"
+  ],
+  "eZ orderHeadings": [
+    "Partenaire|Article / commande|Commandé|Accepté|Reste|État|Échéance",
+    "Partner|Item / order|Ordered|Accepted|Remaining|Status|Due date"
+  ],
+  "fa noTouches": [
+    "Aucun échange consigné avec ce partenaire.",
+    "No interactions recorded with this partner."
+  ],
+  "fb noHypothesis": [
+    "Aucune hypothèse pour cette variante. Ajoutez un changement daté pour en voir l’effet sur la trésorerie.",
+    "No assumptions for this scenario. Add a dated change to see its effect on cash flow."
   ]
 }

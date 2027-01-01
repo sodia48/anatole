@@ -1,7 +1,7 @@
 import { type Row, money, fulfil, cash, type Book } from "./model";
 import { type Plan, monday, add } from "./engine";
 import { agenda } from "./direction";
-import { task } from "./example";
+import { task } from "./defaults";
 
 export const activeDeal = (r: Row) => r.stage !== "lost" && r.stage !== "won";
 

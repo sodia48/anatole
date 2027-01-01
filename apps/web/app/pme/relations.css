@@ -1,0 +1,59 @@
+.pme[data-screen] #relations { scroll-margin-top:250px; padding:0; background:transparent; border:none; box-shadow:none; }
+.pme #relations>.desk-stats { margin-block:12px 22px }
+.pme #relations>.desk-stats>* {margin:0;border:var(--edge);border-radius:14px;padding:16px;background:var(--panel); min-width:0 }
+.pme #relations>.desk-stats strong {display:block;color:var(--text);font-size:clamp(20px,1.8vw,28px);letter-spacing:-.035em;line-height:1.2;margin-block:6px}
+.pme #relations>.desk-stats small {display:block;font-size:13px;line-height:1.3}
+.pme #relations>.desk-stats small:first-child {font-weight:650; color:var(--text)}
+.pme #relations>.desk-stats .crm-total {gap:0;align-content:start}
+.pme #relations>.desk-stats .crm-total strong {font-size:clamp(18px,1.55vw,26px)}
+.pme #relations button.primary {background:var(--desk-sea);color:white;border-color:transparent}
+.pme #relations .crm-switch { background:transparent; border-bottom:var(--edge);padding:0;margin-block:10px 15px;gap:8px }
+.pme #relations .crm-switch button {background:transparent;border-color:transparent;border-radius:0;color:var(--muted);padding:9px}
+.pme #relations .crm-switch [aria-pressed=true] {color:var(--accent-text);box-shadow:inset 0 -3px currentColor}
+.pme #relations .crm-switch b {padding:3px 7px;border-radius:18px;background:var(--panel-2);font-variant-numeric:tabular-nums}
+.pme #relations .crm-board {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(228px,100%),1fr));gap:12px;align-items:start}
+.pme #relations .crm-board>div {border-radius:14px;min-width:0;padding:12px;background:var(--panel-2);border:var(--edge)}
+.pme #relations .crm-board>div>h3 {margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.pme #relations .crm-board>div>h3::before {content:'';width:10px;height:10px;border-radius:50%;background:#4682ce}
+.pme #relations .crm-board>[data-stage=talk]>h3::before {background:#d99536}
+.pme #relations .crm-board>[data-stage=quote]>h3::before {background:#8563c6}
+.pme #relations .crm-board>[data-stage=won]>h3::before {background:#13a187}
+.pme #relations .crm-board>[data-stage=lost]>h3::before {background:#c85544}
+.pme #relations .crm-deal {padding:14px; background:var(--panel); border:var(--edge); border-radius:12px;box-shadow:0 2px 5px #0b293506; margin-top:12px}
+.pme #relations .crm-deal header {display:grid;gap:5px}
+.pme #relations .crm-deal header strong {font-size:18px;color:var(--accent-text)}
+.pme #relations .crm-deal p {font-size:14px}
+.pme #relations .crm-deal button {white-space:normal}
+.pme #relations .crm-people button {border-radius:10px}
+.pme #relations>section, .pme #relations .history {background:var(--panel);border:var(--edge);border-radius:14px;padding:16px}
+.pme #relations .history .entry {border-left:2px solid var(--border);margin-left:9px;padding-left:21px;position:relative}
+.pme #relations .history .entry::before {content:'';position:absolute;top:14px;left:-7px;background:var(--accent-text);border-radius:50%;width:12px;height:12px}
+.pme #relations .scroll {overflow:auto}
+.pme #relations table {width:100%;font-variant-numeric:tabular-nums}
+.pme #relations th {font-size:13px;padding:12px;background:var(--panel-2)}
+.pme #relations td {padding:12px}
+@media (min-width:850px) {
+  .pme[data-screen="04"] #relations {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:20px;align-items:start}
+  .pme[data-screen="04"] #relations>* {grid-column:1/-1;min-width:0}
+  .pme[data-screen="04"] #relations>.history {grid-column:1;grid-row:5/span 4; padding:20px}
+  .pme[data-screen="04"] #relations>:is(p,small,.tools):has(~.history) {grid-column:2;background:var(--panel);border:var(--edge);padding:14px;margin:0;border-radius:12px}
+  .pme:is([data-screen="03"],[data-screen="04"],[data-screen="05"])>.context {margin:0 0 15px;padding:10px 16px}
+}
+@media (max-width:1099px) {
+  .pme .desk-rail:has(>button) {display:flex;overflow-x:auto;max-width:100%;gap:6px;padding:3px 1px 8px;scrollbar-width:thin}
+  .pme .desk-rail:has(>button) nav {display:contents}
+  .pme .desk-rail:has(>button) button {display:flex;justify-content:center;align-items:center;flex:none;white-space:nowrap;font-size:14px;gap:5px;padding:8px 12px;min-height:44px}
+  .pme .desk-rail:has(>button) button svg {display:none}
+  .pme .desk-rail:has(>button) button[aria-pressed=true] {background:var(--desk-sea);color:white;border-color:transparent;box-shadow:none}
+  .pme .desk-rail:has(>button) button:last-child {grid-column:auto;max-width:none;width:auto}
+}
+@media (max-width:650px) {
+  .pme #relations .crm-switch { display:flex;flex-wrap:wrap;gap:4px }
+  .pme #relations .crm-switch button {font-size:13px;padding:6px}
+  .pme #relations>.desk-stats>* {padding:10px}
+  .pme #relations>.desk-stats strong {font-size:18px}
+  .pme #relations>section, .pme #relations .history {padding:10px}
+}
+.pme #relations>.history[open] summary {font-size:19px;line-height:1.25;background:transparent;border:none;padding:0 0 10px}
+.pme #relations>.history[open] button {color:var(--accent-text);font-weight:650}
+.pme #relations>.history[open] p {margin:10px 0 18px}
