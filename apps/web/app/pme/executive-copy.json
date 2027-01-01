@@ -1,0 +1,318 @@
+{
+  "start": [
+    "Découvrir le cockpit fictif",
+    "Explore the sample cockpit"
+  ],
+  "waiting": [
+    "Ouverture de l’espace PME…",
+    "Opening your workspace…"
+  ],
+  "home": [
+    "Cockpit exécutif",
+    "Executive cockpit"
+  ],
+  "accounts": [
+    "Performance financière",
+    "Financial performance"
+  ],
+  "sales": [
+    "Intelligence commerciale",
+    "Sales intelligence"
+  ],
+  "cash": [
+    "Trésorerie",
+    "Cash flow"
+  ],
+  "actions": [
+    "Décisions prioritaires",
+    "Priority decisions"
+  ],
+  "posted": [
+    "Réalisé",
+    "Actual"
+  ],
+  "target": [
+    "Objectif",
+    "Target"
+  ],
+  "floor": [
+    "Réserve",
+    "Reserve"
+  ],
+  "lowest": [
+    "Point bas prévu",
+    "Forecast low"
+  ],
+  "goal": [
+    "Suivre l’objectif",
+    "Review goal"
+  ],
+  "mission": [
+    "Voir les missions",
+    "View tasks"
+  ],
+  "cashPlan": [
+    "Vérifier le plan",
+    "Check plan"
+  ],
+  "trial": [
+    "Simuler",
+    "Simulate"
+  ],
+  "reset": [
+    "Revenir au plan",
+    "Back to plan"
+  ],
+  "short": [
+    "Écart à la réserve",
+    "Reserve shortfall"
+  ],
+  "advance": [
+    "Anticiper l’encaissement de",
+    "Bring forward the receipt of"
+  ],
+  "trialNote": [
+    "Hypothèse de clôture. Ni paiement ni liquidité en journée garantis.",
+    "Hypothetical close. Payment and intraday liquidity are not guaranteed."
+  ],
+  "noMove": [
+    "Simulation seule. Aucun mouvement enregistré.",
+    "Simulation only. No transaction recorded."
+  ],
+  "revenue": [
+    "Revenus",
+    "Revenue"
+  ],
+  "trend": [
+    "Chiffre d’affaires cumulé",
+    "Cumulative revenue"
+  ],
+  "series": [
+    "Périodes comptables consécutives",
+    "Consecutive reporting periods"
+  ],
+  "cost": [
+    "Coût des ventes",
+    "Cost of sales"
+  ],
+  "gross": [
+    "Marge brute",
+    "Gross profit"
+  ],
+  "grossRate": [
+    "Taux de marge brute",
+    "Gross margin"
+  ],
+  "operating": [
+    "Résultat d’exploitation",
+    "Operating income"
+  ],
+  "expenses": [
+    "Charges d’exploitation",
+    "Operating expenses"
+  ],
+  "breakdown": [
+    "Structure des coûts",
+    "Cost structure"
+  ],
+  "bridge": [
+    "Des revenus au résultat d’exploitation",
+    "Revenue to operating income"
+  ],
+  "noPeriod": [
+    "Ajoutez un exercice avec sa source pour suivre les résultats.",
+    "Add a period and its source to track performance."
+  ],
+  "noSeries": [
+    "Saisissez des revenus pour chaque période de la sélection.",
+    "Enter revenue for every selected period."
+  ],
+  "noProfit": [
+    "La cascade exige les revenus, le coût des ventes et les charges de chaque exercice.",
+    "The bridge requires revenue, cost of sales and expenses in every period."
+  ],
+  "noCash": [
+    "Vérifiez le solde d’ouverture, les dates et les montants journaliers du plan.",
+    "Check opening cash, dates and daily amounts in the plan."
+  ],
+  "complete": [
+    "Clôtures prévues",
+    "Forecast closes"
+  ],
+  "close": [
+    "Clôture",
+    "Closing cash"
+  ],
+  "opening": [
+    "Départ",
+    "Start"
+  ],
+  "plan": [
+    "Prévision",
+    "Forecast"
+  ],
+  "whatIf": [
+    "Hypothèse",
+    "Scenario"
+  ],
+  "work": [
+    "Exécution",
+    "Execution"
+  ],
+  "done": [
+    "Missions terminées",
+    "Completed tasks"
+  ],
+  "noJobs": [
+    "Aucune mission à traiter.",
+    "No pending tasks."
+  ],
+  "noGoal": [
+    "Aucun objectif défini.",
+    "No goal set."
+  ],
+  "create": [
+    "Créer un objectif",
+    "Create a goal"
+  ],
+  "deal": [
+    "Devis",
+    "Quote"
+  ],
+  "ordered": [
+    "Commande",
+    "Order"
+  ],
+  "paid": [
+    "Déjà encaissé",
+    "Already received"
+  ],
+  "balance": [
+    "Solde",
+    "Balance"
+  ],
+  "open": [
+    "Pipeline ouvert",
+    "Open pipeline"
+  ],
+  "won": [
+    "Devis gagnés",
+    "Won quotes"
+  ],
+  "owed": [
+    "Solde documenté à recevoir",
+    "Documented receivables"
+  ],
+  "stage": [
+    "Pipeline par étape",
+    "Pipeline by stage"
+  ],
+  "stageLead": [
+    "Prospection",
+    "Prospecting"
+  ],
+  "stageQuote": [
+    "Devis envoyé",
+    "Quote sent"
+  ],
+  "stageTalk": [
+    "En discussion",
+    "In discussion"
+  ],
+  "salesNote": [
+    "Un devis gagné n’est pas un encaissement.",
+    "A won quote is not a payment."
+  ],
+  "only": [
+    "Devis de la devise du plan uniquement. Aucun change.",
+    "Plan currency quotes only. No FX conversion."
+  ],
+  "todo": [
+    "Suivis prioritaires",
+    "Priority follow-ups"
+  ],
+  "folder": [
+    "Voir le dossier",
+    "View file"
+  ],
+  "noFollow": [
+    "Aucun suivi daté.",
+    "No dated follow-ups."
+  ],
+  "chain": [
+    "De la vente à la trésorerie",
+    "From sale to cash"
+  ],
+  "expected": [
+    "Encaissement attendu",
+    "Expected receipt"
+  ],
+  "noOrder": [
+    "Aucune commande client liée à une facture.",
+    "No customer order linked to an invoice."
+  ],
+  "noDate": [
+    "Aucun encaissement daté dans la période documentée.",
+    "No dated receipt within the documented plan."
+  ],
+  "openingHint": [
+    "Le montant déjà encaissé est inclus dans le solde d’ouverture.",
+    "The amount already received is included in opening cash."
+  ],
+  "conditional": [
+    "Règlement conditionnel pour cette facture uniquement.",
+    "Conditional payment for this invoice only."
+  ],
+  "input": [
+    "Saisir un exercice",
+    "Add a financial period"
+  ],
+  "view": [
+    "Voir les détails",
+    "View details"
+  ],
+  "costChart": [
+    "Revenus et coût des ventes",
+    "Revenue and cost of sales"
+  ],
+  "book": [
+    "États financiers",
+    "Statements"
+  ],
+  "cashDetail": [
+    "Détail du plan",
+    "Plan details"
+  ],
+  "appointment": [
+    "Étude du",
+    "As of"
+  ],
+  "noSales": [
+    "Aucun devis dans cette devise.",
+    "No quotes in this currency."
+  ],
+  "periods": [
+    "Périodes",
+    "Periods"
+  ],
+  "latest": [
+    "Dernière période",
+    "Latest period"
+  ],
+  "unassigned": [
+    "À attribuer",
+    "Unassigned"
+  ],
+  "gap": [
+    "Sous la cible",
+    "Below target"
+  ],
+  "above": [
+    "Au-dessus de la cible",
+    "Above target"
+  ],
+  "met": [
+    "Cible atteinte",
+    "Target reached"
+  ]
+}

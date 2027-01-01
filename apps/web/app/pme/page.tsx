@@ -13,11 +13,14 @@ import "./profile.css";
 import "./desk.css";
 import "./relations.css";
 import "./planning.css";
+import "./executive.css";
+import { executiveExample } from "./executive-demo";
+import desk from "./executive-copy.json";
 import { exampleText, extract } from "./evidence";
-import { House, ChartNoAxesCombined, CircleDollarSign, Sparkles, Copy, ChartLine, Columns3, Target, SquareCheck, UserRound, Menu } from "lucide-react";
+import { House, ChartNoAxesCombined, CircleDollarSign, Sparkles, Copy, ChartLine, Columns3, Target, SquareCheck, UserRound, Menu, Layers, Percent, Funnel, TriangleAlert } from "lucide-react";
 
 // Icons are static and stay server-rendered. The local workspace handles all actions.
-const icons = [House, ChartNoAxesCombined, CircleDollarSign, Sparkles, Copy, ChartLine, Columns3, Target, SquareCheck, UserRound]
+const icons = [House, ChartNoAxesCombined, CircleDollarSign, Sparkles, Copy, ChartLine, Columns3, Target, SquareCheck, UserRound, Layers, Percent, Funnel, TriangleAlert]
   .map((Icon, i) => <Icon key={i} aria-hidden="true" size={21} strokeWidth={1.5} />);
 
 // Localize only literal, built-in demo strings, including previously exported fixtures.
@@ -134,7 +137,7 @@ export default function Page() {
   return (
     <Workspace
       {...{
-        icons,
+        icons, desk, executive: executiveExample(),
         views,
         sources: [
           "https://open.canada.ca/data/en/dataset/3f9e1080-4a08-4c0f-ace7-1b94a1afd61d",

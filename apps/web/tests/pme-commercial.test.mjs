@@ -232,3 +232,71 @@ test("Desk | static captions are uniquely mapped; field & error keys are preserv
   a.deepEqual(used, new Set(Object.keys(keys).filter((k) => k.includes(" "))));
   for (const [, id] of calls.matchAll(/\btext\.(\w+)\b/g)) a.ok(tags.has(id), id);
 });
+
+const dashboards = load("./executive");
+const sample = load("./executive-demo").executiveExample();
+const profile = sample.book.rows[0];
+const statements = sample.book.rows.filter(r => r.type === "period").reverse();
+const change = (id, props) => ({ ...sample.book, rows: sample.book.rows.map(r => r.id === id ? {...r,...props} : r) });
+test("Executive | demo is opt-in, restorable and the source ledger is immutable during simulation", () => {
+  const {book,plan} = sample;
+  const original = E.exportLocal(book,plan);
+  a.equal(book.demo,true);
+  a.deepEqual(E.restore(original,forms),sample);
+  const base = M.cash(book);
+  a.deepEqual(base.flows.filter(f=>f.amount>0).map(f=>[f.date,f.amount]),[["2027-01-15",400000]]);
+  const week = dashboards.fiveDays(profile,base);
+  a.deepEqual(week.values,[300000,-150000,-150000,-150000,-150000,250000]);
+  a.equal(week.min,-150000);
+  a.equal(week.gap,250000);
+  const {preview} = C.priorities(book,plan,C.followups(book.rows),base,true);
+  a.equal(preview.day,"2027-01-11");
+  const trial = dashboards.fiveDays(profile, preview.trial);
+  a.deepEqual(trial.values,[300000,250000,250000,250000,250000,250000]);
+  a.equal(trial.min,250000);
+  a.equal(trial.gap,0);
+  a.equal(E.exportLocal(book,plan),original);
+});
+test("Executive | neither an open nor a won quote is a payment. A partial order has one balance", () => {
+  for (const stage of ["quote","won"]) {
+    const book = change("Q",{stage,closed:stage==="won"?"2027-01-08":""});
+    book.rows = book.rows.filter(r=>r.type!=="order");
+    a.deepEqual(M.cash(book).flows.filter(f=>f.amount>0),[]);
+    a.equal(dashboards.commercialFlow(book,"CAD").outstanding,null);
+  }
+  const flow = dashboards.commercialFlow(sample.book,"CAD");
+  a.deepEqual(flow.stages,[5000000,4000000,3000000]);
+  a.deepEqual([flow.open,flow.won,flow.outstanding],[12000000,1000000,400000]);
+  a.equal(dashboards.commercialFlow(change("O",{paid:"6000"}),"CAD").outstanding,0);
+  a.equal(dashboards.commercialFlow(change("L",{amount:""}),"CAD").open,null);
+  a.equal(dashboards.commercialFlow(change("L",{amount:"0"}),"CAD").open,7000000);
+  const other = dashboards.commercialFlow(change("L",{currency:"USD"}),"CAD");
+  a.equal(other.foreign,true);
+  a.equal(other.open,7000000);
+});
+test("Executive | never invent a cash receipt, a reserve, a calendar or a closing balance", () => {
+  for (const detail of [{due:""},{paid:"",due:""}]) {
+    const ledger=M.cash(change("O",detail));
+    a.equal(ledger.skipped,1);
+    a.deepEqual(ledger.flows.filter(f=>f.amount>0),[]);
+    a.equal(dashboards.fiveDays(profile,ledger),undefined);
+  }
+  a.equal(dashboards.fiveDays({...profile,resolution:"week"},M.cash(sample.book)),undefined);
+  a.equal(dashboards.fiveDays(profile,M.cash(change("profile",{floor:""}))).gap,null);
+});
+test("Executive | accounting periods form a contiguous series, never inferred from cash", () => {
+  const data=dashboards.statements(statements);
+  a.deepEqual(data.recent.map(r=>r.id),["S1","S2","S3","S4"]);
+  a.deepEqual([data.revenue,data.cost,data.gross,data.expenses,data.operating,data.rate],
+    [9200000,6256000,2944000,1800000,1144000,32]);
+  a.equal(dashboards.statements([statements[0],statements[2]]).recent.length,1);
+  a.equal(dashboards.statements([statements[0],{...statements[1],from:"2026-12-19"}]).recent.length,1);
+  a.equal(dashboards.statements([]).revenue,null);
+  const zero=dashboards.statements([{...statements[0],revenue:"0",cost:"0",expenses:"0"}]);
+  a.equal(zero.rate,null);
+  a.equal(zero.operating,0);
+  const cents=dashboards.statements([{...statements[0],revenue:"8.57",cost:"8.58",expenses:""}]);
+  a.equal(cents.gross,-1);
+  a.equal(cents.operating,null);
+  a.equal(dashboards.statements([{...statements[0],cost:""}]).gross,null);
+});

@@ -23,6 +23,7 @@ import {
 } from "./elements";
 import { Fragment, useMemo, useState, type ReactNode, type FormEvent } from "react";
 import { useAccount } from "@/components/providers/AccountProvider";
+import { Executive } from "./ExecutiveDashboard";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
   folded,
@@ -75,6 +76,8 @@ import {
   activeDeal,
 } from "./crm";
 type Props = {
+  desk: Record<string, string[]>;
+  executive: { book: Book; plan: Plan };
   views: Record<string, string[]>;
   icons: ReactNode[];
   sources: string[];
@@ -129,10 +132,15 @@ function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 3000);
 }
 export default function PrivateWorkspace(props: Props) {
-  const { user } = useAccount();
+  // Do not expose a guest editor while the initial session is still unresolved.
+  const { user, hydrated } = useAccount();
+  const fr = usePreferences().preferences.language === "fr";
+  if (!hydrated) return <p role="status">{props.desk.waiting[fr ? 0 : 1]}</p>;
   return <Workspace key={user?.id ?? "guest"} {...props} />;
 }
 function Workspace({
+  desk,
+  executive,
   menu,
   views,
   sources,
@@ -158,6 +166,9 @@ function Workspace({
   const t = (a: string, b: string) => (fr ? a : b);
   const text = useMemo(() => Object.fromEntries(Object.entries(copy).map(([k, v]) => [k, v[l]])), [copy, l]);
 
+  const dashboard = useMemo(() => ({
+    ...text, ...Object.fromEntries(Object.entries(desk).map(([k, v]) => [k, v[l]])),
+  }), [desk, l, text]);
   const tr = (s: string) => s.split("|")[l] ?? s;
   const label = (key: string) => tr(labels[key] ?? key);
   const [execution, setExecution] = useState<Plan | null>(null);
@@ -224,13 +235,13 @@ function Workspace({
     edit(null);
     return begin();
   };
-  const move = (i: number) => {
+  const move = (i: number, scroll = true) => {
     reset();
     showPanel("");
     select(i);
     expand(false);
     scrollTop();
-    crmView(0, "", i === 4);
+    crmView(0, "", i === 4 && scroll);
     widen(false);
     filter("");
     categorySet("");
@@ -1044,7 +1055,7 @@ function Workspace({
     }
 
     if (office && weekly) {
-      const { tasks, preview, jobs } = priorities(book, study, queue, weekly, daily && !d);
+      const { tasks, preview, jobs } = priorities(book, study, queue, weekly, daily && !d?.choices.length);
       const firstTasks = tasks.slice(0, d ? 2 : 3);
       const option = firstTasks.find((x) => x.rank === 0);
       const low = (c: ReturnType<typeof cash>) => dollars(c.min) + sep + time.exact(c.lowPeriod);
@@ -1746,6 +1757,15 @@ function Workspace({
   }
   const screen = !p || editing || preview ? "" : expanded ? panel || "06" :
     [panel || "01", "", "09", "10", pane ? "03" : focus ? "04" : "05"][tab];
+  const deskMode = !!p && !!execution && !!weekly &&
+    (screen === "01" || screen === "11" || (screen === "03" && pane === 1 && !focus));
+  function deskVisit(key: string) {
+    if (key === "period") return open({type:"period", id:""});
+    if (key === "06") return showGoal();
+    move(key === "03" ? 4 : 0, false);
+    if (key === "03") crmView(1, "", false);
+    else if (key !== "01") showPanel(key);
+  }
   const description = views[screen];
   const inOffice = screen === "01" && execution && (queueable || execution.jobs.length > 0);
   function visit(i: number) {
@@ -1762,8 +1782,8 @@ function Workspace({
   const goalEntry = !expanded && (tab === 0 || tab === 3) && execution && (
     <Entry words={examples.words} plan={execution} fr={fr} open={() => showGoal()} />
   );
-  const shortcuts = [text.today, text.tab1, text.tab2, text.tab3, text.eQ /* deskClient */, text.eN /* deskCash */, "CRM", text.eK /* deskGoal */, text.eL /* deskJobs */, text.eM /* deskTeam */];
-  const current = screen === "04" ? 6 : ["01", "", "09", "10", "05", "02", "03", "06", "07", "08"].indexOf(screen);
+  const shortcuts = [text.today, text.tab1, text.tab2, text.tab3, text.eQ /* deskClient */, text.eN /* deskCash */, "CRM", text.eK /* deskGoal */, text.eL /* deskJobs */, text.eM /* deskTeam */, dashboard.accounts];
+  const current = screen === "11" ? 10 : screen === "04" ? 6 : ["01", "", "09", "10", "05", "02", "03", "06", "07", "08"].indexOf(screen);
   const shortcut = (i: number, run: () => void) =>
     <button onClick={run} aria-pressed={current === i}>{icons[i]}{shortcuts[i]}</button>;
   return (
@@ -1771,10 +1791,11 @@ function Workspace({
       className="pme"
       data-testid="pme"
       data-screen={screen}
+      data-board={deskMode || undefined}
       // A folded proposal is still a draft. Keep the marker scoped to its mounted form.
       onChangeCapture={(e) => (e.target as Element).closest("form")?.setAttribute("data-draft", "")}
       onClickCapture={(e) => {
-        if ((e.target as Element).closest(".desk-rail button,#execution-entry,.office-foot button,.dispatch article>button,.ex-goals button,.crm-switch button,.crm-people button") &&
+        if ((e.target as Element).closest(".desk-rail button,.px button,#execution-entry,.office-foot button,.dispatch article>button,.ex-goals button,.crm-switch button,.crm-people button") &&
           e.currentTarget.querySelector("form[data-draft]") && !confirm(text.eR /* deskLeave */)) {
           e.preventDefault();
           e.stopPropagation();
@@ -1787,9 +1808,9 @@ function Workspace({
         ctl,
       )}
       <div className="desk-intro">
-        {caption(screen && screen + " / ", "ANATOLE PME")}
-        <h1>{inOffice && !d ? text.eC /* deskHello */ : screen === "04" ? byId.get(focus)?.name : tab === 4 && pane === 2 ? text.bz : description?.[l] || p?.name || text.bj /* executive */}</h1>
-        {description ? paragraph(tab === 4 && pane === 2 ? text.eG : description[l + 2]) : inOffice && !d && paragraph(text.eD /* deskLead */)}
+        {caption(deskMode ? p?.name : (screen && screen + " / ") + "ANATOLE PME")}
+        <h1>{deskMode ? screen === "11" ? dashboard.accounts : screen === "03" ? dashboard.sales : dashboard.home : inOffice && !d ? text.eC /* deskHello */ : screen === "04" ? byId.get(focus)?.name : tab === 4 && pane === 2 ? text.bz : description?.[l] || p?.name || text.bj /* executive */}</h1>
+        {deskMode ? null : description ? paragraph(tab === 4 && pane === 2 ? text.eG : description[l + 2]) : inOffice && !d && paragraph(text.eD /* deskLead */)}
         {bold(isDemo ? text.demo : text.cn /* local */)}
       </div>
       {preview ? (
@@ -1929,14 +1950,21 @@ function Workspace({
                 move(0);
                 showPanel("02");
               }),
-              shortcut(6, () => visit(1)),
+              shortcut(6, () => deskVisit("03")),
               shortcut(7, () => showGoal()),
               !!execution?.goals.length && group(
                 shortcut(8, () => showGoal("07")),
                 shortcut(9, () => showGoal("08")),
               ),
             )}
+            {p && shortcut(10, () => deskVisit("11"))}
           </div>,
+          deskMode && p && execution && weekly && (
+            <Executive key={screen} mode={screen} book={book} plan={execution} periods={periods}
+              ledger={weekly} icons={icons} words={dashboard} fr={fr}
+              name={s=>isDemo && Object.hasOwn(examples.words,s) ? examples.words[s][l] : sampleLabel(s)}
+              open={open} partner={id=>crmView(0,id)} visit={deskVisit} />
+          ),
           screen === "01" && today(),
           inOffice ? relations(execution, true) : screen === "01" && goalEntry,
           expanded && p && execution && (tab === 0 || tab === 3) ? (
@@ -1970,6 +1998,9 @@ function Workspace({
                     titleLine(tab === 0 ? text.cB /* welcomeQuestion */ : text["intro" + tab]),
                     paragraph(text.welcomeHint),
                     toolbar(
+                      action(dashboard.start, () => {
+                        if (commit(executive.book, executive.plan)) move(0);
+                      }, true),
                       action(text.cC /* takeStock */, editProfile, true),
                       action(text.cD /* tryDesk */, () => startExample(examples.sales.plan, true)),
                     ),
@@ -2004,7 +2035,7 @@ function Workspace({
                   )}
                 </section>
               ) : (
-                diagnostic(
+                screen !== "11" && diagnostic(
                   contextRow(
                     [
                       p.province,
